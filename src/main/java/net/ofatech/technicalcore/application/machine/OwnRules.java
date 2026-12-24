@@ -11,6 +11,7 @@ final class OwnRules {
 
     private static final Share NO_SKY = Share.none("technicalcore.reason.no_sky");
     private static final String WATER = "controlcore:water";
+    private static final String LAVA = "controlcore:lava";
     /** At this height and above the wind is at its strongest. */
     private static final int FULL_WIND_HEIGHT = 250;
 
@@ -30,6 +31,13 @@ final class OwnRules {
         }
         int height = Math.min(view.around().height(), FULL_WIND_HEIGHT);
         return height > 0 ? Share.of(height * 1_000 / FULL_WIND_HEIGHT) : Share.none("technicalcore.reason.too_low");
+    }
+
+    static Share lava(BlockView view) {
+        boolean touches = Arrays.stream(Face.values())
+                .flatMap(face -> view.around().liquid(face).stream())
+                .anyMatch(liquid -> liquid.id().equals(LAVA));
+        return touches ? Share.FULL : Share.none("technicalcore.reason.no_lava");
     }
 
     static Share water(BlockView view) {

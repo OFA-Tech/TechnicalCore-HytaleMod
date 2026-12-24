@@ -36,6 +36,9 @@ public final class OwnBlocks implements FeatureModule {
     /** How long one press turns the hand crank. */
     private static final int CRANK_MILLIS = 2_000;
 
+    private static final int FIREBOX_CELSIUS = 600;
+    private static final int LAVA_CELSIUS = 700;
+
     private final AddonLists lists;
     private final SettingsApi settings;
     private static final Text CATEGORY_TEXT = Text.key("technicalcore.settings.category", "Machines and electricity");
@@ -90,6 +93,12 @@ public final class OwnBlocks implements FeatureModule {
                         .inCategory(CATEGORY_TEXT))
                 .value();
         lists.pipeRules().pullFromChests(chests::get);
+        int fireboxWatts = number("firebox-watts", 3_000, MOST, "Firebox: heat it makes (W)");
+        int lavaWatts = number("lava-collector-watts", 500, MOST, "Lava collector: heat it makes (W)");
+        int heatPipeJoules = number("heat-pipe-joules", 200, MOST, "Heat pipe: joules for one degree");
+        int heatPipeWatts = number("heat-pipe-watts", 10_000, MOST, "Heat pipe: heat it carries (W)");
+        int heatPipeLoss =
+                number("heat-pipe-loss", 100, MOST, "Heat pipe: milliwatts lost for each degree above the air");
         int speedPercent = number("speed-percent", 50, 1_000, "Speed upgrade: extra speed (%)");
 
         added.add(lists.sources()
@@ -120,6 +129,21 @@ public final class OwnBlocks implements FeatureModule {
                         () -> SourceType.turning(wheelForce, wheelSpeed).rule(OwnRules::water)));
         added.add(lists.sources()
                 .add(MOD, MOD + ":hand_crank", 0, () -> SourceType.turnedByHand(crankForce, crankSpeed, CRANK_MILLIS)));
+        added.add(
+                lists.sources().add(MOD, MOD + ":firebox", 0, () -> SourceType.heating(fireboxWatts, FIREBOX_CELSIUS)));
+        added.add(lists.sources()
+                .add(
+                        MOD,
+                        MOD + ":lava_collector",
+                        0,
+                        () -> SourceType.heating(lavaWatts, LAVA_CELSIUS).rule(OwnRules::lava)));
+        added.add(lists.lines()
+                .add(
+                        MOD,
+                        MOD + ":heat_pipe",
+                        0,
+                        () -> LineType.of(PowerKind.HEAT, heatPipeJoules, heatPipeWatts)
+                                .loses(heatPipeLoss)));
         added.add(lists.converters().add(MOD, MOD + ":converter", 0, () -> converter(converterForce, converterSpeed)));
         added.add(lists.pipes().add(MOD, MOD + ":pipe", 0, () -> PipeType.of(pipeItems, pipeLitres)));
         added.add(lists.tanks().add(MOD, MOD + ":tank", 0, () -> TankType.of(tankLitres)));

@@ -1,0 +1,150 @@
+{
+    "Shapes": {
+        "Straight": {
+            "Type": "Templated",
+            "FaceTags": {
+                "Up": ["TechnicalCoreHeatPipe"],
+                "Down": ["TechnicalCoreHeatPipe"]
+            },
+            "TemplateId": "Straight"
+        },
+        "Corner": {
+            "Type": "Templated",
+            "FaceTags": {
+                "Up": ["TechnicalCoreHeatPipe"],
+                "North": ["TechnicalCoreHeatPipe"]
+            },
+            "TemplateId": "Corner"
+        },
+        "Junction": {
+            "Type": "Templated",
+            "FaceTags": {
+                "Up": ["TechnicalCoreHeatPipe"],
+                "Down": ["TechnicalCoreHeatPipe"],
+                "North": ["TechnicalCoreHeatPipe"],
+                "South": ["TechnicalCoreHeatPipe"],
+                "East": ["TechnicalCoreHeatPipe"],
+                "West": ["TechnicalCoreHeatPipe"]
+            },
+            "TemplateId": "Junction"
+        }
+    },
+    "Patterns": [
+        {
+            "Rule": {
+                "Type": "Or",
+                "Rules": [
+                    { "Type": "FaceTag", "MatchType": "All", "FaceTags": { "Up": ["TechnicalCoreHeatPipe"], "Down": ["TechnicalCoreHeatPipe"], "North": ["TechnicalCoreHeatPipe"] } },
+                    { "Type": "FaceTag", "MatchType": "All", "FaceTags": { "Up": ["TechnicalCoreHeatPipe"], "Down": ["TechnicalCoreHeatPipe"], "South": ["TechnicalCoreHeatPipe"] } },
+                    { "Type": "FaceTag", "MatchType": "All", "FaceTags": { "Up": ["TechnicalCoreHeatPipe"], "Down": ["TechnicalCoreHeatPipe"], "East": ["TechnicalCoreHeatPipe"] } },
+                    { "Type": "FaceTag", "MatchType": "All", "FaceTags": { "Up": ["TechnicalCoreHeatPipe"], "Down": ["TechnicalCoreHeatPipe"], "West": ["TechnicalCoreHeatPipe"] } },
+                    { "Type": "FaceTag", "MatchType": "All", "FaceTags": { "Up": ["TechnicalCoreHeatPipe"], "North": ["TechnicalCoreHeatPipe"], "South": ["TechnicalCoreHeatPipe"] } },
+                    { "Type": "FaceTag", "MatchType": "All", "FaceTags": { "Up": ["TechnicalCoreHeatPipe"], "North": ["TechnicalCoreHeatPipe"], "East": ["TechnicalCoreHeatPipe"] } },
+                    { "Type": "FaceTag", "MatchType": "All", "FaceTags": { "Up": ["TechnicalCoreHeatPipe"], "North": ["TechnicalCoreHeatPipe"], "West": ["TechnicalCoreHeatPipe"] } },
+                    { "Type": "FaceTag", "MatchType": "All", "FaceTags": { "Up": ["TechnicalCoreHeatPipe"], "South": ["TechnicalCoreHeatPipe"], "East": ["TechnicalCoreHeatPipe"] } },
+                    { "Type": "FaceTag", "MatchType": "All", "FaceTags": { "Up": ["TechnicalCoreHeatPipe"], "South": ["TechnicalCoreHeatPipe"], "West": ["TechnicalCoreHeatPipe"] } },
+                    { "Type": "FaceTag", "MatchType": "All", "FaceTags": { "Up": ["TechnicalCoreHeatPipe"], "East": ["TechnicalCoreHeatPipe"], "West": ["TechnicalCoreHeatPipe"] } },
+                    { "Type": "FaceTag", "MatchType": "All", "FaceTags": { "Down": ["TechnicalCoreHeatPipe"], "North": ["TechnicalCoreHeatPipe"], "South": ["TechnicalCoreHeatPipe"] } },
+                    { "Type": "FaceTag", "MatchType": "All", "FaceTags": { "Down": ["TechnicalCoreHeatPipe"], "North": ["TechnicalCoreHeatPipe"], "East": ["TechnicalCoreHeatPipe"] } },
+                    { "Type": "FaceTag", "MatchType": "All", "FaceTags": { "Down": ["TechnicalCoreHeatPipe"], "North": ["TechnicalCoreHeatPipe"], "West": ["TechnicalCoreHeatPipe"] } },
+                    { "Type": "FaceTag", "MatchType": "All", "FaceTags": { "Down": ["TechnicalCoreHeatPipe"], "South": ["TechnicalCoreHeatPipe"], "East": ["TechnicalCoreHeatPipe"] } },
+                    { "Type": "FaceTag", "MatchType": "All", "FaceTags": { "Down": ["TechnicalCoreHeatPipe"], "South": ["TechnicalCoreHeatPipe"], "West": ["TechnicalCoreHeatPipe"] } },
+                    { "Type": "FaceTag", "MatchType": "All", "FaceTags": { "Down": ["TechnicalCoreHeatPipe"], "East": ["TechnicalCoreHeatPipe"], "West": ["TechnicalCoreHeatPipe"] } },
+                    { "Type": "FaceTag", "MatchType": "All", "FaceTags": { "North": ["TechnicalCoreHeatPipe"], "South": ["TechnicalCoreHeatPipe"], "East": ["TechnicalCoreHeatPipe"] } },
+                    { "Type": "FaceTag", "MatchType": "All", "FaceTags": { "North": ["TechnicalCoreHeatPipe"], "South": ["TechnicalCoreHeatPipe"], "West": ["TechnicalCoreHeatPipe"] } },
+                    { "Type": "FaceTag", "MatchType": "All", "FaceTags": { "North": ["TechnicalCoreHeatPipe"], "East": ["TechnicalCoreHeatPipe"], "West": ["TechnicalCoreHeatPipe"] } },
+                    { "Type": "FaceTag", "MatchType": "All", "FaceTags": { "South": ["TechnicalCoreHeatPipe"], "East": ["TechnicalCoreHeatPipe"], "West": ["TechnicalCoreHeatPipe"] } }
+                ]
+            },
+            "Output": {
+                "ShapeId": "Junction"
+            }
+        },
+        {
+            "Rule": {
+                "Type": "And",
+                "Rules": [
+                    {
+                        "Type": "Not",
+                        "Rule": {
+                            "Type": "Shape",
+                            "ShapeId": "Straight"
+                        }
+                    },
+                    {
+                        "Type": "FaceTag",
+                        "FaceTags": {
+                            "Up": [ "TechnicalCoreHeatPipe" ],
+                            "Down": [ "TechnicalCoreHeatPipe" ]
+                        },
+                        "MatchType": "All"
+                    }
+                ]
+            },
+            "RotationTransforms": [
+                { },
+                { "Pitch": "OneEighty" },
+                { "Yaw": "All", "Pitch": "Ninety" }
+            ],
+            "Output": {
+                "ShapeId": "Straight"
+            }
+        },
+        {
+            "Rule": {
+                "Type": "And",
+                "Rules": [
+                    {
+                        "Type": "FaceTag",
+                        "FaceTags": {
+                            "Up": [ "TechnicalCoreHeatPipe" ],
+                            "North": [ "TechnicalCoreHeatPipe" ]
+                        },
+                        "MatchType": "All"
+                    },
+                    {
+                        "Type": "Not",
+                        "Rule": {
+                            "Type": "Or",
+                            "Rules": [
+                                {
+                                    "Type": "FaceTag",
+                                    "FaceTags": {
+                                        "Up": [ "TechnicalCoreHeatPipe" ],
+                                        "Down": [ "TechnicalCoreHeatPipe" ]
+                                    },
+                                    "MatchType": "All"
+                                },
+                                {
+                                    "Type": "FaceTag",
+                                    "FaceTags": {
+                                        "North": [ "TechnicalCoreHeatPipe" ],
+                                        "South": [ "TechnicalCoreHeatPipe" ]
+                                    },
+                                    "MatchType": "All"
+                                },
+                                {
+                                    "Type": "FaceTag",
+                                    "FaceTags": {
+                                        "East": [ "TechnicalCoreHeatPipe" ],
+                                        "West": [ "TechnicalCoreHeatPipe" ]
+                                    },
+                                    "MatchType": "All"
+                                }
+                            ]
+                        }
+                    }
+                ]
+            },
+            "RotationTransforms": [
+                { "Yaw": "All" },
+                { "Yaw": "All", "Pitch": "OneEighty" },
+                { "Yaw": "All", "Roll": "Ninety" }
+            ],
+            "Output": {
+                "ShapeId": "Corner"
+            }
+        }
+    ],
+    "UpdateMode": "UpdatePlaceUpdate"
+}

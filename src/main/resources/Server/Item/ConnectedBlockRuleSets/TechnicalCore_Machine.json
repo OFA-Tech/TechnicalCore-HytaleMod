@@ -3,12 +3,12 @@
     "Machine": {
       "Type": "Templated",
       "FaceTags": {
-        "Up": ["PipeConnection"],
-        "Down": ["PipeConnection"],
-        "North": ["PipeConnection"],
-        "South": ["PipeConnection"],
-        "East": ["PipeConnection"],
-        "West": ["PipeConnection"]
+        "Up": ["PipeConnection", "TechnicalCoreHeatPipe"],
+        "Down": ["PipeConnection", "TechnicalCoreHeatPipe"],
+        "North": ["PipeConnection", "TechnicalCoreHeatPipe"],
+        "South": ["PipeConnection", "TechnicalCoreHeatPipe"],
+        "East": ["PipeConnection", "TechnicalCoreHeatPipe"],
+        "West": ["PipeConnection", "TechnicalCoreHeatPipe"]
       },
       "TemplateId": "Machine"
     }

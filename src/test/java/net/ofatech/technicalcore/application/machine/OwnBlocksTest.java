@@ -21,6 +21,7 @@ import net.ofatech.technicalcore.domain.pipe.PipeType;
 import net.ofatech.technicalcore.domain.pipe.PipeUse;
 import net.ofatech.technicalcore.domain.rotation.ConverterType;
 import net.ofatech.technicalcore.domain.rule.BlockView;
+import net.ofatech.technicalcore.domain.rule.Share;
 import net.ofatech.technicalcore.fakes.FakeClashes;
 import net.ofatech.technicalcore.fakes.FakeSettings;
 import net.ofatech.technicalcore.fakes.RecordingLog;
@@ -47,6 +48,11 @@ class OwnBlocksTest {
         settings.values.put("technicalcore:pipe-items", 13);
         settings.values.put("technicalcore:pipe-litres", 14);
         settings.values.put("technicalcore:tank-litres", 15);
+        settings.values.put("technicalcore:firebox-watts", 16);
+        settings.values.put("technicalcore:lava-collector-watts", 17);
+        settings.values.put("technicalcore:heat-pipe-joules", 18);
+        settings.values.put("technicalcore:heat-pipe-watts", 19);
+        settings.values.put("technicalcore:heat-pipe-loss", 20);
 
         new OwnBlocks(lists, settings.api).setup(null);
 
@@ -66,6 +72,13 @@ class OwnBlocksTest {
         assertThat(lists.converters().find("technicalcore:converter")).contains(ConverterType.of(1_000, 11, 12));
         assertThat(lists.pipes().find("technicalcore:pipe")).contains(PipeType.of(13, 14));
         assertThat(lists.tanks().find("technicalcore:tank")).contains(TankType.of(15));
+        assertThat(lists.sources().find("technicalcore:firebox"))
+                .contains(SourceType.heating(16, 600).capacity(1_000));
+        SourceType lava = lists.sources().find("technicalcore:lava_collector").orElseThrow();
+        assertThat(lava.watts()).isEqualTo(17);
+        assertThat(lava.celsius()).isEqualTo(700);
+        assertThat(lists.lines().find("technicalcore:heat_pipe"))
+                .contains(LineType.of(PowerKind.HEAT, 18, 19).loses(20));
     }
 
     /** What is in the buffer is lost when the block breaks. */
@@ -81,7 +94,7 @@ class OwnBlocksTest {
     @Test
     void everyValueASettingAllowsMakesAWorkingBlock() {
         new OwnBlocks(lists, settings.api).setup(null);
-        assertThat(settings.registered).hasSize(22);
+        assertThat(settings.registered).hasSize(27);
 
         for (boolean highest : new boolean[] {false, true}) {
             settings.registered.forEach((id, definition) -> settings.values.put(id, limit(definition, highest)));
@@ -91,8 +104,8 @@ class OwnBlocksTest {
             new OwnBlocks(fresh, settings.api).setup(null);
 
             assertThat(log.contains("Skipped")).as("highest: " + highest).isFalse();
-            assertThat(fresh.sources().all()).hasSize(6);
-            assertThat(fresh.lines().all()).hasSize(1);
+            assertThat(fresh.sources().all()).hasSize(8);
+            assertThat(fresh.lines().all()).hasSize(2);
             assertThat(fresh.stores().all()).hasSize(1);
             assertThat(fresh.machines().all()).hasSize(1);
             assertThat(fresh.converters().all()).hasSize(1);
@@ -112,7 +125,25 @@ class OwnBlocksTest {
         assertThat(crank).isEqualTo(SourceType.turnedByHand(200, 30, 2_000));
     }
 
+    @Test
+    void theLavaCollectorWorksOnlyWithLavaBesideIt() {
+        new OwnBlocks(lists, settings.api).setup(null);
+
+        assertThat(reason("lava_collector")).isEqualTo("technicalcore.reason.no_lava");
+        for (boolean flowing : new boolean[] {false, true}) {
+            assertThat(share("lava_collector", new Surroundings.Liquid("controlcore:lava", flowing)))
+                    .isEqualTo(Share.FULL);
+        }
+        assertThat(share("lava_collector", new Surroundings.Liquid("controlcore:water", false))
+                        .reason())
+                .isEqualTo("technicalcore.reason.no_lava");
+    }
+
     private String reason(String source) {
+        return share(source, null).reason();
+    }
+
+    private Share share(String source, Surroundings.Liquid beside) {
         Surroundings around = new Surroundings() {
             @Override
             public int daylight() {
@@ -131,15 +162,14 @@ class OwnBlocksTest {
 
             @Override
             public Optional<Liquid> liquid(Face face) {
-                return Optional.empty();
+                return Optional.ofNullable(beside).filter(liquid -> face == Face.NORTH);
             }
         };
         return lists.sources()
                 .find("technicalcore:" + source)
                 .flatMap(SourceType::rule)
                 .orElseThrow()
-                .share(new BlockView(new BlockAddress("world", new BlockPos(0, 0, 0)), null, around))
-                .reason();
+                .share(new BlockView(new BlockAddress("world", new BlockPos(0, 0, 0)), null, around));
     }
 
     private static Object limit(SettingDefinition<?> definition, boolean highest) {
