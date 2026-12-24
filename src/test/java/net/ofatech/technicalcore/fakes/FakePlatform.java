@@ -2,6 +2,7 @@ package net.ofatech.technicalcore.fakes;
 
 import net.ofatech.controlcore.api.ClashesApi;
 import net.ofatech.controlcore.api.SettingsApi;
+import net.ofatech.technicalcore.api.BlocksApi;
 import net.ofatech.technicalcore.domain.ports.command.CommandRegistrar;
 import net.ofatech.technicalcore.domain.ports.event.EventPublisher;
 import net.ofatech.technicalcore.domain.ports.game.Messenger;
@@ -28,6 +29,7 @@ public final class FakePlatform implements Platform {
     public final FakeModLookup mods = new FakeModLookup();
     public final FakeClashes clashes = new FakeClashes();
     public final FakeSettings settings = new FakeSettings();
+    public final FakeBlocks blocks = new FakeBlocks();
     public EventPublisher connectedPublisher;
 
     @Override
@@ -48,6 +50,7 @@ public final class FakePlatform implements Platform {
         binder.bind(ModLookup.class, mods);
         binder.bind(ClashesApi.class, clashes);
         binder.bind(SettingsApi.class, settings.api);
+        binder.bind(BlocksApi.class, blocks);
     }
 
     @Override

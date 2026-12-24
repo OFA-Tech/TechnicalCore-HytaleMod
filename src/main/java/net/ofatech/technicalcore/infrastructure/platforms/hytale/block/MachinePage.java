@@ -374,9 +374,18 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
     }
 
     private Visitor visitor(Ref<EntityStore> ref, Store<EntityStore> store) {
+        return visitor(playerRef, ref, store, subject.pos(), admins);
+    }
+
+    /** @return the player as they are now, for the checks of {@link MachineActions} */
+    static Visitor visitor(
+            PlayerRef playerRef,
+            Ref<EntityStore> ref,
+            Store<EntityStore> store,
+            BlockPos pos,
+            Predicate<PlayerId> admins) {
         PlayerId player = PlayerId.of(playerRef.getUuid());
         var transform = store.getComponent(ref, TransformComponent.getComponentType());
-        BlockPos pos = subject.pos();
         double distance = transform == null
                 ? Double.MAX_VALUE
                 : Math.sqrt(transform.getPosition().distanceSquared(pos.x() + 0.5, pos.y() + 0.5, pos.z() + 0.5));

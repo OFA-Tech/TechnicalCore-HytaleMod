@@ -1,0 +1,101 @@
+package net.ofatech.technicalcore.infrastructure.platforms.hytale.block;
+
+import com.hypixel.hytale.component.Ref;
+import com.hypixel.hytale.component.Store;
+import com.hypixel.hytale.server.core.inventory.ItemStack;
+import com.hypixel.hytale.server.core.universe.PlayerRef;
+import com.hypixel.hytale.server.core.universe.Universe;
+import com.hypixel.hytale.server.core.universe.world.World;
+import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.Function;
+import java.util.function.Predicate;
+import java.util.function.Supplier;
+import net.ofatech.technicalcore.api.BlocksApi;
+import net.ofatech.technicalcore.application.machine.MachineActions;
+import net.ofatech.technicalcore.application.machine.MachineActions.Visitor;
+import net.ofatech.technicalcore.application.machine.PlacedBlocks;
+import net.ofatech.technicalcore.domain.line.Face;
+import net.ofatech.technicalcore.domain.machine.BlockAddress;
+import net.ofatech.technicalcore.domain.machine.Readout;
+import net.ofatech.technicalcore.domain.model.PlayerId;
+import net.ofatech.technicalcore.domain.result.Error;
+import net.ofatech.technicalcore.domain.result.Result;
+
+/** Other mods' calls. They take the same path as a click on the screen: {@link MachineActions}. */
+record BlockCalls(Supplier<Overview> worlds, HytaleItems items, Predicate<PlayerId> admins) implements BlocksApi {
+
+    /** One change by a player who is there. */
+    private interface Change {
+        Result<Void> make(MachineActions<ItemStack> actions, Visitor visitor, HytalePurse purse);
+    }
+
+    @Override
+    public CompletableFuture<Result<Readout>> read(BlockAddress at) {
+        return ask(
+                at,
+                world -> blocks ->
+                        blocks.readout(at.pos()).map(Result::success).orElseGet(() -> Result.failure(gone())));
+    }
+
+    @Override
+    public CompletableFuture<Result<Void>> setFace(PlayerId player, BlockAddress at, Face face, boolean open) {
+        return change(player, at, (actions, visitor, purse) -> actions.setFace(visitor, face, open));
+    }
+
+    @Override
+    public CompletableFuture<Result<Void>> setPrivate(PlayerId player, BlockAddress at, boolean closed) {
+        return change(player, at, (actions, visitor, purse) -> actions.setPrivate(visitor, closed));
+    }
+
+    @Override
+    public CompletableFuture<Result<Void>> addUpgrade(PlayerId player, BlockAddress at, String item) {
+        return change(player, at, (actions, visitor, purse) -> actions.addUpgrade(visitor, item, purse));
+    }
+
+    @Override
+    public CompletableFuture<Result<Void>> removeUpgrade(PlayerId player, BlockAddress at, int index) {
+        return change(player, at, (actions, visitor, purse) -> actions.removeUpgrade(visitor, index, purse));
+    }
+
+    @Override
+    public CompletableFuture<Result<Void>> raiseTier(PlayerId player, BlockAddress at, int from) {
+        return change(player, at, (actions, visitor, purse) -> actions.raiseTier(visitor, from, purse));
+    }
+
+    private CompletableFuture<Result<Void>> change(PlayerId id, BlockAddress at, Change change) {
+        return ask(at, world -> blocks -> {
+            PlayerRef player = Universe.get().getPlayer(id.value());
+            Ref<EntityStore> ref = player == null ? null : player.getReference();
+            Store<EntityStore> store = world.getEntityStore().getStore();
+            // A player in another world belongs to another thread, so nothing of theirs is read here.
+            if (ref == null || ref.getStore() != store) {
+                return Result.failure(Error.forbidden("Machine.TooFar", "You are too far away"));
+            }
+            return change.make(
+                    new MachineActions<>(blocks, at.pos()),
+                    MachinePage.visitor(player, ref, store, at.pos(), admins),
+                    new HytalePurse(store, ref, items));
+        });
+    }
+
+    private <T> CompletableFuture<Result<T>> ask(
+            BlockAddress at, Function<World, Function<PlacedBlocks<ItemStack>, Result<T>>> question) {
+        World world = Universe.get().getWorld(at.world());
+        if (world == null) {
+            return CompletableFuture.completedFuture(Result.failure(gone()));
+        }
+        Result<T> noAnswer = Result.failure(Error.unavailable("Machine.NoAnswer", "The world did not answer in time"));
+        // The world's own chunk store is its main grid.
+        return worlds.get()
+                .ask(
+                        world,
+                        noAnswer,
+                        blocks -> question.apply(world)
+                                .apply(blocks.grid(world.getChunkStore()).blocks()));
+    }
+
+    private static Error gone() {
+        return Error.notFound("Machine.Gone", "This machine is no longer there");
+    }
+}

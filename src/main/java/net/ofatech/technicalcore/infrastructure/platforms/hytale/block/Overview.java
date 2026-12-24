@@ -45,7 +45,8 @@ record Overview(ResourceType<ChunkStore, WorldBlocks> worldBlocks, Log log) {
                 : ask(world, false, blocks -> blocks.resume(at.pos()));
     }
 
-    private <T> CompletableFuture<T> ask(World world, T otherwise, Function<WorldBlocks, T> question) {
+    /** @param otherwise the answer if the world gives none */
+    <T> CompletableFuture<T> ask(World world, T otherwise, Function<WorldBlocks, T> question) {
         try {
             return CompletableFuture.supplyAsync(
                             () -> question.apply(

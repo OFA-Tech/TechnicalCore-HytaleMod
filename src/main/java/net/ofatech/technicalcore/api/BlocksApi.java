@@ -1,0 +1,40 @@
+package net.ofatech.technicalcore.api;
+
+import java.util.concurrent.CompletableFuture;
+import net.ofatech.technicalcore.domain.line.Face;
+import net.ofatech.technicalcore.domain.machine.BlockAddress;
+import net.ofatech.technicalcore.domain.machine.Readout;
+import net.ofatech.technicalcore.domain.model.PlayerId;
+import net.ofatech.technicalcore.domain.result.Result;
+
+/**
+ * The placed machines, generators, batteries and cables. Only loaded blocks of a world itself are found, not blocks on
+ * something that moves.
+ *
+ * <p>Call it from any thread, and never wait for an answer on a world's thread: that world gives the answer. What you
+ * chain to the answer may run on the world's thread. A world that does not answer in time gives
+ * {@code Machine.NoAnswer}; the change may then still happen later.
+ *
+ * <p>Every change acts for a player and is checked like a click on the block's screen: the player is in that world and
+ * in reach, is the owner or an admin, and pays with the items they carry.
+ */
+public interface BlocksApi {
+
+    /** Reads a block for your mod, also a private one. Ask yourself whether the player you show it to may see it. */
+    CompletableFuture<Result<Readout>> read(BlockAddress at);
+
+    /** @param open whether cables connect to this face */
+    CompletableFuture<Result<Void>> setFace(PlayerId player, BlockAddress at, Face face, boolean open);
+
+    /** @param closed whether only the owner and admins may use and break it */
+    CompletableFuture<Result<Void>> setPrivate(PlayerId player, BlockAddress at, boolean closed);
+
+    /** @param item id of an upgrade item the player carries */
+    CompletableFuture<Result<Void>> addUpgrade(PlayerId player, BlockAddress at, String item);
+
+    /** @param index which upgrade of {@link Readout#upgrades()}, from 0 */
+    CompletableFuture<Result<Void>> removeUpgrade(PlayerId player, BlockAddress at, int index);
+
+    /** @param from the tier it has now, so that asking twice does not buy two tiers */
+    CompletableFuture<Result<Void>> raiseTier(PlayerId player, BlockAddress at, int from);
+}

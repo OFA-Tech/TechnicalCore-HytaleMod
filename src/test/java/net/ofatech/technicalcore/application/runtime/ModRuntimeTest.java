@@ -120,6 +120,13 @@ class ModRuntimeTest {
     }
 
     @Test
+    void otherModsReachPlacedBlocksThroughTheApi() {
+        runtime.setup();
+
+        assertThat(TechnicalCoreApi.get().blocks()).isSameAs(platform.blocks);
+    }
+
+    @Test
     void otherModsHearEventsThroughTheApi() {
         runtime.setup();
         PlayerInfo alice = platform.players.join("Alice");

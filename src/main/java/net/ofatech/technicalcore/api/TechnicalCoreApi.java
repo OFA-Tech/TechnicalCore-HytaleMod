@@ -40,6 +40,9 @@ public interface TechnicalCoreApi {
 
     TechnicalCoreEvents events();
 
+    /** @return the placed blocks: read them, or change them for a player */
+    BlocksApi blocks();
+
     /** @return the machines that turn items into other items with electricity */
     AddonList<MachineType> machines();
 

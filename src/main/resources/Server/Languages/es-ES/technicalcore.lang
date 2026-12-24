@@ -24,6 +24,7 @@ state.UNREADABLE = Sus datos guardados no se pueden leer. Se conservan como est�
 state.FAILED = Detenido por un error
 error.Machine.Gone = Esta máquina ya no está aquí
 error.Machine.HighestTier = Esta máquina ya tiene el nivel más alto
+error.Machine.NoAnswer = El mundo no respondió a tiempo
 error.Machine.NoOwner = Esta máquina no tiene dueño
 error.Machine.NotAnUpgrade = Este objeto no es una mejora
 error.Machine.NotEnoughItems = No tienes los objetos necesarios

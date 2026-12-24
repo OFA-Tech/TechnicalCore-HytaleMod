@@ -2,6 +2,7 @@ package net.ofatech.technicalcore.application.runtime;
 
 import com.google.auto.service.AutoService;
 import net.ofatech.technicalcore.api.AddonList;
+import net.ofatech.technicalcore.api.BlocksApi;
 import net.ofatech.technicalcore.api.TechnicalCoreApi;
 import net.ofatech.technicalcore.api.TechnicalCoreEvents;
 import net.ofatech.technicalcore.application.addon.AddonLists;
@@ -17,15 +18,22 @@ public final class TechnicalCoreApiService implements TechnicalCoreApi {
 
     private final TechnicalCoreEvents events;
     private final AddonLists lists;
+    private final BlocksApi blocks;
 
-    public TechnicalCoreApiService(TechnicalCoreEvents events, AddonLists lists) {
+    public TechnicalCoreApiService(TechnicalCoreEvents events, AddonLists lists, BlocksApi blocks) {
         this.events = events;
         this.lists = lists;
+        this.blocks = blocks;
     }
 
     @Override
     public TechnicalCoreEvents events() {
         return events;
+    }
+
+    @Override
+    public BlocksApi blocks() {
+        return blocks;
     }
 
     @Override

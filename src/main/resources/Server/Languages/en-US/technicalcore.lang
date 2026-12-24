@@ -24,6 +24,7 @@ state.UNREADABLE = Its saved data cannot be read. It is kept as it is
 state.FAILED = Stopped by an error
 error.Machine.Gone = This machine is no longer there
 error.Machine.HighestTier = This machine has the highest tier
+error.Machine.NoAnswer = The world did not answer in time
 error.Machine.NoOwner = This machine has no owner
 error.Machine.NotAnUpgrade = This item is not an upgrade
 error.Machine.NotEnoughItems = You do not have the items this needs

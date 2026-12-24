@@ -15,6 +15,7 @@ import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Predicate;
+import net.ofatech.technicalcore.api.BlocksApi;
 import net.ofatech.technicalcore.application.addon.AddonLists;
 import net.ofatech.technicalcore.application.machine.MachineActions;
 import net.ofatech.technicalcore.domain.machine.Readout;
@@ -37,17 +38,27 @@ public final class HytaleBlocks {
     private final AddonLists lists;
     private final Permissions permissions;
     private final Log log;
+    private final HytaleItems items = new HytaleItems();
+    private final String adminPermission;
+    private final Predicate<PlayerId> admins;
+    private Overview overview;
 
     public HytaleBlocks(JavaPlugin plugin, AddonLists lists, Permissions permissions, Log log) {
         this.plugin = plugin;
         this.lists = lists;
         this.permissions = permissions;
         this.log = log;
+        this.adminPermission = plugin.getBasePermission() + ".admin";
+        this.admins = id -> permissions.has(id, adminPermission);
+    }
+
+    /** @return what other mods can do with placed blocks; it works once {@link #register} was called */
+    public BlocksApi api() {
+        return new BlockCalls(() -> overview, items, admins);
     }
 
     /** @param events hears what happens to our blocks */
     public void register(EventPublisher events) {
-        HytaleItems items = new HytaleItems();
         var blocks = plugin.getChunkStoreRegistry();
         var type = blocks.registerComponent(OwnBlock.class, COMPONENT, OwnBlock.CODEC);
         var worldBlocks = blocks.registerResource(WorldBlocks.class, () -> new WorldBlocks(lists, items, events, log));
@@ -57,10 +68,8 @@ public final class HytaleBlocks {
         blocks.registerSystem(new BlockSystems.Unloading(worldBlocks));
         blocks.registerSystem(new BlockSystems.Ticking(worldBlocks));
 
-        String adminPermission = plugin.getBasePermission() + ".admin";
-        Predicate<PlayerId> admins = id -> permissions.has(id, adminPermission);
-        plugin.getCommandRegistry()
-                .registerCommand(new LinesCommand(new Overview(worldBlocks, log), admins, adminPermission, log));
+        overview = new Overview(worldBlocks, log);
+        plugin.getCommandRegistry().registerCommand(new LinesCommand(overview, admins, adminPermission, log));
         OpenCustomUIInteraction.registerBlockEntityCustomPage(
                 plugin,
                 MachinePage.class,
