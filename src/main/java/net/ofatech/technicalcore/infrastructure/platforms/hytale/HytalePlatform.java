@@ -3,6 +3,7 @@ package net.ofatech.technicalcore.infrastructure.platforms.hytale;
 import com.hypixel.hytale.server.core.plugin.JavaPlugin;
 import net.ofatech.controlcore.api.ClashesApi;
 import net.ofatech.controlcore.api.ControlCoreApi;
+import net.ofatech.technicalcore.application.addon.AddonLists;
 import net.ofatech.technicalcore.domain.ports.command.CommandRegistrar;
 import net.ofatech.technicalcore.domain.ports.event.EventPublisher;
 import net.ofatech.technicalcore.domain.ports.game.Messenger;
@@ -16,6 +17,7 @@ import net.ofatech.technicalcore.domain.ports.platform.PortBinder;
 import net.ofatech.technicalcore.domain.ports.system.Clock;
 import net.ofatech.technicalcore.domain.ports.system.Log;
 import net.ofatech.technicalcore.infrastructure.persistence.JsonPlayerDataStore;
+import net.ofatech.technicalcore.infrastructure.platforms.hytale.block.HytaleBlocks;
 import net.ofatech.technicalcore.infrastructure.platforms.hytale.command.HytaleCommandRegistrar;
 import net.ofatech.technicalcore.infrastructure.platforms.hytale.event.HytaleGameEvents;
 import net.ofatech.technicalcore.infrastructure.platforms.hytale.log.HytaleLog;
@@ -30,6 +32,7 @@ import net.ofatech.technicalcore.infrastructure.system.SystemClock;
 public final class HytalePlatform implements Platform {
 
     private final JavaPlugin plugin;
+    private HytaleBlocks blocks;
 
     public HytalePlatform(JavaPlugin plugin) {
         this.plugin = plugin;
@@ -44,11 +47,15 @@ public final class HytalePlatform implements Platform {
     public void bind(PortBinder binder) {
         Log log = new HytaleLog(plugin.getLogger());
         HytalePlayers players = new HytalePlayers();
+        Messenger messenger = new HytaleMessenger();
+        Permissions permissions = new HytalePermissions();
+        ClashesApi clashes = ControlCoreApi.get().clashes();
+        AddonLists lists = new AddonLists(clashes, log);
         binder.bind(Log.class, log);
         binder.bind(Clock.class, new SystemClock());
         binder.bind(Players.class, players);
-        binder.bind(Messenger.class, new HytaleMessenger());
-        binder.bind(Permissions.class, new HytalePermissions());
+        binder.bind(Messenger.class, messenger);
+        binder.bind(Permissions.class, permissions);
         binder.bind(Scheduler.class, new HytaleScheduler(plugin.getTaskRegistry(), log));
         binder.bind(
                 PlayerData.class,
@@ -57,11 +64,14 @@ public final class HytalePlatform implements Platform {
                 CommandRegistrar.class,
                 new HytaleCommandRegistrar(plugin.getCommandRegistry(), plugin.getBasePermission(), log));
         binder.bind(ModLookup.class, new HytaleModLookup());
-        binder.bind(ClashesApi.class, ControlCoreApi.get().clashes());
+        binder.bind(ClashesApi.class, clashes);
+        binder.bind(AddonLists.class, lists);
+        blocks = new HytaleBlocks(plugin, lists, permissions, messenger, log);
     }
 
     @Override
     public void connect(EventPublisher publisher) {
         new HytaleGameEvents(plugin.getEventRegistry(), publisher).register();
+        blocks.register();
     }
 }

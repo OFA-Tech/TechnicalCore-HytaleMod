@@ -1,0 +1,104 @@
+package net.ofatech.technicalcore.infrastructure.platforms.hytale.block;
+
+import com.hypixel.hytale.component.Ref;
+import com.hypixel.hytale.component.Resource;
+import com.hypixel.hytale.server.core.asset.type.blocktype.config.BlockType;
+import com.hypixel.hytale.server.core.inventory.ItemStack;
+import com.hypixel.hytale.server.core.universe.world.storage.ChunkGrid;
+import com.hypixel.hytale.server.core.universe.world.storage.ChunkStore;
+import java.util.HashMap;
+import java.util.IdentityHashMap;
+import java.util.Map;
+import net.ofatech.technicalcore.application.addon.AddonLists;
+import net.ofatech.technicalcore.application.machine.PlacedBlocks;
+import net.ofatech.technicalcore.domain.line.BlockPos;
+import net.ofatech.technicalcore.domain.model.PlayerId;
+import net.ofatech.technicalcore.domain.ports.system.Log;
+
+/** Our loaded blocks in one world. It is changed only on that world's thread. */
+final class WorldBlocks implements Resource<ChunkStore> {
+
+    /** Our blocks on one grid: the world itself, or something that moves. */
+    static final class Grid {
+        private final PlacedBlocks<ItemStack> blocks;
+        private final Map<BlockPos, PlayerId> placing = new HashMap<>();
+
+        private Grid(PlacedBlocks<ItemStack> blocks) {
+            this.blocks = blocks;
+        }
+
+        PlacedBlocks<ItemStack> blocks() {
+            return blocks;
+        }
+
+        /** Remembers who is placing a block until the next tick, because the block itself is not told. */
+        void placing(BlockPos pos, PlayerId player) {
+            placing.put(pos, player);
+        }
+
+        /** @return who placed the block, or null */
+        PlayerId placedBy(BlockPos pos) {
+            return placing.remove(pos);
+        }
+    }
+
+    /** A block that is loaded. Its section can be gone before the block is, so everything is kept here. */
+    record Live(Grid grid, BlockPos pos, Ref<ChunkStore> section, BlockType blockType) {}
+
+    private final AddonLists lists;
+    private final HytaleItems items;
+    private final Log log;
+    private final Map<ChunkGrid, Grid> grids = new IdentityHashMap<>();
+    private final Map<Ref<ChunkStore>, Live> live = new IdentityHashMap<>();
+    private double millis;
+
+    WorldBlocks(AddonLists lists, HytaleItems items, Log log) {
+        this.lists = lists;
+        this.items = items;
+        this.log = log;
+    }
+
+    Grid grid(ChunkGrid grid) {
+        return grids.computeIfAbsent(grid, key -> new Grid(new PlacedBlocks<>(lists, items, log)));
+    }
+
+    void add(Ref<ChunkStore> block, Live place) {
+        live.put(block, place);
+    }
+
+    /** @return where the block is, or null if we do not know it */
+    Live find(Ref<ChunkStore> block) {
+        return live.get(block);
+    }
+
+    Live remove(Ref<ChunkStore> block) {
+        return live.remove(block);
+    }
+
+    /** Only reads, so Hytale's worker threads may ask it while the world thread waits for them. */
+    boolean hasBlocksIn(Ref<ChunkStore> section) {
+        return live.values().stream().anyMatch(place -> place.section().equals(section));
+    }
+
+    void tick(float seconds) {
+        millis += seconds * 1_000.0;
+        int whole = (int) millis;
+        millis -= whole;
+        for (Grid grid : grids.values()) {
+            grid.placing.clear();
+            if (whole > 0) {
+                grid.blocks.step(whole);
+            }
+        }
+        grids.keySet().removeIf(ChunkGrid::isDisposed);
+    }
+
+    void saveAll() {
+        grids.values().forEach(grid -> grid.blocks.saveAll());
+    }
+
+    @Override
+    public Resource<ChunkStore> clone() {
+        return new WorldBlocks(lists, items, log);
+    }
+}

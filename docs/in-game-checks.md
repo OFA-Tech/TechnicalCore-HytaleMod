@@ -32,18 +32,23 @@ Each row is a guess from the 0.8.3 source. "Steps" are the numbered checks in `t
 | 6 | Battery and generator items keep their data in a chest, when dropped and after a restart | 8 | Batteries drop empty and the screen warns before breaking |
 | 7 | Our machine makes the same things as Hytale's furnace. Also try a recipe that takes any item of a kind, and put a non-fuel item such as stone into the generator: it must not burn | 9 | Correct `HytaleBlockHost`, which reads recipes and fuel |
 | 8 | 1,000 cables and 100 machines cost at most 1 ms per tick on average. A worst tick above 5 ms needs an explanation | 10 | Run the lines less often |
+| 9 | The player in `PlaceBlockEvent` becomes the owner: the block appears in the same tick, at the place the event names. Also with a charged battery item | | Find the owner another way. Until then nobody owns the block, so only an admin can make it private |
+| 10 | An area with our blocks unloads after being put to sleep first, and its blocks keep their data when it comes back | 2 | Correct `BlockSystems.Unloading` |
+| 11 | A broken block of ours drops exactly one item of itself. Hytale must drop none, so its asset file sets no drop | 8 | Correct the asset file, or stop dropping the item in `BlockSystems.Presence` |
 
 ## Who can remove a private machine
 
-Read in the 0.8.3 source, not run. The rule: only the owner or an admin breaks a private machine. The code that connects this rule to Hytale's events is not written yet.
+Read in the 0.8.3 source, not run. The rule: only the owner or an admin breaks a private machine. `GuardSystems` connects this rule to Hytale's events.
 
 **Our code can refuse these:**
 
 | Way | Where it is refused |
 |---|---|
-| A player breaks it by hand or with a tool, also several blocks at once | `BreakBlockEvent`, sent for each block |
+| A player breaks it by hand or with a tool, also several blocks at once | `DamageBlockEvent` for each hit, and `BreakBlockEvent` for each block that breaks at once, as in creative mode. The hit has to be refused too, because Hytale drops a tool's special drops even after a refused break |
 | A player picks it up by harvesting | `BreakBlockEvent` |
-| An explosion, also one that nobody caused | `DamageBlockEvent`. It can be cancelled and is sent before the block breaks. The later `EnvironmentBreakBlockEvent` cannot be cancelled |
+| An explosion somebody caused | `DamageBlockEvent` |
+| An explosion nobody caused | `DamageBlockEvent`. It can be cancelled and is sent before the block breaks. The later `EnvironmentBreakBlockEvent` cannot be cancelled |
+| A player places another block over it | `PlaceBlockEvent` |
 | Our own tools and moving machines | `BlockChanges` asks the same rule |
 
 **Our code cannot refuse these:**

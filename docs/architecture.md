@@ -61,7 +61,7 @@ net/ofatech/technicalcore/
     ├── system/                        SystemClock
     ├── persistence/                   JsonPlayerDataStore
     └── platforms/
-        └── hytale/                    HytalePlatform + command/ event/ log/ mapping/ mods/
+        └── hytale/                    HytalePlatform + block/ command/ event/ log/ mapping/ mods/
                                        player/ world/
 ```
 
@@ -96,7 +96,8 @@ green and run CI on every pull request.
 **Allowed exception.** Code that must run every tick on the world thread (ECS systems, packet
 handlers) may live in `platforms/hytale/` and call our services. List each one here:
 
-- *(none yet)*
+- `block/BlockSystems`: loads, saves, ticks and removes our blocks through `PlacedBlocks`.
+- `block/GuardSystems`: refuses breaking a private block and learns who places one.
 
 ## Lifecycle
 
