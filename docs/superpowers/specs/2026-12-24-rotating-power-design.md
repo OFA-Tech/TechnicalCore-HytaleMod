@@ -1,8 +1,8 @@
 # Rotating power and the converter
 
-Date: 2026-12-24. Status: **waiting for the lead.** No code before approval. Nothing here was run in Hytale.
+Date: 2026-12-24. Status: **approved by the lead on 2026-12-24**, with all recommendations in section 9 and three changes that are worked in below: opposing engines, the gear limit and engines that change all the time. It is built after the machine base and the five electric blocks. Nothing here was run in Hytale.
 
-**[call]** marks my own choice where the approved plan is silent. Section 9 lists the ones worth a look.
+**[call]** marks my own choice where the approved plan is silent. Section 9 lists the decisions.
 
 ## Why
 
@@ -23,29 +23,37 @@ Moving machines, belts, wind and water engines, a rotating machine that makes it
 
 | What | Unit | Why |
 |---|---|---|
-| Speed | Whole turns per minute, plus a direction | Players know it |
-| Force | Joules per turn | Power is then `force x speed / 60` with no pi in it, so all sums stay whole numbers. What is left after dividing is carried to the next step |
-| Gear ratio | An exact fraction | A long row of gears cannot drift |
+| Speed | Turns per minute, plus a direction. An engine's top speed is a whole number from 1 to 1,000. Behind gears it can be a fraction such as 7.5 | Players know it |
+| Force | Whole joules per turn, at most 1,000,000 for one block | Power is then `force x speed / 60` with no pi in it. What is left after dividing is carried to the next step |
+| Gear ratio | How often the speed doubles or halves, as a whole number | It is exact and cannot overflow, however long the row is |
 
 The screen shows force as "load".
+
+**Fractions:** speeds are stored as whole numbers of 1/1,048,576 turn per minute (20 halvings). Within the gear limit of section 2 every speed is exact. Only the screen rounds, to one decimal: 7.5 stays 7.5, and a speed above 0 that would round to 0.0 is shown as "less than 0.1".
 
 ## 2. Parts and lines
 
 - A **shaft** connects at its two ends. A **gear** connects at its two ends and to gears beside it that point the same way. Gears side by side turn in opposite directions. A **gearbox** turns the direction of a shaft by 90 degrees.
 - A small gear beside a large one changes speed 2 to 1. Twice the speed means half the force, so gears never add power.
 - Finding, joining and cutting lines reuses `Lines` from the electric engine. It needs one addition: a face gets a kind, and two faces connect only if the kinds match. Two gears that point different ways then simply do not touch.
-- Every part gets its ratio to the first part of the line, found by walking the line once after it changed.
+- Every part gets its number of doublings compared with the slowest part of the line, found by walking the line once after it changed.
+- **Gear limit:** the fastest and the slowest part of a line may be at most 20 doublings apart, about 1 to 1,000,000. Past that the line stops and names its fastest part; with several equally fast ones, the first in position order. Nothing wraps around and nothing throws. With this limit and the force limit, the sums fit for millions of machines on one line.
 
-**Only two things are a wrong connection.** The line stops and names both positions:
+**Gears in a loop that would have to turn at two speeds at once** are a wrong connection. The line stops and names both positions.
 
-1. Gears in a loop that would have to turn at two speeds at once.
-2. Two engines that turn the line in opposite directions.
+**Engines that turn against each other** do not stop the line:
+
+- The direction with the most rated force wins. Rated force is the most an engine can ever give, converted through the gears.
+- Every connected engine counts, running or not. When the strong side runs out of fuel the line does not reverse; it stops for lack of force.
+- Engines on the weaker side give nothing, use no fuel and say "turns against this line".
+- Only an exact tie stops the line. It names the first engine of each side in position order.
+- What this leaves open: a stronger engine placed the wrong way round still takes over the direction, also without fuel. Claims and protection mods decide who may build there. If the strong side is in an area that unloads, the rest is a new line and may turn the other way.
 
 ## 3. Which speed a line gets
 
-Each engine has a force and a top speed. Above its top speed it gives nothing.
+Only engines on the winning side count here. Each has a force and a top speed. Above its top speed it gives nothing.
 
-1. Collect the top speeds of the running engines, converted to the first part of the line.
+1. Collect the top speeds of the running engines, converted to the slowest part of the line.
 2. Try them from fast to slow. At each speed, add up the force of the engines that still work at it.
 3. The first speed at which that force carries the load wins.
 4. If none does, the line is **overloaded**: it stops and shows the force it has and the force it needs.
@@ -57,7 +65,14 @@ Because of step 3, a small fast engine cannot stop a strong slow line: the line 
 
 ## 4. One step
 
-The speed is only calculated again when something changed: a part, an engine starting or stopping, or a machine added or removed. On all other ticks:
+The speed is only calculated again when something changed:
+
+- **Blocks:** a part, an engine or a machine was added, removed or turned. All such changes of one tick are handled together, on that tick.
+- **Engines:** one started, stopped or changed its force. This happens **at most once every 5 seconds per line**. The first change after a quiet time counts at once; later ones wait and then the newest values are used.
+
+The limit is for engines such as wind, whose force changes all the time, and an addon cannot get around it. Between two calculations nothing is made for free, because machines only get energy the engines really gave. The API text tells addon authors: report the force as often as you like, the line reads it at most every 5 seconds; the rated force is fixed when the engine is registered.
+
+On all other ticks:
 
 1. Each machine asks for the energy it can use at its speed, at most `force x turns`.
 2. The engines give it from their buffers, each in proportion to its force. Nothing is delivered that was not taken.
@@ -70,6 +85,8 @@ An error pauses that one line, like an electric line, and shows up in the same a
 ## 5. Engines and the converter
 
 **Engine.** Burns the same fuels as the generator, with the same code: the fire fills a 1,000 J buffer and pauses while it is full. The rules for restarts and for breaking it are the same too.
+
+**Who may break them:** the engine and the converter follow the machine rule. A private one is broken only by its owner or an admin.
 
 **Converter.** One block with a shaft side and a cable side, and a switch:
 
@@ -118,7 +135,7 @@ These guesses go into `docs/in-game-checks.md` with the code.
 
 | # | Question | Recommendation |
 |---|---|---|
-| 1 | Which speed wins with several engines? | The fastest one that carries the load (section 3) |
+| 1 | Which speed wins with several engines? | The fastest one that carries the load (section 3). Which direction wins is in section 2 |
 | 2 | Does an idle machine count as load? | Yes, but it uses no fuel. It is what stops the flicker |
 | 3 | How much does the converter lose? | 10% each way. Without a loss, loops would run for free forever |
 | 4 | One converter block or two? | One with a switch. It is less code and easier to understand |
@@ -131,7 +148,10 @@ These guesses go into `docs/in-game-checks.md` with the code.
 Unit tests, written first:
 
 - Speed choice: one engine, two equal ones, fast and slow, a small fast engine on a strong slow line, none that carries the load.
-- Ratios: long gear rows stay exact, a correct loop is accepted, a contradicting loop and opposing engines stop with both positions.
+- Ratios: long gear rows stay exact, a correct loop is accepted, a contradicting loop stops with both positions. Speeds such as 7.5 are exact inside and rounded only for the screen.
+- A gear row at the limit runs; one past the limit stops with a position, and so does one of 100 doublings.
+- Opposing engines: a weak one leaves the line running and uses no fuel, the strong side out of fuel does not reverse it, an exact tie stops with both positions.
+- An engine that changes on every tick causes at most one calculation in 5 seconds, and the newest force is the one used.
 - Overload stops, and resumes by itself after an engine is added or a load removed. It never changes state twice without a change from outside.
 - Energy: random lines built, cut and joined with a printed seed. What machines got is never more than what engines gave. A loop of converters always runs down.
 - An idle machine uses no fuel. An empty engine starts again only when full.
@@ -140,7 +160,7 @@ Unit tests, written first:
 
 ## 11. Build order
 
-1. Face kinds in `Lines`, ratios and speed choice as plain code.
+1. Face kinds in `Lines`, ratios, direction and speed choice as plain code.
 2. Energy per step, engine and converter as plain code.
 3. Hytale components, systems and `ShaftVisuals`.
 4. Blocks, screens, settings, commands and API entries, with the lists from the machine base.
