@@ -18,11 +18,12 @@ All of them live in `application/<feature>/` except `ModPlatform`, which lives i
 
 Constructor parameters are resolved by type:
 
-- **Ports** (`Players`, `Messenger`, `Permissions`, `Scheduler`, `PlayerData`, `SettingsProvider`,
+- **Ports** (`Players`, `Messenger`, `Permissions`, `Scheduler`, `PlayerData`,
   `CommandRegistrar`, `ModLookup`, `Clock`, `Log`), bound by the platform.
-- **Runtime objects**: `EventPublisher`, `TemplateEvents`, `Capabilities`, `ModuleContext`.
-- **Your own classes**, created once and shared, for example `GreetingService`.
-- **Interfaces with one `@AutoService` provider**, for example `GreetingApi` → `GreetingService`.
+- **Runtime objects**: `EventPublisher`, `TechnicalCoreEvents`, `Capabilities`, `ModuleContext`.
+- **Your own classes**, created once and shared, for example a feature's service.
+- **Interfaces with one `@AutoService` provider**, for example `TechnicalCoreApi` →
+  `TechnicalCoreApiService`.
 
 Generic parameters (`Optional<X>`, `List<X>`) are not supported. Ask `Capabilities` for optional
 things instead.
@@ -75,8 +76,7 @@ public final class SayBye implements ModEventHandler<PlayerLeft> {
 }
 ```
 
-Game events available today: `PlayerJoined`, `PlayerLeft`. Our events: `GreetingSending`
-(cancellable, text can be changed) and `GreetingSent`. To get a new Hytale event, translate it in
+Game events available today: `PlayerJoined`, `PlayerLeft`. To get a new Hytale event, translate it in
 `platforms/hytale/event/HytaleGameEvents` (see [platforms.md](platforms.md)).
 
 ## Feature modules
