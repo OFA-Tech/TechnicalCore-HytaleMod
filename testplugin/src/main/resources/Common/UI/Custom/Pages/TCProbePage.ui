@@ -1,0 +1,33 @@
+$C = "../Common.ui";
+
+$C.@Container {
+  Anchor: (Width: 300, Height: 200);
+
+  #Title {
+    Group {
+      LayoutMode: Left;
+      $C.@Title {
+        @Text = "Slot check";
+      }
+    }
+  }
+
+  #Content {
+    Group {
+      LayoutMode: Center;
+
+      ItemGrid #Slots {
+        Anchor: (Width: 100, Height: 46);
+        SlotsPerRow: 2;
+        Style: (
+          SlotSize: 46,
+          SlotIconSize: 46,
+          SlotSpacing: 4,
+          SlotBackground: "../Common/BlockSelectorSlotBackground.png"
+        );
+      }
+    }
+  }
+}
+
+$C.@BackButton {}

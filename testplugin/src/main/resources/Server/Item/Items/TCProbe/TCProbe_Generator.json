@@ -1,0 +1,22 @@
+{
+  "MaxStack": 50,
+  "Icon": "Icons/ItemsGenerated/Metal_Iron.png",
+  "Categories": ["Blocks.Metal"],
+  "PlayerAnimationsId": "Block",
+  "BlockType": {
+    "Material": "Solid",
+    "DrawType": "Cube",
+    "HitboxType": "Full",
+    "Textures": [{ "All": "BlockTextures/Metal_Bronze.png", "Weight": 1 }],
+    "Gathering": { "Breaking": { "GatherType": "Rocks" } },
+    "BlockParticleSetId": "Metal",
+    "BlockSoundSetId": "Metal",
+    "PhysicalMaterialId": "Metal",
+    "BlockEntity": { "Components": { "TechnicalCoreProbe": {} } },
+    "ConnectedBlockRuleSet": {
+      "Type": "Patterned",
+      "RuleSetId": "TCProbeMachine",
+      "TemplatedShapes": { "Machine": { "State": "default" } }
+    }
+  }
+}

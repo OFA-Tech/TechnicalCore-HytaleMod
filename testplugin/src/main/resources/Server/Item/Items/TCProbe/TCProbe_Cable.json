@@ -1,0 +1,40 @@
+{
+  "MaxStack": 50,
+  "Icon": "Icons/ItemsGenerated/Metal_Goblin_Iron_Pipe_Long.png",
+  "Categories": ["Blocks.Metal"],
+  "PlayerAnimationsId": "Item",
+  "BlockType": {
+    "Material": "Solid",
+    "DrawType": "Model",
+    "Opacity": "Transparent",
+    "CustomModel": "Blocks/Structures/Tubes/Long.blockymodel",
+    "CustomModelTexture": [
+      { "Texture": "Blocks/Structures/Tubes/Corner_Textures/Metal_Goblin_Iron.png", "Weight": 1 }
+    ],
+    "HitboxType": "Beam",
+    "VariantRotation": "Pipe",
+    "IgnoreSupportWhenPlaced": true,
+    "Gathering": { "Breaking": { "GatherType": "Metals" } },
+    "BlockParticleSetId": "Metal",
+    "BlockSoundSetId": "Metal",
+    "PhysicalMaterialId": "Metal",
+    "BlockEntity": { "Components": { "TechnicalCoreProbe": {} } },
+    "State": {
+      "Definitions": {
+        "Corner": {
+          "CustomModel": "Blocks/Structures/Tubes/Corner.blockymodel",
+          "HitboxType": "Branch_Corner",
+          "VariantRotation": "UpDownNESW"
+        }
+      }
+    },
+    "ConnectedBlockRuleSet": {
+      "Type": "Patterned",
+      "RuleSetId": "SimplePipe",
+      "TemplatedShapes": {
+        "Straight": { "State": "default" },
+        "Corner": { "State": "Corner" }
+      }
+    }
+  }
+}

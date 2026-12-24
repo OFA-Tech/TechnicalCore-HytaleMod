@@ -1,0 +1,25 @@
+{
+    "Group": "OFATech",
+    "Name": "TechnicalCoreProbe",
+    "Version": "0.0.1",
+    "Description": "Throwaway checks for the TechnicalCore design. Never ship it.",
+    "Authors": [
+        {
+            "Name": "CaioMBA"
+        }
+    ],
+    "DisabledByDefault": false,
+    "IncludesAssetPack": true,
+    "Dependencies": {
+        "Hytale:AssetModule": "*"
+    },
+    "ServerVersion": ">=0.8.0 <0.9.0",
+    "Main": "net.ofatech.technicalcore.probe.ProbePlugin",
+    "Website": "",
+    "OptionalDependencies": {
+        
+    },
+    "UpdateChecker": {
+        "CurseForge": ""
+    }
+}
