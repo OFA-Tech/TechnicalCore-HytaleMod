@@ -10,7 +10,7 @@ public interface Container {
 
     int slots();
 
-    /** @return id of what can be taken out of the slot now, or null */
+    /** @return what can be taken out of the slot now, by the id filters use, or null */
     String offered(int slot);
 
     /**

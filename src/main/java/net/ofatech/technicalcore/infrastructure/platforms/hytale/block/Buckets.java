@@ -20,6 +20,15 @@ final class Buckets {
         return ITEMS.stream().flatMap(Buckets::of).toList();
     }
 
+    /** @return the liquid in a full bucket, or the item itself */
+    static String liquidIn(String item) {
+        return all().stream()
+                .filter(bucket -> bucket.full().equals(item))
+                .map(Bucket::liquid)
+                .findFirst()
+                .orElse(item);
+    }
+
     private static Stream<Bucket> of(String empty) {
         Item item = Item.getAssetMap().getAsset(empty);
         return item == null

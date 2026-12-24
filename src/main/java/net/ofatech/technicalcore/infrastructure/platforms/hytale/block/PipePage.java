@@ -155,7 +155,7 @@ final class PipePage extends InteractiveCustomUIPage<PipePage.Event> implements 
                 if (ItemStack.isEmpty(held)) {
                     yield Result.failure(Error.conflict("Machine.EmptyHand", "You hold no item"));
                 }
-                String id = liquidIn(held.getItemId());
+                String id = Buckets.liquidIn(held.getItemId());
                 Filter more = filter.with(id);
                 yield more.ids().contains(id)
                         ? Result.success(new PipeFace(seen.mode(), more))
@@ -238,15 +238,6 @@ final class PipePage extends InteractiveCustomUIPage<PipePage.Event> implements 
                         })
                         .toArray(ItemGridSlot[]::new));
         click(events, CustomUIEventBindingType.SlotDoubleClicking, row + " #Filter", "Remove", face);
-    }
-
-    /** @return the liquid in a full bucket, or the item itself */
-    private static String liquidIn(String item) {
-        return Buckets.all().stream()
-                .filter(bucket -> bucket.full().equals(item))
-                .map(Bucket::liquid)
-                .findFirst()
-                .orElse(item);
     }
 
     /** @return the full bucket of a liquid, or the id itself */

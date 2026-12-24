@@ -14,6 +14,11 @@ final class HytaleItems implements ItemStacks<ItemStack> {
     }
 
     @Override
+    public String filterId(ItemStack stack) {
+        return Buckets.liquidIn(stack.getItemId());
+    }
+
+    @Override
     public int count(ItemStack stack) {
         return stack.getQuantity();
     }

@@ -124,6 +124,11 @@ class ItemSlotsTest {
         }
 
         @Override
+        public String filterId(Stack stack) {
+            return stack.id().equals("bucket_water") ? "controlcore:water" : stack.id();
+        }
+
+        @Override
         public int count(Stack stack) {
             return stack.count();
         }

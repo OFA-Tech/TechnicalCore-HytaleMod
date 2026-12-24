@@ -10,6 +10,11 @@ public interface ItemStacks<S> {
     /** @return id of the item */
     String id(S stack);
 
+    /** @return the id a pipe's filter knows the item by: for a full bucket its liquid, otherwise the item itself */
+    default String filterId(S stack) {
+        return id(stack);
+    }
+
     int count(S stack);
 
     /** @param count at least 1 */

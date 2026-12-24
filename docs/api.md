@@ -67,6 +67,8 @@ api.blocks().setFace(player.id(), at, Face.UP, false).thenAccept(done -> done.on
 - `setMode` names the direction you want, so calling it twice is safe.
 - `setPipeFace` replaces the whole setting of one face: its mode and its filter. To pull or push, the player must
   also be allowed to use the block beside that face, or the answer is `Machine.NotAllowedThere`.
+- A filter knows a full bucket by its liquid. `controlcore:water` lets through water between tanks and full water
+  buckets between chests; the item id of the full bucket matches nothing.
 - `emptyBucket` and `fillBucket` move one whole bucket, 1,000 litres, between the player and a tank, or nothing.
 - `readout.contents()` is what is in a tank, and null for every other block. A liquid id is `modid:name` in lower
   case, such as `controlcore:water`. It may name a mod that is gone, so show the id if you do not know it.

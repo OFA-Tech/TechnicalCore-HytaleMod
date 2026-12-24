@@ -87,7 +87,7 @@ public final class PipeSlots<S> implements Container {
     @Override
     public String offered(int slot) {
         S stack = box.get(firstOutput + slot);
-        return stack == null ? null : items.id(stack);
+        return stack == null ? null : items.filterId(stack);
     }
 
     @Override

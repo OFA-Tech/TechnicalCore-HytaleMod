@@ -4,9 +4,19 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.Arrays;
 import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import net.ofatech.technicalcore.application.machine.ItemSlotsTest.Items;
 import net.ofatech.technicalcore.application.machine.ItemSlotsTest.Stack;
+import net.ofatech.technicalcore.domain.line.BlockPos;
+import net.ofatech.technicalcore.domain.line.Face;
+import net.ofatech.technicalcore.domain.machine.Access;
+import net.ofatech.technicalcore.domain.pipe.FaceMode;
+import net.ofatech.technicalcore.domain.pipe.Filter;
+import net.ofatech.technicalcore.domain.pipe.PipeFace;
+import net.ofatech.technicalcore.domain.pipe.PipeGrid;
+import net.ofatech.technicalcore.domain.pipe.PipeType;
 import org.junit.jupiter.api.Test;
 
 class PipeSlotsTest {
@@ -98,6 +108,35 @@ class PipeSlotsTest {
         to.locked.add(1);
         assertThat(chest(to).move(1, 5, chest(from))).isZero();
         assertThat(to.slots).containsExactly(null, stack("ore", 5));
+    }
+
+    @Test
+    void aFilterThatNamesALiquidAlsoMeansItsFullBucket() {
+        Filter water = new Filter(List.of("controlcore:water"), false);
+        assertThat(piped(water)).containsExactly(stack("bucket_water", 1), null, null);
+
+        Filter allButWater = new Filter(List.of("controlcore:water"), true);
+        assertThat(piped(allButWater)).containsExactly(stack("bucket", 1), stack("ore", 1), null);
+    }
+
+    /** What a chest with a full bucket, an empty one and ore sends through a pipe with this filter. */
+    private Stack[] piped(Filter filter) {
+        Box from = new Box(stack("bucket_water", 1), stack("bucket", 1), stack("ore", 1));
+        Box to = new Box(null, null, null);
+        PipeGrid grid = new PipeGrid();
+        grid.add(
+                new BlockPos(0, 0, 0),
+                new PipeType(8, 1_000),
+                Access.NOBODY,
+                Map.of(
+                        Face.WEST,
+                        new PipeFace(FaceMode.PULL, filter),
+                        Face.EAST,
+                        new PipeFace(FaceMode.PUSH, Filter.NONE)));
+        for (int i = 0; i < 200; i++) {
+            grid.step(50, (pipe, face) -> chest(face == Face.WEST ? from : to));
+        }
+        return to.slots;
     }
 
     @Test
