@@ -61,6 +61,32 @@ class PipeSlotsTest {
     }
 
     @Test
+    void oneIngredientNeverTakesTheRoomOfTheOther() {
+        Box box = new Box(null, null, null);
+        PipeSlots<Stack> machine = PipeSlots.machine(items, box, 2, 3, stack -> true);
+        Box chest = new Box(stack("ore", 10), stack("ore", 10), stack("coal", 10));
+
+        assertThat(chest(chest).move(0, 10, machine)).isEqualTo(10);
+        assertThat(chest(chest).move(1, 10, machine)).isZero();
+        assertThat(chest(chest).move(2, 10, machine)).isEqualTo(10);
+
+        assertThat(box.slots).containsExactly(stack("ore", 10), stack("coal", 10), null);
+        assertThat(chest.slots).containsExactly(null, stack("ore", 10), null);
+    }
+
+    @Test
+    void whatDoesNotFitTheFirstInputSlotStaysInTheChest() {
+        Box box = new Box(stack("ore", 8), null, null);
+        Box chest = new Box(stack("ore", 5));
+
+        assertThat(chest(chest).move(0, 5, PipeSlots.machine(items, box, 2, 3, stack -> true)))
+                .isEqualTo(2);
+
+        assertThat(box.slots).containsExactly(stack("ore", 10), null, null);
+        assertThat(chest.slots).containsExactly(stack("ore", 3));
+    }
+
+    @Test
     void aSlotThatRefusesIsSkipped() {
         Box from = new Box(stack("ore", 5));
         Box to = new Box(null, null);

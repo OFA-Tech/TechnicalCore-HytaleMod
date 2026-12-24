@@ -1,5 +1,6 @@
 package net.ofatech.technicalcore.application.machine;
 
+import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.line.Face;
 import net.ofatech.technicalcore.domain.machine.MachineType;
 import net.ofatech.technicalcore.domain.machine.Recipe;
@@ -13,6 +14,13 @@ import net.ofatech.technicalcore.domain.save.SavedData;
  * @param <S> an item stack
  */
 public interface BlockHost<S> {
+
+    /**
+     * What is beside a pipe.
+     *
+     * @param own where our own block is, which is not the next cell if it is larger than one, or null if it is not ours
+     */
+    record Neighbour(Container container, BlockPos own) {}
 
     /** Puts the data into the block, so the game saves it together with the items in its slots. */
     void save(SavedData data);
@@ -39,5 +47,5 @@ public interface BlockHost<S> {
      *
      * @return the container beside this face, or null if there is none a pipe can use now
      */
-    Container beside(Face face);
+    Neighbour beside(Face face);
 }

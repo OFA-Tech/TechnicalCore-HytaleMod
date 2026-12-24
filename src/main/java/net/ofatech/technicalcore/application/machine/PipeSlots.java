@@ -1,6 +1,7 @@
 package net.ofatech.technicalcore.application.machine;
 
 import java.util.function.Predicate;
+import java.util.stream.IntStream;
 import net.ofatech.technicalcore.domain.pipe.Container;
 
 /**
@@ -31,29 +32,40 @@ public final class PipeSlots<S> implements Container {
     private final int firstOutput;
     private final int size;
     private final Predicate<S> accepts;
+    /** Whether an item may be in only one input slot. */
+    private final boolean oneSlotEach;
 
-    private PipeSlots(ItemStacks<S> items, Box<S> box, int inputs, int firstOutput, int size, Predicate<S> accepts) {
+    private PipeSlots(
+            ItemStacks<S> items,
+            Box<S> box,
+            int inputs,
+            int firstOutput,
+            int size,
+            Predicate<S> accepts,
+            boolean oneSlotEach) {
         this.items = items;
         this.box = box;
         this.inputs = inputs;
         this.firstOutput = firstOutput;
         this.size = size;
         this.accepts = accepts;
+        this.oneSlotEach = oneSlotEach;
     }
 
     /** Takes and gives in every slot. */
     public static <S> PipeSlots<S> chest(ItemStacks<S> items, Box<S> box, int size) {
-        return new PipeSlots<>(items, box, size, 0, size, stack -> true);
+        return new PipeSlots<>(items, box, size, 0, size, stack -> true, false);
     }
 
     /**
-     * Takes into the input slots, which come first, and gives from the others.
+     * Takes into the input slots, which come first, and gives from the others. An item never starts a second input slot,
+     * so a chest full of one ingredient leaves room for the next.
      *
      * @param accepts what may go into the input slots
      */
     public static <S> PipeSlots<S> machine(
             ItemStacks<S> items, Box<S> box, int inputs, int size, Predicate<S> accepts) {
-        return new PipeSlots<>(items, box, inputs, inputs, size, accepts);
+        return new PipeSlots<>(items, box, inputs, inputs, size, accepts, true);
     }
 
     @Override
@@ -85,12 +97,21 @@ public final class PipeSlots<S> implements Container {
         return most - left + fill(from, left, to, true);
     }
 
+    private boolean hasInput(String id) {
+        return IntStream.range(0, inputs)
+                .mapToObj(box::get)
+                .anyMatch(stack -> stack != null && items.id(stack).equals(id));
+    }
+
     /** Counts by looking at the slot again, because the game may refuse a move. */
     private long fill(int from, long most, PipeSlots<S> to, boolean empty) {
         long left = most;
         for (int target = 0; target < to.inputs && left > 0; target++) {
             S stack = box.get(from);
             if (stack == null) {
+                break;
+            }
+            if (empty && to.oneSlotEach && to.hasInput(items.id(stack))) {
                 break;
             }
             S there = to.box.get(target);

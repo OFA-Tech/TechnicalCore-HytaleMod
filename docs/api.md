@@ -45,7 +45,9 @@ Build it with `./gradlew -p exampleaddon build`. An addon machine needs three th
 3. **Texts** for its name and description in every language you support.
 
 Generators, batteries, cables, engines, converters and pipes work the same way with their own list and `Kind`. A
-pipe opens the page `TechnicalCore_Pipe` instead. Fuels
+pipe opens the page `TechnicalCore_Pipe` instead. A pipe puts each item into only one input slot of a machine, so one
+ingredient never takes the room of another. Ingredients of different recipes can still fill all input slots: set a filter
+on the pushing face for that. A recipe that needs more of one item than a slot holds must be filled by hand. Fuels
 and upgrades need only an entry that names an item. If your mod is removed, its blocks stay, switched off, with everything in
 them.
 

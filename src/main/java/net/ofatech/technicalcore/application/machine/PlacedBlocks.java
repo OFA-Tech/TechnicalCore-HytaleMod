@@ -674,15 +674,17 @@ public final class PlacedBlocks<S> {
     /** What a pipe may use beside it. A private block of ours serves only pipes of its owner. */
     private Container beside(BlockPos pos, Face face) {
         Block<S> pipe = blocks.get(pos);
-        Block<S> there = blocks.get(pos.next(face));
-        if (there != null) {
-            PlayerId owner = pipe.access.owner();
-            boolean allowed = !there.access.closed() || (owner != null && owner.equals(there.access.owner()));
-            if (!allowed || there.body instanceof Off<S> || there.closed.contains(face.opposite())) {
-                return null;
-            }
+        BlockHost.Neighbour found = pipe.host.beside(face);
+        if (found == null || found.own() == null) {
+            return found == null ? null : found.container();
         }
-        return pipe.host.beside(face);
+        Block<S> there = blocks.get(found.own());
+        if (there == null || there.body instanceof Off<S> || there.closed.contains(face.opposite())) {
+            return null;
+        }
+        PlayerId owner = pipe.access.owner();
+        boolean allowed = !there.access.closed() || (owner != null && owner.equals(there.access.owner()));
+        return allowed ? found.container() : null;
     }
 
     /** @return whether there is a working pipe here */

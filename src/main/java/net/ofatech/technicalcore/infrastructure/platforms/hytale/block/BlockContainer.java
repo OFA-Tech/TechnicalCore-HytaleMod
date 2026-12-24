@@ -14,9 +14,10 @@ import net.ofatech.technicalcore.domain.line.BlockPos;
 /**
  * The item container of a block, as a pipe finds it.
  *
+ * @param pos where the block keeps its data
  * @param own our own part of the block, or null if the block is not ours
  */
-record BlockContainer(Ref<ChunkStore> block, ItemContainer items, OwnBlock own) {
+record BlockContainer(Ref<ChunkStore> block, BlockPos pos, ItemContainer items, OwnBlock own) {
 
     /**
      * Never loads an area. A block in an area that no longer ticks has no live entity, so it is not found either.
@@ -38,7 +39,7 @@ record BlockContainer(Ref<ChunkStore> block, ItemContainer items, OwnBlock own) 
         var container = block == null ? null : store.getComponent(block, ItemContainerBlock.getComponentType());
         return container == null || container.getDroplist() != null
                 ? null
-                : new BlockContainer(block, container.getItemContainer(), store.getComponent(block, type));
+                : new BlockContainer(block, main, container.getItemContainer(), store.getComponent(block, type));
     }
 
     /** A block larger than one cell keeps its data in one of them, and the others say how far away that is. */

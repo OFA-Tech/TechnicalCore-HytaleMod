@@ -86,6 +86,47 @@ class PlacedBlocksTest {
         assertThat(generator.fuel).isZero();
     }
 
+    /** A pipe changes the slots without telling the block. */
+    @Test
+    void anIdleMachineStartsWhenItemsAppearInItsSlots() {
+        Host furnace = load(0, BlockKind.MACHINE, FURNACE, furnaceWith(1_000, List.of()));
+        run(60_000);
+
+        furnace.inputs.add("ore");
+        run(2_000);
+
+        assertThat(furnace.outputs).containsExactly("bar");
+    }
+
+    @Test
+    void aGeneratorThatRanOutStartsWhenFuelAppearsInItsSlot() {
+        Host generator = load(0, BlockKind.GENERATOR, GENERATOR, null);
+        run(60_000);
+        assertThat(blocks.readout(at(0)).orElseThrow().energy()).isZero();
+
+        generator.fuel = 1;
+        run(500);
+
+        assertThat(blocks.readout(at(0)).orElseThrow().energy()).isEqualTo(500);
+    }
+
+    @Test
+    void aMachineWithAFullOutputGoesOnWhenItsResultsAreTaken() {
+        Host furnace = load(0, BlockKind.MACHINE, FURNACE, furnaceWith(1_000, List.of()));
+        furnace.inputs.add("ore");
+        run(500);
+        furnace.full = true;
+        run(60_000);
+        assertThat(blocks.readout(at(0)).orElseThrow().state()).isEqualTo(Readout.State.OUTPUT_FULL);
+        assertThat(furnace.outputs).isEmpty();
+
+        furnace.full = false;
+        furnace.inputs.add("ore");
+        run(2_000);
+
+        assertThat(furnace.outputs).containsExactly("bar", "bar");
+    }
+
     @Test
     void aSpeedUpgradeMakesTheFurnaceFaster() {
         assertThat(millisToSmelt(List.of())).isEqualTo(1_000);
@@ -652,11 +693,15 @@ class PlacedBlocksTest {
         int saves;
         SavedData saved;
         boolean failing;
+        boolean full;
         final Map<Face, Container> beside = new EnumMap<>(Face.class);
+        /** Where the containers beside it are, if they are our own blocks. */
+        final Map<Face, BlockPos> own = new EnumMap<>(Face.class);
 
         @Override
-        public Container beside(Face face) {
-            return beside.get(face);
+        public Neighbour beside(Face face) {
+            Container container = beside.get(face);
+            return container == null ? null : new Neighbour(container, own.get(face));
         }
 
         @Override
@@ -694,12 +739,12 @@ class PlacedBlocksTest {
 
         @Override
         public boolean fits(List<String> results) {
-            return true;
+            return !full;
         }
 
         @Override
         public boolean add(List<String> results) {
-            return outputs.addAll(results);
+            return !full && outputs.addAll(results);
         }
     }
 }

@@ -25,7 +25,6 @@ import net.ofatech.technicalcore.domain.line.Face;
 import net.ofatech.technicalcore.domain.machine.FuelType;
 import net.ofatech.technicalcore.domain.machine.MachineType;
 import net.ofatech.technicalcore.domain.machine.Recipe;
-import net.ofatech.technicalcore.domain.pipe.Container;
 import net.ofatech.technicalcore.domain.save.SavedData;
 
 /** One of our blocks in the world. Use it only while the block is there, on the world thread. */
@@ -96,7 +95,7 @@ final class HytaleBlockHost implements BlockHost<ItemStack> {
     }
 
     @Override
-    public Container beside(Face face) {
+    public Neighbour beside(Face face) {
         BlockContainer found = neighbours.apply(face);
         if (found == null) {
             return null;
@@ -105,8 +104,10 @@ final class HytaleBlockHost implements BlockHost<ItemStack> {
         int size = found.items().getCapacity();
         OwnBlock own = found.own();
         return own == null
-                ? PipeSlots.chest(items, box, size)
-                : PipeSlots.machine(items, box, Math.min(own.inputs(), size), size, stack -> uses(own, stack));
+                ? new Neighbour(PipeSlots.chest(items, box, size), null)
+                : new Neighbour(
+                        PipeSlots.machine(items, box, Math.min(own.inputs(), size), size, stack -> uses(own, stack)),
+                        found.pos());
     }
 
     /** @return whether the block has a use for the item, so a pipe never clogs its input slots */

@@ -45,6 +45,9 @@ class PipeBlocksTest {
     private final List<DomainEvent> events = new ArrayList<>();
     private final Chest source = new Chest();
     private final Chest target = new Chest();
+    /** Where the source is, if it is our own block. */
+    private BlockPos ownSource;
+
     private PlacedBlocks<String> blocks = fresh();
 
     PipeBlocksTest() {
@@ -160,9 +163,40 @@ class PipeBlocksTest {
         assertThat(source.items).isEmpty();
     }
 
+    /** Its owner and closed faces are unknown, so nobody can say whether the pipe may use it. */
+    @Test
+    void ourOwnBlockThatIsNotLoadedYetIsLeftAlone() {
+        ownSource = at(0);
+        pipes();
+        connectChests();
+        run(20_000);
+        assertThat(source.items).hasSize(3);
+
+        machineAtTheSource();
+        run(20_000);
+        assertThat(source.items).isEmpty();
+    }
+
+    @Test
+    void aBlockLargerThanOneCellIsPrivateInAllOfThem() {
+        ownSource = at(-1);
+        blocks.load(ownSource, BlockKind.BATTERY, BATTERY, null, Face.UP, new Host());
+        blocks.own(ownSource, OWNER);
+        blocks.setPrivate(ownSource, true);
+        pipes();
+        connectChests();
+        run(20_000);
+        assertThat(source.items).hasSize(3);
+
+        blocks.setPrivate(ownSource, false);
+        run(20_000);
+        assertThat(source.items).isEmpty();
+    }
+
     @Test
     void aMachineThatIsOffIsLeftAlone() {
         blocks.load(at(0), BlockKind.BATTERY, BATTERY, new SavedData(99, Map.of()), Face.UP, new Host());
+        ownSource = at(0);
         pipes();
         connectChests();
         run(20_000);
@@ -222,6 +256,7 @@ class PipeBlocksTest {
     }
 
     private void machineAtTheSource() {
+        ownSource = at(0);
         blocks.load(at(0), BlockKind.BATTERY, BATTERY, null, Face.UP, new Host());
     }
 
@@ -229,6 +264,7 @@ class PipeBlocksTest {
     private Host pipes() {
         Host first = load(1, null);
         first.beside.put(Face.WEST, source);
+        first.own.put(Face.WEST, ownSource);
         load(2, null).beside.put(Face.EAST, target);
         return first;
     }

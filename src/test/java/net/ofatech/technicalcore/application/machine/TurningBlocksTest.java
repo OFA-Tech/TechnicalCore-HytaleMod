@@ -69,6 +69,20 @@ class TurningBlocksTest {
         assertThat(furnace.outputs).containsExactly("bar");
     }
 
+    /** A pipe fills the slot without telling the engine. */
+    @Test
+    void anEngineThatStoodStillStartsWhenFuelAppearsInItsSlot() {
+        Host engine = load(0, BlockKind.ENGINE, ENGINE, null, Face.EAST);
+        load(1, BlockKind.SHAFT, "test:shaft", null, Face.EAST);
+        run(60_000);
+        assertThat(speed(1)).isZero();
+
+        engine.fuel = 5;
+        run(10_000);
+
+        assertThat(speed(1)).isPositive();
+    }
+
     @Test
     void aSwitchedConverterTurnsAShaftWithElectricity() {
         batteryAndConverter();
