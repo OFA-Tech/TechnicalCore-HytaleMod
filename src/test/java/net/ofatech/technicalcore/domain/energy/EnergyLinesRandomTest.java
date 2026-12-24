@@ -38,12 +38,11 @@ class EnergyLinesRandomTest {
     private static void play(long seed) {
         Game game = new Game(new Random(seed));
         for (int step = 1; step <= STEPS; step++) {
-            String action = "?";
             try {
-                action = game.act();
+                game.act();
                 game.check();
             } catch (RuntimeException | AssertionError e) {
-                throw new AssertionError("seed " + seed + ", step " + step + ", after: " + action, e);
+                throw new AssertionError("seed " + seed + ", step " + step + ", after: " + game.done, e);
             }
         }
     }
@@ -56,25 +55,26 @@ class EnergyLinesRandomTest {
         private final Map<BlockPos, Cable> cables = new TreeMap<>();
         private final Map<BlockPos, Set<Face>> faces = new HashMap<>();
         private final Map<BlockPos, Unloaded> unloaded = new TreeMap<>();
+        private String done = "";
         private long expected;
 
         Game(Random random) {
             this.random = random;
         }
 
-        String act() {
+        void act() {
+            done = "";
             int changes = 1 + random.nextInt(4);
-            StringBuilder done = new StringBuilder();
             for (int i = 0; i < changes; i++) {
-                done.append(change()).append("; ");
+                done += change() + "; ";
                 assertThat(lines.total()).as("total before the update").isEqualTo(expected);
             }
             if (random.nextBoolean()) {
+                done += "power step";
                 lines.step(1 + random.nextInt(200), new RandomPorts());
-                return done.append("power step").toString();
+            } else {
+                lines.update();
             }
-            lines.update();
-            return done.toString();
         }
 
         private String change() {
