@@ -6,13 +6,13 @@ import net.ofatech.technicalcore.domain.guard.DomainException;
  * The energy a converter saves.
  *
  * @param energy joules in its buffer
- * @param tenths the part of the next joule that already arrived
+ * @param thousandths the part of the next joule that already arrived
  */
-public record ConverterData(long energy, int tenths) {
+public record ConverterData(long energy, int thousandths) {
 
     public ConverterData {
-        if (energy < 0 || tenths < 0 || tenths > 9) {
-            throw new DomainException("Impossible converter: " + energy + " J and " + tenths + " tenths");
+        if (energy < 0 || thousandths < 0 || thousandths > 999) {
+            throw new DomainException("Impossible converter: " + energy + " J and " + thousandths + " thousandths");
         }
     }
 }

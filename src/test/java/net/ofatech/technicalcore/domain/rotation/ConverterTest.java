@@ -3,7 +3,9 @@ package net.ofatech.technicalcore.domain.rotation;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.util.ArrayList;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Random;
 import net.ofatech.technicalcore.domain.energy.Cable;
 import net.ofatech.technicalcore.domain.energy.PowerGrid;
@@ -19,7 +21,7 @@ class ConverterTest {
 
     @Test
     void itLosesATenth() {
-        Converter converter = new Converter(1_000, 1_000, EMPTY);
+        Converter converter = new Converter(1_000, 1_000, 900, EMPTY);
 
         converter.input().receive(100);
 
@@ -29,7 +31,7 @@ class ConverterTest {
 
     @Test
     void singleJoulesLoseATenthToo() {
-        Converter converter = new Converter(1_000, 1_000, EMPTY);
+        Converter converter = new Converter(1_000, 1_000, 900, EMPTY);
 
         for (int i = 0; i < 100; i++) {
             converter.input().receive(1);
@@ -39,8 +41,63 @@ class ConverterTest {
     }
 
     @Test
+    void aLimitCountsForAllThatArrivesInOneStep() {
+        Converter converter = new Converter(1_000, 1_000, 1_000, EMPTY);
+
+        converter.limit(250, 50);
+        assertThat(converter.input().demand()).isEqualTo(12);
+        converter.input().receive(10);
+        assertThat(converter.input().demand()).isEqualTo(2);
+
+        converter.limit(250, 50);
+        assertThat(converter.input().demand()).as("the half joule from before").isEqualTo(13);
+        converter.limit(0, 50);
+        assertThat(converter.input().demand()).isZero();
+        converter.noLimit();
+        assertThat(converter.input().demand()).isEqualTo(990);
+    }
+
+    /** Whatever share they keep and however addon code slows them down. */
+    @Test
+    void randomLoopsNeverMakeEnergy() {
+        for (long seed = 1; seed <= 200; seed++) {
+            Random random = new Random(seed);
+            List<Converter> loop = new ArrayList<>();
+            for (int i = 0; i < 2 + random.nextInt(4); i++) {
+                loop.add(new Converter(
+                        1 + random.nextInt(2_000),
+                        1_000,
+                        random.nextInt(4) == 0 ? 1_000 : 1 + random.nextInt(1_000),
+                        EMPTY));
+            }
+            long line = 10_000;
+            long before = line;
+            for (int step = 0; step < 500; step++) {
+                Converter from = loop.get(random.nextInt(loop.size()));
+                Converter to = loop.get(random.nextInt(loop.size()));
+                if (random.nextBoolean()) {
+                    to.limit(random.nextInt(5_000), 50);
+                } else {
+                    to.noLimit();
+                }
+                long in = Math.min(line, to.input().demand());
+                line -= in;
+                to.input().receive(in);
+                long out = from.supply().offer();
+                from.supply().take(out);
+                line += out;
+
+                long total = line
+                        + loop.stream().mapToLong(one -> one.data().energy()).sum();
+                assertThat(total).as("seed %s, step %s", seed, step).isLessThanOrEqualTo(before);
+                before = total;
+            }
+        }
+    }
+
+    @Test
     void aFullOneAsksForNothing() {
-        assertThat(new Converter(1_000, 1_000, new ConverterData(1_000, 0))
+        assertThat(new Converter(1_000, 1_000, 900, new ConverterData(1_000, 0))
                         .input()
                         .demand())
                 .isZero();
@@ -50,8 +107,8 @@ class ConverterTest {
     void whatItAsksForAlwaysFits() {
         for (long seed = 1; seed <= 500; seed++) {
             Random random = new Random(seed);
-            ConverterData data = new ConverterData(random.nextInt(1_001), random.nextInt(10));
-            Converter converter = new Converter(1_000, 1_000, data);
+            ConverterData data = new ConverterData(random.nextInt(1_001), random.nextInt(1_000));
+            Converter converter = new Converter(1_000, 1_000, 1 + random.nextInt(1_000), data);
 
             converter.input().receive(converter.input().demand());
 
@@ -63,7 +120,7 @@ class ConverterTest {
 
     @Test
     void asAnEngineItStartsOnlyWhenFullAndRunsUntilEmpty() {
-        Converter converter = new Converter(1_000, 700, new ConverterData(999, 0));
+        Converter converter = new Converter(1_000, 700, 900, new ConverterData(999, 0));
         assertThat(converter.output().force()).isZero();
 
         converter.input().receive(converter.input().demand());
@@ -77,8 +134,9 @@ class ConverterTest {
     @Test
     void impossibleNumbersAreRefused() {
         assertThatThrownBy(() -> new ConverterData(-1, 0)).isInstanceOf(DomainException.class);
-        assertThatThrownBy(() -> new ConverterData(0, 10)).isInstanceOf(DomainException.class);
-        assertThatThrownBy(() -> new Converter(1_000, 1_000, EMPTY).output().take(1))
+        assertThatThrownBy(() -> new ConverterData(0, 1_000)).isInstanceOf(DomainException.class);
+        assertThatThrownBy(
+                        () -> new Converter(1_000, 1_000, 900, EMPTY).output().take(1))
                 .isInstanceOf(DomainException.class);
     }
 
@@ -90,8 +148,8 @@ class ConverterTest {
         for (int x = 0; x < 4; x++) {
             power.lines().add(new BlockPos(x, 0, 0), new Cable(5_000, 10_000), EnumSet.allOf(Face.class), 5_000);
         }
-        Converter toShaft = new Converter(1_000, 1_000, EMPTY);
-        Converter toCable = new Converter(1_000, 1_000, EMPTY);
+        Converter toShaft = new Converter(1_000, 1_000, 900, EMPTY);
+        Converter toCable = new Converter(1_000, 1_000, 900, EMPTY);
         BlockPos first = new BlockPos(0, 1, 0);
         BlockPos second = new BlockPos(1, 1, 0);
         power.attach(first, toShaft.input(), EnumSet.of(Face.DOWN));

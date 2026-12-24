@@ -16,12 +16,13 @@ public record ConverterSave(boolean toShaft, ConverterData data) {
             (save, values) -> {
                 values.put("ToShaft", save.toShaft());
                 values.put("Energy", save.data().energy());
-                values.put("Tenths", save.data().tenths());
+                values.put("Thousandths", save.data().thousandths());
             },
             values -> new ConverterSave(
                     (Boolean) values.get("ToShaft"),
                     new ConverterData(
-                            ((Number) values.get("Energy")).longValue(), ((Number) values.get("Tenths")).intValue())));
+                            ((Number) values.get("Energy")).longValue(),
+                            ((Number) values.get("Thousandths")).intValue())));
 
     public ConverterSave {
         Guard.notNull(data, "data");

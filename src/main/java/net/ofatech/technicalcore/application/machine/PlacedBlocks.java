@@ -463,18 +463,45 @@ public final class PlacedBlocks<S> {
         private final Face facing;
 
         private final Converter converter;
+        /** What its rule says, or null if it has none. */
+        private final AskedShare share;
+
         private boolean toShaft;
 
-        private ConverterBody(String type, ConverterType entry, Face facing, ConverterSave saved) {
+        private ConverterBody(String type, ConverterType entry, Face facing, ConverterSave saved, AskedShare share) {
+            this.share = share;
             this.type = type;
             this.entry = entry;
             this.facing = facing;
-            converter = new Converter(entry.capacity(), entry.force(), saved.data());
+            converter = new Converter(entry.capacity(), entry.force(), entry.kept(), saved.data());
             toShaft = saved.toShaft();
         }
 
         @Override
+        public boolean step(Step step) {
+            if (share == null) {
+                return false;
+            }
+            converter.limit(0, step.millis());
+            share.step(step.millis());
+            if (share.last().equals(Share.FULL)) {
+                converter.noLimit();
+            } else {
+                converter.limit(share.last().part(entry.watts()), step.millis());
+            }
+            return false;
+        }
+
+        @Override
         public Readout readout(Access access, Set<Face> closed) {
+            Readout now = working(access, closed);
+            return share == null || share.last().thousandths() > 0
+                    ? now
+                    : now.withState(Readout.State.NOT_NOW)
+                            .withReason(share.last().reason());
+        }
+
+        private Readout working(Access access, Set<Face> closed) {
             return Readout.simple(
                             BlockKind.CONVERTER,
                             type,
@@ -698,6 +725,11 @@ public final class PlacedBlocks<S> {
     private final ItemStacks<S> items;
     private final EventPublisher events;
     private final Log log;
+    /** The approved limit for reading engines again. */
+    private static final int SOURCE_MILLIS = 5_000;
+
+    private static final int CONVERTER_MILLIS = 1_000;
+
     /** Measures how long addon code takes. */
     private final LongSupplier nanos;
 
@@ -788,7 +820,7 @@ public final class PlacedBlocks<S> {
         block.entry = entry;
         blocks.put(pos, block);
         attach(pos, block);
-        if (kind == BlockKind.SOURCE || kind == BlockKind.MACHINE) {
+        if (kind == BlockKind.SOURCE || kind == BlockKind.MACHINE || kind == BlockKind.CONVERTER) {
             working.put(pos, block);
         }
     }
@@ -1472,7 +1504,7 @@ public final class PlacedBlocks<S> {
             GeneratorData inside = data.get().data();
             Generator fire = new Generator(known.capacity(), known.watts(), inside);
             AskedShare share = known.rule()
-                    .map(rule -> new AskedShare(rule, () -> view(pos, host), nanos))
+                    .map(rule -> new AskedShare(rule::share, () -> view(pos, host), SOURCE_MILLIS, nanos))
                     .orElse(null);
             if (electric(known.kind())) {
                 body = new GeneratorBody<>(type, known, host, fire, share);
@@ -1504,7 +1536,16 @@ public final class PlacedBlocks<S> {
         Optional<ConverterType> entry = lists.converters().find(type);
         Body<S> body = missing(pos, type, entry) || data.isEmpty()
                 ? new Off<>(BlockKind.CONVERTER, type, saved, why(entry))
-                : new ConverterBody<>(type, entry.get(), facing, data.get().data());
+                : new ConverterBody<>(
+                        type,
+                        entry.get(),
+                        facing,
+                        data.get().data(),
+                        entry.get()
+                                .rule()
+                                .map(rule ->
+                                        new AskedShare(rule::share, () -> view(pos, host), CONVERTER_MILLIS, nanos))
+                                .orElse(null));
         return new Block<>(BlockKind.CONVERTER, type, host, body, accessOf(data), closedOf(data), saved);
     }
 
