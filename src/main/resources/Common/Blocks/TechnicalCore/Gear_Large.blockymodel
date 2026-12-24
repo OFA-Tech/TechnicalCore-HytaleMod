@@ -1,7 +1,7 @@
 {
   "nodes": [
     {
-      "id": "18",
+      "id": "12",
       "name": "Turning",
       "position": {
         "x": 0,
@@ -37,7 +37,7 @@
       },
       "children": [
         {
-          "id": "11",
+          "id": "1",
           "name": "Shaft",
           "position": {
             "x": 0,
@@ -145,7 +145,7 @@
           }
         },
         {
-          "id": "12",
+          "id": "2",
           "name": "Teeth1",
           "position": {
             "x": 0,
@@ -154,9 +154,9 @@
           },
           "orientation": {
             "x": 0,
-            "y": 0.0,
+            "y": 0.049068,
             "z": 0,
-            "w": 1.0
+            "w": 0.998795
           },
           "shape": {
             "type": "box",
@@ -166,16 +166,16 @@
               "z": 0
             },
             "stretch": {
-              "x": 1.4615384615384615,
+              "x": 1.461538,
               "y": 1.0,
-              "z": 1
+              "z": 0.533333
             },
             "settings": {
               "isPiece": false,
               "size": {
                 "x": 26,
                 "y": 8,
-                "z": 6
+                "z": 3
               }
             },
             "textureLayout": {
@@ -253,7 +253,7 @@
           }
         },
         {
-          "id": "13",
+          "id": "3",
           "name": "Teeth2",
           "position": {
             "x": 0,
@@ -262,9 +262,9 @@
           },
           "orientation": {
             "x": 0,
-            "y": 0.382683,
+            "y": 0.24298,
             "z": 0,
-            "w": 0.92388
+            "w": 0.970031
           },
           "shape": {
             "type": "box",
@@ -274,16 +274,16 @@
               "z": 0
             },
             "stretch": {
-              "x": 1.4615384615384615,
-              "y": 0.97,
-              "z": 1
+              "x": 1.461538,
+              "y": 0.98,
+              "z": 0.533333
             },
             "settings": {
               "isPiece": false,
               "size": {
                 "x": 26,
                 "y": 8,
-                "z": 6
+                "z": 3
               }
             },
             "textureLayout": {
@@ -361,7 +361,7 @@
           }
         },
         {
-          "id": "14",
+          "id": "4",
           "name": "Teeth3",
           "position": {
             "x": 0,
@@ -370,9 +370,9 @@
           },
           "orientation": {
             "x": 0,
-            "y": 0.707107,
+            "y": 0.427555,
             "z": 0,
-            "w": 0.707107
+            "w": 0.903989
           },
           "shape": {
             "type": "box",
@@ -382,16 +382,16 @@
               "z": 0
             },
             "stretch": {
-              "x": 1.4615384615384615,
-              "y": 0.94,
-              "z": 1
+              "x": 1.461538,
+              "y": 0.96,
+              "z": 0.533333
             },
             "settings": {
               "isPiece": false,
               "size": {
                 "x": 26,
                 "y": 8,
-                "z": 6
+                "z": 3
               }
             },
             "textureLayout": {
@@ -469,7 +469,7 @@
           }
         },
         {
-          "id": "15",
+          "id": "5",
           "name": "Teeth4",
           "position": {
             "x": 0,
@@ -478,9 +478,9 @@
           },
           "orientation": {
             "x": 0,
-            "y": 0.92388,
+            "y": 0.595699,
             "z": 0,
-            "w": 0.382683
+            "w": 0.803208
           },
           "shape": {
             "type": "box",
@@ -490,16 +490,16 @@
               "z": 0
             },
             "stretch": {
-              "x": 1.4615384615384615,
-              "y": 0.91,
-              "z": 1
+              "x": 1.461538,
+              "y": 0.94,
+              "z": 0.533333
             },
             "settings": {
               "isPiece": false,
               "size": {
                 "x": 26,
                 "y": 8,
-                "z": 6
+                "z": 3
               }
             },
             "textureLayout": {
@@ -577,7 +577,439 @@
           }
         },
         {
-          "id": "16",
+          "id": "6",
+          "name": "Teeth5",
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "orientation": {
+            "x": 0,
+            "y": 0.740951,
+            "z": 0,
+            "w": 0.671559
+          },
+          "shape": {
+            "type": "box",
+            "offset": {
+              "x": 0,
+              "y": 0,
+              "z": 0
+            },
+            "stretch": {
+              "x": 1.461538,
+              "y": 0.92,
+              "z": 0.533333
+            },
+            "settings": {
+              "isPiece": false,
+              "size": {
+                "x": 26,
+                "y": 8,
+                "z": 3
+              }
+            },
+            "textureLayout": {
+              "back": {
+                "offset": {
+                  "x": 0,
+                  "y": 0
+                },
+                "mirror": {
+                  "x": false,
+                  "y": false
+                },
+                "angle": 0
+              },
+              "right": {
+                "offset": {
+                  "x": 0,
+                  "y": 0
+                },
+                "mirror": {
+                  "x": false,
+                  "y": false
+                },
+                "angle": 0
+              },
+              "front": {
+                "offset": {
+                  "x": 0,
+                  "y": 0
+                },
+                "mirror": {
+                  "x": false,
+                  "y": false
+                },
+                "angle": 0
+              },
+              "left": {
+                "offset": {
+                  "x": 0,
+                  "y": 0
+                },
+                "mirror": {
+                  "x": false,
+                  "y": false
+                },
+                "angle": 0
+              },
+              "top": {
+                "offset": {
+                  "x": 0,
+                  "y": 0
+                },
+                "mirror": {
+                  "x": false,
+                  "y": false
+                },
+                "angle": 0
+              },
+              "bottom": {
+                "offset": {
+                  "x": 0,
+                  "y": 0
+                },
+                "mirror": {
+                  "x": false,
+                  "y": false
+                },
+                "angle": 0
+              }
+            },
+            "unwrapMode": "custom",
+            "visible": true,
+            "doubleSided": false,
+            "shadingMode": "flat"
+          }
+        },
+        {
+          "id": "7",
+          "name": "Teeth6",
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "orientation": {
+            "x": 0,
+            "y": 0.857729,
+            "z": 0,
+            "w": 0.514103
+          },
+          "shape": {
+            "type": "box",
+            "offset": {
+              "x": 0,
+              "y": 0,
+              "z": 0
+            },
+            "stretch": {
+              "x": 1.461538,
+              "y": 0.9,
+              "z": 0.533333
+            },
+            "settings": {
+              "isPiece": false,
+              "size": {
+                "x": 26,
+                "y": 8,
+                "z": 3
+              }
+            },
+            "textureLayout": {
+              "back": {
+                "offset": {
+                  "x": 0,
+                  "y": 0
+                },
+                "mirror": {
+                  "x": false,
+                  "y": false
+                },
+                "angle": 0
+              },
+              "right": {
+                "offset": {
+                  "x": 0,
+                  "y": 0
+                },
+                "mirror": {
+                  "x": false,
+                  "y": false
+                },
+                "angle": 0
+              },
+              "front": {
+                "offset": {
+                  "x": 0,
+                  "y": 0
+                },
+                "mirror": {
+                  "x": false,
+                  "y": false
+                },
+                "angle": 0
+              },
+              "left": {
+                "offset": {
+                  "x": 0,
+                  "y": 0
+                },
+                "mirror": {
+                  "x": false,
+                  "y": false
+                },
+                "angle": 0
+              },
+              "top": {
+                "offset": {
+                  "x": 0,
+                  "y": 0
+                },
+                "mirror": {
+                  "x": false,
+                  "y": false
+                },
+                "angle": 0
+              },
+              "bottom": {
+                "offset": {
+                  "x": 0,
+                  "y": 0
+                },
+                "mirror": {
+                  "x": false,
+                  "y": false
+                },
+                "angle": 0
+              }
+            },
+            "unwrapMode": "custom",
+            "visible": true,
+            "doubleSided": false,
+            "shadingMode": "flat"
+          }
+        },
+        {
+          "id": "8",
+          "name": "Teeth7",
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "orientation": {
+            "x": 0,
+            "y": 0.941544,
+            "z": 0,
+            "w": 0.33689
+          },
+          "shape": {
+            "type": "box",
+            "offset": {
+              "x": 0,
+              "y": 0,
+              "z": 0
+            },
+            "stretch": {
+              "x": 1.461538,
+              "y": 0.88,
+              "z": 0.533333
+            },
+            "settings": {
+              "isPiece": false,
+              "size": {
+                "x": 26,
+                "y": 8,
+                "z": 3
+              }
+            },
+            "textureLayout": {
+              "back": {
+                "offset": {
+                  "x": 0,
+                  "y": 0
+                },
+                "mirror": {
+                  "x": false,
+                  "y": false
+                },
+                "angle": 0
+              },
+              "right": {
+                "offset": {
+                  "x": 0,
+                  "y": 0
+                },
+                "mirror": {
+                  "x": false,
+                  "y": false
+                },
+                "angle": 0
+              },
+              "front": {
+                "offset": {
+                  "x": 0,
+                  "y": 0
+                },
+                "mirror": {
+                  "x": false,
+                  "y": false
+                },
+                "angle": 0
+              },
+              "left": {
+                "offset": {
+                  "x": 0,
+                  "y": 0
+                },
+                "mirror": {
+                  "x": false,
+                  "y": false
+                },
+                "angle": 0
+              },
+              "top": {
+                "offset": {
+                  "x": 0,
+                  "y": 0
+                },
+                "mirror": {
+                  "x": false,
+                  "y": false
+                },
+                "angle": 0
+              },
+              "bottom": {
+                "offset": {
+                  "x": 0,
+                  "y": 0
+                },
+                "mirror": {
+                  "x": false,
+                  "y": false
+                },
+                "angle": 0
+              }
+            },
+            "unwrapMode": "custom",
+            "visible": true,
+            "doubleSided": false,
+            "shadingMode": "flat"
+          }
+        },
+        {
+          "id": "9",
+          "name": "Teeth8",
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "orientation": {
+            "x": 0,
+            "y": 0.989177,
+            "z": 0,
+            "w": 0.14673
+          },
+          "shape": {
+            "type": "box",
+            "offset": {
+              "x": 0,
+              "y": 0,
+              "z": 0
+            },
+            "stretch": {
+              "x": 1.461538,
+              "y": 0.86,
+              "z": 0.533333
+            },
+            "settings": {
+              "isPiece": false,
+              "size": {
+                "x": 26,
+                "y": 8,
+                "z": 3
+              }
+            },
+            "textureLayout": {
+              "back": {
+                "offset": {
+                  "x": 0,
+                  "y": 0
+                },
+                "mirror": {
+                  "x": false,
+                  "y": false
+                },
+                "angle": 0
+              },
+              "right": {
+                "offset": {
+                  "x": 0,
+                  "y": 0
+                },
+                "mirror": {
+                  "x": false,
+                  "y": false
+                },
+                "angle": 0
+              },
+              "front": {
+                "offset": {
+                  "x": 0,
+                  "y": 0
+                },
+                "mirror": {
+                  "x": false,
+                  "y": false
+                },
+                "angle": 0
+              },
+              "left": {
+                "offset": {
+                  "x": 0,
+                  "y": 0
+                },
+                "mirror": {
+                  "x": false,
+                  "y": false
+                },
+                "angle": 0
+              },
+              "top": {
+                "offset": {
+                  "x": 0,
+                  "y": 0
+                },
+                "mirror": {
+                  "x": false,
+                  "y": false
+                },
+                "angle": 0
+              },
+              "bottom": {
+                "offset": {
+                  "x": 0,
+                  "y": 0
+                },
+                "mirror": {
+                  "x": false,
+                  "y": false
+                },
+                "angle": 0
+              }
+            },
+            "unwrapMode": "custom",
+            "visible": true,
+            "doubleSided": false,
+            "shadingMode": "flat"
+          }
+        },
+        {
+          "id": "10",
           "name": "Disc1",
           "position": {
             "x": 0,
@@ -598,9 +1030,9 @@
               "z": 0
             },
             "stretch": {
-              "x": 0.95,
+              "x": 0.707692,
               "y": 1,
-              "z": 0.95
+              "z": 0.707692
             },
             "settings": {
               "isPiece": false,
@@ -685,7 +1117,7 @@
           }
         },
         {
-          "id": "17",
+          "id": "11",
           "name": "Disc2",
           "position": {
             "x": 0,
@@ -706,9 +1138,9 @@
               "z": 0
             },
             "stretch": {
-              "x": 0.95,
+              "x": 0.707692,
               "y": 0.95,
-              "z": 0.95
+              "z": 0.707692
             },
             "settings": {
               "isPiece": false,
