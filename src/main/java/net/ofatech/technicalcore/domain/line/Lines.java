@@ -4,7 +4,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Deque;
-import java.util.EnumSet;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -36,10 +36,12 @@ public final class Lines {
     }
 
     private static final class Node {
-        private Set<Face> open;
+        /** What each open face is; only faces of the same kind connect. */
+        private Map<Face, Object> open;
+
         private Line line;
 
-        private Node(Set<Face> open) {
+        private Node(Map<Face, Object> open) {
             this.open = open;
         }
     }
@@ -47,8 +49,16 @@ public final class Lines {
     private final Map<BlockPos, Node> nodes = new HashMap<>();
     private final Set<BlockPos> changed = new LinkedHashSet<>();
 
+    /** Adds a block whose open faces connect to every other open face. */
     public void add(BlockPos pos, Set<Face> openFaces) {
-        if (nodes.putIfAbsent(pos, new Node(copy(openFaces))) != null) {
+        add(pos, oneKind(openFaces));
+    }
+
+    /** @param kinds what each open face is; two faces connect only if theirs are equal */
+    public void add(BlockPos pos, Map<Face, ?> kinds) {
+        Map<Face, Object> open = new EnumMap<>(Face.class);
+        open.putAll(kinds);
+        if (nodes.putIfAbsent(pos, new Node(open)) != null) {
             throw new DomainException("There is already a block at " + pos);
         }
         changed.add(pos);
@@ -67,26 +77,31 @@ public final class Lines {
     public void setFaces(BlockPos pos, Set<Face> openFaces) {
         changed.addAll(connected(pos));
         changed.add(pos);
-        node(pos).open = copy(openFaces);
+        node(pos).open = oneKind(openFaces);
     }
 
     /** @return the faces that can connect, in a fixed order */
     public Set<Face> openFaces(BlockPos pos) {
-        return Collections.unmodifiableSet(node(pos).open);
+        return Collections.unmodifiableSet(node(pos).open.keySet());
     }
 
     /** @return the blocks directly connected to this one, in position order */
     public List<BlockPos> connected(BlockPos pos) {
         List<BlockPos> result = new ArrayList<>();
-        for (Face face : node(pos).open) {
-            BlockPos next = pos.next(face);
-            Node other = nodes.get(next);
-            if (other != null && other.open.contains(face.opposite())) {
-                result.add(next);
+        for (Face face : node(pos).open.keySet()) {
+            if (connects(pos, face)) {
+                result.add(pos.next(face));
             }
         }
         Collections.sort(result);
         return result;
+    }
+
+    /** @return whether this face is connected to the block beside it */
+    public boolean connects(BlockPos pos, Face face) {
+        Object kind = node(pos).open.get(face);
+        Node other = nodes.get(pos.next(face));
+        return kind != null && other != null && kind.equals(other.open.get(face.opposite()));
     }
 
     /** @return the block's line, or null if there is no block or it was added after the last update */
@@ -172,9 +187,9 @@ public final class Lines {
         return node;
     }
 
-    private static Set<Face> copy(Set<Face> faces) {
-        Set<Face> copy = EnumSet.noneOf(Face.class);
-        copy.addAll(faces);
-        return copy;
+    private static Map<Face, Object> oneKind(Set<Face> faces) {
+        Map<Face, Object> open = new EnumMap<>(Face.class);
+        faces.forEach(face -> open.put(face, true));
+        return open;
     }
 }
