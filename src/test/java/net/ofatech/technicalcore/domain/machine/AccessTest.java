@@ -1,0 +1,58 @@
+package net.ofatech.technicalcore.domain.machine;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.UUID;
+import net.ofatech.technicalcore.domain.model.PlayerId;
+import net.ofatech.technicalcore.domain.result.Result;
+import org.junit.jupiter.api.Test;
+
+class AccessTest {
+
+    private static final PlayerId OWNER = PlayerId.of(new UUID(1, 2));
+    private static final PlayerId OTHER = PlayerId.of(new UUID(3, 4));
+    private static final Access OPEN = new Access(OWNER, false);
+    private static final Access PRIVATE = new Access(OWNER, true);
+
+    @Test
+    void anyoneUsesAnOpenMachineLikeAChest() {
+        assertThat(OPEN.use(OTHER, false).isSuccess()).isTrue();
+    }
+
+    @Test
+    void onlyTheOwnerAndAdminsUseAPrivateMachine() {
+        assertThat(PRIVATE.use(OWNER, false).isSuccess()).isTrue();
+        assertThat(PRIVATE.use(OTHER, true).isSuccess()).isTrue();
+        assertThat(code(PRIVATE.use(OTHER, false))).isEqualTo("Machine.Private");
+    }
+
+    @Test
+    void onlyTheOwnerAndAdminsChangeAMachineEvenAnOpenOne() {
+        assertThat(OPEN.change(OWNER, false).isSuccess()).isTrue();
+        assertThat(OPEN.change(OTHER, true).isSuccess()).isTrue();
+        assertThat(code(OPEN.change(OTHER, false))).isEqualTo("Machine.NotOwner");
+    }
+
+    @Test
+    void aMachineWithoutAnOwnerIsUsedByAnyoneAndChangedByAdmins() {
+        assertThat(Access.NOBODY.use(OTHER, false).isSuccess()).isTrue();
+        assertThat(code(Access.NOBODY.change(OTHER, false))).isEqualTo("Machine.NotOwner");
+        assertThat(Access.NOBODY.change(OTHER, true).isSuccess()).isTrue();
+    }
+
+    @Test
+    void aClickCountsOnlyOnTheSameMachineWithinReach() {
+        Object opened = new Object();
+
+        assertThat(Access.click(opened, opened, 5, 5).isSuccess()).isTrue();
+        assertThat(code(Access.click(opened, new Object(), 1, 5))).isEqualTo("Machine.Gone");
+        assertThat(code(Access.click(opened, null, 1, 5))).isEqualTo("Machine.Gone");
+        assertThat(code(Access.click(null, null, 1, 5))).isEqualTo("Machine.Gone");
+        assertThat(code(Access.click(opened, opened, 5.01, 5))).isEqualTo("Machine.TooFar");
+        assertThat(code(Access.click(opened, opened, Double.NaN, 5))).isEqualTo("Machine.TooFar");
+    }
+
+    private static String code(Result<Void> result) {
+        return result.error().code();
+    }
+}

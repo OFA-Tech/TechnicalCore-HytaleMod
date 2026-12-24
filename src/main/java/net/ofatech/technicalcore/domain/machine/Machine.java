@@ -19,13 +19,24 @@ public final class Machine<S> {
     public record Broken<S>(List<S> drops, long energyLost) {}
 
     private final long capacity;
+    private final boolean typeMissing;
     private MachineData<S> data;
     private boolean broken;
 
     /** @param capacity joules its own buffer holds */
     public Machine(long capacity, MachineData<S> data) {
+        this(capacity, false, data);
+    }
+
+    private Machine(long capacity, boolean typeMissing, MachineData<S> data) {
         this.capacity = capacity;
+        this.typeMissing = typeMissing;
         this.data = data;
+    }
+
+    /** A machine whose addon is gone. It does nothing and keeps everything, but can still be broken. */
+    public static <S> Machine<S> withoutType(MachineData<S> data) {
+        return new Machine<>(0, true, data);
     }
 
     public MachineData<S> data() {
@@ -56,6 +67,9 @@ public final class Machine<S> {
         }
         if (broken) {
             return MachineState.BROKEN;
+        }
+        if (typeMissing) {
+            return MachineState.TYPE_MISSING;
         }
         if (data.job() == null) {
             if (next == null) {

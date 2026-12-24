@@ -39,6 +39,8 @@ val lineCode = tasks.register<Sync>("lineCode") {
         include("net/ofatech/technicalcore/domain/energy/**")
         include("net/ofatech/technicalcore/domain/line/**")
         include("net/ofatech/technicalcore/domain/guard/**")
+        include("net/ofatech/technicalcore/domain/result/**")
+        include("net/ofatech/technicalcore/domain/save/**")
     }
     into(layout.buildDirectory.dir("line-code"))
 }

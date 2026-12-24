@@ -15,6 +15,8 @@ Ask the lead first. Only one Hytale server can run on this PC.
 
 Before the first check, look in the server log for errors that name `TCProbe` or `TechnicalCoreProbe`. A broken block file would make every later answer worthless.
 
+The server needs its own login before a player can join: it keeps it in `testplugin/run/auth.enc`, which does not exist yet. Run `/auth login device` in the server console once and finish it in a browser. Later starts reuse it while it stays valid. The console-only checks need no player login.
+
 Use a new test world. A player needs operator rights. Console commands are the same without the `/`.
 
 - `X Y Z` is a free spot far from spawn and from every player, for example `1000 100 1000`.
@@ -66,7 +68,7 @@ Expected: `stopMark` is exactly 1 higher.
 
 ### 3. A cable keeps its share when its shape changes
 
-1. Hold `TCProbe_Cable` (`/give TCProbe_Cable 20`) and place one upright cable.
+1. Hold `TCProbe_Cable` (`/give TCProbe_Cable --quantity=20`) and place one upright cable.
 2. `/tcprobe write` 700 0 at its position.
 3. Place a `TCProbe_Machine` on top of it and another one against its side, at the same height as the cable.
 4. The cable turns into a corner. `/tcprobe read` its position.
@@ -140,4 +142,4 @@ Do this last: it changes the energy of every probe block that is loaded.
 
 Each line shows the average and worst time per tick in microseconds over 200 ticks, and the number of probe blocks written once per 20 ticks.
 
-Expected: at least 1,100 probe blocks in step 3. The design has no limit for the time, so the lead decides whether the numbers are fine. Not included: running machine jobs (the 100 machines only ask for power) and Hytale's own saving, which happens outside the measured part.
+Expected: at least 1,100 probe blocks in step 3. Limit set by the lead: at most 1 ms (1,000 microseconds) per tick on average. Write down the worst tick too. If it is above 5 ms, find out what caused it instead of calling it a pass. Do not run this check while someone is playing on this PC. Not included: running machine jobs (the 100 machines only ask for power) and Hytale's own saving, which happens outside the measured part.

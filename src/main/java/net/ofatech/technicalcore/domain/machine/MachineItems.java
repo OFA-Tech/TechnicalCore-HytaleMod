@@ -1,0 +1,40 @@
+package net.ofatech.technicalcore.domain.machine;
+
+import java.util.Optional;
+import net.ofatech.technicalcore.domain.model.PlayerId;
+import net.ofatech.technicalcore.domain.save.Loaded;
+import net.ofatech.technicalcore.domain.save.SaveFormat;
+import net.ofatech.technicalcore.domain.save.SavedData;
+
+/**
+ * What a block's item keeps. Empty means a plain item, so it stacks. A block whose data could not be read gives its
+ * item that data untouched: use {@link Loaded#saved()}.
+ */
+public final class MachineItems {
+
+    private MachineItems() {}
+
+    public static Optional<SavedData> battery(String type, long charge) {
+        return charge == 0
+                ? Optional.empty()
+                : Optional.of(MachineFormats.BATTERY.write(new MachineBlock<>(type, Access.NOBODY, charge)));
+    }
+
+    public static Optional<SavedData> generator(String type, Generator.Broken broken) {
+        return broken.burnMillis() == 0
+                ? Optional.empty()
+                : Optional.of(MachineFormats.GENERATOR.write(
+                        new MachineBlock<>(type, Access.NOBODY, new GeneratorData(broken.burnMillis(), 0, 0))));
+    }
+
+    /** Reads an item that is being placed. The player who places it becomes the owner. */
+    public static <D> Loaded<MachineBlock<D>> placed(
+            SaveFormat<MachineBlock<D>> format, SavedData item, PlayerId placer) {
+        Loaded<MachineBlock<D>> loaded = format.read(item);
+        if (loaded.value().isFailure()) {
+            return loaded;
+        }
+        MachineBlock<D> block = loaded.value().value();
+        return format.read(format.write(new MachineBlock<>(block.type(), new Access(placer, false), block.data())));
+    }
+}

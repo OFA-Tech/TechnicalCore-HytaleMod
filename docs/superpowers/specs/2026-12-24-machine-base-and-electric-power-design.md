@@ -82,6 +82,9 @@ The time left is saved with the job, so a restart continues where it was. Machin
 ### Save versions
 
 - Machine and cable data is saved by Hytale inside the block, so ControlCore's `saves()` cannot hold it. It carries its own version number and follows the same rules: older data is upgraded step by step, and data that is newer or cannot be upgraded is kept untouched while that block stays off and says why.
+- A block whose data cannot be read gives its item that data untouched when it is broken, so nothing inside it vanishes.
+- The data on a battery or generator item uses the same format and version as the block. It leaves out the owner: whoever places it owns it.
+- Hytale replaces all of a block's data with the data on its item. An item must therefore also carry the block's normal parts, such as the generator's fuel slot, or the placed block has none.
 - Anything we keep outside blocks, in a file or per player, uses `saves()`. The first version needs nothing of that kind.
 
 ### Sleep

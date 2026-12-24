@@ -1,0 +1,105 @@
+package net.ofatech.technicalcore.domain.machine;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.function.BiConsumer;
+import java.util.function.Function;
+import net.ofatech.technicalcore.domain.guard.DomainException;
+import net.ofatech.technicalcore.domain.model.PlayerId;
+import net.ofatech.technicalcore.domain.save.SaveFormat;
+
+/** How machines, generators and batteries are saved. */
+public final class MachineFormats {
+
+    /** The data is the charge in joules. */
+    public static final SaveFormat<MachineBlock<Long>> BATTERY =
+            format((energy, values) -> values.put("Energy", energy), values -> {
+                long energy = number(values, "Energy");
+                if (energy < 0) {
+                    throw new DomainException("A battery cannot hold " + energy + " joules");
+                }
+                return energy;
+            });
+
+    public static final SaveFormat<MachineBlock<GeneratorData>> GENERATOR = format(
+            (data, values) -> {
+                values.put("BurnMillis", data.burnMillis());
+                values.put("Energy", data.energy());
+                values.put("Millijoules", data.millijoules());
+            },
+            values -> new GeneratorData(
+                    number(values, "BurnMillis"), number(values, "Energy"), number(values, "Millijoules")));
+
+    private MachineFormats() {}
+
+    /**
+     * @param writeItem turns an item stack into something that can be saved
+     * @param readItem must throw if it cannot read the item, so the machine is kept untouched
+     */
+    public static <S> SaveFormat<MachineBlock<MachineData<S>>> machine(
+            Function<S, Object> writeItem, Function<Object, S> readItem) {
+        return format(
+                (data, values) -> {
+                    values.put("Tier", data.tier());
+                    values.put("Upgrades", map(data.upgrades(), writeItem));
+                    values.put("PaidForTier", map(data.paidForTier(), writeItem));
+                    values.put("Energy", data.energy());
+                    Job<S> job = data.job();
+                    if (job != null) {
+                        values.put(
+                                "Job",
+                                Map.of(
+                                        "Ingredients", map(job.ingredients(), writeItem),
+                                        "Results", map(job.results(), writeItem),
+                                        "Joules", job.joules(),
+                                        "Paid", job.paid()));
+                    }
+                },
+                values -> new MachineData<>(
+                        Math.toIntExact(number(values, "Tier")),
+                        map((List<?>) values.get("Upgrades"), readItem),
+                        map((List<?>) values.get("PaidForTier"), readItem),
+                        number(values, "Energy"),
+                        values.get("Job") instanceof Map<?, ?> job
+                                ? new Job<>(
+                                        map((List<?>) job.get("Ingredients"), readItem),
+                                        map((List<?>) job.get("Results"), readItem),
+                                        number(job, "Joules"),
+                                        number(job, "Paid"))
+                                : null));
+    }
+
+    private static <D> SaveFormat<MachineBlock<D>> format(
+            BiConsumer<D, Map<String, Object>> writer, Function<Map<String, Object>, D> reader) {
+        return new SaveFormat<>(
+                block -> {
+                    Map<String, Object> values = new HashMap<>();
+                    values.put("Type", block.type());
+                    if (block.access().owner() != null) {
+                        values.put("Owner", block.access().owner().toString());
+                    }
+                    values.put("Private", block.access().closed());
+                    writer.accept(block.data(), values);
+                    return values;
+                },
+                values -> new MachineBlock<>(
+                        (String) values.get("Type"),
+                        new Access(
+                                values.get("Owner") instanceof String owner
+                                        ? PlayerId.of(UUID.fromString(owner))
+                                        : null,
+                                (Boolean) values.get("Private")),
+                        reader.apply(values)),
+                List.of());
+    }
+
+    private static <A, B> List<B> map(List<A> from, Function<? super A, ? extends B> mapper) {
+        return from.stream().<B>map(mapper).toList();
+    }
+
+    private static long number(Map<?, ?> values, String key) {
+        return ((Number) values.get(key)).longValue();
+    }
+}

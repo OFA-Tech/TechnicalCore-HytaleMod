@@ -8,5 +8,7 @@ public enum MachineState {
     FINISHED,
     NO_POWER,
     OUTPUT_FULL,
+    /** The addon that adds this machine is not installed. */
+    TYPE_MISSING,
     BROKEN
 }
