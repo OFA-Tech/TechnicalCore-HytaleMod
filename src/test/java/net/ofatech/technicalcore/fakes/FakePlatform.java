@@ -1,5 +1,6 @@
 package net.ofatech.technicalcore.fakes;
 
+import net.ofatech.controlcore.api.ClashesApi;
 import net.ofatech.technicalcore.domain.ports.command.CommandRegistrar;
 import net.ofatech.technicalcore.domain.ports.event.EventPublisher;
 import net.ofatech.technicalcore.domain.ports.game.Messenger;
@@ -24,6 +25,7 @@ public final class FakePlatform implements Platform {
     public final FakeScheduler scheduler = new FakeScheduler();
     public final FakeCommandRegistrar commands = new FakeCommandRegistrar();
     public final FakeModLookup mods = new FakeModLookup();
+    public final FakeClashes clashes = new FakeClashes();
     public EventPublisher connectedPublisher;
 
     @Override
@@ -42,6 +44,7 @@ public final class FakePlatform implements Platform {
         binder.bind(Scheduler.class, scheduler);
         binder.bind(CommandRegistrar.class, commands);
         binder.bind(ModLookup.class, mods);
+        binder.bind(ClashesApi.class, clashes);
     }
 
     @Override

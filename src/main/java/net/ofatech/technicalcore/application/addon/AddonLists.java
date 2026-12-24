@@ -1,0 +1,65 @@
+package net.ofatech.technicalcore.application.addon;
+
+import net.ofatech.controlcore.api.ClashesApi;
+import net.ofatech.controlcore.domain.model.text.Text;
+import net.ofatech.technicalcore.api.AddonList;
+import net.ofatech.technicalcore.domain.energy.Cable;
+import net.ofatech.technicalcore.domain.machine.BatteryType;
+import net.ofatech.technicalcore.domain.machine.FuelType;
+import net.ofatech.technicalcore.domain.machine.GeneratorType;
+import net.ofatech.technicalcore.domain.machine.MachineType;
+import net.ofatech.technicalcore.domain.machine.UpgradeType;
+import net.ofatech.technicalcore.domain.ports.system.Log;
+
+/** Every list other mods can add to. */
+public final class AddonLists {
+
+    private final ClashesApi clashes;
+    private final Log log;
+    private final AddonList<MachineType> machines;
+    private final AddonList<GeneratorType> generators;
+    private final AddonList<BatteryType> batteries;
+    private final AddonList<Cable> cables;
+    private final AddonList<FuelType> fuels;
+    private final AddonList<UpgradeType> upgrades;
+
+    public AddonLists(ClashesApi clashes, Log log) {
+        this.clashes = clashes;
+        this.log = log;
+        machines = list("machines", "Machines", "machine");
+        generators = list("generators", "Generators", "generator");
+        batteries = list("batteries", "Batteries", "battery");
+        cables = list("cables", "Cables", "cable");
+        fuels = list("fuels", "Fuels", "fuel");
+        upgrades = list("upgrades", "Machine upgrades", "upgrade");
+    }
+
+    private <T> AddonList<T> list(String key, String name, String kind) {
+        return new AddonListService<>(
+                clashes.table("technicalcore:" + key, Text.key("technicalcore.lists." + key, name)), kind, log);
+    }
+
+    public AddonList<MachineType> machines() {
+        return machines;
+    }
+
+    public AddonList<GeneratorType> generators() {
+        return generators;
+    }
+
+    public AddonList<BatteryType> batteries() {
+        return batteries;
+    }
+
+    public AddonList<Cable> cables() {
+        return cables;
+    }
+
+    public AddonList<FuelType> fuels() {
+        return fuels;
+    }
+
+    public AddonList<UpgradeType> upgrades() {
+        return upgrades;
+    }
+}

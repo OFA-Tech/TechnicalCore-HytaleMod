@@ -7,7 +7,13 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import net.ofatech.technicalcore.api.TechnicalCoreApi;
+import net.ofatech.technicalcore.domain.energy.Cable;
 import net.ofatech.technicalcore.domain.event.PlayerJoined;
+import net.ofatech.technicalcore.domain.machine.BatteryType;
+import net.ofatech.technicalcore.domain.machine.FuelType;
+import net.ofatech.technicalcore.domain.machine.GeneratorType;
+import net.ofatech.technicalcore.domain.machine.MachineType;
+import net.ofatech.technicalcore.domain.machine.UpgradeType;
 import net.ofatech.technicalcore.domain.model.PlayerInfo;
 import net.ofatech.technicalcore.domain.result.ErrorType;
 import net.ofatech.technicalcore.fakes.FakePlatform;
@@ -69,6 +75,48 @@ class ModRuntimeTest {
 
         runtime.shutdown();
         assertThat(TechnicalCoreApi.find()).isEmpty();
+    }
+
+    @Test
+    void otherModsAddEntriesThroughTheApi() {
+        runtime.setup();
+        TechnicalCoreApi api = TechnicalCoreApi.get();
+
+        api.machines()
+                .add(
+                        "mymod",
+                        "mymod:saw",
+                        0,
+                        () -> new MachineType("Saw", List.of(new MachineType.Tier(1_000, 500, Map.of())), 0));
+        api.generators().add("mymod", "mymod:wheel", 0, () -> new GeneratorType(1_000, 100));
+        api.batteries().add("mymod", "mymod:cell", 0, () -> new BatteryType(1_000, 100));
+        api.cables().add("mymod", "mymod:gold", 0, () -> new Cable(2_000, 50_000));
+        api.fuels().add("mymod", "mymod:oil", 0, () -> new FuelType("Oil_Bucket", 60_000));
+        api.upgrades().add("mymod", "mymod:speed", 0, () -> new UpgradeType("Upgrade_Speed", 50));
+
+        assertThat(api.machines().find("mymod:saw")).isPresent();
+        assertThat(api.generators().find("mymod:wheel")).isPresent();
+        assertThat(api.batteries().find("mymod:cell")).isPresent();
+        assertThat(api.cables().find("mymod:gold")).isPresent();
+        assertThat(api.fuels().find("mymod:oil")).isPresent();
+        assertThat(api.upgrades().find("mymod:speed")).isPresent();
+    }
+
+    @Test
+    void ourOwnBlocksAreEntriesLikeAnyOther() {
+        runtime.setup();
+        TechnicalCoreApi api = TechnicalCoreApi.get();
+
+        assertThat(api.generators().find("technicalcore:generator")).contains(new GeneratorType(1_000, 1_000));
+        assertThat(api.cables().find("technicalcore:cable")).contains(new Cable(1_000, 10_000));
+        assertThat(api.batteries().find("technicalcore:battery")).contains(new BatteryType(1_000_000, 2_000));
+        MachineType furnace =
+                api.machines().find("technicalcore:electric_furnace").orElseThrow();
+        assertThat(furnace.bench()).isEqualTo("Furnace");
+        assertThat(furnace.tier(1).watts()).isEqualTo(500);
+        assertThat(furnace.tiers()).hasSize(2);
+        assertThat(furnace.upgradeSlots()).isEqualTo(1);
+        assertThat(api.upgrades().find("technicalcore:speed")).isPresent();
     }
 
     @Test

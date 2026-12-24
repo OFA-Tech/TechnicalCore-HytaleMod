@@ -1,6 +1,8 @@
 package net.ofatech.technicalcore.infrastructure.platforms.hytale;
 
 import com.hypixel.hytale.server.core.plugin.JavaPlugin;
+import net.ofatech.controlcore.api.ClashesApi;
+import net.ofatech.controlcore.api.ControlCoreApi;
 import net.ofatech.technicalcore.domain.ports.command.CommandRegistrar;
 import net.ofatech.technicalcore.domain.ports.event.EventPublisher;
 import net.ofatech.technicalcore.domain.ports.game.Messenger;
@@ -55,6 +57,7 @@ public final class HytalePlatform implements Platform {
                 CommandRegistrar.class,
                 new HytaleCommandRegistrar(plugin.getCommandRegistry(), plugin.getBasePermission(), log));
         binder.bind(ModLookup.class, new HytaleModLookup());
+        binder.bind(ClashesApi.class, ControlCoreApi.get().clashes());
     }
 
     @Override

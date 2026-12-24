@@ -1,6 +1,12 @@
 package net.ofatech.technicalcore.api;
 
 import java.util.Optional;
+import net.ofatech.technicalcore.domain.energy.Cable;
+import net.ofatech.technicalcore.domain.machine.BatteryType;
+import net.ofatech.technicalcore.domain.machine.FuelType;
+import net.ofatech.technicalcore.domain.machine.GeneratorType;
+import net.ofatech.technicalcore.domain.machine.MachineType;
+import net.ofatech.technicalcore.domain.machine.UpgradeType;
 
 /**
  * Entry point for other mods. Available once this mod finished {@code setup()}; declare this mod
@@ -33,4 +39,22 @@ public interface TechnicalCoreApi {
     }
 
     TechnicalCoreEvents events();
+
+    /** @return the machines that turn items into other items with electricity */
+    AddonList<MachineType> machines();
+
+    /** @return the blocks that burn fuel for electricity */
+    AddonList<GeneratorType> generators();
+
+    /** @return the blocks that store electricity */
+    AddonList<BatteryType> batteries();
+
+    /** @return the cable tiers */
+    AddonList<Cable> cables();
+
+    /** @return fuels on top of what Hytale already counts as fuel; an entry here wins over Hytale's burn time */
+    AddonList<FuelType> fuels();
+
+    /** @return the items that improve a machine */
+    AddonList<UpgradeType> upgrades();
 }
