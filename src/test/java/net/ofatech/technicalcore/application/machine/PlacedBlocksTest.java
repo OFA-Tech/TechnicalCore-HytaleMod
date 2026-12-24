@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Random;
 import java.util.Set;
@@ -20,12 +21,17 @@ import net.ofatech.technicalcore.domain.event.JobFinished;
 import net.ofatech.technicalcore.domain.event.JobStarted;
 import net.ofatech.technicalcore.domain.event.LinePaused;
 import net.ofatech.technicalcore.domain.event.MachineStopped;
+import net.ofatech.technicalcore.domain.event.Subscription;
 import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.line.Face;
+import net.ofatech.technicalcore.domain.liquid.TankData;
+import net.ofatech.technicalcore.domain.liquid.TankType;
+import net.ofatech.technicalcore.domain.machine.Access;
 import net.ofatech.technicalcore.domain.machine.BatteryType;
 import net.ofatech.technicalcore.domain.machine.BlockAddress;
 import net.ofatech.technicalcore.domain.machine.BlockKind;
 import net.ofatech.technicalcore.domain.machine.GeneratorType;
+import net.ofatech.technicalcore.domain.machine.MachineBlock;
 import net.ofatech.technicalcore.domain.machine.MachineType;
 import net.ofatech.technicalcore.domain.machine.Problem;
 import net.ofatech.technicalcore.domain.machine.Readout;
@@ -34,6 +40,10 @@ import net.ofatech.technicalcore.domain.machine.Slots;
 import net.ofatech.technicalcore.domain.machine.UpgradeType;
 import net.ofatech.technicalcore.domain.model.PlayerId;
 import net.ofatech.technicalcore.domain.pipe.Container;
+import net.ofatech.technicalcore.domain.pipe.PipeSave;
+import net.ofatech.technicalcore.domain.pipe.PipeType;
+import net.ofatech.technicalcore.domain.rotation.ConverterData;
+import net.ofatech.technicalcore.domain.rotation.ConverterSave;
 import net.ofatech.technicalcore.domain.rotation.ConverterType;
 import net.ofatech.technicalcore.domain.rotation.EngineType;
 import net.ofatech.technicalcore.domain.save.SavedData;
@@ -53,6 +63,7 @@ class PlacedBlocksTest {
     private final AddonLists lists = new AddonLists(new FakeClashes(), log);
     private final DomainEventBus bus = new DomainEventBus(log);
     private final List<DomainEvent> events = new ArrayList<>();
+    private final TextItems items = new TextItems();
     private PlacedBlocks<String> blocks = fresh();
 
     PlacedBlocksTest() {
@@ -380,6 +391,133 @@ class PlacedBlocksTest {
     }
 
     @Test
+    void aBlockWhoseEntryIsTakenOutWhileItRunsIsOffAndGoesOnWhenItIsBack() {
+        Map<BlockKind, SavedData> saved = new EnumMap<>(BlockKind.class);
+        saved.put(BlockKind.CABLE, cable(300));
+        saved.put(BlockKind.BATTERY, block("late:battery", Map.of("Energy", 5_000L)));
+        Map<String, Object> burning = Map.of("BurnMillis", 700L, "Energy", 1_000L, "Millijoules", 0L);
+        saved.put(BlockKind.GENERATOR, block("late:generator", burning));
+        saved.put(BlockKind.ENGINE, block("late:engine", burning));
+        saved.put(
+                BlockKind.CONVERTER,
+                ConverterSave.FORMAT.write(new MachineBlock<>(
+                        "late:converter", Access.NOBODY, new ConverterSave(true, new ConverterData(400, 3)))));
+        saved.put(
+                BlockKind.TANK,
+                TankData.FORMAT.write(
+                        new MachineBlock<>("late:tank", Access.NOBODY, new TankData("controlcore:water", 1_500))));
+        saved.put(
+                BlockKind.PIPE,
+                PipeSave.FORMAT.write(new MachineBlock<>("late:pipe", new Access(PLAYER, true), PipeSave.NEW)));
+        List<Subscription> entries = addLate();
+        int x = 0;
+        for (Map.Entry<BlockKind, SavedData> one : saved.entrySet()) {
+            load(x, one.getKey(), late(one.getKey()), one.getValue());
+            x += 10;
+        }
+        run(50);
+
+        entries.forEach(Subscription::close);
+        run(6_000);
+
+        x = 0;
+        for (BlockKind kind : saved.keySet()) {
+            assertThat(blocks.readout(at(x)).orElseThrow().state())
+                    .as("%s", kind)
+                    .isEqualTo(Readout.State.TYPE_MISSING);
+            x += 10;
+        }
+
+        addLate();
+        run(50);
+
+        x = 0;
+        for (Map.Entry<BlockKind, SavedData> one : saved.entrySet()) {
+            assertThat(blocks.readout(at(x)).orElseThrow().state())
+                    .as("%s", one.getKey())
+                    .isNotEqualTo(Readout.State.TYPE_MISSING);
+            assertThat(blocks.unload(at(x))).as("%s", one.getKey()).isEqualTo(one.getValue());
+            x += 10;
+        }
+    }
+
+    @Test
+    void aMachineWhoseEntryIsReplacedInAJobKeepsTheJobAndWorksWithTheNewNumbers() {
+        Host furnace = load(0, BlockKind.MACHINE, FURNACE, furnaceWith(1_000, List.of()));
+        furnace.inputs.add("ore");
+        run(500);
+        Object opened = blocks.identity(at(0));
+
+        lists.machines().add("test", FURNACE, 0, () -> furnace(1_000));
+        run(50);
+
+        assertThat(blocks.readout(at(0)).orElseThrow().watts()).isEqualTo(1_000);
+        assertThat(blocks.identity(at(0))).as("an open screen stays valid").isSameAs(opened);
+        assertThat(furnace.inputs).isEmpty();
+        run(200);
+        assertThat(furnace.outputs).containsExactly("bar");
+        assertThat(blocks.readout(at(0)).orElseThrow().energy()).isEqualTo(500);
+    }
+
+    @Test
+    void aLineKeepsItsEnergyWhenTheEntryOfItsCablesIsReplaced() {
+        for (int x = 0; x < 5; x++) {
+            load(x, BlockKind.CABLE, CABLE, cable(101 + x));
+        }
+        run(50);
+
+        lists.cables().add("test", CABLE, 0, () -> new Cable(2_000, 10_000));
+        run(50);
+
+        Readout line = blocks.readout(at(2)).orElseThrow();
+        assertThat(line.energy()).isEqualTo(515);
+        assertThat(line.capacity()).isEqualTo(10_000);
+    }
+
+    @Test
+    void aStoppedMachineTriesAgainOnlyWhenItsOwnEntryIsAddedAgain() {
+        Host furnace = load(0, BlockKind.MACHINE, FURNACE, furnaceWith(1_000, List.of()));
+        furnace.failing = true;
+        furnace.inputs.add("ore");
+        run(50);
+        furnace.failing = false;
+
+        lists.machines().add("test", "test:other", 0, () -> furnace(500));
+        run(1_000);
+        assertThat(blocks.readout(at(0)).orElseThrow().state()).isEqualTo(Readout.State.FAILED);
+
+        lists.machines().add("test", FURNACE, 0, () -> furnace(500));
+        run(1_050);
+        assertThat(furnace.outputs).containsExactly("bar");
+    }
+
+    @Test
+    void aStoppedMachineTriesAgainAfterARestart() {
+        Host furnace = load(0, BlockKind.MACHINE, FURNACE, furnaceWith(1_000, List.of()));
+        furnace.failing = true;
+        run(50);
+
+        SavedData saved = blocks.unload(at(0));
+        blocks = fresh();
+        load(0, BlockKind.MACHINE, FURNACE, saved).inputs.add("ore");
+        run(50);
+
+        assertThat(blocks.readout(at(0)).orElseThrow().state()).isEqualTo(Readout.State.WORKING);
+    }
+
+    @Test
+    void aBlockThatCannotBeWrittenIsNotThrownAwayWhenItsEntryChanges() {
+        load(0, BlockKind.MACHINE, FURNACE, furnaceWith(700, List.of("speed")));
+        items.unwritable = true;
+
+        lists.machines().add("test", FURNACE, 0, () -> furnace(1_000));
+        run(50);
+        items.unwritable = false;
+
+        assertThat(blocks.remove(at(0)).orElseThrow().drops()).containsExactly("speed");
+    }
+
+    @Test
     void aMachineThatFailsStopsAloneAndIsNamed() {
         Host broken = load(0, BlockKind.MACHINE, FURNACE, furnaceWith(1_000, List.of()));
         broken.failing = true;
@@ -599,7 +737,7 @@ class PlacedBlocksTest {
     }
 
     private PlacedBlocks<String> fresh() {
-        return new PlacedBlocks<>("world", lists, new TextItems(), bus, log);
+        return new PlacedBlocks<>("world", lists, items, bus, log);
     }
 
     private Host load(int x, BlockKind kind, String type, SavedData saved) {
@@ -612,6 +750,33 @@ class PlacedBlocksTest {
         for (int i = 0; i < millis; i += 50) {
             blocks.step(50);
         }
+    }
+
+    private static MachineType furnace(long watts) {
+        return new MachineType("Furnace", List.of(new MachineType.Tier(1_000, watts, Map.of())), 1);
+    }
+
+    private static String late(BlockKind kind) {
+        return "late:" + kind.name().toLowerCase(Locale.ROOT);
+    }
+
+    /** One entry for every kind of block that has one, apart from machines. */
+    private List<Subscription> addLate() {
+        return List.of(
+                lists.cables().add("late", "late:cable", 0, () -> new Cable(1_000, 10_000)),
+                lists.batteries().add("late", "late:battery", 0, () -> new BatteryType(1_000_000, 2_000)),
+                lists.generators().add("late", "late:generator", 0, () -> new GeneratorType(1_000, 1_000)),
+                lists.engines().add("late", "late:engine", 0, () -> new EngineType(1_000, 1_000, 60)),
+                lists.converters().add("late", "late:converter", 0, () -> new ConverterType(1_000, 1_000, 120)),
+                lists.tanks().add("late", "late:tank", 0, () -> new TankType(16_000)),
+                lists.pipes().add("late", "late:pipe", 0, () -> new PipeType(8, 1_000)));
+    }
+
+    private static SavedData block(String type, Map<String, Object> values) {
+        Map<String, Object> all = new HashMap<>(values);
+        all.put("Type", type);
+        all.put("Private", false);
+        return new SavedData(1, all);
     }
 
     private static BlockAddress address(int x) {
@@ -649,6 +814,8 @@ class PlacedBlocksTest {
     }
 
     static final class TextItems implements ItemStacks<String> {
+        boolean unwritable;
+
         @Override
         public String id(String stack) {
             return stack;
@@ -676,6 +843,9 @@ class PlacedBlocksTest {
 
         @Override
         public Object write(String stack) {
+            if (unwritable) {
+                throw new IllegalStateException("bad item");
+            }
             return stack;
         }
 

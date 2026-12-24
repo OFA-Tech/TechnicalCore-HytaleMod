@@ -13,6 +13,7 @@ import java.util.function.BiConsumer;
 import java.util.function.Function;
 import java.util.function.LongSupplier;
 import java.util.stream.Collectors;
+import net.ofatech.technicalcore.api.AddonList;
 import net.ofatech.technicalcore.application.addon.AddonLists;
 import net.ofatech.technicalcore.domain.energy.Cable;
 import net.ofatech.technicalcore.domain.energy.CableData;
@@ -113,6 +114,12 @@ public final class PlacedBlocks<S> {
         private SavedData lastSaved;
         /** The error that stopped it, or null. */
         private Throwable stoppedBy;
+
+        private Face facing;
+        /** Its entry in the addon lists when it was loaded, or null. */
+        private Object entry;
+        /** The same object as long as it is the same block for a player, also after its entry changed. */
+        private Object identity = this;
 
         private Block(
                 BlockKind kind,
@@ -628,6 +635,8 @@ public final class PlacedBlocks<S> {
     private int sinceSave;
     /** Milliseconds these blocks have run. */
     private long clock;
+    /** The state of the addon lists these blocks follow. */
+    private long knownChanges;
 
     /** @param world name of the world these blocks are in */
     public PlacedBlocks(String world, AddonLists lists, ItemStacks<S> items, EventPublisher events, Log log) {
@@ -659,6 +668,8 @@ public final class PlacedBlocks<S> {
         if (blocks.containsKey(pos)) {
             throw new DomainException("There is already a block at " + pos);
         }
+        // Read first: if it changes while the block is made, the next step only loads the block once more.
+        Object entry = entryOf(kind, type);
         Block<S> block = switch (kind) {
             case CABLE -> cable(pos, type, saved, host);
             case BATTERY -> battery(pos, type, saved, host);
@@ -673,11 +684,60 @@ public final class PlacedBlocks<S> {
             case PIPE -> pipe(pos, type, saved, host);
             case TANK -> tank(pos, type, saved, host);
         };
+        block.facing = facing;
+        block.entry = entry;
         blocks.put(pos, block);
         attach(pos, block);
         if (kind == BlockKind.GENERATOR || kind == BlockKind.MACHINE || kind == BlockKind.ENGINE) {
             working.put(pos, block);
         }
+    }
+
+    private Object entryOf(BlockKind kind, String type) {
+        AddonList<?> list = switch (kind) {
+            case CABLE -> lists.cables();
+            case BATTERY -> lists.batteries();
+            case GENERATOR -> lists.generators();
+            case MACHINE -> lists.machines();
+            case ENGINE -> lists.engines();
+            case CONVERTER -> lists.converters();
+            case PIPE -> lists.pipes();
+            case TANK -> lists.tanks();
+            case SHAFT, SMALL_GEAR, LARGE_GEAR, GEARBOX -> null;
+        };
+        return list == null ? null : list.find(type).orElse(null);
+    }
+
+    /** Loads the blocks again whose entry was added, replaced or taken out. A stopped one gets a new try that way. */
+    private void followLists() {
+        long now = lists.changes();
+        if (now == knownChanges) {
+            return;
+        }
+        knownChanges = now;
+        for (Map.Entry<BlockPos, Block<S>> entry : List.copyOf(blocks.entrySet())) {
+            Block<S> block = entry.getValue();
+            // By identity: the same entry added again is a new try.
+            if (entryOf(block.kind, block.type) != block.entry) {
+                loadAgain(entry.getKey(), block);
+            }
+        }
+    }
+
+    private void loadAgain(BlockPos pos, Block<S> block) {
+        SavedData data;
+        try {
+            data = block.body.data(block.access, block.closed);
+        } catch (RuntimeException | LinkageError e) {
+            log.error("Could not save " + block.type + " at " + pos + ", so it goes on with its old numbers", e);
+            return;
+        }
+        if (!Objects.equals(data, block.lastSaved)) {
+            block.host.save(data);
+        }
+        unload(pos);
+        load(pos, block.kind, block.type, data, block.facing, block.host);
+        blocks.get(pos).identity = block.identity;
     }
 
     private void attach(BlockPos pos, Block<S> block) {
@@ -811,7 +871,8 @@ public final class PlacedBlocks<S> {
 
     /** @return something that is the same as long as it is the same block, or null if there is none */
     Object identity(BlockPos pos) {
-        return blocks.get(pos);
+        Block<S> block = blocks.get(pos);
+        return block == null ? null : block.identity;
     }
 
     public Optional<Readout> readout(BlockPos pos) {
@@ -1192,6 +1253,7 @@ public final class PlacedBlocks<S> {
 
     /** Runs every block and line for one step. A block that fails is stopped alone; the others go on. */
     public void step(int millis) {
+        followLists();
         last = last == null ? Step.first(millis) : last.next(millis);
         for (Map.Entry<BlockPos, Block<S>> entry : List.copyOf(working.entrySet())) {
             Block<S> block = entry.getValue();

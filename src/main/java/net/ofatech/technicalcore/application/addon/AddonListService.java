@@ -15,12 +15,17 @@ public final class AddonListService<T> implements AddonList<T> {
     private final AddonTable<T> table;
     private final String kind;
     private final Log log;
+    private final Runnable changed;
 
-    /** @param kind what one entry is called in the log, for example {@code machine} */
-    public AddonListService(AddonTable<T> table, String kind, Log log) {
+    /**
+     * @param kind what one entry is called in the log, for example {@code machine}
+     * @param changed runs after an entry was added or taken out, on the thread that did it
+     */
+    public AddonListService(AddonTable<T> table, String kind, Log log, Runnable changed) {
         this.table = table;
         this.kind = kind;
         this.log = log;
+        this.changed = changed;
     }
 
     @Override
@@ -33,7 +38,12 @@ public final class AddonListService<T> implements AddonList<T> {
             if (made == null) {
                 throw new DomainException("It is empty");
             }
-            return table.put(modId, entryId, priority, made)::close;
+            var added = table.put(modId, entryId, priority, made);
+            changed.run();
+            return () -> {
+                added.close();
+                changed.run();
+            };
         } catch (RuntimeException e) {
             log.warn("Skipped " + kind + " " + entryId + " from " + modId + ": " + e.getMessage());
             return () -> {};

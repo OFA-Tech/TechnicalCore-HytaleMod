@@ -1,5 +1,6 @@
 package net.ofatech.technicalcore.application.addon;
 
+import java.util.concurrent.atomic.AtomicLong;
 import net.ofatech.controlcore.api.ClashesApi;
 import net.ofatech.controlcore.domain.model.text.Text;
 import net.ofatech.technicalcore.api.AddonList;
@@ -20,6 +21,7 @@ public final class AddonLists {
 
     private final ClashesApi clashes;
     private final Log log;
+    private final AtomicLong changes = new AtomicLong();
     private final AddonList<MachineType> machines;
     private final AddonList<GeneratorType> generators;
     private final AddonList<BatteryType> batteries;
@@ -50,7 +52,15 @@ public final class AddonLists {
 
     private <T> AddonList<T> list(String key, String name, String kind) {
         return new AddonListService<>(
-                clashes.table("technicalcore:" + key, Text.key("technicalcore.lists." + key, name)), kind, log);
+                clashes.table("technicalcore:" + key, Text.key("technicalcore.lists." + key, name)),
+                kind,
+                log,
+                changes::incrementAndGet);
+    }
+
+    /** @return a number that is another one after every change to a list. Safe to read from any thread. */
+    public long changes() {
+        return changes.get();
     }
 
     public AddonList<MachineType> machines() {

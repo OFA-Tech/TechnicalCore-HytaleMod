@@ -13,7 +13,7 @@ class AddonListServiceTest {
 
     private final RecordingLog log = new RecordingLog();
     private final AddonList<String> list = new AddonListService<>(
-            new FakeClashes().table("technicalcore:machines", Text.of("Machines")), "machine", log);
+            new FakeClashes().table("technicalcore:machines", Text.of("Machines")), "machine", log, () -> {});
 
     @Test
     void anAddedEntryIsFoundUntilItIsTakenOut() {
