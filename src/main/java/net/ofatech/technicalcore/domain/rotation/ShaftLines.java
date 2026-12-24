@@ -31,7 +31,14 @@ public final class ShaftLines {
     private static final class Known {
         private Gearing gearing;
         private LineSpeed speed;
+        /** Whether an engine changed its force since the speed was calculated. */
+        private boolean forceChanged;
+        /** When the next change of force counts. */
+        private long nextRead = Long.MIN_VALUE;
     }
+
+    /** Engines such as wind change all the time, so a line reads them only this often. */
+    static final long MILLIS_BETWEEN_READS = 5_000;
 
     private final Lines lines = new Lines();
     private final Map<BlockPos, Part> parts = new HashMap<>();
@@ -52,7 +59,11 @@ public final class ShaftLines {
         changed(pos);
     }
 
-    /** @param force joules per turn the engine here gives now, 0 if it does not run */
+    /**
+     * Call it as often as the force changes. The line reads it at most every 5 seconds, then with the newest value.
+     *
+     * @param force joules per turn the engine here gives now, 0 if it does not run
+     */
     public void setForce(BlockPos pos, long force) {
         Drive drive = engines.get(pos);
         if (drive == null) {
@@ -61,7 +72,10 @@ public final class ShaftLines {
         Guard.inRange(force, 0, drive.engine.ratedForce(), "force");
         if (drive.force != force) {
             drive.force = force;
-            changed(pos);
+            Known state = known.get(lines.lineAt(pos));
+            if (state != null) {
+                state.forceChanged = true;
+            }
         }
     }
 
@@ -89,8 +103,12 @@ public final class ShaftLines {
         }
     }
 
-    /** Joins and cuts lines and calculates the speed of every line that changed. */
-    public void update() {
+    /**
+     * Joins and cuts lines and calculates the speed of every line that changed.
+     *
+     * @param now milliseconds on a clock that never goes back
+     */
+    public void update(long now) {
         lines.update(new Lines.Changes() {
             @Override
             public void created(Line line) {
@@ -113,8 +131,13 @@ public final class ShaftLines {
             if (state.gearing == null) {
                 state.gearing = Gearing.of(line, lines, parts);
             }
+            if (state.forceChanged && now >= state.nextRead) {
+                state.speed = null;
+                state.nextRead = now + MILLIS_BETWEEN_READS;
+            }
             if (state.speed == null) {
                 state.speed = choose(line, state.gearing);
+                state.forceChanged = false;
             }
         });
     }

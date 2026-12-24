@@ -20,7 +20,7 @@ class ShaftLinesTest {
         lines.add(at(1, 0), Part.shaft(Axis.X));
         lines.add(at(2, 0), Part.shaft(Axis.X));
         lines.add(at(1, 1), Part.shaft(Axis.X));
-        lines.update();
+        lines.update(0);
 
         assertThat(lines.speedOf(at(2, 0))).isEqualTo(60 * RPM);
         assertThat(lines.lineAt(at(1, 1))).isNotSameAs(lines.lineAt(at(1, 0)));
@@ -33,7 +33,7 @@ class ShaftLinesTest {
         lines.add(at(1, 0), Part.gear(Axis.X, true));
         lines.add(at(1, 1), Part.gear(Axis.X, false));
         lines.add(at(1, 2), Part.gear(Axis.X, false));
-        lines.update();
+        lines.update(0);
 
         assertThat(lines.speedOf(at(1, 0))).isEqualTo(60 * RPM);
         assertThat(lines.speedOf(at(1, 1))).isEqualTo(-120 * RPM);
@@ -44,7 +44,7 @@ class ShaftLinesTest {
     void gearsThatPointDifferentWaysDoNotTouch() {
         lines.add(at(0, 0), Part.gear(Axis.X, false));
         lines.add(at(0, 1), Part.gear(Axis.Z, false));
-        lines.update();
+        lines.update(0);
 
         assertThat(lines.lineAt(at(0, 0))).isNotSameAs(lines.lineAt(at(0, 1)));
     }
@@ -54,7 +54,7 @@ class ShaftLinesTest {
         engine(at(0, 0), 1, 100, 60);
         lines.add(at(1, 0), Part.gearbox());
         lines.add(at(1, 1), Part.shaft(Axis.Y));
-        lines.update();
+        lines.update(0);
 
         assertThat(lines.speedOf(at(1, 1))).isEqualTo(60 * RPM);
     }
@@ -67,7 +67,7 @@ class ShaftLinesTest {
             lines.add(at(i + 1, i), Part.gear(Axis.X, false));
             lines.add(at(i + 1, i + 1), Part.gear(Axis.X, true));
         }
-        lines.update();
+        lines.update(0);
 
         assertThat(lines.speedOf(at(3, 3))).isEqualTo(-15 * RPM / 2);
         assertThat(LineSpeed.tenths(lines.speedOf(at(3, 3)))).isEqualTo(-75);
@@ -80,13 +80,13 @@ class ShaftLinesTest {
         lines.add(at(1, 1), Part.gear(Axis.X, true));
         lines.add(new BlockPos(1, 0, 1), Part.gear(Axis.X, false));
         lines.add(new BlockPos(1, 1, 1), Part.gear(Axis.X, true));
-        lines.update();
+        lines.update(0);
         assertThat(speed().state()).isEqualTo(State.TURNING);
 
         // Two gearboxes force both gears to turn the same way.
         lines.add(at(2, 0), Part.gearbox());
         lines.add(at(2, 1), Part.gearbox());
-        lines.update();
+        lines.update(0);
 
         assertThat(speed().state()).isEqualTo(State.GEARS_CONTRADICT);
         assertThat(speed().at()).hasSize(2);
@@ -94,7 +94,7 @@ class ShaftLinesTest {
         assertThat(lines.speedOf(at(1, 0))).isZero();
 
         lines.remove(at(2, 1));
-        lines.update();
+        lines.update(0);
         assertThat(speed().state()).isEqualTo(State.TURNING);
     }
 
@@ -106,7 +106,7 @@ class ShaftLinesTest {
 
         lines.add(at(21, 20), Part.gear(Axis.X, false));
         lines.add(at(21, 21), Part.gear(Axis.X, true));
-        lines.update();
+        lines.update(0);
         assertThat(speed().state()).isEqualTo(State.GEARS_TOO_FAR);
         assertThat(speed().at()).containsExactly(at(0, 0));
     }
@@ -124,13 +124,13 @@ class ShaftLinesTest {
         engine(at(0, 0), 1, 1_000, 60);
         engine(at(1, 0), 1, 10, 200);
         load(at(2, 0), 10);
-        lines.update();
+        lines.update(0);
         assertThat(speed().speed()).isEqualTo(200 * RPM);
 
         // A small fast engine cannot stop a strong slow line: both help at the slower speed.
         lines.remove(at(2, 0));
         load(at(2, 0), 1_005);
-        lines.update();
+        lines.update(0);
         assertThat(speed().speed()).isEqualTo(60 * RPM);
         assertThat(speed().force()).isEqualTo(1_010);
     }
@@ -139,11 +139,11 @@ class ShaftLinesTest {
     void anOverloadedLineStopsWithBothForcesAndResumesByItself() {
         engine(at(0, 0), 1, 100, 60);
         load(at(1, 0), 150);
-        lines.update();
+        lines.update(0);
         assertThat(speed()).isEqualTo(new LineSpeed(State.OVERLOADED, 0, 0, 100, 150, List.of()));
 
         engine(at(2, 0), 1, 100, 60);
-        lines.update();
+        lines.update(0);
         assertThat(speed().state()).isEqualTo(State.TURNING);
     }
 
@@ -153,12 +153,12 @@ class ShaftLinesTest {
         lines.add(at(1, 0), Part.gear(Axis.X, true));
         lines.add(at(1, 1), Part.gear(Axis.X, false));
         load(at(2, 1), 51);
-        lines.update();
+        lines.update(0);
         assertThat(speed().state()).isEqualTo(State.OVERLOADED);
 
         lines.remove(at(2, 1));
         load(at(2, 1), 50);
-        lines.update();
+        lines.update(0);
         assertThat(speed().state()).isEqualTo(State.TURNING);
     }
 
@@ -168,13 +168,13 @@ class ShaftLinesTest {
         lines.add(at(1, 0), Part.gear(Axis.X, false));
         lines.add(at(1, 1), Part.gear(Axis.X, true));
         load(at(2, 1), 200);
-        lines.update();
+        lines.update(0);
         assertThat(speed().state()).isEqualTo(State.TURNING);
         assertThat(speed().force()).isEqualTo(200);
 
         lines.remove(at(2, 1));
         load(at(2, 1), 201);
-        lines.update();
+        lines.update(0);
         assertThat(speed().state()).isEqualTo(State.OVERLOADED);
     }
 
@@ -182,12 +182,12 @@ class ShaftLinesTest {
     void theStrongerDirectionWinsAlsoWithoutFuel() {
         engine(at(0, 0), 1, 100, 60);
         engine(at(1, 0), -1, 99, 60);
-        lines.update();
+        lines.update(0);
         assertThat(speed().direction()).isEqualTo(1);
         assertThat(speed().force()).isEqualTo(100);
 
         lines.setForce(at(0, 0), 0);
-        lines.update();
+        lines.update(0);
         assertThat(speed().state()).isEqualTo(State.NO_FORCE);
         assertThat(speed().direction()).isZero();
     }
@@ -198,7 +198,7 @@ class ShaftLinesTest {
         engine(at(1, 0), 1, 40, 60);
         engine(at(2, 0), -1, 50, 60);
         engine(at(3, 0), -1, 50, 60);
-        lines.update();
+        lines.update(0);
 
         assertThat(speed().state()).isEqualTo(State.TIED);
         assertThat(speed().at()).containsExactly(at(0, 0), at(2, 0));
@@ -210,7 +210,7 @@ class ShaftLinesTest {
         engine(at(0, 1), -1, 100, 60);
         lines.add(at(1, 0), Part.gear(Axis.X, false));
         lines.add(at(1, 1), Part.gear(Axis.X, false));
-        lines.update();
+        lines.update(0);
 
         assertThat(speed().force()).isEqualTo(200);
     }
@@ -220,19 +220,65 @@ class ShaftLinesTest {
         engine(at(0, 0), 1, 100, 1_000);
         lines.add(at(1, 0), Part.gear(Axis.X, true));
         lines.add(at(1, 1), Part.gear(Axis.X, false));
-        lines.update();
+        lines.update(0);
         assertThat(speed().state()).isEqualTo(State.TOO_FAST);
         assertThat(speed().at()).containsExactly(at(1, 1));
 
         engine(at(-1, 0), 1, 1, 500);
-        lines.update();
+        lines.update(0);
         assertThat(speed().speed()).isEqualTo(500 * RPM);
+    }
+
+    @Test
+    void anEngineThatChangesOnEveryTickIsReadEveryFiveSecondsWithItsNewestForce() {
+        engine(at(0, 0), 1, 1_000, 60);
+        lines.update(0);
+        int calculated = 0;
+        for (int tick = 1; tick <= 200; tick++) {
+            LineSpeed before = speed();
+            lines.setForce(at(0, 0), 1_000 - tick);
+            lines.update(tick * 50L);
+            if (speed().force() != before.force()) {
+                calculated++;
+                assertThat(speed().force()).isEqualTo(1_000 - tick);
+            }
+        }
+
+        // At 50 ms, because it was quiet before, and at 5,050 ms.
+        assertThat(calculated).isEqualTo(2);
+    }
+
+    @Test
+    void aWaitingEngineChangeIsReadLaterWithoutAnotherChange() {
+        engine(at(0, 0), 1, 100, 60);
+        lines.update(0);
+        lines.setForce(at(0, 0), 50);
+        lines.update(100);
+        lines.setForce(at(0, 0), 0);
+        lines.update(5_099);
+        assertThat(speed().force()).isEqualTo(50);
+
+        lines.update(5_100);
+        assertThat(speed().state()).isEqualTo(State.NO_FORCE);
+    }
+
+    @Test
+    void changedBlocksCountAtOnceWhileAnEngineChangeWaits() {
+        engine(at(0, 0), 1, 100, 60);
+        lines.update(0);
+        lines.setForce(at(0, 0), 50);
+        lines.update(100);
+
+        load(at(1, 0), 80);
+        lines.update(150);
+
+        assertThat(speed().state()).isEqualTo(State.OVERLOADED);
     }
 
     @Test
     void aLineWithoutEnginesStandsStill() {
         load(at(0, 0), 5);
-        lines.update();
+        lines.update(0);
 
         assertThat(speed()).isEqualTo(new LineSpeed(State.NO_FORCE, 0, 0, 0, 5, List.of()));
     }
@@ -251,7 +297,7 @@ class ShaftLinesTest {
             lines.add(at(i + 1, i), Part.gear(Axis.X, false));
             lines.add(at(i + 1, i + 1), Part.gear(Axis.X, true));
         }
-        lines.update();
+        lines.update(0);
     }
 
     private LineSpeed speed() {
