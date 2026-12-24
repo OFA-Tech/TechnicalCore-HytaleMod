@@ -1,10 +1,11 @@
 package net.ofatech.technicalcore.domain.machine;
 
 import java.util.function.LongSupplier;
+import net.ofatech.technicalcore.domain.energy.Device;
 import net.ofatech.technicalcore.domain.guard.DomainException;
 
 /** Turns burn time into energy. The fire pauses while the buffer is full, so no fuel is wasted. */
-public final class Generator {
+public final class Generator implements Device {
 
     /**
      * What a broken generator leaves behind.
@@ -63,6 +64,12 @@ public final class Generator {
         }
     }
 
+    @Override
+    public long offer() {
+        return data.energy();
+    }
+
+    @Override
     public void take(long joules) {
         if (joules < 0 || joules > data.energy()) {
             throw new DomainException("The generator does not hold " + joules + " joules");

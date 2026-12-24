@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.util.Map;
 import java.util.UUID;
 import net.ofatech.technicalcore.domain.energy.LineLoad;
+import net.ofatech.technicalcore.domain.energy.Step;
 import net.ofatech.technicalcore.domain.model.PlayerId;
 import net.ofatech.technicalcore.domain.save.Loaded;
 import net.ofatech.technicalcore.domain.save.SavedData;
@@ -17,7 +18,7 @@ class MachineItemsTest {
 
     @Test
     void aBatteryItemCarriesItsChargeToTheNextOwner() {
-        Battery battery = new Battery(1_000_000, 5_000);
+        Battery battery = new Battery(new BatteryType(1_000_000, 200), 5_000);
 
         SavedData item = MachineItems.battery("a:battery", battery.breakUp()).orElseThrow();
         MachineBlock<Long> placed = MachineItems.placed(MachineFormats.BATTERY, item, PLACER)
@@ -34,7 +35,7 @@ class MachineItemsTest {
 
     @Test
     void breakingABatteryTwiceGivesItsChargeOnce() {
-        Battery battery = new Battery(1_000_000, 5_000);
+        Battery battery = new Battery(new BatteryType(1_000_000, 200), 5_000);
 
         assertThat(battery.breakUp()).isEqualTo(5_000);
         assertThat(battery.breakUp()).isZero();
@@ -81,9 +82,9 @@ class MachineItemsTest {
 
     @Test
     void aBatteryAboveALoweredLimitKeepsItsChargeAndOnlyGives() {
-        Battery battery = new Battery(1_000, 5_000);
+        Battery battery = new Battery(new BatteryType(1_000, 200), 5_000);
 
-        assertThat(battery.forStep(200)).isEqualTo(new LineLoad.Battery(5_000, 5_000, 200));
+        assertThat(battery.battery(Step.first(1_000))).isEqualTo(new LineLoad.Battery(5_000, 5_000, 200));
         battery.change(-200);
         assertThat(battery.energy()).isEqualTo(4_800);
     }

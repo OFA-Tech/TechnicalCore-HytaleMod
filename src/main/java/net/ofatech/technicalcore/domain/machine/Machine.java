@@ -2,6 +2,7 @@ package net.ofatech.technicalcore.domain.machine;
 
 import java.util.ArrayList;
 import java.util.List;
+import net.ofatech.technicalcore.domain.energy.Device;
 import net.ofatech.technicalcore.domain.guard.DomainException;
 
 /**
@@ -9,7 +10,7 @@ import net.ofatech.technicalcore.domain.guard.DomainException;
  *
  * @param <S> an item stack
  */
-public final class Machine<S> {
+public final class Machine<S> implements Device {
 
     /**
      * What a broken machine leaves behind. The items in its slots are not included, because Hytale drops those.
@@ -43,11 +44,12 @@ public final class Machine<S> {
         return data;
     }
 
-    /** @return joules it can still take from its line */
+    @Override
     public long demand() {
         return broken ? 0 : Math.max(0, capacity - data.energy());
     }
 
+    @Override
     public void receive(long joules) {
         if (joules < 0 || joules > demand()) {
             throw new DomainException("The buffer has no room for " + joules + " joules");

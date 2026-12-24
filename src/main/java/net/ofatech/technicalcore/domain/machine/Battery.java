@@ -1,19 +1,21 @@
 package net.ofatech.technicalcore.domain.machine;
 
+import net.ofatech.technicalcore.domain.energy.Device;
 import net.ofatech.technicalcore.domain.energy.LineLoad;
+import net.ofatech.technicalcore.domain.energy.Step;
 import net.ofatech.technicalcore.domain.guard.DomainException;
 
 /** Keeps its charge when it is broken. */
-public final class Battery {
+public final class Battery implements Device {
 
-    private final long capacity;
+    private final BatteryType type;
     private long energy;
 
-    public Battery(long capacity, long energy) {
-        if (capacity < 0 || energy < 0) {
-            throw new DomainException("Impossible battery: " + energy + " of " + capacity);
+    public Battery(BatteryType type, long energy) {
+        if (energy < 0) {
+            throw new DomainException("A battery cannot hold " + energy + " joules");
         }
-        this.capacity = capacity;
+        this.type = type;
         this.energy = energy;
     }
 
@@ -22,11 +24,12 @@ public final class Battery {
     }
 
     /** A battery above its limit, for example after an admin lowered it, counts as full, so it only gives. */
-    public LineLoad.Battery forStep(long perStep) {
-        return new LineLoad.Battery(energy, Math.max(capacity, energy), perStep);
+    @Override
+    public LineLoad.Battery battery(Step step) {
+        return new LineLoad.Battery(energy, Math.max(type.capacity(), energy), step.joules(type.watts()));
     }
 
-    /** @param joules what it gains, or loses if negative */
+    @Override
     public void change(long joules) {
         if (energy + joules < 0) {
             throw new DomainException("The battery does not hold " + -joules + " joules");
