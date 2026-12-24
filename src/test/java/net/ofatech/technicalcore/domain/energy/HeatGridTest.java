@@ -119,6 +119,19 @@ class HeatGridTest {
         assertThat(grid.lines().total()).isEqualTo(100 * PER_DEGREE);
     }
 
+    @Test
+    void aLineThatGrewLosesWhatItsPipesLoseNowAndNoMore() {
+        pipe(1, 1_000 * PER_DEGREE, 1_000);
+        steps(20);
+
+        pipe(2, 0, 1_000);
+        long before = grid.lines().total();
+        steps(20);
+
+        // About 500 degrees above the air x 1 W x 2 pipes for one second.
+        assertThat(before - grid.lines().total()).isBetween(990L, 1_000L);
+    }
+
     private long celsius(int x) {
         LineStatus status = grid.lines().status(grid.lines().lineAt(at(x)));
         return HeatLoad.celsius(status.stored(), status.capacity());

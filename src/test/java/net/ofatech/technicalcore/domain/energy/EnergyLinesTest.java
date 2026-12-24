@@ -204,6 +204,7 @@ class EnergyLinesTest {
     void cablesWithImpossibleNumbersAreRefused() {
         assertThatThrownBy(() -> new Cable(0, 1)).isInstanceOf(DomainException.class);
         assertThatThrownBy(() -> new Cable(1, 0)).isInstanceOf(DomainException.class);
+        assertThatThrownBy(() -> new Cable(1, 1, -1)).isInstanceOf(DomainException.class);
         assertThatThrownBy(() -> new Cable(Cable.MAX + 1, 1)).isInstanceOf(DomainException.class);
         assertThatThrownBy(() -> add(0, -1)).isInstanceOf(DomainException.class);
     }
