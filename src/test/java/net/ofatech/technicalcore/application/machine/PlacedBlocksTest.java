@@ -750,7 +750,7 @@ class PlacedBlocksTest {
     }
 
     private PlacedBlocks<String> fresh() {
-        return new PlacedBlocks<>("world", lists, items, bus, log);
+        return new PlacedBlocks<>("world", "", lists, items, bus, log);
     }
 
     private Host load(int x, BlockKind kind, String type, SavedData saved) {

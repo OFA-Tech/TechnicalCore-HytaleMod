@@ -616,6 +616,7 @@ public final class PlacedBlocks<S> {
     }
 
     private final String world;
+    private final String gridId;
     private final AddonLists lists;
     private final ItemStacks<S> items;
     private final EventPublisher events;
@@ -638,9 +639,14 @@ public final class PlacedBlocks<S> {
     /** The state of the addon lists these blocks follow. */
     private long knownChanges;
 
-    /** @param world name of the world these blocks are in */
-    public PlacedBlocks(String world, AddonLists lists, ItemStacks<S> items, EventPublisher events, Log log) {
+    /**
+     * @param world name of the world these blocks are in
+     * @param gridId what they move with, or empty for the world itself
+     */
+    public PlacedBlocks(
+            String world, String gridId, AddonLists lists, ItemStacks<S> items, EventPublisher events, Log log) {
         this.world = world;
+        this.gridId = gridId;
         this.lists = lists;
         this.items = items;
         this.events = events;
@@ -790,7 +796,7 @@ public final class PlacedBlocks<S> {
     }
 
     private boolean allows(Block<S> pipe, BlockHost.Neighbour found, FaceMode mode) {
-        PipeUse use = new PipeUse(pipe.access.owner(), new BlockAddress(world, found.pos()));
+        PipeUse use = new PipeUse(pipe.access.owner(), address(found.pos()));
         return lists.pipeRules().allows(use, found.ours(), mode == FaceMode.PULL);
     }
 
@@ -1020,7 +1026,7 @@ public final class PlacedBlocks<S> {
         if (block == null || block.body instanceof Off<S>) {
             return false;
         }
-        setAccess(pos, block, new Access(block.access.owner(), closed));
+        setAccess(pos, block, block.access.withClosed(closed));
         return true;
     }
 
@@ -1297,8 +1303,8 @@ public final class PlacedBlocks<S> {
         happened.add(new LinePaused(address(pos), blocks.get(pos).type, reason(error)));
     }
 
-    private BlockAddress address(BlockPos pos) {
-        return new BlockAddress(world, pos);
+    public BlockAddress address(BlockPos pos) {
+        return new BlockAddress(world, gridId, pos);
     }
 
     /** Hands every changed block its data. Also needed right before the server stops. */

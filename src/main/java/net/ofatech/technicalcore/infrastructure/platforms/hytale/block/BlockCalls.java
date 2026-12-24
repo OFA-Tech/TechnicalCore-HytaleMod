@@ -111,7 +111,8 @@ record BlockCalls(Supplier<Overview> worlds, HytaleItems items, Predicate<Player
     private <T> CompletableFuture<Result<T>> ask(
             BlockAddress at, Function<World, Function<PlacedBlocks<ItemStack>, Result<T>>> question) {
         World world = Universe.get().getWorld(at.world());
-        if (world == null) {
+        // Reach is measured in the world, so a block on something that moves cannot be checked yet.
+        if (world == null || !at.grid().isEmpty()) {
             return CompletableFuture.completedFuture(Result.failure(gone()));
         }
         Result<T> noAnswer = Result.failure(Error.unavailable("Machine.NoAnswer", "The world did not answer in time"));

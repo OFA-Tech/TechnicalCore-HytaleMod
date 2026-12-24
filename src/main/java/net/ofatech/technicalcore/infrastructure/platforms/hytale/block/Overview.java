@@ -24,12 +24,7 @@ record Overview(ResourceType<ChunkStore, WorldBlocks> worldBlocks, Log log) {
     CompletableFuture<List<Entry>> problems() {
         List<CompletableFuture<List<Entry>>> answers = new ArrayList<>();
         for (World world : Universe.get().getWorlds().values()) {
-            answers.add(ask(
-                    world,
-                    List.of(),
-                    blocks -> blocks.problems().stream()
-                            .map(problem -> new Entry(new BlockAddress(world.getName(), problem.pos()), problem))
-                            .toList()));
+            answers.add(ask(world, List.of(), WorldBlocks::problems));
         }
         return CompletableFuture.allOf(answers.toArray(CompletableFuture[]::new))
                 .thenApply(done -> answers.stream()
@@ -42,7 +37,7 @@ record Overview(ResourceType<ChunkStore, WorldBlocks> worldBlocks, Log log) {
         World world = Universe.get().getWorld(at.world());
         return world == null
                 ? CompletableFuture.completedFuture(false)
-                : ask(world, false, blocks -> blocks.resume(at.pos()));
+                : ask(world, false, blocks -> blocks.resume(at));
     }
 
     /** @param otherwise the answer if the world gives none */

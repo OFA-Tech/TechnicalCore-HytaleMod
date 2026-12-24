@@ -77,7 +77,8 @@ api.blocks().setFace(player.id(), at, Face.UP, false).thenAccept(done -> done.on
 - `readout.turning()` is null for a block that is not on a shaft, and for one that was just placed.
 - Refusals come back as an `Error` with a code such as `Machine.NotOwner`, `Machine.TooFar` or
   `Machine.Gone`. After `Machine.NoAnswer` the change may still happen, so read the block before you retry.
-- Only loaded blocks of the world itself are found, not blocks on something that moves.
+- Only loaded blocks of the world itself are found. An address with a `grid()`, a block on something that moves, answers
+  `Machine.Gone`. Events do name such blocks. The grid is another one after a restart, so do not save it.
 
 ## Protection mods: what pipes may touch
 
@@ -91,7 +92,7 @@ Subscription guard = api.guardPipes("myclaims", use -> claims.mayUse(use.owner()
   One refusal is enough.
 - It runs on the thread of the block's world, and several worlds may ask at once. Answer fast and never wait.
 - `use.owner()` is null if nobody knows whose pipe it is.
-- On something that moves, `use.block()` holds the position on that thing, not in the world.
+- On something that moves, `use.block().grid()` is not empty, and the position is the one on that thing, not in the world.
 - An error in your guard counts as a refusal and is logged once with your mod's name.
 - Close the subscription in your `shutdown()`.
 

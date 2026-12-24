@@ -2,6 +2,7 @@ package net.ofatech.technicalcore.domain.machine;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.Set;
 import java.util.UUID;
 import net.ofatech.technicalcore.domain.model.PlayerId;
 import net.ofatech.technicalcore.domain.result.Result;
@@ -67,6 +68,29 @@ class AccessTest {
         assertThat(code(PRIVATE.breakBlock(null, false))).isEqualTo("Machine.PrivateBreak");
         assertThat(code(new Access(null, true).breakBlock(null, false))).isEqualTo("Machine.PrivateBreak");
         assertThat(OPEN.breakBlock(null, false).isSuccess()).isTrue();
+    }
+
+    @Test
+    void aTrustedPlayerUsesAPrivateMachineButDoesNotChangeOrBreakIt() {
+        Access shared = new Access(OWNER, true, Set.of(OTHER));
+
+        assertThat(shared.use(OTHER, false).isSuccess()).isTrue();
+        assertThat(code(shared.use(PlayerId.of(new UUID(5, 6)), false))).isEqualTo("Machine.Private");
+        assertThat(code(shared.change(OTHER, false))).isEqualTo("Machine.NotOwner");
+        assertThat(code(shared.breakBlock(OTHER, false))).isEqualTo("Machine.PrivateBreak");
+    }
+
+    @Test
+    void openingAndClosingAMachineKeepsItsOwnerAndTrustedPlayers() {
+        Access shared = new Access(OWNER, true, Set.of(OTHER));
+
+        assertThat(shared.withClosed(false)).isEqualTo(new Access(OWNER, false, Set.of(OTHER)));
+        assertThat(shared.withClosed(false).withClosed(true)).isEqualTo(shared);
+    }
+
+    @Test
+    void nobodyIsTrustedUnlessNamed() {
+        assertThat(PRIVATE.trusted()).isEmpty();
     }
 
     @Test

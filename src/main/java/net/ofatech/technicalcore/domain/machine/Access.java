@@ -1,5 +1,6 @@
 package net.ofatech.technicalcore.domain.machine;
 
+import java.util.Set;
 import net.ofatech.technicalcore.domain.model.PlayerId;
 import net.ofatech.technicalcore.domain.result.Error;
 import net.ofatech.technicalcore.domain.result.Result;
@@ -9,14 +10,27 @@ import net.ofatech.technicalcore.domain.result.Result;
  *
  * @param owner who placed it, or null
  * @param closed whether the owner made it private
+ * @param trusted who else may use it while it is private. Always empty for now: nothing sets or saves it yet.
  */
-public record Access(PlayerId owner, boolean closed) {
+public record Access(PlayerId owner, boolean closed, Set<PlayerId> trusted) {
 
     public static final Access NOBODY = new Access(null, false);
 
+    public Access {
+        trusted = Set.copyOf(trusted);
+    }
+
+    public Access(PlayerId owner, boolean closed) {
+        this(owner, closed, Set.of());
+    }
+
+    public Access withClosed(boolean other) {
+        return new Access(owner, other, trusted);
+    }
+
     /** Opening it and moving items in its slots. */
     public Result<Void> use(PlayerId player, boolean admin) {
-        return !closed || admin || player.equals(owner)
+        return !closed || admin || player.equals(owner) || trusted.contains(player)
                 ? Result.success()
                 : Result.failure(Error.forbidden("Machine.Private", "This machine is private"));
     }

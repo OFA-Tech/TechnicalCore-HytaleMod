@@ -14,7 +14,7 @@ import java.util.Map;
 import net.ofatech.technicalcore.application.addon.AddonLists;
 import net.ofatech.technicalcore.application.machine.PlacedBlocks;
 import net.ofatech.technicalcore.domain.line.BlockPos;
-import net.ofatech.technicalcore.domain.machine.Problem;
+import net.ofatech.technicalcore.domain.machine.BlockAddress;
 import net.ofatech.technicalcore.domain.model.PlayerId;
 import net.ofatech.technicalcore.domain.ports.event.EventPublisher;
 import net.ofatech.technicalcore.domain.ports.system.Log;
@@ -92,8 +92,13 @@ final class WorldBlocks implements Resource<ChunkStore> {
                 grid,
                 key -> new Grid(
                         key,
-                        new PlacedBlocks<>(key.getWorld().getName(), lists, items, events, log),
+                        new PlacedBlocks<>(key.getWorld().getName(), idOf(key), lists, items, events, log),
                         ShaftVisuals.of(key, log)));
+    }
+
+    /** @return empty for the world itself */
+    private static String idOf(ChunkGrid grid) {
+        return grid.isMainChunkGrid() ? "" : String.valueOf(grid.getNetworkId());
     }
 
     void add(Ref<ChunkStore> block, Live place) {
@@ -162,21 +167,18 @@ final class WorldBlocks implements Resource<ChunkStore> {
         grids.keySet().removeIf(ChunkGrid::isDisposed);
     }
 
-    List<Problem> problems() {
+    List<Overview.Entry> problems() {
         return grids.values().stream()
-                .flatMap(grid -> grid.blocks.problems().stream())
+                .flatMap(grid -> grid.blocks.problems().stream()
+                        .map(problem -> new Overview.Entry(grid.blocks.address(problem.pos()), problem)))
                 .toList();
     }
 
-    /**
-     * Resumes what is stopped at a position, on every grid that has one there.
-     *
-     * @return whether anything was stopped
-     */
-    boolean resume(BlockPos pos) {
+    /** @return whether anything was stopped there */
+    boolean resume(BlockAddress at) {
         boolean resumed = false;
         for (Grid grid : grids.values()) {
-            resumed |= grid.blocks.resume(pos);
+            resumed |= idOf(grid.chunks).equals(at.grid()) && grid.blocks.resume(at.pos());
         }
         return resumed;
     }

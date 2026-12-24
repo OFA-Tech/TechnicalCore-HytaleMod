@@ -277,6 +277,20 @@ class PipeBlocksTest {
     }
 
     @Test
+    void aProtectionModIsToldWhichShipAPipeIsOn() {
+        List<PipeUse> asked = new ArrayList<>();
+        lists.pipeRules().guard("claims", asked::add);
+        blocks = new PlacedBlocks<>("world", "7", lists, new TextItems(), bus, log);
+        pipes();
+        connectChests();
+        run(3_000);
+
+        assertThat(asked)
+                .isNotEmpty()
+                .allSatisfy(use -> assertThat(use.block().grid()).isEqualTo("7"));
+    }
+
+    @Test
     void aProtectionModIsAskedOnEveryMoveForBothEnds() {
         List<PipeUse> asked = new ArrayList<>();
         BlockPos[] refused = {Host.CHEST};
@@ -367,7 +381,7 @@ class PipeBlocksTest {
     }
 
     private PlacedBlocks<String> fresh() {
-        return new PlacedBlocks<>("world", lists, new TextItems(), bus, log);
+        return new PlacedBlocks<>("world", "", lists, new TextItems(), bus, log);
     }
 
     private void run(int millis) {

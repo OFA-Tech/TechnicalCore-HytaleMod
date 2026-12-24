@@ -51,7 +51,7 @@ class TankBlocksTest {
     private final RecordingLog log = new RecordingLog();
     private final AddonLists lists = new AddonLists(new FakeClashes(), log);
     private final PlacedBlocks<String> blocks =
-            new PlacedBlocks<>("world", lists, new TextItems(), new DomainEventBus(log), log);
+            new PlacedBlocks<>("world", "", lists, new TextItems(), new DomainEventBus(log), log);
     private final Pocket pocket = new Pocket();
 
     TankBlocksTest() {

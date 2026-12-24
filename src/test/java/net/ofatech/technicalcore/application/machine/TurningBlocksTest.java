@@ -459,7 +459,7 @@ class TurningBlocksTest {
     }
 
     private PlacedBlocks<String> fresh() {
-        return new PlacedBlocks<>("world", lists, new TextItems(), new DomainEventBus(log), log);
+        return new PlacedBlocks<>("world", "", lists, new TextItems(), new DomainEventBus(log), log);
     }
 
     private Host load(int x, BlockKind kind, String type, SavedData saved, Face facing) {
