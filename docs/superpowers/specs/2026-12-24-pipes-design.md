@@ -1,6 +1,6 @@
 # Pipes for items, liquids and gases
 
-Date: 2026-12-24. Status: **waiting for the lead's approval**. No code before that. Nothing here was run in Hytale.
+Date: 2026-12-24. Status: **approved by the lead on 2026-12-24** with four changes, which are written in. Step 3 waits for the liquid id. Nothing here was run in Hytale.
 
 **[call]** marks my own choice where the approved plan is silent. Section 9 lists the decisions.
 
@@ -77,10 +77,13 @@ More rules:
 ## 4. Who may do what
 
 - **Private machines:** a pull or push face works on a private machine only if the pipe has the same owner. This is checked on every move, because a machine can be made private later.
-- **Private pipes:** a private pipe joins only pipes of the same owner. Otherwise a stranger could attach a pipe to your line and lead your items away. Pipes are open at first, like machines.
+- **Private pipes:** a private pipe joins only private pipes of the same owner. It does not join the owner's open pipes either, because a stranger could attach to those and lead the items away. Pipes are open at first, like machines.
 - **Breaking:** the rule for private machines applies.
-- **Settings:** each click is checked again on the server, and the API takes the same path.
-- **Hytale's chests have no owner.** Whoever can open one can empty it, so a pipe may too. Protection mods stop a player by cancelling the "use block" event, but a pipe is no player and sends no such event. A pipe just outside a claim could therefore pull from a chest at its edge. To close this, the API gets one question that protection mods can answer: "may this owner's pipe use the block here?" Until a protection mod answers it, the gap stays open. See decision 5.
+- **Settings:** setting a face needs the right to change that pipe, and the player in reach. Each click is checked again on the server, and the API takes the same path.
+- **Hytale's chests have no owner.** Whoever can open one can empty it, so a pipe may too. When a player sets a face to pull or push, we ask on behalf of that player: we send the "use block" event Hytale sends before that player opens the block beside the face. If a protection mod cancels it, the setting is refused.
+  - **Why this is safe in Hytale 0.8.3** (read in the source, not run): there is one event before the use and one after it. We send only the first. The chest opens only when Hytale then runs the block's own action, which we never do. In Hytale only the "no use", "no door" and "no harvest" area rules listen to the first event. Mobs and the "block used" trigger listen to the second.
+  - **What another mod could do:** treat the first event as a real opening, for example count it or show its own window. If it cancels the event to do so, the setting is refused, so the mistake is on the safe side. An error in such a mod also refuses the setting.
+  - **What stays open:** a claim made after the face was set; a chest placed later beside a face that is already set; rights taken away later; a protection mod that uses something other than this event. For these the API has one question protection mods can answer on every move: "may this owner's pipe use the block here?"
 
 ## 5. Liquids and gases
 
@@ -90,7 +93,7 @@ More rules:
 - **Buckets:** the tank's page has two buttons, "empty my bucket" and "fill my bucket". Hytale's bucket can hold water and two kinds of milk, but no lava. The first version handles water.
 - Moving liquid follows section 3. Tank contents are plain numbers in our own data, so a move is one subtraction and one addition after both were checked.
 
-**Open point with ControlCore:** its approved design says the materials stage should come before our item and liquid lines. Items do not need it: they use Hytale's item ids. Liquids need a shared id, or our water and another mod's water would be two things. See decision 4.
+**Liquid id, proposed to the lead:** ControlCore's approved design fixes no form for material ids, but its lists already use `modId:key`. We use the same form in lower case. Water, which ControlCore will define, is `controlcore:water`, and a liquid only we have is `technicalcore:name`. Hytale's own names, such as `Water_Source`, are translated to it in the adapter and never saved. Step 3 waits for the answer.
 
 ## 6. First blocks
 
@@ -158,6 +161,8 @@ Unit tests, written first:
 - A closed machine face stops pipes and cables.
 - Waiting: 1, 2, 4, 8 seconds, and back to 1 after a move or a changed setting.
 - The limit of 64 pairs holds, and the next try continues where the last one stopped, so every slot gets its turn.
+- Two chests set to feed each other on one line neither lose nor double items, and every try stays inside the limit.
+- Setting a face is refused when the use event is cancelled, when the player may not change the pipe, and when the player is too far away.
 - An error in one line pauses only that line, and nothing is missing afterwards.
 - A slot that does not allow taking out is skipped without an error.
 - Tank: two liquids never mix, the item keeps its contents, and a bucket moves all of its 1,000 litres or none.
