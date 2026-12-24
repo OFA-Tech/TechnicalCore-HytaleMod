@@ -1,6 +1,6 @@
 # Shared base, machine base and electric power
 
-Date: 2026-12-24. Status: **draft, waiting for the lead session**, which decides design questions for the owner. Nothing here is built.
+Date: 2026-12-24. Status: **approved by the lead session for the owner on 2026-12-24**, with all recommendations of section 12. The build order is in section 11.
 
 Marks: **[owner]** is already decided. **[call]** is a proposal that can be changed. **[test]** must be proven in game before code depends on it. Hytale facts come from reading the 0.8.3 sources; none of them was run.
 
@@ -57,12 +57,27 @@ One component per machine, saved by Hytale with the block: a save version number
 ### A job
 
 1. **Check:** the ingredients are there and everything the job makes fits. Otherwise wait and say why. Nothing is used yet.
-2. **Start:** take the ingredients and keep them inside the job. If fewer were taken than needed, put them back.
+2. **Start:** take the ingredients and keep them inside the job. They are taken all or nothing, so a failed start changes nothing.
 3. **Work:** progress is paid in energy. Without power the job pauses and keeps its progress.
 4. **Finish:** check again that the output fits, add it, then clear the job. If it no longer fits, the finished items wait inside the job.
 5. **Broken mid-job:** the ingredients drop, or the finished items if the work was done. Never both.
 
 The time left is saved with the job, so a restart continues where it was. Machines do not catch up for time spent unloaded **[call]**.
+
+### Breaking a machine
+
+| What | What happens |
+|---|---|
+| Slots | Hytale drops the items |
+| Job | Rule 5 above. The energy already spent on an unfinished job is lost |
+| Upgrades | Each one drops as the item it was |
+| Tier | The items paid for it drop. The machine remembers exactly what was paid, so a later price change does not matter |
+| The machine itself | Drops as a plain first-tier block, so machines still stack |
+| Energy in its own buffer | **Lost**, at most what the buffer holds: 1,000 J for the generator and the furnace. See decision 6 |
+
+- A battery is the exception: its item keeps the charge.
+- A generator that still has fuel burning is the other one, see section 5.
+- Breaking happens once. A second break of the same machine gives nothing, so two players cannot both get the drops.
 
 ### Save versions
 
@@ -103,7 +118,7 @@ Energy is a whole number of joules and power is in watts **[call]**. Whole numbe
 | Join | The stores are added |
 | Cut | Each piece gets the shares of its own cables |
 | Cable broken | Its share goes to the cables it touched. A line may be over full for a while: it accepts nothing until it is below its limit |
-| Last cable broken | Its share is lost, because no line is left to hold it. The largest loss is one cable's capacity **[call]** |
+| Last cable broken | What it holds is lost, because no line is left to hold it. When a whole line is taken down cable by cable, that is everything the line still held, see decision 6 |
 | Area unloads | Its cables take their shares with them |
 | Area loads | Its cables bring their shares back |
 
@@ -114,6 +129,8 @@ Energy is a whole number of joules and power is in watts **[call]**. Whole numbe
 3. Batteries take what is left over, or give what is missing. A battery never does both in one step.
 
 The whole step is calculated first and applied after. If the calculation fails, nothing has moved: that line alone pauses, admins see its name and position, and they can resume it.
+
+A paused line also tries again when a cable is added, removed or changed, because that is often the repair.
 
 ### Limits
 
@@ -133,6 +150,13 @@ All numbers are starting values that admins can change **[call]**. They are game
 | Storage crate **[call]** | Plain item storage on Hytale's container block, ready for item lines later | 40 slots |
 
 The first version gives the furnace two tiers and one upgrade (speed), enough to prove both systems.
+
+### Fuel that is already burning
+
+- When the generator's energy has nowhere to go, the fire pauses. The burn time left is kept, and nothing is wasted.
+- The burn time left is saved with the block, so a restart continues with it.
+- **Broken while fuel is left:** the generator's item keeps the burn time left, in the same way as a battery keeps its charge. Without fuel left it drops as a plain item that stacks.
+- This rests on test 8. If that test fails, the burn time left is lost, at most one fuel item, and the screen warns before breaking.
 
 ## 6. Screens, commands and API
 
@@ -167,7 +191,7 @@ Findings that shaped the design:
 
 - Finding, joining and cutting lines knows nothing about energy, so pipes and shafts can reuse it.
 - A converter is a machine with two channels.
-- Positions always include the `ChunkGrid` they belong to, so a machine on a ship has an address. Hytale only saves the main grid today.
+- Lines are kept per `ChunkGrid`, so a machine on a ship has an address: its grid and its position. Hytale only saves the main grid today.
 
 ## 8. Where the code goes
 
@@ -183,6 +207,8 @@ Findings that shaped the design:
 - Splitting with remainders, over-full lines, the weakest cable, proportional delivery.
 - A calculation that throws pauses one line and moves nothing.
 - Jobs: output full at the start and at the end, power lost midway, ingredients removed, broken in every phase, saved and loaded in every phase.
+- Breaking a machine outside of a job: upgrades and the items paid for the tier drop once, and the energy lost is reported.
+- Generator: burning fuel pauses when there is no room, continues later and after a restart, and the burn time left comes out when it is broken.
 - A machine type whose addon is missing: its data survives saving and loading.
 - Settings: too far away, no right, value out of range, block replaced meanwhile.
 
@@ -234,7 +260,7 @@ If 3 fails, cables get one fixed shape at first. If 8 fails, batteries drop empt
 | 3 | What is the storage block? | A crate for items. The battery already stores energy |
 | 4 | Do machines catch up for the time an area was unloaded? | No. They continue where they stopped, so no unpaid energy is used |
 | 5 | Does a battery keep its charge when picked up? | Yes |
-| 6 | Is the share of the very last cable of a line lost when it is broken? | Yes, at most 1,000 J. Keeping it would stop cables from stacking. This is a small exception to the "never destroys energy" rule |
+| 6 | What energy is lost when blocks are broken? | (a) What the very last cable of a line holds. **Corrected after approval:** the draft said at most 1,000 J, but taking down a whole line cable by cable moves its energy along, so the last one can hold up to 1,000 J for every cable the line had. (b) The energy in a machine's own buffer, at most 1,000 J. Keeping either would stop the items from stacking. These are small exceptions to the "never destroys energy" rule |
 | 7 | Who may use a machine? | Anyone who can reach it may open it and use its slots, like a chest. Only the owner and admins change settings or upgrade it. The owner can make it private |
 | 8 | Is it fine that a crash can shift about 5 seconds of energy? | Yes. Admins can shorten the time, at the cost of more disk writes |
 | 9 | Which units? | Joules and watts, as in real life |

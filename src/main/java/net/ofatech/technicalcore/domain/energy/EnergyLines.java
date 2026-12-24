@@ -1,0 +1,257 @@
+package net.ofatech.technicalcore.domain.energy;
+
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import net.ofatech.technicalcore.domain.guard.DomainException;
+import net.ofatech.technicalcore.domain.line.BlockPos;
+import net.ofatech.technicalcore.domain.line.Face;
+import net.ofatech.technicalcore.domain.line.Line;
+import net.ofatech.technicalcore.domain.line.Lines;
+
+/**
+ * The electric lines of one grid. The cables of a line share one store; {@link #share} says which part of it a cable
+ * saves. Not thread safe: use it on the world thread.
+ */
+public final class EnergyLines {
+
+    /** Connects a line to the machines on it. */
+    public interface Ports {
+
+        /** Reads what is attached. An error here pauses the line before anything moved. */
+        LineLoad load(Line line);
+
+        /** Writes the result to the same machines, in the same order. It must not fail or change any line. */
+        void apply(Line line, LineFlow flow);
+    }
+
+    private static final class Cell {
+        private final Cable cable;
+        private long share;
+
+        private Cell(Cable cable, long share) {
+            this.cable = cable;
+            this.share = share;
+        }
+    }
+
+    private static final class Store {
+        private long stored;
+        /** Whether the shares of the cables add up to {@link #stored}. */
+        private boolean settled = true;
+        /** Position order. Null after the line changed, with the numbers below out of date. */
+        private List<Cell> cells;
+
+        private long capacity;
+        private long watts;
+        private BlockPos weakest;
+        private Throwable pausedBy;
+
+        private void changed() {
+            cells = null;
+            pausedBy = null;
+        }
+    }
+
+    private final Lines lines = new Lines();
+    private final Map<BlockPos, Cell> cells = new HashMap<>();
+    private final Map<Line, Store> stores = new LinkedHashMap<>();
+
+    /** Adds a placed or loaded cable with the energy it saved. It joins its neighbours at the next update. */
+    public void add(BlockPos pos, Cable cable, Set<Face> openFaces, long share) {
+        if (share < 0) {
+            throw new DomainException("A cable cannot hold " + share + " joules");
+        }
+        lines.add(pos, openFaces);
+        cells.put(pos, new Cell(cable, share));
+    }
+
+    public void setFaces(BlockPos pos, Set<Face> openFaces) {
+        Store store = stores.get(lines.lineAt(pos));
+        if (store != null) {
+            settle(lines.lineAt(pos), store);
+        }
+        lines.setFaces(pos, openFaces);
+    }
+
+    /** @return the energy the cable takes with it */
+    public long unload(BlockPos pos) {
+        Line line = lines.lineAt(pos);
+        if (line != null) {
+            settle(line, stores.get(line));
+        }
+        lines.remove(pos);
+        Cell cell = cells.remove(pos);
+        if (line != null) {
+            Store store = stores.get(line);
+            store.stored -= cell.share;
+            store.changed();
+            if (line.members().isEmpty()) {
+                stores.remove(line);
+            }
+        }
+        return cell.share;
+    }
+
+    /**
+     * Removes a broken cable and gives its energy to the cables it touched.
+     *
+     * @return the energy lost, which is zero unless it touched no other cable
+     */
+    public long breakCable(BlockPos pos) {
+        List<BlockPos> neighbours = lines.connected(pos);
+        long share = unload(pos);
+        if (neighbours.isEmpty()) {
+            return share;
+        }
+        long[] equal = new long[neighbours.size()];
+        Arrays.fill(equal, 1);
+        long[] parts = Shares.split(share, equal);
+        for (int i = 0; i < parts.length; i++) {
+            BlockPos next = neighbours.get(i);
+            cells.get(next).share += parts[i];
+            Store store = stores.get(lines.lineAt(next));
+            if (store != null) {
+                store.stored += parts[i];
+            }
+        }
+        return 0;
+    }
+
+    /** @return the energy this cable has to save */
+    public long share(BlockPos pos) {
+        Line line = lines.lineAt(pos);
+        if (line != null) {
+            settle(line, stores.get(line));
+        }
+        return cells.get(pos).share;
+    }
+
+    /** @return the cable's line, or null if there is no cable or it was added after the last update */
+    public Line lineAt(BlockPos pos) {
+        return lines.lineAt(pos);
+    }
+
+    public List<Line> all() {
+        return List.copyOf(stores.keySet());
+    }
+
+    public LineStatus status(Line line) {
+        Store store = stores.get(line);
+        refresh(line, store);
+        return new LineStatus(store.stored, store.capacity, store.watts, store.weakest, store.pausedBy);
+    }
+
+    /** @return all energy in the cables of this grid, including cables added after the last update */
+    public long total() {
+        long total = 0;
+        for (Store store : stores.values()) {
+            total += store.stored;
+        }
+        for (Map.Entry<BlockPos, Cell> entry : cells.entrySet()) {
+            if (lines.lineAt(entry.getKey()) == null) {
+                total += entry.getValue().share;
+            }
+        }
+        return total;
+    }
+
+    /** Joins and cuts lines after cables were added, removed or turned. */
+    public void update() {
+        lines.update(new Lines.Changes() {
+            @Override
+            public void created(Line line) {
+                Store store = new Store();
+                store.stored = sharesOf(line);
+                stores.put(line, store);
+            }
+
+            @Override
+            public void split(Line from, Line piece) {
+                Store rest = stores.get(from);
+                Store store = new Store();
+                store.stored = sharesOf(piece);
+                rest.stored -= store.stored;
+                rest.changed();
+                stores.put(piece, store);
+            }
+
+            @Override
+            public void joined(Line into, Line gone) {
+                Store store = stores.get(into);
+                Store other = stores.remove(gone);
+                store.stored += other.stored;
+                store.settled &= other.settled;
+                store.changed();
+            }
+        });
+    }
+
+    /** Moves the energy of one step. A line whose machines fail is paused alone; the others go on. */
+    public void step(int millis, Ports ports) {
+        update();
+        for (Line line : all()) {
+            Store store = stores.get(line);
+            if (store.pausedBy != null) {
+                continue;
+            }
+            try {
+                refresh(line, store);
+                LineFlow flow = ports.load(line)
+                        .plan(store.stored, store.capacity, Shares.multiplyDivide(store.watts, millis, 1_000));
+                store.settled &= flow.stored() == store.stored;
+                store.stored = flow.stored();
+                ports.apply(line, flow);
+            } catch (RuntimeException | LinkageError e) {
+                store.pausedBy = e;
+            }
+        }
+    }
+
+    public void resume(Line line) {
+        stores.get(line).pausedBy = null;
+    }
+
+    private long sharesOf(Line line) {
+        long sum = 0;
+        for (BlockPos pos : line.members()) {
+            sum += cells.get(pos).share;
+        }
+        return sum;
+    }
+
+    private void refresh(Line line, Store store) {
+        if (store.cells != null) {
+            return;
+        }
+        List<BlockPos> order = line.members().stream().sorted().toList();
+        store.cells = order.stream().map(cells::get).toList();
+        store.capacity = 0;
+        store.watts = Long.MAX_VALUE;
+        for (int i = 0; i < order.size(); i++) {
+            Cable cable = store.cells.get(i).cable;
+            store.capacity += cable.capacity();
+            if (cable.watts() < store.watts) {
+                store.watts = cable.watts();
+                store.weakest = order.get(i);
+            }
+        }
+    }
+
+    private void settle(Line line, Store store) {
+        if (store.settled) {
+            return;
+        }
+        refresh(line, store);
+        long[] parts = Shares.split(
+                store.stored,
+                store.cells.stream().mapToLong(cell -> cell.cable.capacity()).toArray());
+        for (int i = 0; i < parts.length; i++) {
+            store.cells.get(i).share = parts[i];
+        }
+        store.settled = true;
+    }
+}
