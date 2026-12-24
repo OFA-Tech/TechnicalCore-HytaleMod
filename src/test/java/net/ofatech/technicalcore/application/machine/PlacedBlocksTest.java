@@ -371,6 +371,72 @@ class PlacedBlocksTest {
         assertThat(blocks.readout(at(0)).orElseThrow().state()).isEqualTo(Readout.State.FAILED);
     }
 
+    @Test
+    void anEmptyBurnerAsksWhatToBurnOnlyEveryFiveSeconds() {
+        int[] asked = {0};
+        rodBurner(view -> {
+            asked[0]++;
+            return Optional.empty();
+        });
+        load(0, BlockKind.SOURCE, "test:burner", null);
+
+        run(20_000);
+
+        assertThat(asked[0]).isBetween(4, 5);
+    }
+
+    @Test
+    void aVerySmallShareStillBurns() {
+        lists.sources()
+                .add(
+                        "test",
+                        "test:slow",
+                        0,
+                        () -> SourceType.of(PowerKind.ELECTRICITY, 1_000)
+                                .capacity(100_000)
+                                .burner(new SourceRule() {
+                                    @Override
+                                    public Share share(BlockView view) {
+                                        return Share.of(7);
+                                    }
+
+                                    @Override
+                                    public Optional<Fuel> nextFuel(BlockView view) {
+                                        return Optional.of(Fuel.item("rod", 3_000));
+                                    }
+                                }));
+        Host burner = load(0, BlockKind.SOURCE, "test:slow", null);
+        burner.inputs.add("rod");
+
+        run(20_000);
+
+        assertThat(energyAt(0)).isBetween(130L, 140L);
+    }
+
+    @Test
+    void aHeaterThatIsGoneOrClosedOffWarmsNothing() {
+        heaterParts();
+        load(0, BlockKind.STORE, BATTERY, chargedBattery(50_000));
+        load(1, BlockKind.LINE, CABLE, null);
+        load(2, BlockKind.CONVERTER, "test:heater", null);
+        load(3, BlockKind.LINE, "test:heatpipe", null);
+        run(1_000);
+        long warm = energyAt(3);
+
+        blocks.setFace(at(2), Face.EAST, false);
+        run(1_000);
+        assertThat(energyAt(3)).isEqualTo(warm);
+
+        blocks.setFace(at(2), Face.EAST, true);
+        run(1_000);
+        long warmer = energyAt(3);
+        assertThat(warmer).isGreaterThan(warm);
+
+        blocks.remove(at(2));
+        run(1_000);
+        assertThat(energyAt(3)).isEqualTo(warmer);
+    }
+
     private void rodBurner(Function<BlockView, Optional<Fuel>> next) {
         lists.sources()
                 .add(
