@@ -6,7 +6,9 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import net.ofatech.technicalcore.domain.line.Face;
 import net.ofatech.technicalcore.domain.model.PlayerId;
 import net.ofatech.technicalcore.domain.save.SaveFormat;
 import net.ofatech.technicalcore.domain.save.SavedData;
@@ -51,6 +53,26 @@ class MachineFormatsTest {
                         .value()
                         .value())
                 .isEqualTo(block);
+    }
+
+    @Test
+    void closedFacesAreReadBack() {
+        MachineBlock<Long> battery =
+                new MachineBlock<>("a:b", new Access(OWNER, false), Set.of(Face.UP, Face.NORTH), 5L);
+
+        assertThat(MachineFormats.BATTERY
+                        .read(MachineFormats.BATTERY.write(battery))
+                        .value()
+                        .value())
+                .isEqualTo(battery);
+    }
+
+    @Test
+    void aBlockWithEveryFaceOpenSavesNothingAboutFaces() {
+        SavedData saved = MachineFormats.BATTERY.write(new MachineBlock<>("a:b", Access.NOBODY, 5L));
+
+        assertThat(saved.values()).doesNotContainKey("Closed");
+        assertThat(MachineFormats.BATTERY.read(saved).value().value().closed()).isEmpty();
     }
 
     @Test

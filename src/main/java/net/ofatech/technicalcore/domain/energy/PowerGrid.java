@@ -37,6 +37,12 @@ public final class PowerGrid {
         changedAt(pos);
     }
 
+    /** Changes the faces of an attached device that a cable can connect to. */
+    public void setFaces(BlockPos pos, Set<Face> openFaces) {
+        devices.computeIfPresent(pos, (key, attached) -> new Attached(attached.device(), Set.copyOf(openFaces)));
+        changedAt(pos);
+    }
+
     public void detach(BlockPos pos) {
         devices.remove(pos);
         changedAt(pos);

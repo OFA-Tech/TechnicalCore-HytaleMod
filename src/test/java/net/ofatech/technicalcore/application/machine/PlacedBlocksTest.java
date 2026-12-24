@@ -215,6 +215,61 @@ class PlacedBlocksTest {
     }
 
     @Test
+    void aMachineWithAClosedFaceGetsNoPowerUntilItIsOpenedAgain() {
+        load(0, Kind.CABLE, CABLE, cable(300));
+        load(1, Kind.MACHINE, FURNACE, null);
+
+        assertThat(blocks.setFace(at(1), Face.WEST, false)).isTrue();
+        run(50);
+        assertThat(blocks.grid().lines().total()).isEqualTo(300);
+
+        assertThat(blocks.setFace(at(1), Face.WEST, true)).isTrue();
+        run(50);
+        assertThat(blocks.grid().lines().total()).isZero();
+    }
+
+    @Test
+    void aClosedFaceOfAMachineIsSavedAtOnceAndLoadedAgain() {
+        Host furnace = load(1, Kind.MACHINE, FURNACE, null);
+
+        blocks.setFace(at(1), Face.WEST, false);
+        assertThat(furnace.saves).isEqualTo(1);
+        SavedData saved = blocks.unload(at(1));
+        load(1, Kind.MACHINE, FURNACE, saved);
+        load(0, Kind.CABLE, CABLE, cable(300));
+        run(50);
+
+        assertThat(blocks.closed(at(1))).containsExactly(Face.WEST);
+        assertThat(blocks.grid().lines().total()).isEqualTo(300);
+    }
+
+    @Test
+    void closingAFaceOfACableCutsTheLineAndLosesNoEnergy() {
+        load(0, Kind.CABLE, CABLE, cable(300));
+        load(1, Kind.CABLE, CABLE, cable(100));
+        run(50);
+        assertThat(blocks.grid().lines().all()).hasSize(1);
+
+        blocks.setFace(at(0), Face.EAST, false);
+        run(50);
+
+        assertThat(blocks.grid().lines().all()).hasSize(2);
+        assertThat(blocks.grid().lines().total()).isEqualTo(400);
+        assertThat(blocks.closed(at(0))).containsExactly(Face.EAST);
+    }
+
+    @Test
+    void aFaceOfABlockThatIsOffOrGoneCannotBeChanged() {
+        SavedData newer = new SavedData(99, Map.of("Secret", 1));
+        Host off = load(0, Kind.BATTERY, BATTERY, newer);
+
+        assertThat(blocks.setFace(at(0), Face.UP, false)).isFalse();
+        assertThat(blocks.setFace(at(9), Face.UP, false)).isFalse();
+        assertThat(off.saves).isZero();
+        assertThat(blocks.unload(at(0))).isEqualTo(newer);
+    }
+
+    @Test
     void aStoredCableCarriesItsShareAndItsClosedFaces() {
         SavedData old = CableData.FORMAT.write(new CableData(300, Set.of(Face.UP)));
 

@@ -3,10 +3,13 @@ package net.ofatech.technicalcore.domain.machine;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 import net.ofatech.technicalcore.domain.guard.DomainException;
+import net.ofatech.technicalcore.domain.line.Face;
 import net.ofatech.technicalcore.domain.model.PlayerId;
 import net.ofatech.technicalcore.domain.save.SaveFormat;
 
@@ -81,6 +84,11 @@ public final class MachineFormats {
                         values.put("Owner", block.access().owner().toString());
                     }
                     values.put("Private", block.access().closed());
+                    if (!block.closed().isEmpty()) {
+                        values.put(
+                                "Closed",
+                                block.closed().stream().map(Face::name).sorted().toList());
+                    }
                     writer.accept(block.data(), values);
                     return values;
                 },
@@ -91,6 +99,11 @@ public final class MachineFormats {
                                         ? PlayerId.of(UUID.fromString(owner))
                                         : null,
                                 (Boolean) values.get("Private")),
+                        values.get("Closed") instanceof List<?> closed
+                                ? closed.stream()
+                                        .map(face -> Face.valueOf((String) face))
+                                        .collect(Collectors.toSet())
+                                : Set.of(),
                         reader.apply(values)),
                 List.of());
     }

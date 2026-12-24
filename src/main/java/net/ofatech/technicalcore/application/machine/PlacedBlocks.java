@@ -71,15 +71,26 @@ public final class PlacedBlocks<S> {
         private final BlockHost<S> host;
         private final Body<S> body;
         private Access access;
+        /** The faces that connect to no cable. */
+        private Set<Face> closed;
+
         private SavedData lastSaved;
         private boolean stopped;
 
-        private Block(Kind kind, String type, BlockHost<S> host, Body<S> body, Access access, SavedData lastSaved) {
+        private Block(
+                Kind kind,
+                String type,
+                BlockHost<S> host,
+                Body<S> body,
+                Access access,
+                Set<Face> closed,
+                SavedData lastSaved) {
             this.kind = kind;
             this.type = type;
             this.host = host;
             this.body = body;
             this.access = access;
+            this.closed = closed;
             this.lastSaved = lastSaved;
         }
     }
@@ -88,7 +99,7 @@ public final class PlacedBlocks<S> {
     private interface Body<S> {
 
         /** @return what to save, or null if there is nothing yet */
-        SavedData data(Access access);
+        SavedData data(Access access, Set<Face> closed);
 
         Removed<S> breakUp(BlockPos pos);
 
@@ -110,7 +121,7 @@ public final class PlacedBlocks<S> {
     private record Off<S>(SavedData untouched) implements Body<S> {
 
         @Override
-        public SavedData data(Access access) {
+        public SavedData data(Access access, Set<Face> closed) {
             return untouched;
         }
 
@@ -125,10 +136,10 @@ public final class PlacedBlocks<S> {
         }
     }
 
-    private record CableBody<S>(EnergyLines lines, BlockPos pos, Set<Face> closed) implements Body<S> {
+    private record CableBody<S>(EnergyLines lines, BlockPos pos) implements Body<S> {
 
         @Override
-        public SavedData data(Access access) {
+        public SavedData data(Access access, Set<Face> closed) {
             return CableData.FORMAT.write(new CableData(lines.share(pos), closed));
         }
 
@@ -146,8 +157,8 @@ public final class PlacedBlocks<S> {
     private record BatteryBody<S>(String type, Battery device) implements Body<S> {
 
         @Override
-        public SavedData data(Access access) {
-            return MachineFormats.BATTERY.write(new MachineBlock<>(type, access, device.energy()));
+        public SavedData data(Access access, Set<Face> closed) {
+            return MachineFormats.BATTERY.write(new MachineBlock<>(type, access, closed, device.energy()));
         }
 
         @Override
@@ -175,8 +186,8 @@ public final class PlacedBlocks<S> {
         }
 
         @Override
-        public SavedData data(Access access) {
-            return MachineFormats.GENERATOR.write(new MachineBlock<>(type, access, device.data()));
+        public SavedData data(Access access, Set<Face> closed) {
+            return MachineFormats.GENERATOR.write(new MachineBlock<>(type, access, closed, device.data()));
         }
 
         @Override
@@ -235,8 +246,8 @@ public final class PlacedBlocks<S> {
         }
 
         @Override
-        public SavedData data(Access access) {
-            return machineFormat.write(new MachineBlock<>(type, access, machine.data()));
+        public SavedData data(Access access, Set<Face> closed) {
+            return machineFormat.write(new MachineBlock<>(type, access, closed, machine.data()));
         }
 
         @Override
@@ -292,7 +303,7 @@ public final class PlacedBlocks<S> {
         };
         blocks.put(pos, block);
         if (block.body.device() != null) {
-            grid.attach(pos, block.body.device(), EnumSet.allOf(Face.class));
+            grid.attach(pos, block.body.device(), open(block.closed));
         }
         if (kind == Kind.GENERATOR || kind == Kind.MACHINE) {
             working.put(pos, block);
@@ -312,6 +323,35 @@ public final class PlacedBlocks<S> {
     public Access access(BlockPos pos) {
         Block<S> block = blocks.get(pos);
         return block == null ? Access.NOBODY : block.access;
+    }
+
+    /** @return the faces of the block that connect to no cable */
+    public Set<Face> closed(BlockPos pos) {
+        Block<S> block = blocks.get(pos);
+        return block == null ? Set.of() : block.closed;
+    }
+
+    /** @return whether there is a block here whose faces can change */
+    public boolean setFace(BlockPos pos, Face face, boolean open) {
+        Block<S> block = blocks.get(pos);
+        if (block == null || block.body instanceof Off<S>) {
+            return false;
+        }
+        Set<Face> closed = EnumSet.noneOf(Face.class);
+        closed.addAll(block.closed);
+        if (open) {
+            closed.remove(face);
+        } else {
+            closed.add(face);
+        }
+        block.closed = Set.copyOf(closed);
+        if (block.kind == Kind.CABLE) {
+            grid.lines().setFaces(pos, open(block.closed));
+        } else {
+            grid.setFaces(pos, open(block.closed));
+        }
+        save(pos, block);
+        return true;
     }
 
     /**
@@ -447,7 +487,7 @@ public final class PlacedBlocks<S> {
     /** Keeps the last good data if the block cannot be written, so one bad item does not cost the rest. */
     private SavedData dataOf(BlockPos pos, Block<S> block) {
         try {
-            return block.body.data(block.access);
+            return block.body.data(block.access, block.closed);
         } catch (RuntimeException | LinkageError e) {
             log.error("Could not save " + block.type + " at " + pos, e);
             return block.lastSaved;
@@ -461,12 +501,12 @@ public final class PlacedBlocks<S> {
                 : understand(pos, type, CableData.FORMAT, saved);
         Body<S> body = new Off<>(saved);
         if (!missing(pos, type, entry) && data.isPresent()) {
-            Set<Face> open = EnumSet.allOf(Face.class);
-            open.removeAll(data.get().closed());
-            grid.lines().add(pos, entry.get(), open, data.get().share());
-            body = new CableBody<>(grid.lines(), pos, data.get().closed());
+            grid.lines()
+                    .add(pos, entry.get(), open(data.get().closed()), data.get().share());
+            body = new CableBody<>(grid.lines(), pos);
         }
-        return new Block<>(Kind.CABLE, type, host, body, Access.NOBODY, saved);
+        Set<Face> closed = data.map(CableData::closed).orElse(Set.of());
+        return new Block<>(Kind.CABLE, type, host, body, Access.NOBODY, closed, saved);
     }
 
     private Block<S> battery(BlockPos pos, String type, SavedData saved, BlockHost<S> host) {
@@ -475,7 +515,7 @@ public final class PlacedBlocks<S> {
         Body<S> body = missing(pos, type, entry) || data.isEmpty()
                 ? new Off<>(saved)
                 : new BatteryBody<>(type, new Battery(entry.get(), data.get().data()));
-        return new Block<>(Kind.BATTERY, type, host, body, accessOf(data), saved);
+        return new Block<>(Kind.BATTERY, type, host, body, accessOf(data), closedOf(data), saved);
     }
 
     private Block<S> generator(BlockPos pos, String type, SavedData saved, BlockHost<S> host) {
@@ -491,7 +531,7 @@ public final class PlacedBlocks<S> {
                                 entry.get().capacity(),
                                 entry.get().watts(),
                                 data.get().data()));
-        return new Block<>(Kind.GENERATOR, type, host, body, accessOf(data), saved);
+        return new Block<>(Kind.GENERATOR, type, host, body, accessOf(data), closedOf(data), saved);
     }
 
     /** A machine without its addon still gives back what is inside it, so it is not simply off. */
@@ -511,11 +551,21 @@ public final class PlacedBlocks<S> {
                             ? Machine.withoutType(inside)
                             : new Machine<>(entry.get().tier(inside.tier()).capacity(), inside));
         }
-        return new Block<>(Kind.MACHINE, type, host, body, accessOf(data), saved);
+        return new Block<>(Kind.MACHINE, type, host, body, accessOf(data), closedOf(data), saved);
     }
 
     private static Access accessOf(Optional<? extends MachineBlock<?>> data) {
         return data.isPresent() ? data.get().access() : Access.NOBODY;
+    }
+
+    private static Set<Face> closedOf(Optional<? extends MachineBlock<?>> data) {
+        return data.isPresent() ? data.get().closed() : Set.of();
+    }
+
+    private static Set<Face> open(Set<Face> closed) {
+        Set<Face> open = EnumSet.allOf(Face.class);
+        open.removeAll(closed);
+        return open;
     }
 
     private <D> Optional<MachineBlock<D>> read(
