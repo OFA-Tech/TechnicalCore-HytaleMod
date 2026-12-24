@@ -8,6 +8,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -25,6 +26,11 @@ import org.junit.jupiter.api.Test;
 class BlockFilesTest {
 
     private static final Path SERVER = Path.of("src/main/resources/Server");
+    /** Shafts and gears have no numbers, so they are in no list. */
+    private static final Set<BlockKind> PARTS =
+            Set.of(BlockKind.SHAFT, BlockKind.SMALL_GEAR, BlockKind.LARGE_GEAR, BlockKind.GEARBOX);
+
+    private static final Path COMMON = Path.of("src/main/resources/Common");
     private static final List<String> LANGUAGES = List.of("en-US", "pt-BR", "es-ES");
 
     private final AddonLists lists = new AddonLists(new FakeClashes(), new RecordingLog());
@@ -35,13 +41,19 @@ class BlockFilesTest {
     }
 
     @Test
-    void shipsTheFiveBlocksAndTheUpgrade() {
+    void shipsOurBlocksAndTheUpgrade() {
         assertThat(items.keySet())
                 .containsExactly(
                         "TechnicalCore_Battery",
                         "TechnicalCore_Cable",
+                        "TechnicalCore_Converter",
                         "TechnicalCore_Electric_Furnace",
+                        "TechnicalCore_Engine",
+                        "TechnicalCore_Gear_Large",
+                        "TechnicalCore_Gear_Small",
+                        "TechnicalCore_Gearbox",
                         "TechnicalCore_Generator",
+                        "TechnicalCore_Shaft",
                         "TechnicalCore_Storage_Crate",
                         "TechnicalCore_Upgrade_Speed");
     }
@@ -52,12 +64,19 @@ class BlockFilesTest {
                 BlockKind.MACHINE, lists.machines(),
                 BlockKind.GENERATOR, lists.generators(),
                 BlockKind.BATTERY, lists.batteries(),
-                BlockKind.CABLE, lists.cables());
+                BlockKind.CABLE, lists.cables(),
+                BlockKind.ENGINE, lists.engines(),
+                BlockKind.CONVERTER, lists.converters());
         Map<String, OwnBlock> own = own();
 
-        assertThat(own).hasSize(4);
-        own.forEach((id, block) ->
-                assertThat(byKind.get(block.kind()).find(block.type())).as(id).isPresent());
+        assertThat(own.values()).extracting(OwnBlock::kind).containsExactlyInAnyOrder(BlockKind.values());
+        own.forEach((id, block) -> {
+            if (PARTS.contains(block.kind())) {
+                assertThat(block.type()).as(id).startsWith("technicalcore:");
+            } else {
+                assertThat(byKind.get(block.kind()).find(block.type())).as(id).isPresent();
+            }
+        });
     }
 
     @Test
@@ -103,6 +122,8 @@ class BlockFilesTest {
                 .isEqualTo(own().get("TechnicalCore_Generator").inputs());
         assertThat(capacity("TechnicalCore_Electric_Furnace"))
                 .isGreaterThan(own().get("TechnicalCore_Electric_Furnace").inputs());
+        assertThat(capacity("TechnicalCore_Engine"))
+                .isEqualTo(own().get("TechnicalCore_Engine").inputs());
         assertThat(capacity("TechnicalCore_Storage_Crate")).isEqualTo(40);
     }
 
@@ -112,8 +133,8 @@ class BlockFilesTest {
             BsonDocument type = blockType(id);
             BsonDocument states =
                     type.getDocument("State", new BsonDocument()).getDocument("Definitions", new BsonDocument());
-            type.getDocument("ConnectedBlockRuleSet")
-                    .getDocument("TemplatedShapes")
+            type.getDocument("ConnectedBlockRuleSet", new BsonDocument())
+                    .getDocument("TemplatedShapes", new BsonDocument())
                     .values()
                     .forEach(shape -> assertThat(
                                     shape.asDocument().getString("State").getValue())
@@ -122,6 +143,65 @@ class BlockFilesTest {
                                     state -> assertThat(state).isEqualTo("default"),
                                     state -> assertThat(states).containsKey(state)));
         });
+    }
+
+    @Test
+    void everyTurningBlockHasAnAnimationForBothWays() throws IOException {
+        Map<String, OwnBlock> turning = own();
+        turning.values()
+                .removeIf(block -> !PARTS.contains(block.kind())
+                                && block.kind() != BlockKind.ENGINE
+                                && block.kind() != BlockKind.CONVERTER
+                        || block.kind() == BlockKind.GEARBOX);
+        assertThat(turning).hasSize(5);
+
+        for (String id : turning.keySet()) {
+            BsonDocument type = blockType(id);
+            BsonDocument backwards =
+                    type.getDocument("State").getDocument("Definitions").getDocument(ShaftVisuals.BACKWARDS);
+            BsonDocument one = turns(type);
+            BsonDocument other = turns(backwards);
+            String model = Files.readString(
+                    COMMON.resolve(type.getString("CustomModel").getValue()));
+
+            assertThat(one.keySet()).as(id).isEqualTo(other.keySet()).hasSize(1);
+            assertThat(model).as(id).contains("\"name\": \"" + one.getFirstKey() + "\"");
+            assertThat(one).as(id).isNotEqualTo(other);
+            assertThat(type.getBoolean("Looping").getValue()).as(id).isTrue();
+            // Until the first speed arrives, and if it never does, it stands still.
+            assertThat(type.getInt32("CustomModelAnimationSpeed").getValue())
+                    .as(id)
+                    .isZero();
+        }
+    }
+
+    /** A cable looks connected only to block states the rule set names. */
+    @Test
+    void cablesSeeTheConverterWhicheverWayItTurns() throws IOException {
+        BsonDocument rules = blockType("TechnicalCore_Converter").getDocument("ConnectedBlockRuleSet");
+        BsonDocument shapes = BsonDocument.parse(Files.readString(SERVER.resolve("Item/ConnectedBlockRuleSets/"
+                        + rules.getString("RuleSetId").getValue() + ".json")))
+                .getDocument("Shapes");
+
+        assertThat(rules.getDocument("TemplatedShapes").values())
+                .extracting(shape -> shape.asDocument().getString("State").getValue())
+                .containsExactlyInAnyOrder("default", ShaftVisuals.BACKWARDS);
+        assertThat(shapes.keySet())
+                .isEqualTo(rules.getDocument("TemplatedShapes").keySet());
+        // Its top is the shaft side.
+        shapes.values()
+                .forEach(shape -> assertThat(
+                                shape.asDocument().getDocument("FaceTags").keySet())
+                        .containsExactlyInAnyOrder("Down", "North", "South", "East", "West"));
+    }
+
+    private static BsonDocument turns(BsonDocument blockType) throws IOException {
+        Path file = COMMON.resolve(blockType.getString("CustomModelAnimation").getValue());
+        BsonDocument animation = BsonDocument.parse(Files.readString(file));
+        assertThat(animation.getInt32("duration").getValue())
+                .as("frames of one second")
+                .isEqualTo(60);
+        return animation.getDocument("nodeAnimations");
     }
 
     @Test

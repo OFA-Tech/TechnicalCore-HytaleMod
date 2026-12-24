@@ -10,6 +10,8 @@ import net.ofatech.technicalcore.domain.machine.BatteryType;
 import net.ofatech.technicalcore.domain.machine.GeneratorType;
 import net.ofatech.technicalcore.domain.machine.MachineType;
 import net.ofatech.technicalcore.domain.machine.UpgradeType;
+import net.ofatech.technicalcore.domain.rotation.ConverterType;
+import net.ofatech.technicalcore.domain.rotation.EngineType;
 import net.ofatech.technicalcore.fakes.FakeClashes;
 import net.ofatech.technicalcore.fakes.FakeSettings;
 import net.ofatech.technicalcore.fakes.RecordingLog;
@@ -29,6 +31,10 @@ class OwnBlocksTest {
         settings.values.put("technicalcore:battery-watts", 10);
         settings.values.put("technicalcore:furnace-watts", 3_000);
         settings.values.put("technicalcore:speed-percent", 75);
+        settings.values.put("technicalcore:engine-force", 3_000);
+        settings.values.put("technicalcore:engine-speed", 120);
+        settings.values.put("technicalcore:converter-force", 11);
+        settings.values.put("technicalcore:converter-speed", 12);
 
         new OwnBlocks(lists, settings.api).setup(null);
 
@@ -42,12 +48,23 @@ class OwnBlocksTest {
         assertThat(furnace.tier(2).capacity()).isEqualTo(6_000);
         assertThat(lists.upgrades().find("technicalcore:speed"))
                 .contains(new UpgradeType("TechnicalCore_Upgrade_Speed", 75));
+        assertThat(lists.engines().find("technicalcore:engine")).contains(new EngineType(6_000, 3_000, 120));
+        assertThat(lists.converters().find("technicalcore:converter")).contains(new ConverterType(1_000, 11, 12));
+    }
+
+    /** What is in the buffer is lost when the block breaks. */
+    @Test
+    void aConverterLosesAtMostAThousandJoulesUnlessAnAdminMakesItStronger() {
+        new OwnBlocks(lists, settings.api).setup(null);
+
+        assertThat(lists.converters().find("technicalcore:converter")).contains(new ConverterType(1_000, 1_000, 120));
+        assertThat(lists.engines().find("technicalcore:engine")).contains(new EngineType(1_000, 1_000, 60));
     }
 
     @Test
     void everyValueASettingAllowsMakesAWorkingBlock() {
         new OwnBlocks(lists, settings.api).setup(null);
-        assertThat(settings.registered).hasSize(7);
+        assertThat(settings.registered).hasSize(11);
 
         for (boolean highest : new boolean[] {false, true}) {
             settings.registered.forEach((id, definition) -> settings.values.put(id, limit(definition, highest)));
@@ -59,6 +76,8 @@ class OwnBlocksTest {
             assertThat(log.contains("Skipped")).as("highest: " + highest).isFalse();
             assertThat(fresh.generators().all()).hasSize(1);
             assertThat(fresh.machines().all()).hasSize(1);
+            assertThat(fresh.engines().all()).hasSize(1);
+            assertThat(fresh.converters().all()).hasSize(1);
         }
     }
 

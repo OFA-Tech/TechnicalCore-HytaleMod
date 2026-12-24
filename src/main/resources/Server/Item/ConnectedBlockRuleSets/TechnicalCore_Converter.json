@@ -1,0 +1,47 @@
+{
+  "Shapes": {
+    "Forwards": {
+      "Type": "Templated",
+      "FaceTags": {
+        "Down": [
+          "PipeConnection"
+        ],
+        "North": [
+          "PipeConnection"
+        ],
+        "South": [
+          "PipeConnection"
+        ],
+        "East": [
+          "PipeConnection"
+        ],
+        "West": [
+          "PipeConnection"
+        ]
+      },
+      "TemplateId": "Forwards"
+    },
+    "Backwards": {
+      "Type": "Templated",
+      "FaceTags": {
+        "Down": [
+          "PipeConnection"
+        ],
+        "North": [
+          "PipeConnection"
+        ],
+        "South": [
+          "PipeConnection"
+        ],
+        "East": [
+          "PipeConnection"
+        ],
+        "West": [
+          "PipeConnection"
+        ]
+      },
+      "TemplateId": "Backwards"
+    }
+  },
+  "Patterns": []
+}

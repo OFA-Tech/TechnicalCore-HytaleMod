@@ -17,6 +17,10 @@ import net.ofatech.technicalcore.domain.machine.BatteryType;
 import net.ofatech.technicalcore.domain.machine.GeneratorType;
 import net.ofatech.technicalcore.domain.machine.MachineType;
 import net.ofatech.technicalcore.domain.machine.UpgradeType;
+import net.ofatech.technicalcore.domain.rotation.ConverterType;
+import net.ofatech.technicalcore.domain.rotation.Engine;
+import net.ofatech.technicalcore.domain.rotation.EngineType;
+import net.ofatech.technicalcore.domain.rotation.LineSpeed;
 
 /** The blocks we ship. They use the same lists as any addon. The storage crate has no rules, so it needs no entry. */
 @AutoService(FeatureModule.class)
@@ -46,6 +50,11 @@ public final class OwnBlocks implements FeatureModule {
         int batteryJoules = number("battery-joules", 1_000_000, MOST, "Battery: energy it holds (J)");
         int batteryWatts = number("battery-watts", 2_000, MOST, "Battery: power in or out (W)");
         int furnaceWatts = number("furnace-watts", 500, MOST, "Electric furnace: power (W)");
+        int engineForce = number("engine-force", 1_000, (int) Engine.MAX_FORCE, "Engine: force (J per turn)");
+        int engineSpeed = number("engine-speed", 60, LineSpeed.MAX_RPM, "Engine: top speed (turns per minute)");
+        int converterForce = number("converter-force", 1_000, (int) Engine.MAX_FORCE, "Converter: force (J per turn)");
+        int converterSpeed =
+                number("converter-speed", 120, LineSpeed.MAX_RPM, "Converter: top speed (turns per minute)");
         int speedPercent = number("speed-percent", 50, 1_000, "Speed upgrade: extra speed (%)");
 
         added.add(lists.generators()
@@ -53,6 +62,8 @@ public final class OwnBlocks implements FeatureModule {
         added.add(lists.cables().add(MOD, MOD + ":cable", 0, () -> new Cable(cableJoules, cableWatts)));
         added.add(lists.batteries().add(MOD, MOD + ":battery", 0, () -> new BatteryType(batteryJoules, batteryWatts)));
         added.add(lists.machines().add(MOD, MOD + ":electric_furnace", 0, () -> furnace(furnaceWatts)));
+        added.add(lists.engines().add(MOD, MOD + ":engine", 0, () -> engine(engineForce, engineSpeed)));
+        added.add(lists.converters().add(MOD, MOD + ":converter", 0, () -> converter(converterForce, converterSpeed)));
         added.add(lists.upgrades()
                 .add(MOD, MOD + ":speed", 0, () -> new UpgradeType("TechnicalCore_Upgrade_Speed", speedPercent)));
     }
@@ -77,6 +88,19 @@ public final class OwnBlocks implements FeatureModule {
     public void shutdown() {
         added.forEach(Subscription::close);
         added.clear();
+    }
+
+    private static EngineType engine(int force, int topSpeed) {
+        return new EngineType(turningBuffer(force, topSpeed), force, topSpeed);
+    }
+
+    private static ConverterType converter(int force, int topSpeed) {
+        // Half a second of its power, because its buffer is lost when it breaks.
+        return new ConverterType(turningBuffer(force, topSpeed / 2), force, topSpeed);
+    }
+
+    private static long turningBuffer(int force, int topSpeed) {
+        return Math.min(Engine.MAX_FORCE, buffer((long) force * topSpeed / 60));
     }
 
     private static MachineType furnace(long watts) {
