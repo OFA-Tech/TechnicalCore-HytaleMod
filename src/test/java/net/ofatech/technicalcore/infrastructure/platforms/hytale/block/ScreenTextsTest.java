@@ -6,13 +6,20 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import net.ofatech.technicalcore.application.addon.AddonLists;
+import net.ofatech.technicalcore.application.machine.OwnBlocks;
 import net.ofatech.technicalcore.application.machine.Readout;
 import net.ofatech.technicalcore.domain.line.Face;
+import net.ofatech.technicalcore.fakes.FakeClashes;
+import net.ofatech.technicalcore.fakes.FakeSettings;
+import net.ofatech.technicalcore.fakes.RecordingLog;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -61,6 +68,32 @@ class ScreenTextsTest {
                         .filter(parts -> parts.length == 2 && !parts[1].isBlank())
                         .map(parts -> parts[0]))
                 .containsExactlyInAnyOrderElementsOf(wanted);
+    }
+
+    /** ControlCore shows these. Its English text is in the code, so the file must say the same. */
+    @ParameterizedTest
+    @ValueSource(strings = {"en-US", "pt-BR", "es-ES"})
+    void everySettingAndAddonListHasAText(String language) throws IOException {
+        FakeSettings settings = new FakeSettings();
+        FakeClashes clashes = new FakeClashes();
+        new OwnBlocks(new AddonLists(clashes, new RecordingLog()), settings.api).setup(null);
+        Map<String, String> wanted = new TreeMap<>();
+        settings.registered.values().stream()
+                .flatMap(setting -> Stream.of(setting.nameText(), setting.descriptionText(), setting.categoryText()))
+                .forEach(text -> wanted.put(text.key().orElseThrow(), text.fallback()));
+        clashes.names.forEach(text -> wanted.put(text.key().orElseThrow(), text.fallback()));
+
+        Map<String, String> found = new TreeMap<>();
+        Files.readAllLines(LANGUAGES.resolve(language).resolve("technicalcore.lang")).stream()
+                .filter(line -> line.startsWith("settings.") || line.startsWith("lists."))
+                .map(line -> line.split(" = ", 2))
+                .forEach(parts -> found.put("technicalcore." + parts[0], parts[1]));
+
+        assertThat(found.keySet()).isEqualTo(wanted.keySet());
+        assertThat(found.values()).noneMatch(String::isBlank);
+        if (language.equals("en-US")) {
+            assertThat(found).isEqualTo(wanted);
+        }
     }
 
     private static Set<String> errorCodes() throws IOException {

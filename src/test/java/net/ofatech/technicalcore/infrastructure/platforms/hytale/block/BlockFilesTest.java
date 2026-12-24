@@ -16,6 +16,7 @@ import net.ofatech.technicalcore.application.addon.AddonLists;
 import net.ofatech.technicalcore.application.machine.OwnBlocks;
 import net.ofatech.technicalcore.application.machine.PlacedBlocks.Kind;
 import net.ofatech.technicalcore.fakes.FakeClashes;
+import net.ofatech.technicalcore.fakes.FakeSettings;
 import net.ofatech.technicalcore.fakes.RecordingLog;
 import org.bson.BsonDocument;
 import org.junit.jupiter.api.Test;
@@ -30,7 +31,7 @@ class BlockFilesTest {
     private final Map<String, BsonDocument> items = items();
 
     BlockFilesTest() throws IOException {
-        new OwnBlocks(lists).setup(null);
+        new OwnBlocks(lists, new FakeSettings().api).setup(null);
     }
 
     @Test

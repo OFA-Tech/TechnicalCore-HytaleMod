@@ -1,0 +1,69 @@
+package net.ofatech.technicalcore.application.machine;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import net.ofatech.controlcore.domain.model.settings.SettingDefinition;
+import net.ofatech.controlcore.domain.model.settings.SettingType;
+import net.ofatech.technicalcore.application.addon.AddonLists;
+import net.ofatech.technicalcore.domain.energy.Cable;
+import net.ofatech.technicalcore.domain.machine.BatteryType;
+import net.ofatech.technicalcore.domain.machine.GeneratorType;
+import net.ofatech.technicalcore.domain.machine.MachineType;
+import net.ofatech.technicalcore.domain.machine.UpgradeType;
+import net.ofatech.technicalcore.fakes.FakeClashes;
+import net.ofatech.technicalcore.fakes.FakeSettings;
+import net.ofatech.technicalcore.fakes.RecordingLog;
+import org.junit.jupiter.api.Test;
+
+class OwnBlocksTest {
+
+    private final FakeSettings settings = new FakeSettings();
+    private final AddonLists lists = new AddonLists(new FakeClashes(), new RecordingLog());
+
+    @Test
+    void adminsChangeTheNumbersOfOurBlocks() {
+        settings.values.put("technicalcore:generator-watts", 2_500);
+        settings.values.put("technicalcore:cable-joules", 7);
+        settings.values.put("technicalcore:cable-watts", 8);
+        settings.values.put("technicalcore:battery-joules", 9);
+        settings.values.put("technicalcore:battery-watts", 10);
+        settings.values.put("technicalcore:furnace-watts", 3_000);
+        settings.values.put("technicalcore:speed-percent", 75);
+
+        new OwnBlocks(lists, settings.api).setup(null);
+
+        assertThat(lists.generators().find("technicalcore:generator")).contains(new GeneratorType(2_500, 2_500));
+        assertThat(lists.cables().find("technicalcore:cable")).contains(new Cable(7, 8));
+        assertThat(lists.batteries().find("technicalcore:battery")).contains(new BatteryType(9, 10));
+        MachineType furnace =
+                lists.machines().find("technicalcore:electric_furnace").orElseThrow();
+        assertThat(furnace.tier(1).watts()).isEqualTo(3_000);
+        assertThat(furnace.tier(2).watts()).isEqualTo(6_000);
+        assertThat(furnace.tier(2).capacity()).isEqualTo(6_000);
+        assertThat(lists.upgrades().find("technicalcore:speed"))
+                .contains(new UpgradeType("TechnicalCore_Upgrade_Speed", 75));
+    }
+
+    @Test
+    void everyValueASettingAllowsMakesAWorkingBlock() {
+        new OwnBlocks(lists, settings.api).setup(null);
+        assertThat(settings.registered).hasSize(7);
+
+        for (boolean highest : new boolean[] {false, true}) {
+            settings.registered.forEach((id, definition) -> settings.values.put(id, limit(definition, highest)));
+            RecordingLog log = new RecordingLog();
+            AddonLists fresh = new AddonLists(new FakeClashes(), log);
+
+            new OwnBlocks(fresh, settings.api).setup(null);
+
+            assertThat(log.contains("Skipped")).as("highest: " + highest).isFalse();
+            assertThat(fresh.generators().all()).hasSize(1);
+            assertThat(fresh.machines().all()).hasSize(1);
+        }
+    }
+
+    private static int limit(SettingDefinition<?> definition, boolean highest) {
+        SettingType.IntegerType type = (SettingType.IntegerType) definition.type();
+        return highest ? type.max() : type.min();
+    }
+}

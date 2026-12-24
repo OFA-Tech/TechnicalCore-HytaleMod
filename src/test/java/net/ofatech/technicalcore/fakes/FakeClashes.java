@@ -18,6 +18,9 @@ import net.ofatech.controlcore.domain.model.text.Text;
 /** Follows the rule in ControlCore's API text: the higher priority wins, then the first mod id in the alphabet. */
 public final class FakeClashes implements ClashesApi {
 
+    /** The names of the tables, as an admin sees them. */
+    public final List<Text> names = new ArrayList<>();
+
     private final Map<String, AddonTable<?>> tables = new HashMap<>();
 
     @Override
@@ -28,6 +31,7 @@ public final class FakeClashes implements ClashesApi {
     @Override
     @SuppressWarnings("unchecked")
     public <T> AddonTable<T> table(String id, Text name) {
+        names.add(name);
         return (AddonTable<T>) tables.computeIfAbsent(id, key -> new Table<T>());
     }
 
