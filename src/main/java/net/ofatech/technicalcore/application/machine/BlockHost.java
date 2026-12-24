@@ -1,5 +1,6 @@
 package net.ofatech.technicalcore.application.machine;
 
+import java.util.Set;
 import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.line.Face;
 import net.ofatech.technicalcore.domain.machine.MachineType;
@@ -43,6 +44,20 @@ public interface BlockHost<S> {
      * @return how long it burns in milliseconds, or 0 if there is none
      */
     long useFuel();
+
+    /** @return ids of what is in its input slots */
+    default Set<String> items() {
+        return Set.of();
+    }
+
+    /**
+     * Uses up one item from its input slots.
+     *
+     * @return whether there was one
+     */
+    default boolean useItem(String item) {
+        return false;
+    }
 
     /**
      * Only asked of a pipe.

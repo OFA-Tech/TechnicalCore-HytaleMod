@@ -105,6 +105,29 @@ An electric heater is a converter too: `ConverterType.heating(watts, celsius)`. 
 keeps all of it, and warms its heat pipes only while they are colder than `celsius`. It has no way to switch around.
 `kept` and `rule` work as above.
 
+## A source that burns your own things
+
+```java
+api.sources().add("mymod", "mymod:burner", 0, () -> SourceType.of("technicalcore:electricity", 1_000)
+        .burner(new SourceRule() {
+            public Share share(BlockView view) {
+                return Share.FULL;
+            }
+
+            public Optional<Fuel> nextFuel(BlockView view) {
+                return view.items().contains("mymod_rod")
+                        ? Optional.of(Fuel.item("mymod_rod", 60_000))
+                        : Optional.empty();
+            }
+        }));
+```
+
+- `burner` burns what `nextFuel` names instead of Hytale's fuel. `heating` and `turning` sources can use it too.
+- We take one of that item out of the input slots and make exactly those joules from it. `view.items()` has the ids of
+  what is in the slots.
+- A fuel must burn for at least a second at the source's power, or the block stops.
+- A share below 1,000 makes the fire burn slower. Nothing is wasted.
+
 ## Heat lines
 
 A heat pipe is a line: `LineType.of(PowerKind.HEAT, joulesPerDegree, watts).loses(milliwatts)`, where `loses` is what one

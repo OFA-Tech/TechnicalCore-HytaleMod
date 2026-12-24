@@ -26,7 +26,8 @@ public final class SourceType {
             int topSpeed,
             int pressMillis,
             SourceRule rule,
-            int celsius) {}
+            int celsius,
+            boolean burns) {}
 
     private final Values values;
 
@@ -51,7 +52,7 @@ public final class SourceType {
         if (PowerKind.HEAT.equals(kind)) {
             throw new DomainException("A source of heat needs a temperature");
         }
-        return new SourceType(new Values(kind, Math.max(1_000, watts), watts, 0, 0, 0, null, 0));
+        return new SourceType(new Values(kind, Math.max(1_000, watts), watts, 0, 0, 0, null, 0, false));
     }
 
     /**
@@ -60,7 +61,7 @@ public final class SourceType {
      */
     public static SourceType heating(long watts, int celsius) {
         Guard.inRange(celsius, HeatLoad.AIR + 1, 100_000, "celsius");
-        return new SourceType(new Values(PowerKind.HEAT, Math.max(1_000, watts), watts, 0, 0, 0, null, celsius));
+        return new SourceType(new Values(PowerKind.HEAT, Math.max(1_000, watts), watts, 0, 0, 0, null, celsius, false));
     }
 
     /**
@@ -70,7 +71,7 @@ public final class SourceType {
     public static SourceType turning(long force, int topSpeed) {
         long watts = FuelEngine.watts(new Engine(1, force, topSpeed));
         long capacity = Math.min(Engine.MAX_FORCE, Math.max(1_000, watts));
-        return new SourceType(new Values(PowerKind.ROTATION, capacity, watts, force, topSpeed, 0, null, 0));
+        return new SourceType(new Values(PowerKind.ROTATION, capacity, watts, force, topSpeed, 0, null, 0, false));
     }
 
     /**
@@ -82,8 +83,8 @@ public final class SourceType {
     public static SourceType turnedByHand(long force, int topSpeed, int pressMillis) {
         Guard.inRange(pressMillis, 1, 60_000, "pressMillis");
         Values turning = turning(force, topSpeed).values;
-        return new SourceType(
-                new Values(turning.kind, turning.capacity, turning.watts, force, topSpeed, pressMillis, null, 0));
+        return new SourceType(new Values(
+                turning.kind, turning.capacity, turning.watts, force, topSpeed, pressMillis, null, 0, false));
     }
 
     /**
@@ -99,22 +100,47 @@ public final class SourceType {
                 values.topSpeed,
                 values.pressMillis,
                 values.rule,
-                values.celsius));
+                values.celsius,
+                values.burns));
     }
 
     /** @param rule decides how much it gives. It burns no fuel then, and one that turns a shaft has no buffer. */
     public SourceType rule(SourceRule rule) {
+        return with(rule, false);
+    }
+
+    /**
+     * Like {@code rule}, but it burns what the rule's {@code nextFuel} names. The share then slows the burning down, so
+     * nothing is wasted.
+     */
+    public SourceType burner(SourceRule rule) {
+        return with(rule, true);
+    }
+
+    private SourceType with(SourceRule rule, boolean burns) {
         Guard.notNull(rule, "rule");
         if (values.pressMillis > 0) {
             throw new DomainException("A source that is turned by hand cannot have a rule");
         }
         return new SourceType(new Values(
-                values.kind, values.capacity, values.watts, values.force, values.topSpeed, 0, rule, values.celsius));
+                values.kind,
+                values.capacity,
+                values.watts,
+                values.force,
+                values.topSpeed,
+                0,
+                rule,
+                values.celsius,
+                burns));
     }
 
-    /** @return what decides how much it gives, or empty if it burns fuel */
     public Optional<SourceRule> rule() {
         return Optional.ofNullable(values.rule);
+    }
+
+    /** @return whether it burns what its rule names, instead of making power from nothing */
+    public boolean burns() {
+        return values.burns;
     }
 
     public String kind() {

@@ -305,9 +305,13 @@ public final class PlacedBlocks<S> {
         }
     }
 
-    /** @param share what its rule says, or null if it burns fuel */
+    /**
+     * @param share what its rule says, or null if it burns fuel
+     * @param burner what says what it burns, or null for Hytale's fuel
+     */
     private record GeneratorBody<S>(
-            String type, SourceType entry, BlockHost<S> host, Generator device, GivenShare share) implements Body<S> {
+            String type, SourceType entry, BlockHost<S> host, Generator device, GivenShare share, Burner burner)
+            implements Body<S> {
 
         @Override
         public Readout readout(Access access, Set<Face> closed) {
@@ -319,14 +323,23 @@ public final class PlacedBlocks<S> {
             }
             Readout.State state =
                     full ? Readout.State.FULL : data.burnMillis() > 0 ? Readout.State.BURNING : Readout.State.NO_FUEL;
-            return Readout.simple(
-                    BlockKind.SOURCE, type, access, closed, state, data.energy(), entry.capacity(), entry.watts());
+            return slowed(
+                    Readout.simple(
+                            BlockKind.SOURCE,
+                            type,
+                            access,
+                            closed,
+                            state,
+                            data.energy(),
+                            entry.capacity(),
+                            entry.watts()),
+                    burner);
         }
 
         @Override
         public boolean step(Step step) {
             if (share == null) {
-                return burn(device::step, host, step);
+                return burn(device::step, host, burner, step);
             }
             share.step(step.millis());
             device.make(step.millis(), share.last());
@@ -351,14 +364,22 @@ public final class PlacedBlocks<S> {
     }
 
     /** @return whether it used up fuel */
-    private static boolean burn(BiConsumer<Long, LongSupplier> fire, BlockHost<?> host, Step step) {
+    private static boolean burn(BiConsumer<Long, LongSupplier> fire, BlockHost<?> host, Burner burner, Step step) {
         boolean[] tookFuel = {false};
-        fire.accept((long) step.millis(), () -> {
-            long burn = host.useFuel();
+        fire.accept(burner == null ? step.millis() : burner.step(step.millis()), () -> {
+            long burn = burner == null ? host.useFuel() : burner.nextFuel();
             tookFuel[0] |= burn > 0;
             return burn;
         });
         return tookFuel[0];
+    }
+
+    /** A rule that lets the fire burn nothing is why it gives nothing. */
+    private static Readout slowed(Readout readout, Burner burner) {
+        return burner == null || burner.last().thousandths() > 0
+                ? readout
+                : readout.withState(Readout.State.NOT_NOW)
+                        .withReason(burner.last().reason());
     }
 
     /** A shaft, gear or gearbox. It has nothing to save. */
@@ -385,7 +406,8 @@ public final class PlacedBlocks<S> {
         }
     }
 
-    private record EngineBody<S>(String type, SourceType entry, Face facing, BlockHost<S> host, FuelEngine engine)
+    private record EngineBody<S>(
+            String type, SourceType entry, Face facing, BlockHost<S> host, FuelEngine engine, Burner burner)
             implements Body<S> {
 
         @Override
@@ -394,8 +416,17 @@ public final class PlacedBlocks<S> {
             Readout.State state = data.energy() >= entry.capacity()
                     ? Readout.State.FULL
                     : data.burnMillis() > 0 ? Readout.State.BURNING : Readout.State.NO_FUEL;
-            return Readout.simple(
-                    BlockKind.SOURCE, type, access, closed, state, data.energy(), entry.capacity(), entry.watts());
+            return slowed(
+                    Readout.simple(
+                            BlockKind.SOURCE,
+                            type,
+                            access,
+                            closed,
+                            state,
+                            data.energy(),
+                            entry.capacity(),
+                            entry.watts()),
+                    burner);
         }
 
         /** The shaft goes through it, so engines in a row work together. */
@@ -411,7 +442,7 @@ public final class PlacedBlocks<S> {
 
         @Override
         public boolean step(Step step) {
-            return burn(engine::step, host, step);
+            return burn(engine::step, host, burner, step);
         }
 
         @Override
@@ -1691,12 +1722,22 @@ public final class PlacedBlocks<S> {
             GivenShare share = known.pressMillis() > 0
                     ? new Crank(known.pressMillis())
                     : known.rule()
+                            .filter(rule -> !known.burns())
                             .map(rule -> new AskedShare(rule::share, () -> view(pos, host), SOURCE_MILLIS, nanos))
                             .orElse(null);
+            Burner burner = known.burns()
+                    ? new Burner(
+                            known.rule().orElseThrow(),
+                            known.watts(),
+                            SOURCE_MILLIS,
+                            () -> view(pos, host),
+                            host,
+                            nanos)
+                    : null;
             if (carried(known.kind())) {
-                body = new GeneratorBody<>(type, known, host, fire, share);
+                body = new GeneratorBody<>(type, known, host, fire, share, burner);
             } else if (share == null) {
-                body = new EngineBody<>(type, known, facing, host, new FuelEngine(known.engine(facing), fire));
+                body = new EngineBody<>(type, known, facing, host, new FuelEngine(known.engine(facing), fire), burner);
             } else {
                 body = new ShareEngineBody<>(
                         type, known, facing, inside, new ShareMotor(known.force(), known.pressMillis() > 0), share);
@@ -1708,7 +1749,7 @@ public final class PlacedBlocks<S> {
     }
 
     private BlockView view(BlockPos pos, BlockHost<S> host) {
-        return new BlockView(address(pos), access(pos).owner(), host.around());
+        return new BlockView(address(pos), access(pos).owner(), host.around(), host.items());
     }
 
     /** Other kinds of power have no lines yet, so a block of one counts as missing its addon. */

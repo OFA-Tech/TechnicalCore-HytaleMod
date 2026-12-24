@@ -13,8 +13,10 @@ import com.hypixel.hytale.server.core.modules.block.BlockModule;
 import com.hypixel.hytale.server.core.modules.block.components.ItemContainerBlock;
 import com.hypixel.hytale.server.core.universe.world.storage.ChunkStore;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Stream;
 import net.ofatech.technicalcore.application.addon.AddonLists;
@@ -82,6 +84,35 @@ final class HytaleBlockHost implements BlockHost<ItemStack> {
                 .filter(Objects::nonNull)
                 .findFirst()
                 .orElse(null);
+    }
+
+    @Override
+    public Set<String> items() {
+        var block = ref.getStore().getComponent(ref, ItemContainerBlock.getComponentType());
+        Set<String> ids = new HashSet<>();
+        if (block != null) {
+            ItemContainer container = block.getItemContainer();
+            for (short slot = 0; slot < container.getCapacity(); slot++) {
+                ItemStack stack = container.getItemStack(slot);
+                if (!ItemStack.isEmpty(stack)) {
+                    ids.add(stack.getItemId());
+                }
+            }
+        }
+        return ids;
+    }
+
+    @Override
+    public boolean useItem(String item) {
+        ItemContainer container = container();
+        for (short slot = 0; slot < container.getCapacity(); slot++) {
+            ItemStack stack = container.getItemStack(slot);
+            if (!ItemStack.isEmpty(stack) && stack.getItemId().equals(item)) {
+                container.setItemStackForSlot(slot, stack.withQuantity(stack.getQuantity() - 1), false);
+                return true;
+            }
+        }
+        return false;
     }
 
     @Override

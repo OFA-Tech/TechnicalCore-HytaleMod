@@ -7,9 +7,11 @@ import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
 import net.ofatech.technicalcore.application.addon.AddonLists;
 import net.ofatech.technicalcore.application.event.DomainEventBus;
 import net.ofatech.technicalcore.domain.energy.CableData;
@@ -46,7 +48,10 @@ import net.ofatech.technicalcore.domain.pipe.PipeType;
 import net.ofatech.technicalcore.domain.rotation.ConverterData;
 import net.ofatech.technicalcore.domain.rotation.ConverterSave;
 import net.ofatech.technicalcore.domain.rotation.ConverterType;
+import net.ofatech.technicalcore.domain.rule.BlockView;
+import net.ofatech.technicalcore.domain.rule.Fuel;
 import net.ofatech.technicalcore.domain.rule.Share;
+import net.ofatech.technicalcore.domain.rule.SourceRule;
 import net.ofatech.technicalcore.domain.save.SavedData;
 import net.ofatech.technicalcore.fakes.FakeClashes;
 import net.ofatech.technicalcore.fakes.RecordingLog;
@@ -322,6 +327,69 @@ class PlacedBlocksTest {
     private void heaterParts() {
         heatParts(0);
         lists.converters().add("test", "test:heater", 0, () -> ConverterType.heating(1_000, 100));
+    }
+
+    @Test
+    void anAddonSourceBurnsWhatItsRuleNamesAndGetsExactlyThoseJoules() {
+        rodBurner(view -> view.items().contains("rod") ? Optional.of(Fuel.item("rod", 3_000)) : Optional.empty());
+        Host burner = load(0, BlockKind.SOURCE, "test:burner", null);
+        load(1, BlockKind.LINE, CABLE, null);
+        load(2, BlockKind.STORE, BATTERY, null);
+        burner.inputs.addAll(List.of("rod", "rod", "ore"));
+        burner.fuel = 5;
+
+        run(20_000);
+
+        assertThat(energyAt(0) + energyAt(1) + energyAt(2)).isEqualTo(6_000);
+        assertThat(burner.inputs).containsExactly("ore");
+        assertThat(burner.fuel).isEqualTo(5);
+        assertThat(blocks.readout(at(0)).orElseThrow().state()).isEqualTo(Readout.State.NO_FUEL);
+    }
+
+    @Test
+    void aFuelThatIsNotInTheSlotsMakesNothing() {
+        rodBurner(view -> Optional.of(Fuel.item("uranium", 3_000)));
+        Host burner = load(0, BlockKind.SOURCE, "test:burner", null);
+        load(1, BlockKind.STORE, BATTERY, null);
+        burner.inputs.add("rod");
+
+        run(20_000);
+
+        assertThat(energyAt(0) + energyAt(1)).isZero();
+        assertThat(burner.inputs).containsExactly("rod");
+    }
+
+    @Test
+    void aFuelThatBurnsForLessThanASecondStopsTheBlockAndIsKept() {
+        rodBurner(view -> Optional.of(Fuel.item("rod", 999)));
+        Host burner = load(0, BlockKind.SOURCE, "test:burner", null);
+        burner.inputs.add("rod");
+
+        run(1_000);
+
+        assertThat(burner.inputs).containsExactly("rod");
+        assertThat(blocks.readout(at(0)).orElseThrow().state()).isEqualTo(Readout.State.FAILED);
+    }
+
+    private void rodBurner(Function<BlockView, Optional<Fuel>> next) {
+        lists.sources()
+                .add(
+                        "test",
+                        "test:burner",
+                        0,
+                        () -> SourceType.of(PowerKind.ELECTRICITY, 1_000)
+                                .capacity(100_000)
+                                .burner(new SourceRule() {
+                                    @Override
+                                    public Share share(BlockView view) {
+                                        return Share.of(500);
+                                    }
+
+                                    @Override
+                                    public Optional<Fuel> nextFuel(BlockView view) {
+                                        return next.apply(view);
+                                    }
+                                }));
     }
 
     private static SavedData heated(long joules) {
@@ -1304,6 +1372,16 @@ class PlacedBlocksTest {
                 throw new IllegalStateException("broken addon");
             }
             return inputs.contains("ore") ? new Recipe<>(List.of("ore"), List.of("bar"), 500) : null;
+        }
+
+        @Override
+        public Set<String> items() {
+            return Set.copyOf(inputs);
+        }
+
+        @Override
+        public boolean useItem(String item) {
+            return inputs.remove(item);
         }
 
         @Override
