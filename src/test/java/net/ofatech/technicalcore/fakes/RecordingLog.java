@@ -21,6 +21,9 @@ public final class RecordingLog implements Log {
     /** Makes a warning fail, the only way found to make loading a block fail. */
     public boolean warnFails;
 
+    /** Makes the next error fail, to stand for something that breaks while a failure is handled. */
+    public boolean nextErrorFails;
+
     @Override
     public void warn(String message) {
         if (warnFails) {
@@ -31,6 +34,10 @@ public final class RecordingLog implements Log {
 
     @Override
     public void error(String message, Throwable cause) {
+        if (nextErrorFails) {
+            nextErrorFails = false;
+            throw new IllegalStateException("broken log");
+        }
         lines.add("ERROR " + message + ": " + cause);
     }
 

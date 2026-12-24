@@ -12,6 +12,7 @@ import net.ofatech.technicalcore.domain.guard.DomainException;
 import net.ofatech.technicalcore.domain.line.Face;
 import net.ofatech.technicalcore.domain.model.PlayerId;
 import net.ofatech.technicalcore.domain.save.SaveFormat;
+import net.ofatech.technicalcore.domain.save.SavedData;
 
 /** How machines, generators and batteries are saved. */
 public final class MachineFormats {
@@ -72,6 +73,14 @@ public final class MachineFormats {
                                         number(job, "Joules"),
                                         number(job, "Paid"))
                                 : null));
+    }
+
+    /** Writes who it belongs to into data that is otherwise kept as it is. */
+    public static SavedData withAccess(SavedData saved, Access access) {
+        Map<String, Object> values = new HashMap<>(saved.values());
+        values.put("Owner", access.owner().toString());
+        values.put("Private", access.closed());
+        return new SavedData(saved.version(), values);
     }
 
     /** The format of a block that saves {@code D} next to what every block of ours saves. */

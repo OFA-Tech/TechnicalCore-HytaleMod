@@ -16,6 +16,9 @@ public record Access(PlayerId owner, boolean closed, Set<PlayerId> trusted) {
 
     public static final Access NOBODY = new Access(null, false);
 
+    /** For a block whose saved data cannot be read: nobody knows whose it is, so it is for admins only. */
+    public static final Access UNREADABLE = new Access(null, true);
+
     public Access {
         trusted = Set.copyOf(trusted);
     }
@@ -32,14 +35,14 @@ public record Access(PlayerId owner, boolean closed, Set<PlayerId> trusted) {
     public Result<Void> use(PlayerId player, boolean admin) {
         return !closed || admin || player.equals(owner) || trusted.contains(player)
                 ? Result.success()
-                : Result.failure(Error.forbidden("Machine.Private", "This machine is private"));
+                : refused(Error.forbidden("Machine.Private", "This machine is private"));
     }
 
     /** Settings, upgrades and making it private. */
     public Result<Void> change(PlayerId player, boolean admin) {
         return admin || player.equals(owner)
                 ? Result.success()
-                : Result.failure(Error.forbidden("Machine.NotOwner", "Only the owner can change this machine"));
+                : refused(Error.forbidden("Machine.NotOwner", "Only the owner can change this machine"));
     }
 
     /**
@@ -50,8 +53,17 @@ public record Access(PlayerId owner, boolean closed, Set<PlayerId> trusted) {
     public Result<Void> breakBlock(PlayerId player, boolean admin) {
         return !closed || admin || (player != null && player.equals(owner))
                 ? Result.success()
-                : Result.failure(Error.forbidden(
+                : refused(Error.forbidden(
                         "Machine.PrivateBreak", "This machine is private. Only its owner or an admin can break it"));
+    }
+
+    private Result<Void> refused(Error otherwise) {
+        return Result.failure(
+                this == UNREADABLE
+                        ? Error.forbidden(
+                                "Machine.Unreadable",
+                                "The data of this block cannot be read. Only an admin can use or break it")
+                        : otherwise);
     }
 
     /**

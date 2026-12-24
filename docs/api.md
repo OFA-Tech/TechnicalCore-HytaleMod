@@ -142,6 +142,9 @@ A broken heat pipe takes its share of the line's heat into the air, and the othe
 and nothing a player does to a line makes a pipe hotter than the hottest one was. Electricity differs: a broken cable
 gives its energy to its neighbours.
 
+Our lava collector is a source that is asked at most every 5 seconds, so it may give heat for up to 5 seconds after the
+lava is gone, and then what is left in its buffer.
+
 ## Reading and changing placed blocks
 
 ```java

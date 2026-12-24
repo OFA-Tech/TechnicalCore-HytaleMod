@@ -201,9 +201,11 @@ public final class PlacedBlocks<S> {
 
         @Override
         public SavedData data(Access access, Set<Face> closed) {
+            if (blank == null || access.owner() == null) {
+                return untouched;
+            }
             // A new block has nothing saved yet, but its owner must not be forgotten.
-            boolean owned = untouched == null && blank != null && access.owner() != null;
-            return owned ? blank.apply(access, closed) : untouched;
+            return untouched == null ? blank.apply(access, closed) : MachineFormats.withAccess(untouched, access);
         }
 
         @Override
@@ -997,7 +999,11 @@ public final class PlacedBlocks<S> {
             Block<S> block = entry.getValue();
             // By identity: the same entry added again is a new try.
             if (entryOf(block.kind, block.type) != block.entry) {
-                loadAgain(entry.getKey(), block);
+                try {
+                    loadAgain(entry.getKey(), block);
+                } catch (RuntimeException | LinkageError e) {
+                    log.error("Could not load " + block.type + " at " + entry.getKey() + " again", e);
+                }
             }
         }
     }
@@ -1011,12 +1017,12 @@ public final class PlacedBlocks<S> {
             return;
         }
         store(pos, block, data);
-        unload(pos);
         try {
+            unload(pos);
             load(pos, block.kind, block.type, data, block.facing, block.host);
         } catch (RuntimeException | LinkageError e) {
-            log.error("Could not load " + block.type + " at " + pos + " again, so it is off", e);
             keepOff(pos, block, data);
+            log.error("Could not load " + block.type + " at " + pos + " again, so it is off", e);
         }
         Block<S> loaded = blocks.get(pos);
         loaded.identity = block.identity;
@@ -1025,13 +1031,23 @@ public final class PlacedBlocks<S> {
     }
 
     private void keepOff(BlockPos pos, Block<S> block, SavedData data) {
-        unload(pos);
+        Block<S> half = blocks.remove(pos);
+        if (half != null) {
+            try {
+                takeOut(pos, half);
+            } catch (RuntimeException | LinkageError e) {
+                log.error("Could not take " + block.type + " at " + pos + " out of its lines", e);
+            }
+        }
         Body<S> body = new Off<>(block.kind, block.type, data, Readout.State.UNREADABLE, null);
         Block<S> off = new Block<>(block.kind, block.type, block.host, body, block.access, block.closed, data);
         off.facing = block.facing;
         // Its old entry, so the next change of the lists tries again.
         off.entry = block.entry;
         off.grid = block.grid;
+        // Kept for its identity and data even if the log fails right after.
+        off.identity = block.identity;
+        off.lastSaved = block.lastSaved;
         blocks.put(pos, off);
     }
 
@@ -1169,7 +1185,7 @@ public final class PlacedBlocks<S> {
     /** Makes a player the owner of a block that was just placed. */
     public void own(BlockPos pos, PlayerId player) {
         Block<S> block = blocks.get(pos);
-        if (block != null) {
+        if (block != null && block.access != Access.UNREADABLE) {
             setAccess(pos, block, new Access(player, false));
         }
     }
@@ -1497,14 +1513,18 @@ public final class PlacedBlocks<S> {
         if (block == null) {
             return null;
         }
-        working.remove(pos);
         SavedData data = dataOf(pos, block);
+        takeOut(pos, block);
+        return data;
+    }
+
+    private void takeOut(BlockPos pos, Block<S> block) {
+        working.remove(pos);
         if (block.body instanceof CableBody<S>) {
             block.grid.lines().unload(pos);
         } else {
             detach(pos, block);
         }
-        return data;
     }
 
     /** Takes out a block that was broken. Empty if it was already gone, so nothing drops twice. */
@@ -1547,6 +1567,9 @@ public final class PlacedBlocks<S> {
             case SOURCE ->
                 MachineItems.placed(MachineFormats.GENERATOR, next, owner).saved();
             case TANK -> MachineItems.placed(TankData.FORMAT, next, owner).saved();
+            case CONVERTER ->
+                MachineItems.placed(ConverterSave.FORMAT, next, owner).saved();
+            case PIPE -> MachineItems.placed(PipeSave.FORMAT, next, owner).saved();
             default -> next;
         };
     }
@@ -1843,7 +1866,7 @@ public final class PlacedBlocks<S> {
     }
 
     private static Access accessOf(Optional<? extends MachineBlock<?>> data) {
-        return data.isPresent() ? data.get().access() : Access.NOBODY;
+        return data.isPresent() ? data.get().access() : Access.UNREADABLE;
     }
 
     private static Set<Face> closedOf(Optional<? extends MachineBlock<?>> data) {

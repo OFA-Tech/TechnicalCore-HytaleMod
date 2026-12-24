@@ -369,6 +369,18 @@ class PipeBlocksTest {
         assertThat(blocks.setPipeFace(at(9), Face.WEST, PULL)).isFalse();
     }
 
+    @Test
+    void aBlockWhoseDataCannotBeReadIsClosedToPipes() {
+        ownSource = at(0);
+        blocks.load(at(0), BlockKind.STORE, BATTERY, new SavedData(99, Map.of()), Face.UP, new Host());
+        pipes();
+        connectChests();
+        blocks.own(at(1), OWNER);
+        run(10_000);
+
+        assertThat(source.items).hasSize(3);
+    }
+
     private void machineAtTheSource() {
         ownSource = at(0);
         blocks.load(at(0), BlockKind.STORE, BATTERY, null, Face.UP, new Host());

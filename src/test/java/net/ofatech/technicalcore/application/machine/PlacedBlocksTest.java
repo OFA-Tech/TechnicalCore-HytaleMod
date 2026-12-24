@@ -30,8 +30,10 @@ import net.ofatech.technicalcore.domain.liquid.TankType;
 import net.ofatech.technicalcore.domain.machine.Access;
 import net.ofatech.technicalcore.domain.machine.BlockAddress;
 import net.ofatech.technicalcore.domain.machine.BlockKind;
+import net.ofatech.technicalcore.domain.machine.GeneratorData;
 import net.ofatech.technicalcore.domain.machine.LineType;
 import net.ofatech.technicalcore.domain.machine.MachineBlock;
+import net.ofatech.technicalcore.domain.machine.MachineFormats;
 import net.ofatech.technicalcore.domain.machine.MachineType;
 import net.ofatech.technicalcore.domain.machine.Problem;
 import net.ofatech.technicalcore.domain.machine.Readout;
@@ -1300,6 +1302,147 @@ class PlacedBlocksTest {
                     .as(placed.get(i).type())
                     .isNotIn(Readout.State.TYPE_MISSING, Readout.State.UNREADABLE);
         }
+    }
+
+    private static final PlayerId STRANGER = PlayerId.of(new UUID(3, 4));
+
+    @Test
+    void aBlockWhoseDataCannotBeReadIsForAdminsOnly() {
+        SavedData newer = new SavedData(99, Map.of("Secret", 1));
+        Map<String, BlockKind> kinds = Map.of(
+                BATTERY,
+                BlockKind.STORE,
+                GENERATOR,
+                BlockKind.SOURCE,
+                FURNACE,
+                BlockKind.MACHINE,
+                "late:engine",
+                BlockKind.SOURCE,
+                "late:converter",
+                BlockKind.CONVERTER,
+                "late:pipe",
+                BlockKind.PIPE,
+                "late:tank",
+                BlockKind.TANK);
+        addLate();
+        kinds.forEach((type, kind) -> {
+            load(0, kind, type, newer);
+            blocks.own(at(0), STRANGER);
+            Access access = blocks.access(at(0));
+
+            assertThat(List.of(
+                            access.use(STRANGER, false),
+                            access.change(STRANGER, false),
+                            access.breakBlock(STRANGER, false),
+                            access.breakBlock(null, false)))
+                    .as(type)
+                    .allSatisfy(result -> assertThat(result.error().code()).isEqualTo("Machine.Unreadable"));
+            assertThat(access.use(STRANGER, true).isSuccess()).as(type).isTrue();
+            assertThat(access.change(STRANGER, true).isSuccess()).as(type).isTrue();
+            assertThat(access.breakBlock(STRANGER, true).isSuccess()).as(type).isTrue();
+            assertThat(blocks.setPrivate(at(0), false)).as(type).isFalse();
+            assertThat(blocks.remove(at(0)).orElseThrow().item()).as(type).contains(newer);
+        });
+    }
+
+    @Test
+    void aBlockWithoutItsAddonBelongsToWhoeverPlacesItsOldItem() {
+        lateKinds().forEach((type, late) -> {
+            load(0, late.kind(), type, late.saved());
+            blocks.own(at(0), PLAYER);
+            assertThat(blocks.access(at(0))).as(type).isEqualTo(new Access(PLAYER, false));
+
+            SavedData disk = blocks.unload(at(0));
+            load(0, late.kind(), type, disk);
+
+            assertThat(blocks.access(at(0))).as(type).isEqualTo(new Access(PLAYER, false));
+            assertThat(disk).as(type).isEqualTo(owned(late.saved(), PLAYER, false));
+            blocks.remove(at(0));
+        });
+    }
+
+    /** How the game places an item that keeps data: an empty block first, then the one from the item. */
+    @Test
+    void anOldItemPlacedOverItsEmptyBlockWithoutTheAddonGetsThePlacer() {
+        lateKinds().forEach((type, late) -> {
+            load(0, late.kind(), type, null);
+            blocks.own(at(0), PLAYER);
+
+            SavedData next = blocks.replace(at(0), late.kind(), type, late.saved());
+            blocks.remove(at(0));
+            load(0, late.kind(), type, next);
+
+            assertThat(blocks.access(at(0))).as(type).isEqualTo(new Access(PLAYER, false));
+            assertThat(next).as(type).isEqualTo(owned(late.saved(), PLAYER, false));
+            blocks.remove(at(0));
+        });
+    }
+
+    @Test
+    void aBlockThatCannotBeLoadedAgainLeavesTheOthersRunning() {
+        Subscription added = lists.stores()
+                .add("late", "late:battery", 0, () -> StoreType.of(PowerKind.ELECTRICITY, 1_000_000, 2_000));
+        load(5, BlockKind.STORE, "late:battery", null);
+        blocks.own(at(5), PLAYER);
+        Host generator = load(0, BlockKind.SOURCE, GENERATOR, null);
+        load(1, BlockKind.LINE, CABLE, null);
+        load(2, BlockKind.STORE, BATTERY, null);
+        generator.fuel = 100;
+        run(50);
+        long before = energyAt(2);
+
+        added.close();
+        log.warnFails = true;
+        log.nextErrorFails = true;
+        run(1_000);
+
+        assertThat(energyAt(2)).isGreaterThan(before);
+        assertThat(blocks.access(at(5)).owner()).isEqualTo(PLAYER);
+        assertThat(blocks.readout(at(5)).orElseThrow().state()).isEqualTo(Readout.State.UNREADABLE);
+    }
+
+    private Map<String, Late> lateKinds() {
+        PlayerId old = STRANGER;
+        return Map.of(
+                "late:battery",
+                        new Late(
+                                BlockKind.STORE,
+                                "late:battery",
+                                MachineFormats.BATTERY.write(
+                                        new MachineBlock<>("late:battery", new Access(old, true), 700L))),
+                "late:generator",
+                        new Late(
+                                BlockKind.SOURCE,
+                                "late:generator",
+                                MachineFormats.GENERATOR.write(new MachineBlock<>(
+                                        "late:generator", new Access(old, true), new GeneratorData(700, 0, 0)))),
+                "late:converter",
+                        new Late(
+                                BlockKind.CONVERTER,
+                                "late:converter",
+                                ConverterSave.FORMAT.write(new MachineBlock<>(
+                                        "late:converter",
+                                        new Access(old, true),
+                                        new ConverterSave(false, new ConverterData(5, 0))))),
+                "late:pipe",
+                        new Late(
+                                BlockKind.PIPE,
+                                "late:pipe",
+                                PipeSave.FORMAT.write(
+                                        new MachineBlock<>("late:pipe", new Access(old, true), PipeSave.NEW))),
+                "late:tank",
+                        new Late(
+                                BlockKind.TANK,
+                                "late:tank",
+                                TankData.FORMAT.write(
+                                        new MachineBlock<>("late:tank", new Access(old, true), TankData.EMPTY))));
+    }
+
+    private static SavedData owned(SavedData saved, PlayerId owner, boolean closed) {
+        Map<String, Object> values = new HashMap<>(saved.values());
+        values.put("Owner", owner.toString());
+        values.put("Private", closed);
+        return new SavedData(saved.version(), values);
     }
 
     private PlacedBlocks<String> fresh() {

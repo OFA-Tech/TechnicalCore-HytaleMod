@@ -4,6 +4,7 @@
 
 ### Added
 
+- A block whose saved data cannot be read can be used and broken by admins only.
 - The base of TechnicalCore: mod identity, runtime, public API entry point (`TechnicalCoreApi`), build and release
   workflows.
 - Electric power, not tested in the game yet: a generator, cable, battery, electric furnace, storage crate and speed

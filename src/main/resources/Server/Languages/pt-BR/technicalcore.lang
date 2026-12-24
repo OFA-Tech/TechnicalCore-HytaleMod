@@ -75,6 +75,7 @@ error.Machine.NoUpgradeSlot = Não há espaço livre para melhorias
 error.Machine.Off = Esta máquina está desligada e não pode ser mudada
 error.Machine.Private = Esta máquina é privada
 error.Machine.PrivateBreak = Esta máquina é privada. Só o dono ou um administrador pode quebrá-la
+error.Machine.Unreadable = Os dados deste bloco não podem ser lidos. Só um administrador pode usá-lo ou quebrá-lo
 error.Machine.TierChanged = Esta máquina já tem outro nível
 error.Machine.TooFar = Você está longe demais
 error.Machine.NoPipe = Este bloco não é um cano

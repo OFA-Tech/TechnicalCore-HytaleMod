@@ -75,6 +75,7 @@ error.Machine.NoUpgradeSlot = There is no free upgrade slot
 error.Machine.Off = This machine is off and cannot be changed
 error.Machine.Private = This machine is private
 error.Machine.PrivateBreak = This machine is private. Only its owner or an admin can break it
+error.Machine.Unreadable = The data of this block cannot be read. Only an admin can use or break it
 error.Machine.TierChanged = This machine already has another tier
 error.Machine.TooFar = You are too far away
 error.Machine.NoPipe = This block is not a pipe
