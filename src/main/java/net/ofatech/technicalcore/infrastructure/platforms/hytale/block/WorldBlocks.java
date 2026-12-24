@@ -27,8 +27,11 @@ final class WorldBlocks implements Resource<ChunkStore> {
         private final PlacedBlocks<ItemStack> blocks;
         private final Map<BlockPos, PlayerId> placing = new HashMap<>();
 
-        private Grid(PlacedBlocks<ItemStack> blocks) {
+        private final ShaftVisuals visuals;
+
+        private Grid(PlacedBlocks<ItemStack> blocks, ShaftVisuals visuals) {
             this.blocks = blocks;
+            this.visuals = visuals;
         }
 
         PlacedBlocks<ItemStack> blocks() {
@@ -80,7 +83,10 @@ final class WorldBlocks implements Resource<ChunkStore> {
 
     Grid grid(ChunkGrid grid) {
         return grids.computeIfAbsent(
-                grid, key -> new Grid(new PlacedBlocks<>(key.getWorld().getName(), lists, items, events, log)));
+                grid,
+                key -> new Grid(
+                        new PlacedBlocks<>(key.getWorld().getName(), lists, items, events, log),
+                        ShaftVisuals.of(key, log)));
     }
 
     void add(Ref<ChunkStore> block, Live place) {
@@ -143,6 +149,7 @@ final class WorldBlocks implements Resource<ChunkStore> {
             grid.placing.clear();
             if (whole > 0) {
                 grid.blocks.step(whole);
+                grid.visuals.tick(grid.blocks.shafts().lines());
             }
         }
         grids.keySet().removeIf(ChunkGrid::isDisposed);
