@@ -14,9 +14,9 @@ class FuelEngineTest {
     void itMakesItsForceAtTopSpeed() {
         FuelEngine engine = engine(new GeneratorData(5_000, 0, 0));
 
-        engine.fire().step(200, () -> 0);
+        engine.step(200, () -> 0);
 
-        assertThat(engine.fire().data()).isEqualTo(new GeneratorData(4_800, 200, 0));
+        assertThat(engine.data()).isEqualTo(new GeneratorData(4_800, 200, 0));
     }
 
     @Test
@@ -24,11 +24,11 @@ class FuelEngineTest {
         FuelEngine engine = engine(new GeneratorData(5_000, 0, 0));
         assertThat(engine.force()).isZero();
 
-        engine.fire().step(999, () -> 0);
+        engine.step(999, () -> 0);
         assertThat(engine.force()).isZero();
         assertThat(engine.offer()).isZero();
 
-        engine.fire().step(1, () -> 0);
+        engine.step(1, () -> 0);
         assertThat(engine.force()).isEqualTo(1_000);
 
         engine.take(999);
@@ -37,8 +37,23 @@ class FuelEngineTest {
 
         engine.take(1);
         assertThat(engine.force()).isZero();
-        engine.fire().step(500, () -> 0);
+        engine.step(500, () -> 0);
         assertThat(engine.force()).isZero();
+    }
+
+    /** The fire adds energy before the shaft asks for the force. */
+    @Test
+    void aFireThatBurnsAgainDoesNotKeepAnEmptyEngineRunning() {
+        FuelEngine engine = engine(new GeneratorData(5_000, 1_000, 0));
+        assertThat(engine.force()).isEqualTo(1_000);
+        engine.take(1_000);
+
+        engine.step(50, () -> 0);
+        assertThat(engine.force()).isZero();
+        assertThat(engine.offer()).isZero();
+
+        engine.step(950, () -> 0);
+        assertThat(engine.force()).isEqualTo(1_000);
     }
 
     private static FuelEngine engine(GeneratorData data) {

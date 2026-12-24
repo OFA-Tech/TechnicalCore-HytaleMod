@@ -9,7 +9,9 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.BiConsumer;
 import java.util.function.Function;
+import java.util.function.LongSupplier;
 import java.util.stream.Collectors;
 import net.ofatech.technicalcore.application.addon.AddonLists;
 import net.ofatech.technicalcore.domain.energy.Cable;
@@ -258,7 +260,7 @@ public final class PlacedBlocks<S> {
 
         @Override
         public boolean step(Step step) {
-            return burn(device, host, step);
+            return burn(device::step, host, step);
         }
 
         @Override
@@ -279,9 +281,9 @@ public final class PlacedBlocks<S> {
     }
 
     /** @return whether it used up fuel */
-    private static boolean burn(Generator fire, BlockHost<?> host, Step step) {
+    private static boolean burn(BiConsumer<Long, LongSupplier> fire, BlockHost<?> host, Step step) {
         boolean[] tookFuel = {false};
-        fire.step(step.millis(), () -> {
+        fire.accept((long) step.millis(), () -> {
             long burn = host.useFuel();
             tookFuel[0] |= burn > 0;
             return burn;
@@ -318,7 +320,7 @@ public final class PlacedBlocks<S> {
 
         @Override
         public Readout readout(Access access, Set<Face> closed) {
-            GeneratorData data = engine.fire().data();
+            GeneratorData data = engine.data();
             Readout.State state = data.energy() >= entry.capacity()
                     ? Readout.State.FULL
                     : data.burnMillis() > 0 ? Readout.State.BURNING : Readout.State.NO_FUEL;
@@ -339,24 +341,23 @@ public final class PlacedBlocks<S> {
 
         @Override
         public boolean step(Step step) {
-            return burn(engine.fire(), host, step);
+            return burn(engine::step, host, step);
         }
 
         @Override
         public SavedData data(Access access, Set<Face> closed) {
-            return MachineFormats.GENERATOR.write(
-                    new MachineBlock<>(type, access, closed, engine.fire().data()));
+            return MachineFormats.GENERATOR.write(new MachineBlock<>(type, access, closed, engine.data()));
         }
 
         @Override
         public Removed<S> breakUp(BlockPos pos) {
-            Generator.Broken broken = engine.fire().breakUp();
+            Generator.Broken broken = engine.breakUp();
             return new Removed<>(List.of(), MachineItems.generator(type, broken), broken.energyLost());
         }
 
         @Override
         public boolean empty() {
-            return engine.fire().data().equals(new GeneratorData(0, 0, 0));
+            return engine.data().equals(new GeneratorData(0, 0, 0));
         }
     }
 

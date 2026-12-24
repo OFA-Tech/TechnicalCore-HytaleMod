@@ -10,18 +10,26 @@ final class StoredForce {
     private final long capacity;
     private boolean running;
 
-    StoredForce(long force, long capacity) {
+    StoredForce(long force, long capacity, long energy) {
         this.force = force;
         this.capacity = capacity;
+        changed(energy);
     }
 
-    /** @return joules per turn with this much energy in the buffer */
-    long at(long energy) {
+    /**
+     * Call it after every change of the buffer. A tick can empty it and fill it a little again, so looking only once per
+     * tick would miss that it was empty.
+     */
+    void changed(long energy) {
         if (energy == 0) {
             running = false;
         } else if (energy >= capacity) {
             running = true;
         }
+    }
+
+    /** @return joules per turn */
+    long now() {
         return running ? force : 0;
     }
 }

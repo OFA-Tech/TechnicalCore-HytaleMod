@@ -26,6 +26,7 @@ public final class Converter {
         public void receive(long joules) {
             long tenths = joules * KEPT_TENTHS + data.tenths();
             data = new ConverterData(data.energy() + tenths / 10, (int) (tenths % 10));
+            stored.changed(data.energy());
         }
     };
 
@@ -44,7 +45,7 @@ public final class Converter {
     private final Motor output = new Motor() {
         @Override
         public long force() {
-            return stored.at(data.energy());
+            return stored.now();
         }
 
         @Override
@@ -64,7 +65,7 @@ public final class Converter {
      */
     public Converter(long capacity, long force, ConverterData data) {
         this.capacity = capacity;
-        this.stored = new StoredForce(force, capacity);
+        this.stored = new StoredForce(force, capacity, data.energy());
         this.data = data;
     }
 
@@ -92,5 +93,6 @@ public final class Converter {
             throw new DomainException("The converter does not hold " + joules + " joules");
         }
         data = new ConverterData(data.energy() - joules, data.tenths());
+        stored.changed(data.energy());
     }
 }

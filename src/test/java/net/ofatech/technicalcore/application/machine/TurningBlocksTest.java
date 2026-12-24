@@ -2,6 +2,7 @@ package net.ofatech.technicalcore.application.machine;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -28,6 +29,8 @@ import net.ofatech.technicalcore.domain.save.SavedData;
 import net.ofatech.technicalcore.fakes.FakeClashes;
 import net.ofatech.technicalcore.fakes.RecordingLog;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class TurningBlocksTest {
 
@@ -335,6 +338,95 @@ class TurningBlocksTest {
         assertThat(blocks.resume(at(3))).isTrue();
         assertThat(blocks.problems()).isEmpty();
         assertThat(blocks.resume(at(3))).isFalse();
+    }
+
+    /** The cable gives a little on every tick, before the shaft takes. That must not keep the converter running. */
+    @Test
+    void aConverterWithTooLittleElectricityRunsInBurstsFromFullToEmpty() {
+        List<Long> energy = energies(weakBatteryAndLoad(500), 60_000, false);
+
+        int bursts = 0;
+        long peak = 0;
+        boolean draining = false;
+        for (int i = 1; i < energy.size(); i++) {
+            long before = energy.get(i - 1);
+            long now = energy.get(i);
+            if (now < before && !draining) {
+                // It fills up and gives its first joules in the same tick, so the peak seen here is a tick short.
+                assertThat(peak).as("starts at tick %s", i).isGreaterThanOrEqualTo(900);
+                draining = true;
+            } else if (now > before && draining) {
+                assertThat(before).as("stops at tick %s", i).isZero();
+                draining = false;
+                bursts++;
+                peak = 0;
+            }
+            peak = Math.max(peak, now);
+        }
+        assertThat(bursts).isGreaterThanOrEqualTo(5);
+    }
+
+    @Test
+    void lookingAtAConverterChangesNothing() {
+        List<Long> alone = energies(weakBatteryAndLoad(500), 60_000, false);
+
+        blocks = fresh();
+
+        assertThat(energies(weakBatteryAndLoad(500), 60_000, true)).isEqualTo(alone);
+    }
+
+    /** The line reads forces at most every 5 seconds, so a shorter burst can end without the line knowing yet. */
+    @ParameterizedTest
+    @ValueSource(ints = {50, 100, 500, 1_000, 1_900})
+    void aLineShowsAsTurningForAtMostFiveSecondsAfterItsConverterRanEmpty(int watts) {
+        Host converter = weakBatteryAndLoad(watts);
+        long before = 0;
+        int idle = 0;
+        int longest = 0;
+        for (int i = 0; i < 300_000; i += 50) {
+            blocks.step(50);
+            blocks.save(at(2));
+            long now = energyOf(converter);
+            boolean turning = speed(3) != 0;
+            boolean gives = now < before || now == 0 && before > 0;
+            idle = turning && !gives ? idle + 50 : 0;
+            longest = Math.max(longest, idle);
+            before = now;
+        }
+        assertThat(longest).isLessThanOrEqualTo(5_000);
+    }
+
+    /** @param watts the electricity there is for a load of 2,000 W */
+    private Host weakBatteryAndLoad(int watts) {
+        lists.batteries().add("test", "test:weak", 0, () -> new BatteryType(1_000_000, watts));
+        SavedData charged = new SavedData(1, Map.of("Type", "test:weak", "Private", false, "Energy", 1_000_000L));
+        load(0, BlockKind.BATTERY, "test:weak", charged, Face.UP);
+        load(1, BlockKind.CABLE, "test:cable", null, Face.UP);
+        Host converter = load(2, BlockKind.CONVERTER, CONVERTER, null, Face.EAST);
+        blocks.setMode(at(2), Readout.Mode.TO_SHAFT);
+        load(3, BlockKind.SHAFT, "test:shaft", null, Face.EAST);
+        load(4, BlockKind.CONVERTER, CONVERTER, null, Face.WEST);
+        load(5, BlockKind.CABLE, "test:cable", null, Face.UP);
+        load(6, BlockKind.BATTERY, "test:battery", null, Face.UP);
+        return converter;
+    }
+
+    private static long energyOf(Host host) {
+        return ((Number) host.saved.values().get("Energy")).longValue();
+    }
+
+    /** @return what the converter at 2 holds after each tick */
+    private List<Long> energies(Host converter, int millis, boolean looking) {
+        List<Long> energies = new ArrayList<>();
+        for (int i = 0; i < millis; i += 50) {
+            blocks.step(50);
+            blocks.save(at(2));
+            energies.add(energyOf(converter));
+            if (looking) {
+                blocks.readout(at(2));
+            }
+        }
+        return energies;
     }
 
     private Readout.State state(int x) {

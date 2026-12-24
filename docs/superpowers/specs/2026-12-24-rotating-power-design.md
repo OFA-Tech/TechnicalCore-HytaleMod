@@ -99,7 +99,7 @@ An error pauses that one line, like an electric line, and shows up in the same a
 
 - The loss makes every loop run down. A loop with two converters keeps at most 81% per round.
 - When the cable cannot take more, the converter uses nothing from the shaft, so no fuel is wasted.
-- **Starting again [call]:** an engine or converter whose buffer ran empty starts again only when the buffer is full. A converter with too little electricity then runs in clear bursts and says "not enough electricity", instead of flickering every tick.
+- **Starting again [call]:** an engine or converter whose buffer ran empty starts again only when the buffer is full. A converter with too little electricity then runs in clear bursts and says "not enough electricity", instead of flickering every tick. Bursts are often shorter than the 5 seconds between two force reads. The line can then show as turning for up to 5 seconds while the converter refills, and a full converter can wait up to 5 seconds for the line to start again. Nothing is lost, but less power gets through.
 
 ## 6. First blocks
 

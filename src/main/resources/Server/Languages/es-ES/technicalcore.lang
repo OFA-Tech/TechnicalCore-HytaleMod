@@ -94,6 +94,7 @@ ui.resumeCommand = Reanuda una línea o máquina parada por un error
 ui.resumeId = El lugar de la lista, como default:10,64,-3
 settings.category = Máquinas y electricidad
 settings.restart = Funciona después del próximo reinicio. La energía ya guardada por encima de un límite menor se conserva.
+settings.converter_restart = Funciona después del próximo reinicio. Un convertidor con más potencia guarda más energía y pierde más al romperse.
 settings.generator_watts = Generador: potencia (W)
 settings.cable_joules = Cable: energía que guarda (J)
 settings.cable_watts = Cable: potencia que lleva (W)

@@ -94,6 +94,7 @@ ui.resumeCommand = Resume a line or machine that an error stopped
 ui.resumeId = The place from the list, such as default:10,64,-3
 settings.category = Machines and electricity
 settings.restart = Works after the next restart. Energy already stored above a lower limit is kept.
+settings.converter_restart = Works after the next restart. A converter with more power holds more energy, and loses more of it when it breaks.
 settings.generator_watts = Generator: power (W)
 settings.cable_joules = Cable: energy it holds (J)
 settings.cable_watts = Cable: power it carries (W)

@@ -648,11 +648,13 @@ class PlacedBlocksTest {
         final List<String> outputs = new ArrayList<>();
         int fuel;
         int saves;
+        SavedData saved;
         boolean failing;
 
         @Override
         public void save(SavedData data) {
             saves++;
+            saved = data;
         }
 
         @Override

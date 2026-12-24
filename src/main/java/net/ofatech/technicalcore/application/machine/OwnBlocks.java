@@ -33,6 +33,13 @@ public final class OwnBlocks implements FeatureModule {
 
     private final AddonLists lists;
     private final SettingsApi settings;
+    private static final Text RESTART_TEXT = Text.key(
+            "technicalcore.settings.restart",
+            "Works after the next restart. Energy already stored above a lower limit is kept.");
+    private static final Text CONVERTER_TEXT = Text.key(
+            "technicalcore.settings.converter_restart",
+            "Works after the next restart. A converter with more power holds more energy, and loses more of it when it breaks.");
+
     private final List<Subscription> added = new ArrayList<>();
 
     public OwnBlocks(AddonLists lists, SettingsApi settings) {
@@ -52,9 +59,10 @@ public final class OwnBlocks implements FeatureModule {
         int furnaceWatts = number("furnace-watts", 500, MOST, "Electric furnace: power (W)");
         int engineForce = number("engine-force", 1_000, (int) Engine.MAX_FORCE, "Engine: force (J per turn)");
         int engineSpeed = number("engine-speed", 60, LineSpeed.MAX_RPM, "Engine: top speed (turns per minute)");
-        int converterForce = number("converter-force", 1_000, (int) Engine.MAX_FORCE, "Converter: force (J per turn)");
-        int converterSpeed =
-                number("converter-speed", 120, LineSpeed.MAX_RPM, "Converter: top speed (turns per minute)");
+        int converterForce = number(
+                "converter-force", 1_000, (int) Engine.MAX_FORCE, "Converter: force (J per turn)", CONVERTER_TEXT);
+        int converterSpeed = number(
+                "converter-speed", 120, LineSpeed.MAX_RPM, "Converter: top speed (turns per minute)", CONVERTER_TEXT);
         int speedPercent = number("speed-percent", 50, 1_000, "Speed upgrade: extra speed (%)");
 
         added.add(lists.generators()
@@ -69,11 +77,13 @@ public final class OwnBlocks implements FeatureModule {
     }
 
     private int number(String key, int byDefault, int most, String name) {
+        return number(key, byDefault, most, name, RESTART_TEXT);
+    }
+
+    private int number(String key, int byDefault, int most, String name, Text description) {
         return settings.register(SettingDefinition.server(MOD, key, SettingType.integer(1, most), byDefault)
                         .named(Text.key("technicalcore.settings." + key.replace('-', '_'), name))
-                        .describedAs(Text.key(
-                                "technicalcore.settings.restart",
-                                "Works after the next restart. Energy already stored above a lower limit is kept."))
+                        .describedAs(description)
                         .inCategory(Text.key("technicalcore.settings.category", "Machines and electricity")))
                 .value()
                 .get();
