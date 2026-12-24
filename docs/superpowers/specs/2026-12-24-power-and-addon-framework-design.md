@@ -1,6 +1,6 @@
 # Power and addon framework
 
-Date: 2026-12-24. Status: **draft, waiting for approval**. No code for it exists. Nothing here was run in Hytale.
+Date: 2026-12-24. Status: **approved by the lead with six changes**, all included below. Nothing here was run in Hytale.
 
 **[call]** marks my own choice where the approved plan is silent. **[game rule]** marks a number I chose for play, not from a source. Section 16 lists the decisions.
 
@@ -75,8 +75,18 @@ Making one gram of steam costs 2,613 J: heating water from 15 to 100 °C (85 x 4
 1. A converter entry states what share it keeps, from 1 to 1,000 thousandths. More is refused when it is added.
 2. **The addon never handles amounts of energy.** TechnicalCore takes from one side, multiplies and gives to the other. The addon's code can only slow it down.
 3. The remainder of each division stays in the block and is saved.
-4. A content that carries energy, such as steam, has **one** value in joules per unit, in a list of its own. Every converter uses that value on both sides, so two addons cannot buy steam at one price and sell it at another.
-5. A machine recipe may give off heat or make steam, but never more than it costs. This is checked after upgrades, when the job starts.
+4. A content that carries energy, such as steam, has **one** value in joules per unit, in a list of its own. Every converter uses that value on both sides, so two addons cannot buy steam at one price and sell it at another. The value cannot change while the server runs, see below.
+5. A machine recipe never gives more energy than goes in, and neither does addon code that adds results. Section 6 has the rule.
+
+**The energy value of a content is fixed for the whole server run.** The first value that counts for a content stays until the server stops, or until TechnicalCore itself is loaded again. Closing the entry, replacing it, outranking it or an admin's change is accepted, but works after the next restart, and the admin page says so.
+
+**When the value differs after a restart:** everything that stores such a content also saves the value it was stored with: tanks, tank items, machines and unfinished jobs. On loading:
+
+| New value | What happens to 1,000 g stored at 2,257 J |
+|---|---|
+| Higher, for example 4,514 J | The amount shrinks so that the energy stays the same or drops by rounding: 500 g |
+| Lower | The amount stays, and its energy is lower. It never grows, because it might not fit |
+| No entry any more | Kept untouched with its old value until the entry is back |
 
 **What this cannot stop:**
 
@@ -171,7 +181,7 @@ So I take the shape but **not** the way through ControlCore's links: the code is
 | How often is `next` asked? | When a slot, tank or upgrade changed, and otherwise once a second while idle |
 | How often is `finish` asked? | Once for each job. If it waits, once a second |
 | How often are `wants`, `got` and a `LineRule` asked? | Every step |
-| What if it throws? | That block stops, keeps everything, and shows on the admin page, where it can be resumed. For a `LineRule` that line pauses. The log names the addon once for each type and error, not once for each block |
+| What if it throws? | That block stops, keeps everything, and shows on the admin page, where it can be resumed. For a `LineRule` that line pauses. **Both get a new try by themselves** after a server restart and when the addon's entry is registered again, so an admin does not have to resume each one after the addon was fixed. The log names the addon once for each type and error, not once for each block |
 | What if it is slow? | We measure each call. Five calls in a row over 10 ms [game rule] stop the block the same way. One slow call does not, because the server itself can pause |
 | What if it never returns? | **We cannot stop that.** Java has no safe way to end a call, so an endless loop freezes that world. `docs/api.md` must say it plainly |
 
@@ -183,11 +193,33 @@ A new list, `recipes()`, holds recipes that Hytale's benches cannot: `Recipe` ge
 
 | Part | Rule |
 |---|---|
-| Items and contents in | Taken together when the job starts, or not at all |
+| Items and contents in | Taken together when the job starts, or not at all. An item can be named in four ways, see below |
 | Power in, by kind | Heat can also ask for a lowest temperature |
 | Items and contents out | A job starts only if everything it **could** make fits |
 | Chance of a result, in thousandths | Rolled when the work is done, then saved. Breaking the machine earlier gives the ingredients back, so nobody can try again for a better roll |
-| Heat or steam given off | Never more than the recipe costs |
+| Heat or steam given off | Never more than went in, see the energy check |
+
+**Four ways to name an ingredient**, so that any mod's iron bar works:
+
+| From most to least exact | Example | Asked of |
+|---|---|---|
+| Item id | `Ingredient_Bar_Iron` | The item |
+| ControlCore material with its form | `controlcore:iron` as `bar` | ControlCore's `ofItem`, which comes with step 3 of its materials list. Until then such an entry is refused with that reason |
+| Hytale tag | `Family=Seeds` | The tags on the item itself |
+| Hytale resource type | `Metal_Bars` | The item. Hytale's own recipes use it |
+
+- **An item that fits two ingredients** goes to the more exact one. Between equals, the ingredient listed first gets it. If that leaves another ingredient short although a different division would work, that division is used. So a recipe never fails just because of the order.
+- **Several recipes that fit:** the one with more ingredients wins, as now, then the one with more exact ingredients, then the id.
+- **Fuels** can be named in the same four ways. The more exact entry wins, then the usual clash rule, and all of them win over Hytale's own burn time.
+- Pipes use the same match, so they bring exactly what a machine can use.
+
+**The energy check of a job:**
+
+- **In:** the energy of all contents that go in, plus all power paid, of every kind.
+- **Out:** the energy of all contents and heat that come out in the **best possible** outcome: every chance succeeds, with all upgrades counted.
+- Out may not be more than in. It is checked when the job starts, and the job keeps the costs, chances and results it started with, so changing upgrades later cannot beat the check.
+- What `MachineRule.finish` adds is checked the same way: together with the results of the job it may not hold more than went in. If it does, nothing is given, the job is kept, and that block stops with the addon's name in the log.
+- Jobs that `MachineRule.next` makes up go through the same check.
 
 - **A machine takes recipes** from a Hytale bench, as now, from our list, or from its own `MachineRule`.
 - **Several tanks:** a machine type lists its tanks, each for input or output, with a kind and a size. A pipe fills only input tanks and takes only from output tanks. Two input tanks never start with the same liquid, the rule we have for slots.
@@ -209,7 +241,7 @@ A new list, `recipes()`, holds recipes that Hytale's benches cannot: `Recipe` ge
 
 - Changes add up. A percentage ends between 10% and 1,000% [game rule].
 - An upgrade that would change nothing in this machine is refused with a reason.
-- The energy value cannot push a job below the energy its results carry.
+- The energy value cannot push a job below what the energy check of section 6 allows.
 - No upgrade changes what a converter keeps.
 - Taking an upgrade out never destroys anything: too much energy or liquid stays until it is used, and running jobs finish.
 
@@ -279,7 +311,7 @@ Subscription guard = api.blockChanges().guard("myclaims", change -> claims.may(c
 - `actor` is the owner, or nobody, plus the mod and the block that acts.
 - **Order:** loaded and in range, then admin switch, then limit per tick, then all guards, then the change. One refusal is enough, and an error in a guard is a refusal. This is what `guardPipes` does today.
 - If the owner is online, it also sends Hytale's own `BreakBlockEvent` or `PlaceBlockEvent` for them, so protection mods that never heard of us can refuse.
-- **If the owner is offline, only guards are asked.** In the 0.8.3 source a break without a player sends `EnvironmentBreakBlockEvent` instead, and that event cannot be cancelled. I recommend allowing the change, with an admin switch "machines may change blocks while their owner is away".
+- **If the owner is offline**, a machine changes blocks only inside land the owner has claimed in ControlCore, and the guards are asked too. An admin setting has three values: only in the owner's claims (the default), everywhere, nowhere. **Until ControlCore has claims, machines change blocks only while the owner is online.** The reason: in the 0.8.3 source a break without a player sends `EnvironmentBreakBlockEvent`, which cannot be cancelled, so a protection mod that does not know our guard could not refuse.
 - It breaks our own private blocks only for their owner or an admin, through the check we have.
 - The drops are returned and not thrown on the ground. A machine asks what would drop, checks that it fits, saves the drops in its job, and only then removes the block.
 
@@ -325,9 +357,9 @@ Nothing is published, so breaking it is allowed now. The version stays 1.0.0.
 
 ## 13. Saved worlds
 
-- **The names in worlds stay readable.** `CABLE`, `BATTERY`, `GENERATOR` and `ENGINE` are still understood and mean the new roles with electricity or rotation. Type ids such as `technicalcore:cable` do not change.
-- **Version 2, through `SaveFormat`:** one job becomes a list of jobs, and litres become millilitres. Version 1 is upgraded when it is read.
-- **Before the first change** I save one example of every block in today's form as a test file. Those files must load for ever.
+- **No upgrade path yet.** No version was ever published, so there are no worlds to keep. The new names replace `CABLE`, `BATTERY`, `GENERATOR` and `ENGINE`, and all formats stay at version 1. Test worlds from before are not readable.
+- `SaveFormat` with its version numbers and upgrades stays, with its own tests.
+- **From the first published version on,** one example save of every block must load for ever. That is in the release list in the README.
 - Heat lines save like cables, and an addon's memory has its own version number. A block whose data cannot be read is kept untouched, as now.
 
 ## 14. What this rests on in Hytale
@@ -336,7 +368,7 @@ Found in the 0.8.3 source, not run. The riskiest is first. Each sits in one adap
 
 | # | Guess | Found | If it is wrong |
 |---|---|---|---|
-| 1 | A machine can change a block without a player | `BlockHarvestUtils` accepts no player. `BlockPlaceUtils` uses the player, so placing needs the plain `setBlock` | Machines work only while their owner is online |
+| 1 | A machine can change a block while its owner is offline | `BlockHarvestUtils` accepts no player. `BlockPlaceUtils` uses the player, so placing needs the plain `setBlock` | Machines work only while their owner is online |
 | 2 | Free sky is known | `HeightmapColumn.getHeight`, or `ChunkLightData.getSkyLight` | Look at the blocks above, up to a limit |
 | 3 | Flowing water is known | `FluidSection` gives liquid and level, but I found no direction | The wheel turns beside any water that is not a full source |
 | 4 | Daylight is known | `WorldTimeResource.getSunlightFactor()`, 0 to 1 from the time of day | Our own curve from the time of day |
@@ -351,8 +383,8 @@ No server runs until the owner allows them. So "riskiest first" means: the adapt
 
 | Step | What works after it |
 |---|---|
-| 1 | The adapter for daylight, sky, water and lava, with a probe in `testplugin/`. Example saves of today's blocks |
-| 2 | Our blocks behind the new lists, with builders, old saves readable, and entries that can go away. Nothing changes for players |
+| 1 | The adapter for daylight, sky, water and lava, with a probe in `testplugin/` |
+| 2 | Our blocks behind the new lists, with builders, and entries that can go away and come back. Nothing changes for players |
 | 3 | Code for sources and converters: sun, wind, water, hand crank. The test against free energy |
 | 4 | Heat: line, firebox, lava, electric heater |
 | 5 | Content kinds and new units. Steam: boiler, engine, turbine |
@@ -367,6 +399,10 @@ After each step: strict build, local commit, then the deliberate breaks. I repor
 - **No free energy:** random chains and loops of converters, addon ones and steam included, never hold more than was put in. The seed is printed on failure.
 - **Every kind of line:** the cut, join, unload and restart test runs for electricity, heat and an addon kind.
 - **Bad addons:** code that throws, is slow, answers too much or creates energy stops only its own block or line, with one line in the log.
+- **Energy value of steam:** closing, replacing, outranking or changing the entry while steam is stored changes nothing until the restart. After a restart with another value the stored energy is never higher than before.
+- **Energy check:** recipes with contents that go in, chances, upgrades and results added by `finish` never give more than went in, also for addon code that tries.
+- **New try:** a stopped block works again after a restart and after its addon registers the entry again.
+- **Ingredients:** all four ways, an item that fits two of them, and a case where only one division works.
 - **Removed addon:** saved data is the same before and after, on loading and while running.
 - **Jobs:** with several jobs, tanks and chance results, every item and millilitre adds up, also when the machine breaks at any moment.
 - **Heat:** never flows from cold to hot, and a line without a source cools to 20 °C and stays there.
@@ -374,15 +410,17 @@ After each step: strict build, local commit, then the deliberate breaks. I repor
 
 ## 16. Decisions
 
-| # | Question | My recommendation |
+The lead approved all of them as recommended, except 7.
+
+| # | Question | Decision |
 |---|---|---|
 | 1 | Two sorts of kinds, power and content, both open to addons? | Yes |
 | 2 | Is heat one more power kind instead of its own system? | Yes. Only the rule for sharing it differs |
 | 3 | Addon code as part of the list entry, not as a service through links? | Yes. Only then does an error cost one block |
 | 4 | Millilitres and grams instead of litres? | Yes, now. Later it would change every world and addon |
-| 5 | Rename the lists (section 12) and make all entries by builders? | Yes. Old worlds stay readable |
+| 5 | Rename the lists (section 12) and make all entries by builders? | Yes. Nothing is published yet |
 | 6 | ControlCore owns the block changes and the frequencies? | Yes, both. More than one mod needs them |
-| 7 | May machines change blocks while their owner is offline? | Yes, with an admin switch |
+| 7 | May machines change blocks while their owner is offline? | **Decided by the lead:** only inside the owner's own claim, with an admin setting |
 | 8 | Can heat or pressure destroy blocks? | No. Everything pauses at its limit |
 | 9 | Is steam better than the plain generator? | Yes, about 17% with the turbine, because it takes four more blocks |
 | 10 | The eleven new blocks of section 8? | Yes. They show every kind, and all else is for addons |

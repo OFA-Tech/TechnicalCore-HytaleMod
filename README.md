@@ -60,7 +60,8 @@ src/main/java/net/ofatech/technicalcore/
 
 1. Set `version` in `gradle.properties` and run `./gradlew updatePluginManifest`.
 2. Rename `## Unreleased` in `CHANGELOG.md` to `## X.Y.Z - <date>`; it becomes the release notes.
-3. Push the tag `vX.Y.Z`.
+3. First published version only: save one example of every block as a test file. From then on those files must load for ever.
+4. Push the tag `vX.Y.Z`.
 
 `.github/workflows/release.yml` checks that the tag matches the version, builds with `-Pstrict`,
 publishes the jar, sources and javadoc to GitHub Packages, and attaches the mod jar to a GitHub
