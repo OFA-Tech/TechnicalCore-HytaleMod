@@ -10,12 +10,19 @@ import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
 import net.ofatech.technicalcore.application.addon.AddonLists;
+import net.ofatech.technicalcore.application.event.DomainEventBus;
 import net.ofatech.technicalcore.domain.energy.Cable;
 import net.ofatech.technicalcore.domain.energy.CableData;
 import net.ofatech.technicalcore.domain.energy.Device;
+import net.ofatech.technicalcore.domain.event.DomainEvent;
+import net.ofatech.technicalcore.domain.event.JobFinished;
+import net.ofatech.technicalcore.domain.event.JobStarted;
+import net.ofatech.technicalcore.domain.event.LinePaused;
+import net.ofatech.technicalcore.domain.event.MachineStopped;
 import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.line.Face;
 import net.ofatech.technicalcore.domain.machine.BatteryType;
+import net.ofatech.technicalcore.domain.machine.BlockAddress;
 import net.ofatech.technicalcore.domain.machine.BlockKind;
 import net.ofatech.technicalcore.domain.machine.GeneratorType;
 import net.ofatech.technicalcore.domain.machine.MachineType;
@@ -40,9 +47,12 @@ class PlacedBlocksTest {
 
     private final RecordingLog log = new RecordingLog();
     private final AddonLists lists = new AddonLists(new FakeClashes(), log);
+    private final DomainEventBus bus = new DomainEventBus(log);
+    private final List<DomainEvent> events = new ArrayList<>();
     private PlacedBlocks<String> blocks = fresh();
 
     PlacedBlocksTest() {
+        bus.subscribe(DomainEvent.class, events::add);
         lists.cables().add("test", CABLE, 0, () -> new Cable(1_000, 10_000));
         lists.batteries().add("test", BATTERY, 0, () -> new BatteryType(1_000_000, 2_000));
         lists.generators().add("test", GENERATOR, 0, () -> new GeneratorType(1_000, 1_000));
@@ -420,6 +430,70 @@ class PlacedBlocksTest {
     }
 
     @Test
+    void aJobIsAnnouncedOnceWhenItStartsAndOnceWhenItEnds() {
+        Host furnace = load(0, BlockKind.MACHINE, FURNACE, furnaceWith(1_000, List.of()));
+        furnace.inputs.add("ore");
+
+        run(50);
+        assertThat(events).containsExactly(new JobStarted(address(0), FURNACE));
+        run(5_000);
+        assertThat(events).containsExactly(new JobStarted(address(0), FURNACE), new JobFinished(address(0), FURNACE));
+    }
+
+    @Test
+    void aJobThatFitsInOneStepIsAnnouncedInOrder() {
+        Host furnace = load(0, BlockKind.MACHINE, FURNACE, furnaceWith(1_000, List.of()));
+        furnace.inputs.add("ore");
+
+        blocks.step(1_000);
+
+        assertThat(events).containsExactly(new JobStarted(address(0), FURNACE), new JobFinished(address(0), FURNACE));
+    }
+
+    @Test
+    void aStoppedMachineIsAnnouncedOnceWithItsReason() {
+        load(0, BlockKind.MACHINE, FURNACE, furnaceWith(1_000, List.of())).failing = true;
+        run(500);
+        assertThat(events).containsExactly(new MachineStopped(address(0), FURNACE, "broken addon"));
+    }
+
+    @Test
+    void aPausedLineIsAnnouncedAndLoggedOnce() {
+        load(1, BlockKind.CABLE, CABLE, cable(300));
+        load(2, BlockKind.CABLE, CABLE, cable(300));
+        blocks.grid()
+                .attach(
+                        at(3),
+                        new Device() {
+                            @Override
+                            public long demand() {
+                                throw new IllegalStateException("bad device");
+                            }
+                        },
+                        Set.of(Face.values()));
+        run(500);
+
+        assertThat(events).containsExactly(new LinePaused(address(1), CABLE, "bad device"));
+        assertThat(log.lines).filteredOn(line -> line.contains("bad device")).hasSize(1);
+    }
+
+    @Test
+    void aListenerMayBreakTheMachineItHearsAbout() {
+        Host furnace = load(0, BlockKind.MACHINE, FURNACE, furnaceWith(1_000, List.of()));
+        furnace.inputs.add("ore");
+        List<String> drops = new ArrayList<>();
+        bus.subscribe(
+                JobStarted.class,
+                event -> drops.addAll(
+                        blocks.remove(event.at().pos()).orElseThrow().drops()));
+
+        run(5_000);
+
+        assertThat(drops).containsExactly("ore");
+        assertThat(furnace.outputs).isEmpty();
+    }
+
+    @Test
     void randomUnloadingAndReplacingNeverCreatesOrLosesEnergy() {
         for (long seed = 1; seed <= 200; seed++) {
             Random random = new Random(seed);
@@ -474,7 +548,7 @@ class PlacedBlocksTest {
     }
 
     private PlacedBlocks<String> fresh() {
-        return new PlacedBlocks<>(lists, new TextItems(), log);
+        return new PlacedBlocks<>("world", lists, new TextItems(), bus, log);
     }
 
     private Host load(int x, BlockKind kind, String type, SavedData saved) {
@@ -487,6 +561,10 @@ class PlacedBlocksTest {
         for (int i = 0; i < millis; i += 50) {
             blocks.step(50);
         }
+    }
+
+    private static BlockAddress address(int x) {
+        return new BlockAddress("world", at(x));
     }
 
     private static BlockPos at(int x) {

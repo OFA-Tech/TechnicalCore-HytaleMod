@@ -3,6 +3,7 @@ package net.ofatech.technicalcore.infrastructure.platforms.hytale.block;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import net.ofatech.technicalcore.application.addon.AddonLists;
+import net.ofatech.technicalcore.application.event.DomainEventBus;
 import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.fakes.FakeClashes;
 import net.ofatech.technicalcore.fakes.RecordingLog;
@@ -11,7 +12,8 @@ import org.junit.jupiter.api.Test;
 class WorldBlocksTest {
 
     private final RecordingLog log = new RecordingLog();
-    private final WorldBlocks world = new WorldBlocks(new AddonLists(new FakeClashes(), log), new HytaleItems(), log);
+    private final WorldBlocks world =
+            new WorldBlocks(new AddonLists(new FakeClashes(), log), new HytaleItems(), new DomainEventBus(log), log);
 
     @Test
     void aScreenThatFailsIsClosedAloneAndLoggedOnce() {

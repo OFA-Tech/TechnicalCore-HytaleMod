@@ -48,7 +48,8 @@ public final class PowerGrid {
         changedAt(pos);
     }
 
-    public void step(int millis) {
+    /** @return the lines that an error paused in this step */
+    public List<Line> step(int millis) {
         Step step = last == null ? Step.first(millis) : last.next(millis);
         last = step;
         lines.update();
@@ -56,7 +57,7 @@ public final class PowerGrid {
             knownVersion = lines.version();
             devicesOf.clear();
         }
-        lines.step(step, new DevicePorts(step));
+        return lines.step(step, new DevicePorts(step));
     }
 
     /** A line that was paused by a faulty device tries again, because removing it is often the repair. */

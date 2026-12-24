@@ -19,6 +19,7 @@ import net.ofatech.technicalcore.application.addon.AddonLists;
 import net.ofatech.technicalcore.application.machine.MachineActions;
 import net.ofatech.technicalcore.domain.machine.Readout;
 import net.ofatech.technicalcore.domain.model.PlayerId;
+import net.ofatech.technicalcore.domain.ports.event.EventPublisher;
 import net.ofatech.technicalcore.domain.ports.game.Permissions;
 import net.ofatech.technicalcore.domain.ports.system.Log;
 import net.ofatech.technicalcore.domain.result.Result;
@@ -44,11 +45,12 @@ public final class HytaleBlocks {
         this.log = log;
     }
 
-    public void register() {
+    /** @param events hears what happens to our blocks */
+    public void register(EventPublisher events) {
         HytaleItems items = new HytaleItems();
         var blocks = plugin.getChunkStoreRegistry();
         var type = blocks.registerComponent(OwnBlock.class, COMPONENT, OwnBlock.CODEC);
-        var worldBlocks = blocks.registerResource(WorldBlocks.class, () -> new WorldBlocks(lists, items, log));
+        var worldBlocks = blocks.registerResource(WorldBlocks.class, () -> new WorldBlocks(lists, items, events, log));
         blocks.registerSystem(new BlockSystems.Presence(type, worldBlocks, lists, items, log));
         blocks.registerSystem(new BlockSystems.Replaced(type, worldBlocks));
         blocks.registerSystem(new BlockSystems.ReplacedStored(type));

@@ -9,6 +9,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
 import net.ofatech.technicalcore.application.addon.AddonLists;
+import net.ofatech.technicalcore.application.event.DomainEventBus;
 import net.ofatech.technicalcore.application.machine.MachineActions.Purse;
 import net.ofatech.technicalcore.application.machine.MachineActions.Visitor;
 import net.ofatech.technicalcore.application.machine.PlacedBlocksTest.Host;
@@ -38,7 +39,8 @@ class MachineActionsTest {
 
     private final RecordingLog log = new RecordingLog();
     private final AddonLists lists = new AddonLists(new FakeClashes(), log);
-    private final PlacedBlocks<String> blocks = new PlacedBlocks<>(lists, new TextItems(), log);
+    private final PlacedBlocks<String> blocks =
+            new PlacedBlocks<>("world", lists, new TextItems(), new DomainEventBus(log), log);
     private final Pocket pocket = new Pocket();
     private final Host host = new Host();
     private final MachineActions<String> furnace;

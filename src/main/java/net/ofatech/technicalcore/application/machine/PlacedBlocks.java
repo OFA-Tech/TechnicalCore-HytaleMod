@@ -18,6 +18,11 @@ import net.ofatech.technicalcore.domain.energy.EnergyLines;
 import net.ofatech.technicalcore.domain.energy.LineStatus;
 import net.ofatech.technicalcore.domain.energy.PowerGrid;
 import net.ofatech.technicalcore.domain.energy.Step;
+import net.ofatech.technicalcore.domain.event.BlockEvent;
+import net.ofatech.technicalcore.domain.event.JobFinished;
+import net.ofatech.technicalcore.domain.event.JobStarted;
+import net.ofatech.technicalcore.domain.event.LinePaused;
+import net.ofatech.technicalcore.domain.event.MachineStopped;
 import net.ofatech.technicalcore.domain.guard.DomainException;
 import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.line.Face;
@@ -25,6 +30,7 @@ import net.ofatech.technicalcore.domain.line.Line;
 import net.ofatech.technicalcore.domain.machine.Access;
 import net.ofatech.technicalcore.domain.machine.Battery;
 import net.ofatech.technicalcore.domain.machine.BatteryType;
+import net.ofatech.technicalcore.domain.machine.BlockAddress;
 import net.ofatech.technicalcore.domain.machine.BlockKind;
 import net.ofatech.technicalcore.domain.machine.Generator;
 import net.ofatech.technicalcore.domain.machine.GeneratorData;
@@ -41,6 +47,7 @@ import net.ofatech.technicalcore.domain.machine.Problem;
 import net.ofatech.technicalcore.domain.machine.Readout;
 import net.ofatech.technicalcore.domain.machine.UpgradeType;
 import net.ofatech.technicalcore.domain.model.PlayerId;
+import net.ofatech.technicalcore.domain.ports.event.EventPublisher;
 import net.ofatech.technicalcore.domain.ports.system.Log;
 import net.ofatech.technicalcore.domain.result.Error;
 import net.ofatech.technicalcore.domain.result.Result;
@@ -259,13 +266,15 @@ public final class PlacedBlocks<S> {
 
     /** Its {@code entry} is null if the addon is gone. */
     private final class MachineBody implements Body<S> {
+        private final BlockPos pos;
         private final String type;
         private final BlockHost<S> host;
         private final MachineType entry;
         private final Machine<S> machine;
         private MachineState state = MachineState.IDLE;
 
-        private MachineBody(String type, BlockHost<S> host, MachineType entry, Machine<S> machine) {
+        private MachineBody(BlockPos pos, String type, BlockHost<S> host, MachineType entry, Machine<S> machine) {
+            this.pos = pos;
             this.type = type;
             this.host = host;
             this.entry = entry;
@@ -285,7 +294,15 @@ public final class PlacedBlocks<S> {
             }
             boolean working = machine.data().job() != null;
             state = machine.step(working ? null : host.nextRecipe(entry), host.slots(), joules);
-            return state == MachineState.FINISHED || working != (machine.data().job() != null);
+            boolean finished = state == MachineState.FINISHED;
+            boolean started = !working && (finished || machine.data().job() != null);
+            if (started) {
+                happened.add(new JobStarted(address(pos), type));
+            }
+            if (finished) {
+                happened.add(new JobFinished(address(pos), type));
+            }
+            return started || finished;
         }
 
         @Override
@@ -353,8 +370,10 @@ public final class PlacedBlocks<S> {
         }
     }
 
+    private final String world;
     private final AddonLists lists;
     private final ItemStacks<S> items;
+    private final EventPublisher events;
     private final Log log;
     private final SaveFormat<MachineBlock<MachineData<S>>> machineFormat;
     private final PowerGrid grid = new PowerGrid();
@@ -362,12 +381,18 @@ public final class PlacedBlocks<S> {
     /** The blocks that do something by themselves. Cables and batteries only take part in their line. */
     private final Map<BlockPos, Block<S>> working = new LinkedHashMap<>();
 
+    /** What the current step has to announce. */
+    private final List<BlockEvent> happened = new ArrayList<>();
+
     private Step last;
     private int sinceSave;
 
-    public PlacedBlocks(AddonLists lists, ItemStacks<S> items, Log log) {
+    /** @param world name of the world these blocks are in */
+    public PlacedBlocks(String world, AddonLists lists, ItemStacks<S> items, EventPublisher events, Log log) {
+        this.world = world;
         this.lists = lists;
         this.items = items;
+        this.events = events;
         this.log = log;
         machineFormat = MachineFormats.machine(items::write, items::read);
     }
@@ -683,14 +708,28 @@ public final class PlacedBlocks<S> {
             } catch (RuntimeException | LinkageError e) {
                 block.stoppedBy = e;
                 log.error("Stopped " + block.type + " at " + entry.getKey(), e);
+                happened.add(new MachineStopped(address(entry.getKey()), block.type, reason(e)));
                 save(entry.getKey(), block);
             }
         }
-        grid.step(millis);
+        for (Line line : grid.step(millis)) {
+            BlockPos pos = Collections.min(line.members());
+            Throwable error = grid.lines().status(line).pausedBy();
+            log.error("Paused the line at " + pos, error);
+            happened.add(new LinePaused(address(pos), blocks.get(pos).type, reason(error)));
+        }
         sinceSave += millis;
         if (sinceSave >= SAVE_MILLIS) {
             saveAll();
         }
+        // Only now, because a listener may change the blocks this step was working on.
+        List<BlockEvent> news = List.copyOf(happened);
+        happened.clear();
+        news.forEach(events::publish);
+    }
+
+    private BlockAddress address(BlockPos pos) {
+        return new BlockAddress(world, pos);
     }
 
     /** Hands every changed block its data. Also needed right before the server stops. */
@@ -777,6 +816,7 @@ public final class PlacedBlocks<S> {
         if (data.isPresent()) {
             MachineData<S> inside = data.get().data();
             body = new MachineBody(
+                    pos,
                     type,
                     host,
                     entry.orElse(null),

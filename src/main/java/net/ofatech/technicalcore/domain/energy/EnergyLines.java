@@ -1,5 +1,6 @@
 package net.ofatech.technicalcore.domain.energy;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -205,9 +206,14 @@ public final class EnergyLines {
         });
     }
 
-    /** Moves the energy of one step. A line whose machines fail is paused alone; the others go on. */
-    public void step(Step step, Ports ports) {
+    /**
+     * Moves the energy of one step. A line whose machines fail is paused alone; the others go on.
+     *
+     * @return the lines that were paused in this step
+     */
+    public List<Line> step(Step step, Ports ports) {
         update();
+        List<Line> paused = new ArrayList<>();
         for (Line line : all()) {
             Store store = stores.get(line);
             if (store.pausedBy != null) {
@@ -222,8 +228,10 @@ public final class EnergyLines {
                 ports.apply(line, flow);
             } catch (RuntimeException | LinkageError e) {
                 store.pausedBy = e;
+                paused.add(line);
             }
         }
+        return paused;
     }
 
     public void resume(Line line) {

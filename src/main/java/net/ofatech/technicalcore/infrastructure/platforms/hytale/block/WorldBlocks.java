@@ -16,6 +16,7 @@ import net.ofatech.technicalcore.application.machine.PlacedBlocks;
 import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.machine.Problem;
 import net.ofatech.technicalcore.domain.model.PlayerId;
+import net.ofatech.technicalcore.domain.ports.event.EventPublisher;
 import net.ofatech.technicalcore.domain.ports.system.Log;
 
 /** Our loaded blocks in one world. It is changed only on that world's thread. */
@@ -62,6 +63,7 @@ final class WorldBlocks implements Resource<ChunkStore> {
 
     private final AddonLists lists;
     private final HytaleItems items;
+    private final EventPublisher events;
     private final Log log;
     private final Map<ChunkGrid, Grid> grids = new IdentityHashMap<>();
     private final Map<Ref<ChunkStore>, Live> live = new IdentityHashMap<>();
@@ -69,14 +71,16 @@ final class WorldBlocks implements Resource<ChunkStore> {
     private double millis;
     private double sinceRefresh;
 
-    WorldBlocks(AddonLists lists, HytaleItems items, Log log) {
+    WorldBlocks(AddonLists lists, HytaleItems items, EventPublisher events, Log log) {
         this.lists = lists;
         this.items = items;
+        this.events = events;
         this.log = log;
     }
 
     Grid grid(ChunkGrid grid) {
-        return grids.computeIfAbsent(grid, key -> new Grid(new PlacedBlocks<>(lists, items, log)));
+        return grids.computeIfAbsent(
+                grid, key -> new Grid(new PlacedBlocks<>(key.getWorld().getName(), lists, items, events, log)));
     }
 
     void add(Ref<ChunkStore> block, Live place) {
@@ -134,7 +138,8 @@ final class WorldBlocks implements Resource<ChunkStore> {
         millis += seconds * 1_000.0;
         int whole = (int) millis;
         millis -= whole;
-        for (Grid grid : grids.values()) {
+        // A copy, because a listener of an event may touch a grid that is new to us.
+        for (Grid grid : List.copyOf(grids.values())) {
             grid.placing.clear();
             if (whole > 0) {
                 grid.blocks.step(whole);
@@ -168,6 +173,6 @@ final class WorldBlocks implements Resource<ChunkStore> {
 
     @Override
     public Resource<ChunkStore> clone() {
-        return new WorldBlocks(lists, items, log);
+        return new WorldBlocks(lists, items, events, log);
     }
 }

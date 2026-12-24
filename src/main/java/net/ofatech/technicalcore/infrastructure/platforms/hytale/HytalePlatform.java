@@ -74,6 +74,6 @@ public final class HytalePlatform implements Platform {
     @Override
     public void connect(EventPublisher publisher) {
         new HytaleGameEvents(plugin.getEventRegistry(), publisher).register();
-        blocks.register();
+        blocks.register(publisher);
     }
 }
