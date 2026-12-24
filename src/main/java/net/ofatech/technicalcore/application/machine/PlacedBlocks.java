@@ -57,7 +57,8 @@ public final class PlacedBlocks<S> {
     }
 
     /**
-     * What a broken block leaves behind. The items in its slots are not included, because Hytale drops those.
+     * What a broken block leaves behind, next to one item of the block itself. The game must not drop that item as
+     * well, or it is duplicated. The items in its slots are not included, because Hytale drops those.
      *
      * @param item what the item of the block itself keeps; empty for a plain item
      * @param energyLost joules nobody gets
@@ -91,6 +92,9 @@ public final class PlacedBlocks<S> {
 
         Removed<S> breakUp(BlockPos pos);
 
+        /** @return whether it holds nothing that could be lost */
+        boolean empty();
+
         /** @return what takes part in a line, or null */
         default Device device() {
             return null;
@@ -114,6 +118,11 @@ public final class PlacedBlocks<S> {
         public Removed<S> breakUp(BlockPos pos) {
             return new Removed<>(List.of(), Optional.ofNullable(untouched), 0);
         }
+
+        @Override
+        public boolean empty() {
+            return untouched == null;
+        }
     }
 
     private record CableBody<S>(EnergyLines lines, BlockPos pos, Set<Face> closed) implements Body<S> {
@@ -127,6 +136,11 @@ public final class PlacedBlocks<S> {
         public Removed<S> breakUp(BlockPos at) {
             return new Removed<>(List.of(), Optional.empty(), lines.breakCable(at));
         }
+
+        @Override
+        public boolean empty() {
+            return lines.share(pos) == 0;
+        }
     }
 
     private record BatteryBody<S>(String type, Battery device) implements Body<S> {
@@ -139,6 +153,11 @@ public final class PlacedBlocks<S> {
         @Override
         public Removed<S> breakUp(BlockPos pos) {
             return new Removed<>(List.of(), MachineItems.battery(type, device.breakUp()), 0);
+        }
+
+        @Override
+        public boolean empty() {
+            return device.energy() == 0;
         }
     }
 
@@ -164,6 +183,11 @@ public final class PlacedBlocks<S> {
         public Removed<S> breakUp(BlockPos pos) {
             Generator.Broken broken = device.breakUp();
             return new Removed<>(List.of(), MachineItems.generator(type, broken), broken.energyLost());
+        }
+
+        @Override
+        public boolean empty() {
+            return device.data().equals(new GeneratorData(0, 0, 0));
         }
     }
 
@@ -219,6 +243,11 @@ public final class PlacedBlocks<S> {
         public Removed<S> breakUp(BlockPos pos) {
             Machine.Broken<S> broken = machine.breakUp();
             return new Removed<>(broken.drops(), Optional.empty(), broken.energyLost());
+        }
+
+        @Override
+        public boolean empty() {
+            return machine.data().equals(new MachineData<S>(1, List.of(), List.of(), 0, null));
         }
     }
 
@@ -322,15 +351,32 @@ public final class PlacedBlocks<S> {
      * Hands the data of a block to the one that takes its place, for example a cable that changes shape. A block that
      * cannot hand it over stays, and leaves its contents behind when it is removed.
      *
+     * <p>Placing an item that keeps data does this too: the game first places an empty block, which gets the owner, and
+     * then puts the one from the item in its place.
+     *
      * @param next what the new block already holds, or null
      * @return what the new block has to hold, or null
      */
     public SavedData replace(BlockPos pos, Kind kind, String type, SavedData next) {
         Block<S> old = blocks.get(pos);
-        if (old == null || old.kind != kind || !old.type.equals(type) || (kind != Kind.CABLE && next != null)) {
+        if (old == null || old.kind != kind || !old.type.equals(type)) {
             return next;
         }
-        return carry(kind, unload(pos), next);
+        if (next == null || kind == Kind.CABLE) {
+            return carry(kind, unload(pos), next);
+        }
+        if (!old.body.empty()) {
+            return next;
+        }
+        unload(pos);
+        PlayerId owner = old.access.owner();
+        return switch (kind) {
+            case BATTERY ->
+                MachineItems.placed(MachineFormats.BATTERY, next, owner).saved();
+            case GENERATOR ->
+                MachineItems.placed(MachineFormats.GENERATOR, next, owner).saved();
+            default -> next;
+        };
     }
 
     /** The same for a block that is only stored data, because its area is not ticking. */

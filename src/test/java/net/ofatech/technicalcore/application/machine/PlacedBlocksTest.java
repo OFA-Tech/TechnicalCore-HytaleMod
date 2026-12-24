@@ -154,11 +154,40 @@ class PlacedBlocksTest {
     }
 
     @Test
-    void placingAChargedBatteryOverItsOwnEmptyBlockKeepsTheCharge() {
+    void placingAChargedBatteryKeepsItsChargeAndThePlacerAndDropsNothing() {
         load(0, Kind.BATTERY, BATTERY, null);
+        blocks.own(at(0), PLAYER);
+
+        SavedData next = blocks.replace(at(0), Kind.BATTERY, BATTERY, chargedBattery(5_000));
+        assertThat(blocks.remove(at(0))).isEmpty();
+        load(0, Kind.BATTERY, BATTERY, next);
+
+        assertThat(blocks.access(at(0)).owner()).isEqualTo(PLAYER);
+        assertThat(blocks.remove(at(0)).orElseThrow().item()).contains(chargedBattery(5_000));
+    }
+
+    @Test
+    void aChargedBatteryThatIsReplacedByAnotherOneStillDropsItsCharge() {
+        load(0, Kind.BATTERY, BATTERY, chargedBattery(3_000));
 
         assertThat(blocks.replace(at(0), Kind.BATTERY, BATTERY, chargedBattery(5_000)))
                 .isEqualTo(chargedBattery(5_000));
+        assertThat(blocks.remove(at(0)).orElseThrow().item()).contains(chargedBattery(3_000));
+    }
+
+    @Test
+    void placingAGeneratorWithFuelLeftKeepsTheBurnTimeAndThePlacer() {
+        SavedData item = new SavedData(
+                1, Map.of("Type", GENERATOR, "Private", false, "BurnMillis", 700L, "Energy", 0L, "Millijoules", 0L));
+        load(0, Kind.GENERATOR, GENERATOR, null);
+        blocks.own(at(0), PLAYER);
+
+        SavedData next = blocks.replace(at(0), Kind.GENERATOR, GENERATOR, item);
+        assertThat(blocks.remove(at(0))).isEmpty();
+        load(0, Kind.GENERATOR, GENERATOR, next);
+
+        assertThat(blocks.access(at(0)).owner()).isEqualTo(PLAYER);
+        assertThat(blocks.remove(at(0)).orElseThrow().item()).contains(item);
     }
 
     @Test
