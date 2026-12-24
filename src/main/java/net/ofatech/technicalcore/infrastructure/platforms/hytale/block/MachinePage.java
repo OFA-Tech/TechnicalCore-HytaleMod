@@ -23,6 +23,7 @@ import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Predicate;
+import net.ofatech.controlcore.api.MaterialsApi;
 import net.ofatech.technicalcore.application.addon.AddonLists;
 import net.ofatech.technicalcore.application.machine.MachineActions;
 import net.ofatech.technicalcore.application.machine.MachineActions.Visitor;
@@ -70,6 +71,7 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
 
     private final Subject subject;
     private final AddonLists lists;
+    private final MaterialsApi materials;
     private final HytaleItems items;
     private final Predicate<PlayerId> admins;
     private final Log log;
@@ -79,12 +81,14 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
             PlayerRef player,
             Subject subject,
             AddonLists lists,
+            MaterialsApi materials,
             HytaleItems items,
             Predicate<PlayerId> admins,
             Log log) {
         super(player, CustomPageLifetime.CanDismiss, Event.CODEC);
         this.subject = subject;
         this.lists = lists;
+        this.materials = materials;
         this.items = items;
         this.admins = admins;
         this.log = log;
@@ -273,7 +277,7 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
         return true;
     }
 
-    private static void drawReadout(UICommandBuilder commands, Readout now) {
+    private void drawReadout(UICommandBuilder commands, Readout now) {
         commands.set("#State.TextSpans", Message.translation("technicalcore.state." + now.state()));
         commands.set(
                 "#Energy.TextSpans",
@@ -327,7 +331,7 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
     }
 
     /** A tank shows its liquid in place of energy. */
-    private static void drawContents(UICommandBuilder commands, Contents contents) {
+    private void drawContents(UICommandBuilder commands, Contents contents) {
         boolean tank = contents != null;
         for (String energy : List.of("#Energy", "#EnergyBar", "#Power")) {
             commands.set(energy + ".Visible", !tank);
@@ -339,7 +343,7 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
             Message text = contents.liquid() == null
                     ? Message.translation("technicalcore.ui.noLiquid")
                     : Message.translation("technicalcore.ui.liquid")
-                            .param("liquid", contents.liquid())
+                            .param("liquid", Messages.material(contents.liquid(), materials.find(contents.liquid())))
                             .param("litres", contents.litres());
             commands.set("#Liquid.TextSpans", text.param("capacity", contents.capacity()));
             commands.set("#LiquidBar.Value", share(contents.litres(), contents.capacity()));

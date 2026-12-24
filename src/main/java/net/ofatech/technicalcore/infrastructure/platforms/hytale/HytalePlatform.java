@@ -69,7 +69,7 @@ public final class HytalePlatform implements Platform {
         binder.bind(ClashesApi.class, clashes);
         binder.bind(SettingsApi.class, ControlCoreApi.get().settings());
         binder.bind(AddonLists.class, lists);
-        blocks = new HytaleBlocks(plugin, lists, permissions, log);
+        blocks = new HytaleBlocks(plugin, lists, ControlCoreApi.get().materials(), permissions, log);
         binder.bind(BlocksApi.class, blocks.api());
     }
 

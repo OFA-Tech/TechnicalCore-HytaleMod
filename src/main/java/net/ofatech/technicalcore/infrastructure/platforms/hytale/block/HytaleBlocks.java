@@ -15,6 +15,7 @@ import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Predicate;
+import net.ofatech.controlcore.api.MaterialsApi;
 import net.ofatech.technicalcore.api.BlocksApi;
 import net.ofatech.technicalcore.application.addon.AddonLists;
 import net.ofatech.technicalcore.application.machine.MachineActions;
@@ -36,6 +37,7 @@ public final class HytaleBlocks {
 
     private final JavaPlugin plugin;
     private final AddonLists lists;
+    private final MaterialsApi materials;
     private final Permissions permissions;
     private final Log log;
     private final HytaleItems items = new HytaleItems();
@@ -43,9 +45,10 @@ public final class HytaleBlocks {
     private final Predicate<PlayerId> admins;
     private Overview overview;
 
-    public HytaleBlocks(JavaPlugin plugin, AddonLists lists, Permissions permissions, Log log) {
+    public HytaleBlocks(JavaPlugin plugin, AddonLists lists, MaterialsApi materials, Permissions permissions, Log log) {
         this.plugin = plugin;
         this.lists = lists;
+        this.materials = materials;
         this.permissions = permissions;
         this.log = log;
         this.adminPermission = plugin.getBasePermission() + ".admin";
@@ -126,7 +129,7 @@ public final class HytaleBlocks {
                 place.blockType().getItem(),
                 container == null ? null : container.getItemContainer(),
                 store.getComponent(block, type).inputs());
-        var page = new MachinePage(player, subject, lists, items, admins, log);
+        var page = new MachinePage(player, subject, lists, materials, items, admins, log);
         return watched(page, page.view(entity, entity.getStore()), player, world);
     }
 

@@ -70,6 +70,7 @@ api.blocks().setFace(player.id(), at, Face.UP, false).thenAccept(done -> done.on
 - `emptyBucket` and `fillBucket` move one whole bucket, 1,000 litres, between the player and a tank, or nothing.
 - `readout.contents()` is what is in a tank, and null for every other block. A liquid id is `modid:name` in lower
   case, such as `controlcore:water`. It may name a mod that is gone, so show the id if you do not know it.
+  Names come from ControlCore's `api.materials()`, where a mod also adds its own liquids. We read no values from it.
 - `readout.pipe()` holds only the faces that differ from `PipeFace.CONNECT`.
 - `readout.turning()` is null for a block that is not on a shaft, and for one that was just placed.
 - Refusals come back as an `Error` with a code such as `Machine.NotOwner`, `Machine.TooFar` or
