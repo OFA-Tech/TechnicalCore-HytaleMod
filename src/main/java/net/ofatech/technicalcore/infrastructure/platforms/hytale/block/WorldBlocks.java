@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Map;
 import net.ofatech.technicalcore.application.addon.AddonLists;
 import net.ofatech.technicalcore.application.machine.PlacedBlocks;
+import net.ofatech.technicalcore.application.machine.Problem;
 import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.model.PlayerId;
 import net.ofatech.technicalcore.domain.ports.system.Log;
@@ -119,6 +120,25 @@ final class WorldBlocks implements Resource<ChunkStore> {
             }
         }
         grids.keySet().removeIf(ChunkGrid::isDisposed);
+    }
+
+    List<Problem> problems() {
+        return grids.values().stream()
+                .flatMap(grid -> grid.blocks.problems().stream())
+                .toList();
+    }
+
+    /**
+     * Resumes what is stopped at a position, on every grid that has one there.
+     *
+     * @return whether anything was stopped
+     */
+    boolean resume(BlockPos pos) {
+        boolean resumed = false;
+        for (Grid grid : grids.values()) {
+            resumed |= grid.blocks.resume(pos);
+        }
+        return resumed;
     }
 
     void saveAll() {

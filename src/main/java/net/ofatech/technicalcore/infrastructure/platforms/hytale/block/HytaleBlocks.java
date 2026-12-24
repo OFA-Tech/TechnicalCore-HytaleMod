@@ -56,12 +56,14 @@ public final class HytaleBlocks {
         blocks.registerSystem(new BlockSystems.Ticking(worldBlocks));
 
         String adminPermission = plugin.getBasePermission() + ".admin";
+        Predicate<PlayerId> admins = id -> permissions.has(id, adminPermission);
+        plugin.getCommandRegistry()
+                .registerCommand(new LinesCommand(new Overview(worldBlocks, log), admins, adminPermission, log));
         OpenCustomUIInteraction.registerBlockEntityCustomPage(
                 plugin,
                 MachinePage.class,
                 MachinePage.ID,
-                (player, block) ->
-                        open(player, block, type, worldBlocks, items, id -> permissions.has(id, adminPermission)));
+                (player, block) -> open(player, block, type, worldBlocks, items, admins));
 
         var guard = new GuardSystems.Guard(worldBlocks, permissions, adminPermission);
         var entities = plugin.getEntityStoreRegistry();
