@@ -3,6 +3,7 @@ package net.ofatech.technicalcore.domain.machine;
 import java.util.function.LongSupplier;
 import net.ofatech.technicalcore.domain.energy.Device;
 import net.ofatech.technicalcore.domain.guard.DomainException;
+import net.ofatech.technicalcore.domain.rule.Share;
 
 /** Turns burn time into energy. The fire pauses while the buffer is full, so no fuel is wasted. */
 public final class Generator implements Device {
@@ -67,6 +68,18 @@ public final class Generator implements Device {
             }
             left -= time;
         }
+    }
+
+    /** Makes a share of its power without fuel. What does not fit into the buffer is gone. */
+    public void make(long millis, Share share) {
+        if (broken) {
+            return;
+        }
+        long made = data.millijoules() + millis * share.part(watts);
+        long energy = data.energy() + made / 1_000;
+        data = energy >= capacity
+                ? new GeneratorData(data.burnMillis(), capacity, 0)
+                : new GeneratorData(data.burnMillis(), energy, made % 1_000);
     }
 
     @Override

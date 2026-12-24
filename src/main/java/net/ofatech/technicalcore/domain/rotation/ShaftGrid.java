@@ -108,13 +108,14 @@ public final class ShaftGrid {
             if (lines.helps(pos)) {
                 Attached<Motor> motor = motors.get(pos);
                 givers.add(motor);
-                offers.add(Math.min(motor.device.offer(), turned(motor, pos, millis)));
+                // Its force now, because the line may still turn with the force it read some seconds ago.
+                offers.add(Math.min(motor.device.offer(), turned(motor, motor.device.force(), pos, millis)));
             }
         }
         for (BlockPos pos : lines.loads(line)) {
             Attached<Device> machine = machines.get(pos);
             takers.add(machine);
-            demands.add(Math.min(machine.device.demand(), turned(machine, pos, millis)));
+            demands.add(Math.min(machine.device.demand(), turned(machine, machine.force, pos, millis)));
         }
         long moved = Math.min(sum(offers), sum(demands));
         long[] taken = split(moved, offers);
@@ -128,8 +129,8 @@ public final class ShaftGrid {
     }
 
     /** @return the whole joules that force x turns makes in this step */
-    private long turned(Attached<?> attached, BlockPos pos, int millis) {
-        long work = attached.force * Math.abs(lines.speedOf(pos)) * millis + attached.rest;
+    private long turned(Attached<?> attached, long force, BlockPos pos, int millis) {
+        long work = force * Math.abs(lines.speedOf(pos)) * millis + attached.rest;
         attached.rest = work % JOULE;
         return work / JOULE;
     }

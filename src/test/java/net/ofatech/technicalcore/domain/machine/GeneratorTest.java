@@ -8,6 +8,7 @@ import java.util.Deque;
 import java.util.List;
 import java.util.Random;
 import net.ofatech.technicalcore.domain.guard.DomainException;
+import net.ofatech.technicalcore.domain.rule.Share;
 import org.junit.jupiter.api.Test;
 
 class GeneratorTest {
@@ -134,6 +135,33 @@ class GeneratorTest {
         assertThatThrownBy(() -> new Generator(1, 1_001, new GeneratorData(0, 0, 0)))
                 .isInstanceOf(DomainException.class);
         assertThatThrownBy(() -> empty().take(1)).isInstanceOf(DomainException.class);
+    }
+
+    @Test
+    void makesAShareOfItsPowerWithoutFuel() {
+        Generator sun = new Generator(1_000, 200, new GeneratorData(0, 0, 0));
+
+        for (int i = 0; i < 20; i++) {
+            sun.make(50, Share.of(333));
+        }
+
+        // 66 W for one second; the part of a watt is dropped.
+        assertThat(sun.data()).isEqualTo(new GeneratorData(0, 66, 0));
+    }
+
+    @Test
+    void stopsMakingWhenItsBufferIsFullAndWhenBroken() {
+        Generator sun = new Generator(1_000, 200, new GeneratorData(700, 990, 0));
+
+        sun.make(5_000, Share.FULL);
+        assertThat(sun.data().energy()).isEqualTo(1_000);
+        assertThat(sun.data().burnMillis()).as("its fire is not used").isEqualTo(700);
+        sun.make(5_000, Share.none("night"));
+        assertThat(sun.data().energy()).isEqualTo(1_000);
+
+        sun.breakUp();
+        sun.make(5_000, Share.FULL);
+        assertThat(sun.offer()).isZero();
     }
 
     private static Generator empty() {
