@@ -140,7 +140,7 @@ class ShaftLinesTest {
         engine(at(0, 0), 1, 100, 60);
         load(at(1, 0), 150);
         lines.update(0);
-        assertThat(speed()).isEqualTo(new LineSpeed(State.OVERLOADED, 0, 0, 100, 150, List.of()));
+        assertThat(speed()).isEqualTo(new LineSpeed(State.OVERLOADED, 0, 1, 100, 150, List.of()));
 
         engine(at(2, 0), 1, 100, 60);
         lines.update(0);
@@ -189,7 +189,10 @@ class ShaftLinesTest {
         lines.setForce(at(0, 0), 0);
         lines.update(0);
         assertThat(speed().state()).isEqualTo(State.NO_FORCE);
-        assertThat(speed().direction()).isZero();
+        assertThat(speed().speed()).isZero();
+        assertThat(speed().direction()).isEqualTo(1);
+        assertThat(lines.isAgainst(at(0, 0))).isFalse();
+        assertThat(lines.isAgainst(at(1, 0))).isTrue();
     }
 
     @Test
@@ -291,6 +294,22 @@ class ShaftLinesTest {
     }
 
     /** The first part is the fastest: every stage halves the speed. */
+    @Test
+    void behindAReversingGearTheEngineThatFacesTheSameWayIsTheOneAgainst() {
+        engine(at(0, 0), 1, 100, 60);
+        lines.add(at(1, 0), Part.gear(Axis.X, false));
+        lines.add(at(1, 1), Part.gear(Axis.X, false));
+        engine(at(2, 1), 1, 50, 60);
+        lines.update(0);
+        assertThat(lines.isAgainst(at(0, 0))).isFalse();
+        assertThat(lines.isAgainst(at(2, 1))).isTrue();
+
+        lines.remove(at(2, 1));
+        engine(at(2, 1), -1, 50, 60);
+        lines.update(0);
+        assertThat(lines.isAgainst(at(2, 1))).isFalse();
+    }
+
     private void gearRow(int stages) {
         engine(at(0, 0), 1, 100, 1);
         for (int i = 0; i < stages; i++) {

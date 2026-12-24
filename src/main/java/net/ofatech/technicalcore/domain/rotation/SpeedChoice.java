@@ -30,14 +30,18 @@ record SpeedChoice(List<Pull> engines, long load, BlockPos fastest, int doubling
         long backward = rated(-1);
         if (forward == backward && forward > 0) {
             return LineSpeed.still(
-                    State.TIED, 0, load, Stream.of(first(1), first(-1)).sorted().toList());
+                    State.TIED,
+                    0,
+                    0,
+                    load,
+                    Stream.of(first(1), first(-1)).sorted().toList());
         }
-        int direction = forward > backward ? 1 : -1;
+        int direction = Long.compare(forward, backward);
         List<Pull> running = engines.stream()
                 .filter(engine -> engine.direction() == direction && engine.force() > 0)
                 .toList();
         if (running.isEmpty()) {
-            return LineSpeed.still(State.NO_FORCE, 0, load, List.of());
+            return LineSpeed.still(State.NO_FORCE, direction, 0, load, List.of());
         }
         long most = 0;
         List<Long> speeds = running.stream()
@@ -56,8 +60,8 @@ record SpeedChoice(List<Pull> engines, long load, BlockPos fastest, int doubling
             }
         }
         return speeds.isEmpty()
-                ? LineSpeed.still(State.TOO_FAST, 0, load, List.of(fastest))
-                : LineSpeed.still(State.OVERLOADED, most, load, List.of());
+                ? LineSpeed.still(State.TOO_FAST, direction, 0, load, List.of(fastest))
+                : LineSpeed.still(State.OVERLOADED, direction, most, load, List.of());
     }
 
     private long rated(int direction) {

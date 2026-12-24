@@ -7,7 +7,8 @@ import net.ofatech.technicalcore.domain.line.BlockPos;
  * How a line turns, or why it does not. Speed and forces are those of the slowest part of the line.
  *
  * @param speed in units of {@link #ONE_RPM}, 0 if it stands still
- * @param direction 1 or -1 for the first part of the line in position order, 0 if it stands still
+ * @param direction 1 or -1 for the first part of the line in position order: the way its strongest side turns it, also
+ *     while it stands still; 0 if no side is the strongest
  * @param force joules per turn of the engines that help
  * @param load joules per turn of everything that is driven
  * @param at the blocks to look at when they are the reason it stands still
@@ -39,8 +40,8 @@ public record LineSpeed(State state, long speed, int direction, long force, long
     /** The most turns per minute of any part. */
     public static final int MAX_RPM = 1_000;
 
-    static LineSpeed still(State state, long force, long load, List<BlockPos> at) {
-        return new LineSpeed(state, 0, 0, force, load, at);
+    static LineSpeed still(State state, int direction, long force, long load, List<BlockPos> at) {
+        return new LineSpeed(state, 0, direction, force, load, at);
     }
 
     /** @return the speed in tenths of a turn per minute, rounded, for the screen */

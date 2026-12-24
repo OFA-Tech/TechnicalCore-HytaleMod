@@ -10,6 +10,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 import net.ofatech.technicalcore.application.addon.AddonLists;
 import net.ofatech.technicalcore.domain.energy.Cable;
 import net.ofatech.technicalcore.domain.energy.CableData;
@@ -45,6 +46,7 @@ import net.ofatech.technicalcore.domain.machine.MachineState;
 import net.ofatech.technicalcore.domain.machine.MachineType;
 import net.ofatech.technicalcore.domain.machine.Problem;
 import net.ofatech.technicalcore.domain.machine.Readout;
+import net.ofatech.technicalcore.domain.machine.Turning;
 import net.ofatech.technicalcore.domain.machine.UpgradeType;
 import net.ofatech.technicalcore.domain.model.PlayerId;
 import net.ofatech.technicalcore.domain.ports.event.EventPublisher;
@@ -57,6 +59,7 @@ import net.ofatech.technicalcore.domain.rotation.ConverterSave;
 import net.ofatech.technicalcore.domain.rotation.ConverterType;
 import net.ofatech.technicalcore.domain.rotation.EngineType;
 import net.ofatech.technicalcore.domain.rotation.FuelEngine;
+import net.ofatech.technicalcore.domain.rotation.LineSpeed;
 import net.ofatech.technicalcore.domain.rotation.Part;
 import net.ofatech.technicalcore.domain.rotation.ShaftGrid;
 import net.ofatech.technicalcore.domain.rotation.ShaftLines;
@@ -381,7 +384,7 @@ public final class PlacedBlocks<S> {
                     type,
                     access,
                     closed,
-                    Readout.State.READY,
+                    toShaft && converter.output().force() == 0 ? Readout.State.NO_POWER : Readout.State.READY,
                     converter.data().energy(),
                     entry.capacity(),
                     entry.watts());
@@ -486,7 +489,8 @@ public final class PlacedBlocks<S> {
                                     .map(MachineType.Tier::price)
                                     .orElse(Map.of()),
                     data.upgrades().stream().map(items::id).toList(),
-                    entry == null ? 0 : entry.upgradeSlots());
+                    entry == null ? 0 : entry.upgradeSlots(),
+                    null);
         }
 
         private Readout.State shown() {
@@ -564,8 +568,8 @@ public final class PlacedBlocks<S> {
     }
 
     /** @return how the shafts turn. Only for reading. */
-    public ShaftLines shafts() {
-        return shafts.lines();
+    public ShaftGrid shafts() {
+        return shafts;
     }
 
     /**
@@ -667,23 +671,75 @@ public final class PlacedBlocks<S> {
         if (block == null) {
             return Optional.empty();
         }
-        Readout readout = block.body.readout(block.access, block.closed);
-        return Optional.of(block.stoppedBy != null ? readout.withState(Readout.State.FAILED) : readout);
+        Readout readout = own(block);
+        Line line = block.body.part() == null ? null : shafts.lines().lineAt(pos);
+        // A line has no speed between a change and the next step.
+        LineSpeed speed = line == null ? null : shafts.lines().speed(line);
+        if (speed == null) {
+            return Optional.of(readout);
+        }
+        Turning turning = new Turning(shafts.lines().speedOf(pos), speed.force(), speed.load(), speed.at());
+        return Optional.of(readout.with(turningState(pos, readout.state(), stateOf(line, speed)), turning));
     }
 
-    /** @return whether an error had stopped the block here, or the line of the cable here */
+    /** @return what the block says about itself, without its line */
+    private static Readout own(Block<?> block) {
+        Readout readout = block.body.readout(block.access, block.closed);
+        return block.stoppedBy != null ? readout.withState(Readout.State.FAILED) : readout;
+    }
+
+    /** @return the most useful of what the block says and what its line says */
+    private Readout.State turningState(BlockPos pos, Readout.State own, Readout.State line) {
+        if (own.isProblem()) {
+            return own;
+        }
+        if (line.isProblem()) {
+            return line;
+        }
+        ShaftLines lines = shafts.lines();
+        if (lines.isAgainst(pos)) {
+            return Readout.State.TURNS_AGAINST;
+        }
+        if (lines.isTooSlow(pos)) {
+            return Readout.State.TOO_SLOW;
+        }
+        return own == Readout.State.READY ? line : own;
+    }
+
+    private Readout.State stateOf(Line line, LineSpeed speed) {
+        if (shafts.lines().pausedBy(line) != null) {
+            return Readout.State.FAILED;
+        }
+        return switch (speed.state()) {
+            case TURNING -> Readout.State.TURNING;
+            case NO_FORCE -> Readout.State.NO_FORCE;
+            case OVERLOADED -> Readout.State.OVERLOADED;
+            case TIED -> Readout.State.TIED;
+            case TOO_FAST -> Readout.State.TOO_FAST;
+            case GEARS_CONTRADICT -> Readout.State.GEARS_CONTRADICT;
+            case GEARS_TOO_FAR -> Readout.State.GEARS_TOO_FAR;
+        };
+    }
+
+    /** @return whether an error had stopped the block here, or a line it is on */
     public boolean resume(BlockPos pos) {
         Block<S> block = blocks.get(pos);
         if (block != null && block.stoppedBy != null) {
             block.stoppedBy = null;
             return true;
         }
-        Line line = grid.lines().lineAt(pos);
-        if (line == null || grid.lines().status(line).pausedBy() == null) {
-            return false;
+        boolean resumed = false;
+        Line cables = grid.lines().lineAt(pos);
+        if (cables != null && grid.lines().status(cables).pausedBy() != null) {
+            grid.lines().resume(cables);
+            resumed = true;
         }
-        grid.lines().resume(line);
-        return true;
+        Line turning = shafts.lines().lineAt(pos);
+        if (turning != null && shafts.lines().pausedBy(turning) != null) {
+            shafts.lines().resume(turning);
+            resumed = true;
+        }
+        return resumed;
     }
 
     /** @return everything an admin should look at, each line once */
@@ -693,7 +749,7 @@ public final class PlacedBlocks<S> {
             if (block.body instanceof CableBody<S>) {
                 return;
             }
-            Readout.State state = readout(pos).orElseThrow().state();
+            Readout.State state = own(block).state();
             if (state.isProblem()) {
                 problems.add(new Problem(pos, block.type, state, reason(block.stoppedBy)));
             }
@@ -706,6 +762,17 @@ public final class PlacedBlocks<S> {
                 problems.add(new Problem(pos, blocks.get(pos).type, state, reason(status.pausedBy())));
             }
         }
+        for (Line line : shafts.lines().all()) {
+            LineSpeed speed = shafts.lines().speed(line);
+            if (speed == null || !stateOf(line, speed).isProblem()) {
+                continue;
+            }
+            Readout.State state = stateOf(line, speed);
+            boolean named = state != Readout.State.FAILED && !speed.at().isEmpty();
+            BlockPos pos = named ? speed.at().getFirst() : Collections.min(line.members());
+            String detail = named ? places(speed.at()) : reason(shafts.lines().pausedBy(line));
+            problems.add(new Problem(pos, blocks.get(pos).type, state, detail));
+        }
         return problems;
     }
 
@@ -714,6 +781,10 @@ public final class PlacedBlocks<S> {
             return Readout.State.FAILED;
         }
         return status.atLimit() ? Readout.State.AT_LIMIT : Readout.State.READY;
+    }
+
+    private static String places(List<BlockPos> at) {
+        return at.stream().map(pos -> pos.x() + "," + pos.y() + "," + pos.z()).collect(Collectors.joining(" / "));
     }
 
     private static String reason(Throwable error) {

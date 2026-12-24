@@ -15,10 +15,15 @@ import net.ofatech.technicalcore.domain.line.Face;
 import net.ofatech.technicalcore.domain.machine.BatteryType;
 import net.ofatech.technicalcore.domain.machine.BlockKind;
 import net.ofatech.technicalcore.domain.machine.MachineType;
+import net.ofatech.technicalcore.domain.machine.Problem;
+import net.ofatech.technicalcore.domain.machine.Readout;
+import net.ofatech.technicalcore.domain.machine.Turning;
 import net.ofatech.technicalcore.domain.model.PlayerId;
 import net.ofatech.technicalcore.domain.rotation.ConverterType;
+import net.ofatech.technicalcore.domain.rotation.Engine;
 import net.ofatech.technicalcore.domain.rotation.EngineType;
 import net.ofatech.technicalcore.domain.rotation.LineSpeed;
+import net.ofatech.technicalcore.domain.rotation.Motor;
 import net.ofatech.technicalcore.domain.save.SavedData;
 import net.ofatech.technicalcore.fakes.FakeClashes;
 import net.ofatech.technicalcore.fakes.RecordingLog;
@@ -105,7 +110,7 @@ class TurningBlocksTest {
         load(1, BlockKind.ENGINE, ENGINE, null, Face.EAST).fuel = 1;
         run(1_100);
 
-        assertThat(blocks.shafts().speed(blocks.shafts().lineAt(at(0))).force()).isEqualTo(2_000);
+        assertThat(blocks.readout(at(0)).orElseThrow().turning().force()).isEqualTo(2_000);
     }
 
     @Test
@@ -195,6 +200,131 @@ class TurningBlocksTest {
         assertThat(blocks.setFace(at(2), Face.EAST, false)).isTrue();
     }
 
+    @Test
+    void aTurningPartShowsItsSpeedAndTheForceOfItsLine() {
+        load(0, BlockKind.ENGINE, ENGINE, null, Face.EAST).fuel = 1;
+        load(1, BlockKind.SHAFT, "test:shaft", null, Face.EAST);
+        load(2, BlockKind.CONVERTER, CONVERTER, null, Face.WEST);
+        run(1_100);
+
+        Readout shaft = blocks.readout(at(1)).orElseThrow();
+
+        assertThat(shaft.state()).isEqualTo(Readout.State.TURNING);
+        assertThat(shaft.turning()).isEqualTo(new Turning(60 * LineSpeed.ONE_RPM, 1_000, 1_000, List.of()));
+        assertThat(blocks.problems()).isEmpty();
+    }
+
+    @Test
+    void aLineWithoutARunningEngineIsNoProblem() {
+        load(0, BlockKind.SHAFT, "test:shaft", null, Face.EAST);
+        run(50);
+
+        assertThat(state(0)).isEqualTo(Readout.State.NO_FORCE);
+        assertThat(blocks.problems()).isEmpty();
+    }
+
+    @Test
+    void aBlockThatDoesNotTurnHasNoTurning() {
+        load(0, BlockKind.CABLE, "test:cable", null, Face.UP);
+        run(50);
+
+        assertThat(blocks.readout(at(0)).orElseThrow().turning()).isNull();
+    }
+
+    @Test
+    void anOverloadedLineIsListedOnceAndSaysWhatItNeeds() {
+        load(0, BlockKind.CONVERTER, CONVERTER, null, Face.EAST);
+        load(1, BlockKind.ENGINE, ENGINE, null, Face.EAST).fuel = 1;
+        load(2, BlockKind.CONVERTER, CONVERTER, null, Face.WEST);
+        run(1_100);
+
+        assertThat(state(0)).isEqualTo(Readout.State.OVERLOADED);
+        assertThat(blocks.readout(at(0)).orElseThrow().turning()).isEqualTo(new Turning(0, 1_000, 2_000, List.of()));
+        assertThat(blocks.problems()).containsExactly(new Problem(at(0), CONVERTER, Readout.State.OVERLOADED, ""));
+    }
+
+    @Test
+    void enginesOfTheSameForceAgainstEachOtherAreNamed() {
+        load(0, BlockKind.SHAFT, "test:shaft", null, Face.EAST);
+        load(1, BlockKind.ENGINE, ENGINE, null, Face.EAST).fuel = 1;
+        load(2, BlockKind.ENGINE, ENGINE, null, Face.WEST).fuel = 1;
+        run(1_100);
+
+        assertThat(state(0)).isEqualTo(Readout.State.TIED);
+        assertThat(blocks.readout(at(0)).orElseThrow().turning().at()).containsExactlyInAnyOrder(at(1), at(2));
+        assertThat(blocks.problems()).singleElement().satisfies(problem -> {
+            assertThat(problem.state()).isEqualTo(Readout.State.TIED);
+            assertThat(problem.pos()).isIn(at(1), at(2));
+            assertThat(problem.detail()).isEqualTo("1,0,0 / 2,0,0");
+        });
+    }
+
+    @Test
+    void anEngineOnTheWeakerSideSaysSo() {
+        load(0, BlockKind.ENGINE, ENGINE, null, Face.EAST).fuel = 1;
+        load(1, BlockKind.ENGINE, ENGINE, null, Face.EAST).fuel = 1;
+        load(2, BlockKind.ENGINE, ENGINE, null, Face.WEST).fuel = 1;
+        run(1_100);
+
+        assertThat(state(2)).isEqualTo(Readout.State.TURNS_AGAINST);
+        assertThat(state(0)).isNotEqualTo(Readout.State.TURNS_AGAINST);
+    }
+
+    @Test
+    void anEngineOnTheWeakerSideSaysSoAlsoWhenTheStrongSideHasNoFuel() {
+        load(0, BlockKind.ENGINE, ENGINE, null, Face.EAST);
+        load(1, BlockKind.ENGINE, ENGINE, null, Face.EAST);
+        load(2, BlockKind.ENGINE, ENGINE, null, Face.WEST).fuel = 1;
+        run(1_100);
+
+        assertThat(state(0)).isEqualTo(Readout.State.NO_FUEL);
+        assertThat(state(2)).isEqualTo(Readout.State.TURNS_AGAINST);
+    }
+
+    @Test
+    void anEngineTooSlowForItsLineSaysSo() {
+        lists.engines().add("test", "test:fast", 0, () -> new EngineType(4_000, 1_000, 120));
+        load(0, BlockKind.ENGINE, "test:fast", null, Face.EAST).fuel = 1;
+        load(1, BlockKind.ENGINE, ENGINE, null, Face.EAST).fuel = 1;
+        run(8_000);
+
+        assertThat(state(1)).isEqualTo(Readout.State.TOO_SLOW);
+    }
+
+    @Test
+    void aConverterWithoutElectricitySaysSo() {
+        load(0, BlockKind.CONVERTER, CONVERTER, null, Face.EAST);
+        blocks.switchConverter(at(0));
+        run(50);
+
+        assertThat(state(0)).isEqualTo(Readout.State.NO_POWER);
+    }
+
+    @Test
+    void aPausedShaftLineIsListedAndCanBeResumed() {
+        batteryAndConverter();
+        blocks.switchConverter(at(2));
+        run(3_000);
+        blocks.shafts().addMotor(at(3), new Engine(1, 1, 1), new Motor() {
+            @Override
+            public long force() {
+                throw new IllegalStateException("bad motor");
+            }
+        });
+        run(50);
+
+        assertThat(state(3)).isEqualTo(Readout.State.FAILED);
+        assertThat(blocks.problems()).containsExactly(new Problem(at(2), CONVERTER, Readout.State.FAILED, "bad motor"));
+
+        assertThat(blocks.resume(at(3))).isTrue();
+        assertThat(blocks.problems()).isEmpty();
+        assertThat(blocks.resume(at(3))).isFalse();
+    }
+
+    private Readout.State state(int x) {
+        return blocks.readout(at(x)).orElseThrow().state();
+    }
+
     private void batteryAndConverter() {
         load(0, BlockKind.BATTERY, "test:battery", chargedBattery(), Face.UP);
         load(1, BlockKind.CABLE, "test:cable", null, Face.UP);
@@ -217,7 +347,7 @@ class TurningBlocksTest {
     }
 
     private long speed(int x) {
-        return blocks.shafts().speedOf(at(x));
+        return blocks.shafts().lines().speedOf(at(x));
     }
 
     private void run(int millis) {

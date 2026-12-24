@@ -78,6 +78,6 @@ record Gearing(Map<BlockPos, Turn> turns, BlockPos fastest, LineSpeed problem) {
     }
 
     private static Gearing broken(State state, List<BlockPos> at) {
-        return new Gearing(Map.of(), null, LineSpeed.still(state, 0, 0, at));
+        return new Gearing(Map.of(), null, LineSpeed.still(state, 0, 0, 0, at));
     }
 }

@@ -187,6 +187,22 @@ public final class ShaftLines {
         return speed > 0 && speed <= engine.topSpeed() * LineSpeed.ONE_RPM;
     }
 
+    /** @return whether there is an engine here that turns the other way than the strongest side of its line */
+    public boolean isAgainst(BlockPos pos) {
+        Drive drive = engines.get(pos);
+        Known state = known.get(lines.lineAt(pos));
+        if (drive == null || state == null || state.speed == null || state.gearing.problem() != null) {
+            return false;
+        }
+        int sign = state.gearing.turns().get(pos).sign();
+        return drive.engine.direction() * sign * state.speed.direction() < 0;
+    }
+
+    /** @return whether there is an engine here that its line outruns */
+    public boolean isTooSlow(BlockPos pos) {
+        return engines.containsKey(pos) && speedOf(pos) != 0 && !isAgainst(pos) && !helps(pos);
+    }
+
     /** @return how the line turned at the last update */
     public LineSpeed speed(Line line) {
         return known.get(line).speed;

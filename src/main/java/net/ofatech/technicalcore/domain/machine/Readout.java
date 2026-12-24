@@ -17,6 +17,7 @@ import net.ofatech.technicalcore.domain.line.Face;
  * @param tier from 1, or 0 if it has no tiers
  * @param nextPrice what the next tier costs by item id, empty at the highest tier
  * @param upgrades item ids of the upgrades inside
+ * @param turning how it turns, or null if it is not on a shaft
  */
 public record Readout(
         BlockKind kind,
@@ -32,7 +33,8 @@ public record Readout(
         int tier,
         Map<String, Integer> nextPrice,
         List<String> upgrades,
-        int upgradeSlots) {
+        int upgradeSlots,
+        Turning turning) {
 
     public enum State {
         READY,
@@ -45,6 +47,23 @@ public record Readout(
         FULL,
         /** Machines on the line want more than its weakest cable carries, so they run slower. */
         AT_LIMIT,
+        TURNING,
+        /** No engine of the line runs. */
+        NO_FORCE,
+        /** The engines of the line cannot carry its load at any speed. */
+        OVERLOADED,
+        /** Engines of exactly the same force turn against each other. */
+        TIED,
+        /** Every speed would turn a part of the line faster than allowed. */
+        TOO_FAST,
+        /** Gears in a loop would have to turn at two speeds at once. */
+        GEARS_CONTRADICT,
+        /** The gears of the line are too many doublings apart. */
+        GEARS_TOO_FAR,
+        /** This engine turns the other way than its line, so it gives nothing. */
+        TURNS_AGAINST,
+        /** This engine is too slow for its line, so it gives nothing. */
+        TOO_SLOW,
         /** The addon that adds this block is not installed. */
         TYPE_MISSING,
         /** What it saved cannot be read, so it is kept untouched. */
@@ -53,7 +72,18 @@ public record Readout(
         FAILED;
 
         public boolean isProblem() {
-            return this == AT_LIMIT || this == TYPE_MISSING || this == UNREADABLE || this == FAILED;
+            return switch (this) {
+                case AT_LIMIT,
+                        OVERLOADED,
+                        TIED,
+                        TOO_FAST,
+                        GEARS_CONTRADICT,
+                        GEARS_TOO_FAR,
+                        TYPE_MISSING,
+                        UNREADABLE,
+                        FAILED -> true;
+                default -> false;
+            };
         }
     }
 
@@ -66,10 +96,15 @@ public record Readout(
             long energy,
             long capacity,
             long watts) {
-        return new Readout(kind, type, access, closed, state, energy, capacity, watts, 0, 0, 0, Map.of(), List.of(), 0);
+        return new Readout(
+                kind, type, access, closed, state, energy, capacity, watts, 0, 0, 0, Map.of(), List.of(), 0, null);
     }
 
     public Readout withState(State other) {
+        return with(other, turning);
+    }
+
+    public Readout with(State other, Turning turns) {
         return new Readout(
                 kind,
                 type,
@@ -84,6 +119,7 @@ public record Readout(
                 tier,
                 nextPrice,
                 upgrades,
-                upgradeSlots);
+                upgradeSlots,
+                turns);
     }
 }
