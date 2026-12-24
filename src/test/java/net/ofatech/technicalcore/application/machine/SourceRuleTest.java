@@ -209,6 +209,20 @@ class SourceRuleTest {
         assertThat(log.lines).filteredOn(line -> line.contains("addon bug")).hasSize(1);
     }
 
+    @Test
+    void anErrorIsLoggedAgainAfterTheAddonChangedItsEntry() {
+        panel(this::sun);
+        broken = true;
+        load(0, PANEL, null);
+        run(100);
+
+        panel(this::sun);
+        run(100);
+
+        assertThat(asked).isEqualTo(2);
+        assertThat(log.lines).filteredOn(line -> line.contains("addon bug")).hasSize(2);
+    }
+
     private void panel(SourceRule rule) {
         lists.sources()
                 .add(

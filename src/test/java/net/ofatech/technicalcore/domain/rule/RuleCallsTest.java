@@ -19,7 +19,10 @@ class RuleCallsTest {
             assertThat(call(11)).isEqualTo("answer");
         }
         assertThatThrownBy(() -> call(11)).isInstanceOf(DomainException.class).hasMessageContaining("slow");
-        assertThat(call(11)).as("a new try starts from zero").isEqualTo("answer");
+        for (int i = 0; i < 4; i++) {
+            assertThat(call(11)).as("a new try starts from zero").isEqualTo("answer");
+        }
+        assertThatThrownBy(() -> call(11)).as("and ends the same way").isInstanceOf(DomainException.class);
     }
 
     @Test
