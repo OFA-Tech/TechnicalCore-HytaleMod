@@ -91,6 +91,7 @@ error.Machine.OutputOnly = Solo puedes sacar objetos de este espacio
 ui.items = Objetos dentro
 ui.yourItems = Tus objetos
 ui.energy = Energía: {energy} / {capacity} J
+ui.temperature = Temperatura: {celsius} °C
 ui.power = Potencia: {watts} W
 ui.open = {face}: abierto
 ui.closed = {face}: cerrado

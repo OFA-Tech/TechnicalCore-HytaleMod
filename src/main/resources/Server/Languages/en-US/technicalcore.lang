@@ -91,6 +91,7 @@ error.Machine.OutputOnly = You can only take items out of this slot
 ui.items = Items inside
 ui.yourItems = Your items
 ui.energy = Energy: {energy} / {capacity} J
+ui.temperature = Temperature: {celsius} °C
 ui.power = Power: {watts} W
 ui.open = {face}: open
 ui.closed = {face}: closed

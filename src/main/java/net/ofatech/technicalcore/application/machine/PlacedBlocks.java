@@ -21,6 +21,7 @@ import net.ofatech.technicalcore.domain.energy.Cable;
 import net.ofatech.technicalcore.domain.energy.CableData;
 import net.ofatech.technicalcore.domain.energy.Device;
 import net.ofatech.technicalcore.domain.energy.EnergyLines;
+import net.ofatech.technicalcore.domain.energy.HeatLoad;
 import net.ofatech.technicalcore.domain.energy.LineStatus;
 import net.ofatech.technicalcore.domain.energy.PowerGrid;
 import net.ofatech.technicalcore.domain.energy.PowerKind;
@@ -219,20 +220,37 @@ public final class PlacedBlocks<S> {
         public Readout readout(Access access, Set<Face> closed) {
             Line line = lines.lineAt(pos);
             if (line == null) {
-                return Readout.simple(
-                        BlockKind.LINE,
-                        type,
-                        access,
-                        closed,
-                        Readout.State.READY,
-                        lines.share(pos),
-                        cable.capacity(),
-                        cable.watts());
+                return shown(
+                        Readout.simple(
+                                BlockKind.LINE,
+                                type,
+                                access,
+                                closed,
+                                Readout.State.READY,
+                                lines.share(pos),
+                                cable.capacity(),
+                                cable.watts()),
+                        cable.capacity());
             }
             LineStatus status = lines.status(line);
             Readout.State state = stateOf(status);
-            return Readout.simple(
-                    BlockKind.LINE, type, access, closed, state, status.stored(), status.capacity(), status.watts());
+            return shown(
+                    Readout.simple(
+                            BlockKind.LINE,
+                            type,
+                            access,
+                            closed,
+                            state,
+                            status.stored(),
+                            status.capacity(),
+                            status.watts()),
+                    status.capacity());
+        }
+
+        private Readout shown(Readout readout, long capacityPerDegree) {
+            return perDegree == 0
+                    ? readout
+                    : readout.withCelsius((int) HeatLoad.celsius(readout.energy(), capacityPerDegree));
         }
 
         @Override
@@ -689,7 +707,8 @@ public final class PlacedBlocks<S> {
                     null,
                     Map.of(),
                     null,
-                    "");
+                    "",
+                    null);
         }
 
         private Readout.State shown() {

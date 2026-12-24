@@ -41,6 +41,8 @@ public final class EnergyLines {
 
     private static final class Store {
         private long stored;
+        /** Millionths of a joule the line still has to lose to the air. */
+        private long lossRest;
         /** Whether the shares of the cables add up to {@link #stored}. */
         private boolean settled = true;
         /** Position order. Null after the line changed, with the numbers below out of date. */
@@ -181,6 +183,14 @@ public final class EnergyLines {
         return store.milliwattsLost;
     }
 
+    long lossRest(Line line) {
+        return stores.get(line).lossRest;
+    }
+
+    void lossRest(Line line, long millionths) {
+        stores.get(line).lossRest = millionths;
+    }
+
     /** @return all energy in the cables of this grid, including cables added after the last update */
     public long total() {
         long total = 0;
@@ -220,6 +230,7 @@ public final class EnergyLines {
                 Store store = stores.get(into);
                 Store other = stores.remove(gone);
                 store.stored += other.stored;
+                store.lossRest += other.lossRest;
                 store.settled &= other.settled && !heat;
                 store.changed();
             }

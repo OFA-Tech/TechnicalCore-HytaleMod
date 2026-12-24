@@ -22,8 +22,6 @@ public final class PowerGrid {
     private final EnergyLines lines;
     private final Map<BlockPos, Attached> devices = new HashMap<>();
     private final Map<Line, List<Device>> devicesOf = new HashMap<>();
-    /** Millionths of a joule each line still has to lose. Forgotten when lines change, which is less than a joule. */
-    private final Map<Line, Long> lossRests = new HashMap<>();
 
     private final boolean heat;
     private long knownVersion;
@@ -73,7 +71,6 @@ public final class PowerGrid {
         if (knownVersion != lines.version()) {
             knownVersion = lines.version();
             devicesOf.clear();
-            lossRests.clear();
         }
         return lines.step(step, new DevicePorts(step));
     }
@@ -142,9 +139,9 @@ public final class PowerGrid {
                             .map(device -> new HeatLoad.Side(device.offer(), device.celsius()))
                             .toList());
             return (stored, perDegree, limit) -> {
-                HeatLoss loss = HeatLoss.of(
-                        stored, perDegree, lines.milliwattsLost(line), step.millis(), lossRests.getOrDefault(line, 0L));
-                lossRests.put(line, loss.rest());
+                HeatLoss loss =
+                        HeatLoss.of(stored, perDegree, lines.milliwattsLost(line), step.millis(), lines.lossRest(line));
+                lines.lossRest(line, loss.rest());
                 return load.plan(stored, perDegree, loss.joules(), limit);
             };
         }

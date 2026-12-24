@@ -195,6 +195,86 @@ class PlacedBlocksTest {
         }
     }
 
+    @Test
+    void aHeatPipeShowsItsTemperatureAndNoFillLevel() {
+        heatParts(0);
+        load(1, BlockKind.LINE, "test:heatpipe", heated(16_000));
+        assertThat(blocks.readout(at(1)).orElseThrow().capacity()).isZero();
+
+        run(50);
+
+        assertThat(blocks.readout(at(1)).orElseThrow().capacity()).isZero();
+        assertThat(blocks.readout(at(1)).orElseThrow().celsius()).isEqualTo(100);
+    }
+
+    @Test
+    void aHeatPipeThatChangesShapeKeepsItsHeat() {
+        heatParts(0);
+        load(1, BlockKind.LINE, "test:heatpipe", heated(3_000));
+        load(2, BlockKind.LINE, "test:heatpipe", heated(3_000));
+        run(50);
+
+        load(1, BlockKind.LINE, "test:heatpipe", blocks.replace(at(1), BlockKind.LINE, "test:heatpipe", null));
+        run(50);
+
+        assertThat(blocks.readout(at(2)).orElseThrow().energy()).isEqualTo(6_000);
+    }
+
+    @Test
+    void pipesOfTwoSizesEndAtOneTemperature() {
+        heatParts(0);
+        lists.lines().add("test", "test:bigpipe", 0, () -> LineType.of(PowerKind.HEAT, 600, 10_000));
+        load(1, BlockKind.LINE, "test:heatpipe", heated(8_000));
+        load(2, BlockKind.LINE, "test:bigpipe", null);
+
+        run(50);
+
+        assertThat(blocks.readout(at(1)).orElseThrow().energy()).isEqualTo(8_000);
+        assertThat(CableData.FORMAT.read(blocks.unload(at(1))).value().value().share())
+                .isEqualTo(2_000);
+        assertThat(CableData.FORMAT.read(blocks.unload(at(2))).value().value().share())
+                .isEqualTo(6_000);
+    }
+
+    @Test
+    void aLineTypeThatChangesWhileItsPipeIsPlacedDoesNotHeatIt() {
+        heatParts(0);
+        var entry = lists.lines().add("test", "test:pipe", 0, () -> LineType.of(PowerKind.HEAT, 200, 10_000));
+        load(1, BlockKind.LINE, "test:pipe", heated(1_000));
+        run(50);
+
+        entry.close();
+        entry = lists.lines().add("test", "test:pipe", 0, () -> LineType.of(PowerKind.HEAT, 50, 10_000));
+        run(50);
+        assertThat(blocks.readout(at(1)).orElseThrow().energy()).isEqualTo(250);
+
+        entry.close();
+        lists.lines().add("test", "test:pipe", 0, () -> LineType.of(PowerKind.ELECTRICITY, 1_000, 10_000));
+        run(50);
+        assertThat(blocks.readout(at(1)).orElseThrow().energy()).isZero();
+    }
+
+    @Test
+    void aFireboxWithNoPipeStopsBurningWhenFullAndKeepsItsFuel() {
+        heatParts(0);
+        Host firebox = load(0, BlockKind.SOURCE, "test:firebox", null);
+        firebox.fuel = 100;
+        run(30_000);
+        int left = firebox.fuel;
+        long full = blocks.readout(at(0)).orElseThrow().energy();
+
+        SavedData away = blocks.unload(at(0));
+        Host again = load(0, BlockKind.SOURCE, "test:firebox", away);
+        again.fuel = left;
+        run(30_000);
+
+        assertThat(full).isEqualTo(3_000);
+        assertThat(again.fuel).isEqualTo(left);
+        assertThat(blocks.readout(at(0)).orElseThrow().energy()).isEqualTo(full);
+        var broken = blocks.remove(at(0)).orElseThrow();
+        assertThat(broken.toString()).contains("3000");
+    }
+
     private static SavedData heated(long joules) {
         return CableData.FORMAT.write(new CableData(joules, Set.of(), 200));
     }

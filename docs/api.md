@@ -106,7 +106,10 @@ api.converters().add("mymod", "mymod:converter", 0, () -> ConverterType.of(1_000
 A heat pipe is a line: `LineType.of(PowerKind.HEAT, joulesPerDegree, watts).loses(milliwatts)`, where `loses` is what one
 pipe gives the air each second for each degree it is warmer than the air. A heat source is
 `SourceType.heating(watts, celsius)`: it burns fuel unless you give it a rule, and gives only while its line is colder
-than `celsius`. Nothing takes heat out of a line yet, and a screen shows the heat in joules, not degrees.
+than `celsius`. Nothing takes heat out of a line yet. The readout of a heat pipe has the temperature in `celsius()`, the line's
+joules in `energy()` and a `capacity()` of 0, because a warm pipe is never full. Temperatures are whole degrees. Saved
+heat is whole joules, so sharing it out can leave one pipe warmer than the line by at most 1 degree divided by its
+joules per degree.
 
 A broken heat pipe takes its share of the line's heat into the air, and the other pipes keep their temperature. Joining lines evens the temperature out at once,
 and nothing a player does to a line makes a pipe hotter than the hottest one was. Electricity differs: a broken cable

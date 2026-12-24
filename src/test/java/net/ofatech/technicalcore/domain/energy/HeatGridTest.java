@@ -176,6 +176,21 @@ class HeatGridTest {
         return HeatLoad.celsius(status.stored(), status.capacity());
     }
 
+    @Test
+    void aLineCoolsToTheAirWhileOtherLinesKeepChanging() {
+        pipe(1, 5 * PER_DEGREE, 100);
+        steps(1);
+
+        for (int second = 0; second < 10_000; second++) {
+            pipe(10, 0, 0);
+            steps(10);
+            grid.lines().unload(at(10));
+            steps(10);
+        }
+
+        assertThat(celsius(1)).isEqualTo(20);
+    }
+
     private void pipe(int x, long share, long milliwattsLost) {
         grid.lines().add(at(x), new Cable(PER_DEGREE, 10_000, milliwattsLost), ALL, share);
     }

@@ -24,6 +24,7 @@ import net.ofatech.technicalcore.domain.pipe.PipeFace;
  * @param pipe the faces of a pipe that differ from {@link PipeFace#CONNECT}, empty for every other block
  * @param contents what is in a tank, or null for every other block
  * @param reason key of the text that says why an addon's block gives nothing, or empty
+ * @param celsius how warm a heat line is, or null for every other block
  */
 public record Readout(
         BlockKind kind,
@@ -44,7 +45,8 @@ public record Readout(
         Turning turning,
         Map<Face, PipeFace> pipe,
         Contents contents,
-        String reason) {
+        String reason,
+        Integer celsius) {
 
     /** Which way a converter works. */
     public enum Mode {
@@ -118,7 +120,7 @@ public record Readout(
             long watts) {
         return new Readout(
                 kind, type, access, closed, state, energy, capacity, watts, 0, 0, 0, Map.of(), List.of(), 0, null, null,
-                Map.of(), null, "");
+                Map.of(), null, "", null);
     }
 
     public Readout withState(State other) {
@@ -145,7 +147,33 @@ public record Readout(
                 turning,
                 pipe,
                 contents,
-                reason);
+                reason,
+                celsius);
+    }
+
+    /** A warm pipe is never full, so it has no capacity to show. */
+    public Readout withCelsius(int degrees) {
+        return new Readout(
+                kind,
+                type,
+                access,
+                closed,
+                state,
+                energy,
+                0,
+                watts,
+                paidJoules,
+                jobJoules,
+                tier,
+                nextPrice,
+                upgrades,
+                upgradeSlots,
+                mode,
+                turning,
+                pipe,
+                contents,
+                reason,
+                degrees);
     }
 
     public Readout withMode(Mode other) {
@@ -189,6 +217,7 @@ public record Readout(
                 turns,
                 faces,
                 inside,
-                why);
+                why,
+                celsius);
     }
 }

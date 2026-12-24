@@ -283,11 +283,15 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
         commands.set(
                 "#State.TextSpans",
                 Message.translation(now.reason().isEmpty() ? "technicalcore.state." + now.state() : now.reason()));
+        Integer celsius = now.celsius();
         commands.set(
                 "#Energy.TextSpans",
-                Message.translation("technicalcore.ui.energy")
-                        .param("energy", now.energy())
-                        .param("capacity", now.capacity()));
+                celsius == null
+                        ? Message.translation("technicalcore.ui.energy")
+                                .param("energy", now.energy())
+                                .param("capacity", now.capacity())
+                        : Message.translation("technicalcore.ui.temperature").param("celsius", celsius.intValue()));
+        commands.set("#EnergyBar.Visible", celsius == null);
         commands.set("#EnergyBar.Value", share(now.energy(), now.capacity()));
         commands.set(
                 "#Power.TextSpans",
