@@ -41,7 +41,7 @@ public final class ShaftLines {
         private Throwable pausedBy;
     }
 
-    /** Engines such as wind change all the time, so a line reads them only this often. */
+    /** Engines such as wind change all the time, so a line reads them only this often. Not for {@link #setForceByHand}. */
     static final long MILLIS_BETWEEN_READS = 5_000;
 
     private final Lines lines = new Lines();
@@ -80,6 +80,20 @@ public final class ShaftLines {
             if (state != null) {
                 state.forceChanged = true;
             }
+        }
+    }
+
+    /**
+     * For an engine that a player turns: a change counts at the next update, because a press can be over before the 5
+     * seconds are. The same force again is no change.
+     */
+    void setForceByHand(BlockPos pos, long force) {
+        Drive drive = engines.get(pos);
+        long before = drive == null ? force : drive.force;
+        setForce(pos, force);
+        Known state = known.get(lines.lineAt(pos));
+        if (before != force && state != null) {
+            state.nextRead = Long.MIN_VALUE;
         }
     }
 

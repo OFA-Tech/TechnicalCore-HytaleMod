@@ -177,7 +177,7 @@ So I take the shape but **not** the way through ControlCore's links: the code is
 | Question | Answer |
 |---|---|
 | Which thread? | The thread of the block's world, inside our step. One entry can be called by several worlds at once, so it must keep nothing outside `Memory` |
-| How often is `share` asked? | Sources: at most once every 5 seconds, the approved limit for engines. Converters and machines: once a second |
+| How often is `share` asked? | Sources: at most once every 5 seconds, the approved limit for engines. A hand crank has no rule, and its line reads the start and the end of a press at once. Converters and machines: once a second |
 | How often is `next` asked? | When a slot, tank or upgrade changed, and otherwise once a second while idle |
 | How often is `finish` asked? | Once for each job. If it waits, once a second |
 | How often are `wants`, `got` and a `LineRule` asked? | Every step |
@@ -392,6 +392,17 @@ No server runs until the owner allows them. So "riskiest first" means: the adapt
 | 6 | Machines: recipes, chance, tanks, several jobs, upgrades, own code |
 | 7 | New kinds of power from addons, and the example addon |
 | 8 | Block changes in the world, once ControlCore has the function |
+
+**Which step builds the parts of section 4 that steps 1 to 3 left out:**
+
+| Part | Step |
+|---|---|
+| `SourceRule.nextFuel` | 4, with the firebox, which is the first new block that burns something |
+| Converters between any two kinds | 4 for electricity to heat, 5 for steam |
+| Tier and upgrades in `BlockView` | 6, with the new upgrades |
+| Neighbouring blocks in `around()` | 6, with machines that have their own code |
+| A block's own `Memory`, also for sources and converters | 6 |
+| `UserRule` and `users()` | 7, with the kinds of power that addons add |
 
 After each step: strict build, local commit, then the deliberate breaks. I report after steps 3 and 7, or earlier if something does not fit this design.
 

@@ -68,9 +68,9 @@ Because of step 3, a small fast engine cannot stop a strong slow line: the line 
 The speed is only calculated again when something changed:
 
 - **Blocks:** a part, an engine or a machine was added, removed or turned. All such changes of one tick are handled together, on that tick.
-- **Engines:** one started, stopped or changed its force. This happens **at most once every 5 seconds per line**. The first change after a quiet time counts at once; later ones wait and then the newest values are used.
+- **Engines:** one started, stopped or changed its force. This happens **at most once every 5 seconds per line**. The first change after a quiet time counts at once; later ones wait and then the newest values are used. **Exception, decided by the lead:** the start and the end of a press on a hand crank are read at once.
 
-The limit is for engines such as wind, whose force changes all the time, and an addon cannot get around it. Between two calculations nothing is made for free, because machines only get energy the engines really gave. The API text tells addon authors: report the force as often as you like, the line reads it at most every 5 seconds; the rated force is fixed when the engine is registered.
+The limit is for engines such as wind, whose force changes all the time, and an addon cannot get around it with a rule. Only engines turned by hand are excepted: a press lasts 2 seconds, so with the limit a second press could be over before the line reads it, and the player would get nothing. Pressing while it already turns changes no force and causes no calculation. Between two calculations nothing is made for free, because machines only get energy the engines really gave. The API text tells addon authors: report the force as often as you like, the line reads it at most every 5 seconds; the rated force is fixed when the engine is registered.
 
 On all other ticks:
 

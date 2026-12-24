@@ -6,11 +6,13 @@ import net.ofatech.technicalcore.domain.rule.Share;
 public final class ShareMotor implements Motor {
 
     private final long ratedForce;
+    private final boolean byHand;
     private long force;
 
     /** It stands still until {@link #share}. */
-    public ShareMotor(long ratedForce) {
+    public ShareMotor(long ratedForce, boolean byHand) {
         this.ratedForce = ratedForce;
+        this.byHand = byHand;
     }
 
     public void share(Share share) {
@@ -20,6 +22,11 @@ public final class ShareMotor implements Motor {
     @Override
     public long force() {
         return force;
+    }
+
+    @Override
+    public boolean byHand() {
+        return byHand;
     }
 
     /** Its line already limits it to its force times its turns. */

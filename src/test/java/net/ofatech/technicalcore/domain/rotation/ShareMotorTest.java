@@ -14,7 +14,7 @@ class ShareMotorTest {
     private static final BlockPos MACHINE = new BlockPos(1, 0, 0);
 
     private final ShaftGrid grid = new ShaftGrid();
-    private final ShareMotor motor = new ShareMotor(1_000);
+    private final ShareMotor motor = new ShareMotor(1_000, false);
     private long now;
     private long got;
 

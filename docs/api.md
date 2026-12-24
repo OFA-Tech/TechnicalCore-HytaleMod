@@ -84,8 +84,8 @@ api.sources().add("mymod", "mymod:panel", 0, () -> SourceType.of(PowerKind.ELECT
   a website or another thread in a rule.
 
 `SourceType.turnedByHand(force, topSpeed, pressMillis)` turns a shaft for a while after a player presses the button on its
-screen, or after `api.blocks().press(player, at)`. Pressing again before that starts the time again and adds nothing. It
-takes no rule.
+screen, or after `api.blocks().press(player, at)`. Pressing again before that starts the time again and adds nothing. The
+shaft reacts to a press at once, not only every 5 seconds. It takes no rule.
 
 ## A converter with your own code
 

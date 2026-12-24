@@ -11,4 +11,9 @@ public interface Motor extends Device {
      * @return joules per turn it gives now, 0 if it does not run, and never more than its rated force
      */
     long force();
+
+    /** @return whether a player turns it. Its line then reads each change of its force at once. */
+    default boolean byHand() {
+        return false;
+    }
 }

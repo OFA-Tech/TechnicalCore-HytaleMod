@@ -61,9 +61,19 @@ class HandCrankTest {
         run(50);
         assertThat(watts()).isZero();
 
-        // The line reads a change of force at most every 5 seconds.
-        run(5_000);
-        assertThat(speed()).isZero();
+        run(50);
+        assertThat(speed()).as("the end of a press counts at once").isZero();
+    }
+
+    @Test
+    void noPressIsEverLost() {
+        press(OWNER, 1);
+        run(5_500);
+
+        press(OWNER, 1);
+        run(100);
+
+        assertThat(speed()).isPositive();
     }
 
     @Test

@@ -1523,7 +1523,8 @@ public final class PlacedBlocks<S> {
             } else if (share == null) {
                 body = new EngineBody<>(type, known, facing, host, new FuelEngine(known.engine(facing), fire));
             } else {
-                body = new ShareEngineBody<>(type, known, facing, inside, new ShareMotor(known.force()), share);
+                body = new ShareEngineBody<>(
+                        type, known, facing, inside, new ShareMotor(known.force(), known.pressMillis() > 0), share);
             }
         }
         return new Block<>(BlockKind.SOURCE, type, host, body, accessOf(data), closedOf(data), saved);

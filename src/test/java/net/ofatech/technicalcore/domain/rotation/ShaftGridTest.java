@@ -10,6 +10,7 @@ import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.line.Line;
 import net.ofatech.technicalcore.domain.rotation.LineSpeed.State;
 import net.ofatech.technicalcore.domain.rotation.Part.Axis;
+import net.ofatech.technicalcore.domain.rule.Share;
 import org.junit.jupiter.api.Test;
 
 class ShaftGridTest {
@@ -117,6 +118,61 @@ class ShaftGridTest {
 
         assertThat(machine.got).isZero();
         assertThat(grid.lines().speed(grid.lines().lineAt(at(2, 0))).state()).isEqualTo(State.NO_FORCE);
+    }
+
+    @Test
+    void aShaftThatTurnsOnWithoutForceGivesNothing() {
+        ShareMotor wind = shareMotor(at(0, 0), false);
+        TestMachine machine = machine(at(1, 0), 50, 1_000_000);
+        wind.share(Share.FULL);
+        steps(40, 50);
+        assertThat(machine.got).isPositive();
+
+        wind.share(Share.none("test.calm"));
+        machine.got = 0;
+        steps(20, 50);
+
+        assertThat(grid.lines().speedOf(at(1, 0)))
+                .as("read only every 5 seconds")
+                .isPositive();
+        assertThat(machine.got).isZero();
+    }
+
+    @Test
+    void onlyAChangeByHandIsReadAtOnce() {
+        ShareMotor crank = shareMotor(at(0, 0), true);
+        ShareMotor wind = shareMotor(at(1, 0), false);
+        steps(1, 50);
+        crank.share(Share.FULL);
+        wind.share(Share.of(500));
+        steps(2, 50);
+        assertThat(force()).isEqualTo(150);
+
+        wind.share(Share.of(300));
+        for (int i = 0; i < 20; i++) {
+            crank.share(Share.FULL);
+            steps(1, 50);
+        }
+        assertThat(force()).as("a press while it turns changes nothing").isEqualTo(150);
+
+        crank.share(Share.none("test.resting"));
+        steps(2, 50);
+        assertThat(force()).isEqualTo(30);
+
+        wind.share(Share.FULL);
+        steps(20, 50);
+        assertThat(force()).as("the wind still waits").isEqualTo(30);
+    }
+
+    private long force() {
+        return grid.lines().speed(grid.lines().lineAt(at(0, 0))).force();
+    }
+
+    private ShareMotor shareMotor(BlockPos pos, boolean byHand) {
+        ShareMotor motor = new ShareMotor(100, byHand);
+        grid.add(pos, Part.shaft(Axis.X));
+        grid.addMotor(pos, new Engine(1, 100, 60), motor);
+        return motor;
     }
 
     @Test

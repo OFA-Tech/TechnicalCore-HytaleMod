@@ -95,7 +95,12 @@ public final class ShaftGrid {
     private void step(Line line, int millis) {
         List<BlockPos> engines = lines.engines(line);
         for (BlockPos pos : engines) {
-            lines.setForce(pos, motors.get(pos).device.force());
+            Motor motor = motors.get(pos).device;
+            if (motor.byHand()) {
+                lines.setForceByHand(pos, motor.force());
+            } else {
+                lines.setForce(pos, motor.force());
+            }
         }
         if (lines.speed(line).state() != LineSpeed.State.TURNING) {
             return;
