@@ -46,6 +46,7 @@ import net.ofatech.technicalcore.domain.pipe.PipeType;
 import net.ofatech.technicalcore.domain.rotation.ConverterData;
 import net.ofatech.technicalcore.domain.rotation.ConverterSave;
 import net.ofatech.technicalcore.domain.rotation.ConverterType;
+import net.ofatech.technicalcore.domain.rule.Share;
 import net.ofatech.technicalcore.domain.save.SavedData;
 import net.ofatech.technicalcore.fakes.FakeClashes;
 import net.ofatech.technicalcore.fakes.RecordingLog;
@@ -105,6 +106,109 @@ class PlacedBlocksTest {
         assertThat(furnace.outputs).containsExactly("bar");
         assertThat(furnace.inputs).isEmpty();
         assertThat(generator.fuel).isZero();
+    }
+
+    @Test
+    void aHeatSourceWarmsItsPipesUpToItsTemperatureAndThenWaits() {
+        heatParts(0);
+        Host firebox = load(0, BlockKind.SOURCE, "test:firebox", null);
+        load(1, BlockKind.LINE, "test:heatpipe", null);
+        firebox.fuel = 100;
+
+        run(30_000);
+        long full = blocks.readout(at(1)).orElseThrow().energy();
+        int left = firebox.fuel;
+        run(30_000);
+
+        // 100 degrees is 80 above the air, and the pipe needs 200 J for each.
+        assertThat(full).isEqualTo(16_000);
+        assertThat(blocks.readout(at(1)).orElseThrow().energy()).isEqualTo(16_000);
+        assertThat(firebox.fuel).isEqualTo(left);
+    }
+
+    @Test
+    void heatAndElectricityDoNotShareALine() {
+        heatParts(0);
+        load(0, BlockKind.SOURCE, "test:lava", null);
+        load(1, BlockKind.LINE, "test:heatpipe", null);
+        load(2, BlockKind.LINE, CABLE, null);
+        load(3, BlockKind.STORE, BATTERY, null);
+
+        run(10_000);
+
+        assertThat(blocks.readout(at(1)).orElseThrow().energy()).isPositive();
+        assertThat(blocks.readout(at(2)).orElseThrow().energy()).isZero();
+        assertThat(blocks.readout(at(3)).orElseThrow().energy()).isZero();
+    }
+
+    @Test
+    void aHeatPipeKeepsItsHeatWhenItsAreaLeavesAndLosesItToTheAirWhileThere() {
+        heatParts(1_000);
+        load(1, BlockKind.LINE, "test:heatpipe", heated(100_000));
+
+        SavedData away = blocks.unload(at(1));
+        run(10_000);
+        load(1, BlockKind.LINE, "test:heatpipe", away);
+        assertThat(blocks.readout(at(1)).orElseThrow().energy()).isEqualTo(100_000);
+
+        run(1_000);
+        assertThat(blocks.readout(at(1)).orElseThrow().energy()).isBetween(99_000L, 99_600L);
+    }
+
+    @Test
+    void aBrokenOrClosedHeatPipeActsOnItsOwnLine() {
+        heatParts(0);
+        load(1, BlockKind.LINE, "test:heatpipe", heated(1_000));
+        load(2, BlockKind.LINE, "test:heatpipe", heated(1_000));
+        run(50);
+
+        blocks.setFace(at(1), Face.EAST, false);
+        run(50);
+        assertThat(blocks.readout(at(1)).orElseThrow().energy()).isEqualTo(1_000);
+
+        blocks.setFace(at(1), Face.EAST, true);
+        run(50);
+        blocks.remove(at(2));
+        assertThat(blocks.readout(at(1)).orElseThrow().energy()).isEqualTo(1_000);
+    }
+
+    @Test
+    void aHeatPipeThatComesBackTakingLessPerDegreeIsNoHotter() {
+        heatParts(0);
+        load(1, BlockKind.LINE, "test:heatpipe", heated(1_000));
+        SavedData away = blocks.unload(at(1));
+        lists.lines().add("test", "test:thinpipe", 0, () -> LineType.of(PowerKind.HEAT, 50, 10_000));
+
+        load(1, BlockKind.LINE, "test:thinpipe", away);
+
+        assertThat(blocks.readout(at(1)).orElseThrow().energy()).isEqualTo(250);
+    }
+
+    @Test
+    void puttingAHeatPipeOverAHeatPipeKeepsTheHotterOneAndDoesNotAddThem() {
+        SavedData hot = CableData.FORMAT.write(new CableData(3_000, Set.of(), 200));
+        SavedData warm = CableData.FORMAT.write(new CableData(1_000, Set.of(), 200));
+
+        for (SavedData result :
+                List.of(PlacedBlocks.carry(BlockKind.LINE, hot, warm), PlacedBlocks.carry(BlockKind.LINE, warm, hot))) {
+            assertThat(CableData.FORMAT.read(result).value().value().share()).isEqualTo(3_000);
+        }
+    }
+
+    private static SavedData heated(long joules) {
+        return CableData.FORMAT.write(new CableData(joules, Set.of(), 200));
+    }
+
+    private void heatParts(long milliwattsLost) {
+        lists.lines()
+                .add(
+                        "test",
+                        "test:heatpipe",
+                        0,
+                        () -> LineType.of(PowerKind.HEAT, 200, 10_000).loses(milliwattsLost));
+        lists.sources().add("test", "test:firebox", 0, () -> SourceType.heating(3_000, 100));
+        lists.sources()
+                .add("test", "test:lava", 0, () -> SourceType.heating(500, 700).rule(view -> Share.FULL));
     }
 
     /** A pipe changes the slots without telling the block. */

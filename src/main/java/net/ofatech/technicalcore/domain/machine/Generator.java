@@ -18,11 +18,18 @@ public final class Generator implements Device {
 
     private final long capacity;
     private final long watts;
+    private final int celsius;
     private GeneratorData data;
     private boolean broken;
 
     /** @param capacity joules its buffer holds, at least what one millisecond of burning makes */
     public Generator(long capacity, long watts, GeneratorData data) {
+        this(capacity, watts, data, 0);
+    }
+
+    /** @param celsius for one that makes heat: it gives only while its line is colder than this */
+    public Generator(long capacity, long watts, GeneratorData data, int celsius) {
+        this.celsius = celsius;
         if (watts < 1 || capacity * 1_000 < watts) {
             throw new DomainException("A buffer of " + capacity + " J is too small for " + watts + " W");
         }
@@ -80,6 +87,11 @@ public final class Generator implements Device {
         data = energy >= capacity
                 ? new GeneratorData(data.burnMillis(), capacity, 0)
                 : new GeneratorData(data.burnMillis(), energy, made % 1_000);
+    }
+
+    @Override
+    public int celsius() {
+        return celsius;
     }
 
     @Override

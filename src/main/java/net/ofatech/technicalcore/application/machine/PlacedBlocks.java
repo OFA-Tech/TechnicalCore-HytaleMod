@@ -113,6 +113,8 @@ public final class PlacedBlocks<S> {
         private final BlockHost<S> host;
         private final Body<S> body;
         private Access access;
+        /** The lines its device or cable is on. */
+        private PowerGrid grid;
         /** The faces that connect to no cable. */
         private Set<Face> closed;
 
@@ -200,7 +202,9 @@ public final class PlacedBlocks<S> {
         }
     }
 
-    private record CableBody<S>(String type, EnergyLines lines, BlockPos pos, Cable cable) implements Body<S> {
+    /** @param perDegree the joules for one degree if this is a heat pipe, otherwise 0 */
+    private record CableBody<S>(String type, EnergyLines lines, BlockPos pos, Cable cable, long perDegree)
+            implements Body<S> {
 
         @Override
         public Readout readout(Access access, Set<Face> closed) {
@@ -224,7 +228,7 @@ public final class PlacedBlocks<S> {
 
         @Override
         public SavedData data(Access access, Set<Face> closed) {
-            return CableData.FORMAT.write(new CableData(lines.share(pos), closed));
+            return CableData.FORMAT.write(new CableData(lines.share(pos), closed, perDegree));
         }
 
         @Override
@@ -735,6 +739,7 @@ public final class PlacedBlocks<S> {
 
     private final SaveFormat<MachineBlock<MachineData<S>>> machineFormat;
     private final PowerGrid grid = PowerGrid.electricity();
+    private final PowerGrid heat = PowerGrid.heat();
     private final ShaftGrid shafts = new ShaftGrid();
     private final PipeGrid pipes = new PipeGrid();
     private final Map<BlockPos, Block<S>> blocks = new LinkedHashMap<>();
@@ -818,6 +823,9 @@ public final class PlacedBlocks<S> {
         };
         block.facing = facing;
         block.entry = entry;
+        if (block.grid == null) {
+            block.grid = grid;
+        }
         blocks.put(pos, block);
         attach(pos, block);
         if (kind == BlockKind.SOURCE || kind == BlockKind.MACHINE || kind == BlockKind.CONVERTER) {
@@ -874,7 +882,7 @@ public final class PlacedBlocks<S> {
 
     private void attach(BlockPos pos, Block<S> block) {
         if (block.body.device() != null) {
-            grid.attach(pos, block.body.device(), cableFaces(block));
+            block.grid.attach(pos, block.body.device(), cableFaces(block));
         }
         if (block.body.part() != null) {
             shafts.add(pos, block.body.part());
@@ -887,7 +895,7 @@ public final class PlacedBlocks<S> {
 
     private void detach(BlockPos pos, Block<S> block) {
         if (block.body.device() != null) {
-            grid.detach(pos);
+            block.grid.detach(pos);
         }
         if (block.body.part() != null) {
             shafts.remove(pos);
@@ -1080,10 +1088,12 @@ public final class PlacedBlocks<S> {
             return true;
         }
         boolean resumed = false;
-        Line cables = grid.lines().lineAt(pos);
-        if (cables != null && grid.lines().status(cables).pausedBy() != null) {
-            grid.lines().resume(cables);
-            resumed = true;
+        for (PowerGrid power : List.of(grid, heat)) {
+            Line cables = power.lines().lineAt(pos);
+            if (cables != null && power.lines().status(cables).pausedBy() != null) {
+                power.lines().resume(cables);
+                resumed = true;
+            }
         }
         Line turning = shafts.lines().lineAt(pos);
         if (turning != null && shafts.lines().pausedBy(turning) != null) {
@@ -1110,12 +1120,14 @@ public final class PlacedBlocks<S> {
                 problems.add(new Problem(pos, block.type, state, reason(block.stoppedBy)));
             }
         });
-        for (Line line : grid.lines().all()) {
-            LineStatus status = grid.lines().status(line);
-            Readout.State state = stateOf(status);
-            if (state.isProblem()) {
-                BlockPos pos = state == Readout.State.AT_LIMIT ? status.weakest() : Collections.min(line.members());
-                problems.add(new Problem(pos, blocks.get(pos).type, state, reason(status.pausedBy())));
+        for (PowerGrid power : List.of(grid, heat)) {
+            for (Line line : power.lines().all()) {
+                LineStatus status = power.lines().status(line);
+                Readout.State state = stateOf(status);
+                if (state.isProblem()) {
+                    BlockPos pos = state == Readout.State.AT_LIMIT ? status.weakest() : Collections.min(line.members());
+                    problems.add(new Problem(pos, blocks.get(pos).type, state, reason(status.pausedBy())));
+                }
             }
         }
         for (Line line : shafts.lines().all()) {
@@ -1303,9 +1315,9 @@ public final class PlacedBlocks<S> {
         }
         block.closed = Set.copyOf(closed);
         if (block.kind == BlockKind.LINE) {
-            grid.lines().setFaces(pos, open(block.closed));
+            block.grid.lines().setFaces(pos, open(block.closed));
         } else if (block.body.device() != null) {
-            grid.setFaces(pos, cableFaces(block));
+            block.grid.setFaces(pos, cableFaces(block));
         }
         save(pos, block);
         return true;
@@ -1324,7 +1336,7 @@ public final class PlacedBlocks<S> {
         working.remove(pos);
         SavedData data = dataOf(pos, block);
         if (block.body instanceof CableBody<S>) {
-            grid.lines().unload(pos);
+            block.grid.lines().unload(pos);
         } else {
             detach(pos, block);
         }
@@ -1389,8 +1401,18 @@ public final class PlacedBlocks<S> {
             return from.value().isFailure() ? old : next;
         }
         CableData cable = from.value().value();
-        long share = Math.addExact(cable.share(), into.value().value().share());
-        return CableData.FORMAT.write(new CableData(share, cable.closed(), cable.perDegree()));
+        CableData other = into.value().value();
+        if (cable.perDegree() > 0 || other.perDegree() > 0) {
+            // Adding two shares of heat would make the pipe hotter than either was.
+            CableData hotter = degrees(other) > degrees(cable) ? other : cable;
+            return CableData.FORMAT.write(new CableData(hotter.share(), cable.closed(), hotter.perDegree()));
+        }
+        long share = Math.addExact(cable.share(), other.share());
+        return CableData.FORMAT.write(new CableData(share, cable.closed()));
+    }
+
+    private static double degrees(CableData data) {
+        return data.perDegree() == 0 ? 0 : (double) data.share() / data.perDegree();
     }
 
     /** Runs every block and line for one step. A block that fails is stopped alone; the others go on. */
@@ -1415,8 +1437,10 @@ public final class PlacedBlocks<S> {
                 save(entry.getKey(), block);
             }
         }
-        for (Line line : grid.step(millis)) {
-            paused(line, grid.lines().status(line).pausedBy());
+        for (PowerGrid power : List.of(grid, heat)) {
+            for (Line line : power.step(millis)) {
+                paused(line, power.lines().status(line).pausedBy());
+            }
         }
         clock += millis;
         for (Line line : shafts.step(millis, clock)) {
@@ -1478,18 +1502,23 @@ public final class PlacedBlocks<S> {
     }
 
     private Block<S> cable(BlockPos pos, String type, SavedData saved, BlockHost<S> host) {
-        Optional<LineType> entry = lists.lines().find(type).filter(line -> electric(line.kind()));
+        Optional<LineType> entry = lists.lines().find(type).filter(line -> carried(line.kind()));
         Optional<CableData> data = saved == null
                 ? Optional.of(new CableData(0, Set.of()))
                 : understand(pos, type, CableData.FORMAT, saved);
         Body<S> body = new Off<>(BlockKind.LINE, type, saved, why(entry));
+        PowerGrid power = entry.map(line -> gridOf(line.kind())).orElse(grid);
         if (!missing(pos, type, entry) && data.isPresent()) {
-            Cable cable = new Cable(entry.get().capacity(), entry.get().watts());
-            grid.lines().add(pos, cable, open(data.get().closed()), data.get().share());
-            body = new CableBody<>(type, grid.lines(), pos, cable);
+            LineType line = entry.get();
+            boolean hot = PowerKind.HEAT.equals(line.kind());
+            Cable cable = new Cable(line.capacity(), line.watts(), line.milliwattsLost());
+            power.lines().add(pos, cable, open(data.get().closed()), data.get().shareIn(cable, hot));
+            body = new CableBody<>(type, power.lines(), pos, cable, hot ? cable.capacity() : 0);
         }
         Set<Face> closed = data.map(CableData::closed).orElse(Set.of());
-        return new Block<>(BlockKind.LINE, type, host, body, Access.NOBODY, closed, saved);
+        Block<S> block = new Block<>(BlockKind.LINE, type, host, body, Access.NOBODY, closed, saved);
+        block.grid = power;
+        return block;
     }
 
     private Block<S> battery(BlockPos pos, String type, SavedData saved, BlockHost<S> host) {
@@ -1507,18 +1536,18 @@ public final class PlacedBlocks<S> {
                 read(pos, type, MachineFormats.GENERATOR, saved, new GeneratorData(0, 0, 0));
         Optional<SourceType> entry = lists.sources()
                 .find(type)
-                .filter(source -> electric(source.kind()) || PowerKind.ROTATION.equals(source.kind()));
+                .filter(source -> carried(source.kind()) || PowerKind.ROTATION.equals(source.kind()));
         Body<S> body = new Off<>(BlockKind.SOURCE, type, saved, why(entry));
         if (!missing(pos, type, entry) && data.isPresent()) {
             SourceType known = entry.get();
             GeneratorData inside = data.get().data();
-            Generator fire = new Generator(known.capacity(), known.watts(), inside);
+            Generator fire = new Generator(known.capacity(), known.watts(), inside, known.celsius());
             GivenShare share = known.pressMillis() > 0
                     ? new Crank(known.pressMillis())
                     : known.rule()
                             .map(rule -> new AskedShare(rule::share, () -> view(pos, host), SOURCE_MILLIS, nanos))
                             .orElse(null);
-            if (electric(known.kind())) {
+            if (carried(known.kind())) {
                 body = new GeneratorBody<>(type, known, host, fire, share);
             } else if (share == null) {
                 body = new EngineBody<>(type, known, facing, host, new FuelEngine(known.engine(facing), fire));
@@ -1527,7 +1556,9 @@ public final class PlacedBlocks<S> {
                         type, known, facing, inside, new ShareMotor(known.force(), known.pressMillis() > 0), share);
             }
         }
-        return new Block<>(BlockKind.SOURCE, type, host, body, accessOf(data), closedOf(data), saved);
+        Block<S> block = new Block<>(BlockKind.SOURCE, type, host, body, accessOf(data), closedOf(data), saved);
+        block.grid = entry.map(source -> gridOf(source.kind())).orElse(grid);
+        return block;
     }
 
     private BlockView view(BlockPos pos, BlockHost<S> host) {
@@ -1537,6 +1568,15 @@ public final class PlacedBlocks<S> {
     /** Other kinds of power have no lines yet, so a block of one counts as missing its addon. */
     private static boolean electric(String kind) {
         return PowerKind.ELECTRICITY.equals(kind);
+    }
+
+    /** @return whether lines carry this kind of power */
+    private static boolean carried(String kind) {
+        return electric(kind) || PowerKind.HEAT.equals(kind);
+    }
+
+    private PowerGrid gridOf(String kind) {
+        return PowerKind.HEAT.equals(kind) ? heat : grid;
     }
 
     private static <S> Block<S> part(BlockKind kind, String type, Part part, BlockHost<S> host) {

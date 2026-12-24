@@ -2,6 +2,7 @@ package net.ofatech.technicalcore.domain.machine;
 
 import java.util.Optional;
 import net.ofatech.technicalcore.domain.energy.Cable;
+import net.ofatech.technicalcore.domain.energy.HeatLoad;
 import net.ofatech.technicalcore.domain.energy.PowerKind;
 import net.ofatech.technicalcore.domain.guard.DomainException;
 import net.ofatech.technicalcore.domain.guard.Guard;
@@ -16,9 +17,16 @@ import net.ofatech.technicalcore.domain.rule.SourceRule;
  */
 public final class SourceType {
 
-    /** Force and top speed are 0 unless it turns a shaft. */
+    /** Force and top speed are 0 unless it turns a shaft, and the temperature unless it gives heat. */
     private record Values(
-            String kind, long capacity, long watts, long force, int topSpeed, int pressMillis, SourceRule rule) {}
+            String kind,
+            long capacity,
+            long watts,
+            long force,
+            int topSpeed,
+            int pressMillis,
+            SourceRule rule,
+            int celsius) {}
 
     private final Values values;
 
@@ -40,7 +48,19 @@ public final class SourceType {
         if (PowerKind.ROTATION.equals(kind)) {
             throw new DomainException("A source that turns a shaft needs a force and a top speed");
         }
-        return new SourceType(new Values(kind, Math.max(1_000, watts), watts, 0, 0, 0, null));
+        if (PowerKind.HEAT.equals(kind)) {
+            throw new DomainException("A source of heat needs a temperature");
+        }
+        return new SourceType(new Values(kind, Math.max(1_000, watts), watts, 0, 0, 0, null, 0));
+    }
+
+    /**
+     * @param watts the most heat it makes
+     * @param celsius it gives only while its line is colder than this
+     */
+    public static SourceType heating(long watts, int celsius) {
+        Guard.inRange(celsius, HeatLoad.AIR + 1, 100_000, "celsius");
+        return new SourceType(new Values(PowerKind.HEAT, Math.max(1_000, watts), watts, 0, 0, 0, null, celsius));
     }
 
     /**
@@ -50,7 +70,7 @@ public final class SourceType {
     public static SourceType turning(long force, int topSpeed) {
         long watts = FuelEngine.watts(new Engine(1, force, topSpeed));
         long capacity = Math.min(Engine.MAX_FORCE, Math.max(1_000, watts));
-        return new SourceType(new Values(PowerKind.ROTATION, capacity, watts, force, topSpeed, 0, null));
+        return new SourceType(new Values(PowerKind.ROTATION, capacity, watts, force, topSpeed, 0, null, 0));
     }
 
     /**
@@ -63,7 +83,7 @@ public final class SourceType {
         Guard.inRange(pressMillis, 1, 60_000, "pressMillis");
         Values turning = turning(force, topSpeed).values;
         return new SourceType(
-                new Values(turning.kind, turning.capacity, turning.watts, force, topSpeed, pressMillis, null));
+                new Values(turning.kind, turning.capacity, turning.watts, force, topSpeed, pressMillis, null, 0));
     }
 
     /**
@@ -72,7 +92,14 @@ public final class SourceType {
      */
     public SourceType capacity(long joules) {
         return new SourceType(new Values(
-                values.kind, joules, values.watts, values.force, values.topSpeed, values.pressMillis, values.rule));
+                values.kind,
+                joules,
+                values.watts,
+                values.force,
+                values.topSpeed,
+                values.pressMillis,
+                values.rule,
+                values.celsius));
     }
 
     /** @param rule decides how much it gives. It burns no fuel then, and one that turns a shaft has no buffer. */
@@ -81,8 +108,8 @@ public final class SourceType {
         if (values.pressMillis > 0) {
             throw new DomainException("A source that is turned by hand cannot have a rule");
         }
-        return new SourceType(
-                new Values(values.kind, values.capacity, values.watts, values.force, values.topSpeed, 0, rule));
+        return new SourceType(new Values(
+                values.kind, values.capacity, values.watts, values.force, values.topSpeed, 0, rule, values.celsius));
     }
 
     /** @return what decides how much it gives, or empty if it burns fuel */
@@ -92,6 +119,11 @@ public final class SourceType {
 
     public String kind() {
         return values.kind;
+    }
+
+    /** @return for heat: the line temperature up to which it gives */
+    public int celsius() {
+        return values.celsius;
     }
 
     public long capacity() {
