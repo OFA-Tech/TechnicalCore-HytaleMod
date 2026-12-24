@@ -732,7 +732,7 @@ public final class PlacedBlocks<S> {
         public Readout readout(Access access, Set<Face> closed) {
             TankData data = tank.data();
             return Readout.simple(BlockKind.TANK, type, access, closed, Readout.State.READY, 0, 0, 0)
-                    .withContents(new Contents(data.liquid(), data.litres(), entry.litres()));
+                    .withContents(new Contents(data.liquid(), data.millilitres(), entry.millilitres()));
         }
 
         @Override
@@ -1417,13 +1417,13 @@ public final class PlacedBlocks<S> {
 
     Result<Void> emptyBucket(BlockPos pos, List<Bucket> buckets, MachineActions.Purse<S> purse) {
         return withTank(pos, tank -> {
-            if (tank.room() < Bucket.LITRES) {
+            if (tank.room() < Bucket.MILLILITRES) {
                 return Result.failure(Error.conflict("Machine.TankFull", "There is no room for a bucket"));
             }
             for (Bucket bucket : buckets) {
                 if (tank.accepts(bucket.liquid())
                         && purse.take(Map.of(bucket.full(), 1)).isPresent()) {
-                    tank.fill(bucket.liquid(), Bucket.LITRES);
+                    tank.fill(bucket.liquid(), Bucket.MILLILITRES);
                     purse.giveNew(bucket.empty());
                     return Result.success();
                 }
@@ -1435,13 +1435,13 @@ public final class PlacedBlocks<S> {
 
     Result<Void> fillBucket(BlockPos pos, List<Bucket> buckets, MachineActions.Purse<S> purse) {
         return withTank(pos, tank -> {
-            if (tank.data().litres() < Bucket.LITRES) {
+            if (tank.data().millilitres() < Bucket.MILLILITRES) {
                 return Result.failure(Error.conflict("Machine.TankLow", "There is not enough for a bucket"));
             }
             for (Bucket bucket : buckets) {
                 if (bucket.liquid().equals(tank.data().liquid())
                         && purse.take(Map.of(bucket.empty(), 1)).isPresent()) {
-                    tank.drain(Bucket.LITRES);
+                    tank.drain(Bucket.MILLILITRES);
                     purse.giveNew(bucket.full());
                     return Result.success();
                 }
@@ -1835,7 +1835,7 @@ public final class PlacedBlocks<S> {
                 : new TankBody<>(
                         type,
                         entry.get(),
-                        new Tank(entry.get().litres(), data.get().data()));
+                        new Tank(entry.get().millilitres(), data.get().data()));
         return new Block<>(BlockKind.TANK, type, host, body, accessOf(data), closedOf(data), saved);
     }
 

@@ -55,46 +55,46 @@ class TankBlocksTest {
     private final Pocket pocket = new Pocket();
 
     TankBlocksTest() {
-        lists.tanks().add("test", TANK, 0, () -> TankType.of(16_000));
-        lists.pipes().add("test", "test:pipe", 0, () -> PipeType.of(8, 1_000));
+        lists.tanks().add("test", TANK, 0, () -> TankType.of(16_000_000));
+        lists.pipes().add("test", "test:pipe", 0, () -> PipeType.of(8, 1_000_000));
     }
 
     @Test
     void aPipeMovesAThousandLitresPerSecond() {
-        load(0, water(5_000));
+        load(0, water(5_000_000));
         load(2, null);
         pipe(Filter.NONE);
 
         run(2_000);
-        assertThat(litres(2)).isEqualTo(2_000);
+        assertThat(millilitres(2)).isEqualTo(2_000_000);
         run(10_000);
-        assertThat(litres(0)).isZero();
-        assertThat(litres(2)).isEqualTo(5_000);
+        assertThat(millilitres(0)).isZero();
+        assertThat(millilitres(2)).isEqualTo(5_000_000);
         assertThat(contents(0).liquid()).isNull();
     }
 
     @Test
     void aFilterCanNameTheLiquid() {
-        load(0, water(5_000));
+        load(0, water(5_000_000));
         load(2, null);
         pipe(Filter.of(List.of(WATER), true));
         run(20_000);
-        assertThat(litres(2)).isZero();
+        assertThat(millilitres(2)).isZero();
 
         blocks.setPipeFace(at(1), Face.WEST, PipeFace.of(FaceMode.PULL, Filter.of(List.of(WATER), false)));
         run(20_000);
-        assertThat(litres(2)).isEqualTo(5_000);
+        assertThat(millilitres(2)).isEqualTo(5_000_000);
     }
 
     @Test
     void liquidsNeverGoIntoAChestAndItemsNeverIntoATank() {
         Chest chest = new Chest();
-        load(0, water(5_000));
+        load(0, water(5_000_000));
         Host pipe = pipe(Filter.NONE);
         pipe.own.remove(Face.EAST);
         pipe.beside.put(Face.EAST, chest);
         run(20_000);
-        assertThat(litres(0)).isEqualTo(5_000);
+        assertThat(millilitres(0)).isEqualTo(5_000_000);
 
         blocks.setPipeFace(at(1), Face.WEST, PipeFace.of(FaceMode.PUSH, Filter.NONE));
         blocks.setPipeFace(at(1), Face.EAST, PipeFace.of(FaceMode.PULL, Filter.NONE));
@@ -105,7 +105,7 @@ class TankBlocksTest {
 
     @Test
     void twoTanksThatFeedEachOtherKeepEveryLitre() {
-        load(0, water(5_000));
+        load(0, water(5_000_000));
         load(2, null);
         pipe(Filter.NONE);
         Host back = new Host();
@@ -117,38 +117,38 @@ class TankBlocksTest {
 
         int returns = 0;
         for (int i = 0; i < 1_000; i++) {
-            long before = litres(2);
+            long before = millilitres(2);
             blocks.step(50);
-            assertThat(litres(0) + litres(2)).isEqualTo(5_000);
-            returns += litres(2) < before ? 1 : 0;
+            assertThat(millilitres(0) + millilitres(2)).isEqualTo(5_000_000);
+            returns += millilitres(2) < before ? 1 : 0;
         }
         assertThat(returns).isGreaterThan(10);
     }
 
     @Test
     void aPrivateTankAndAClosedFaceStopPipes() {
-        load(0, water(5_000));
+        load(0, water(5_000_000));
         load(2, null);
         pipe(Filter.NONE);
         blocks.own(at(0), OWNER);
         blocks.own(at(1), STRANGER);
         blocks.setPrivate(at(0), true);
         run(20_000);
-        assertThat(litres(2)).isZero();
+        assertThat(millilitres(2)).isZero();
 
         blocks.setPrivate(at(0), false);
         assertThat(blocks.setFace(at(0), Face.EAST, false)).isTrue();
         run(20_000);
-        assertThat(litres(2)).isZero();
+        assertThat(millilitres(2)).isZero();
 
         blocks.setFace(at(0), Face.EAST, true);
         run(20_000);
-        assertThat(litres(2)).isEqualTo(5_000);
+        assertThat(millilitres(2)).isEqualTo(5_000_000);
     }
 
     @Test
     void theItemOfABrokenTankKeepsItsLiquid() {
-        load(0, water(5_000));
+        load(0, water(5_000_000));
         blocks.own(at(0), OWNER);
 
         SavedData item = blocks.remove(at(0)).orElseThrow().item().orElseThrow();
@@ -156,7 +156,7 @@ class TankBlocksTest {
         blocks.own(at(0), STRANGER);
         load(0, blocks.replace(at(0), BlockKind.TANK, TANK, item));
 
-        assertThat(contents(0)).isEqualTo(new Contents(WATER, 5_000, 16_000));
+        assertThat(contents(0)).isEqualTo(new Contents(WATER, 5_000_000, 16_000_000));
         assertThat(blocks.access(at(0))).isEqualTo(new Access(STRANGER, false));
         load(2, null);
         assertThat(blocks.remove(at(2)).orElseThrow().item()).isEmpty();
@@ -184,46 +184,46 @@ class TankBlocksTest {
         assertThat(actions().emptyBucket(NEAR_OWNER, BUCKETS, pocket).isSuccess())
                 .isTrue();
         assertThat(pocket.items).containsExactly("stone", "bucket");
-        assertThat(contents(0)).isEqualTo(new Contents(WATER, 1_000, 16_000));
+        assertThat(contents(0)).isEqualTo(new Contents(WATER, 1_000_000, 16_000_000));
         assertThat(host.saves).isEqualTo(saves + 1);
 
         assertThat(actions().fillBucket(NEAR_OWNER, BUCKETS, pocket).isSuccess())
                 .isTrue();
         assertThat(pocket.items).containsExactly("stone", "bucket_water");
-        assertThat(contents(0)).isEqualTo(new Contents(null, 0, 16_000));
+        assertThat(contents(0)).isEqualTo(new Contents(null, 0, 16_000_000));
     }
 
     @Test
     void aBucketThatDoesNotFitStaysWithThePlayer() {
-        load(0, water(15_001));
+        load(0, water(15_001_000));
         blocks.own(at(0), OWNER);
         pocket.items.addAll(List.of("bucket_water", "bucket_oil"));
         assertThat(refusal(actions().emptyBucket(NEAR_OWNER, BUCKETS, pocket))).isEqualTo("Machine.TankFull");
 
         blocks.remove(at(0));
-        load(0, water(999));
+        load(0, water(999_000));
         blocks.own(at(0), OWNER);
         assertThat(refusal(actions().fillBucket(NEAR_OWNER, BUCKETS, pocket))).isEqualTo("Machine.TankLow");
 
         pocket.items.remove("bucket_water");
         assertThat(refusal(actions().emptyBucket(NEAR_OWNER, BUCKETS, pocket))).isEqualTo("Machine.NoFullBucket");
         assertThat(pocket.items).containsExactly("bucket_oil");
-        assertThat(litres(0)).isEqualTo(999);
+        assertThat(millilitres(0)).isEqualTo(999_000);
     }
 
     @Test
     void fillingNeedsAnEmptyBucket() {
-        load(0, water(5_000));
+        load(0, water(5_000_000));
         blocks.own(at(0), OWNER);
         pocket.items.add("bucket_oil");
 
         assertThat(refusal(actions().fillBucket(NEAR_OWNER, BUCKETS, pocket))).isEqualTo("Machine.NoEmptyBucket");
-        assertThat(litres(0)).isEqualTo(5_000);
+        assertThat(millilitres(0)).isEqualTo(5_000_000);
     }
 
     @Test
     void onlyWhoMayChangeATankUsesBucketsOnItAndOnlyOnATank() {
-        load(0, water(5_000));
+        load(0, water(5_000_000));
         blocks.own(at(0), OWNER);
         pocket.items.addAll(List.of("bucket", "bucket_water"));
         for (Visitor visitor : List.of(new Visitor(STRANGER, false, 2, 5), new Visitor(OWNER, false, 5.1, 5))) {
@@ -232,7 +232,7 @@ class TankBlocksTest {
             assertThat(actions().fillBucket(visitor, BUCKETS, pocket).isFailure())
                     .isTrue();
         }
-        assertThat(litres(0)).isEqualTo(5_000);
+        assertThat(millilitres(0)).isEqualTo(5_000_000);
         assertThat(pocket.items).containsExactly("bucket", "bucket_water");
 
         pipe(Filter.NONE);
@@ -270,8 +270,8 @@ class TankBlocksTest {
         return blocks.readout(at(x)).orElseThrow().contents();
     }
 
-    private long litres(int x) {
-        return contents(x).litres();
+    private long millilitres(int x) {
+        return contents(x).millilitres();
     }
 
     private void run(int millis) {
@@ -280,8 +280,8 @@ class TankBlocksTest {
         }
     }
 
-    private static SavedData water(long litres) {
-        return TankData.FORMAT.write(new MachineBlock<>(TANK, Access.NOBODY, new TankData(WATER, litres)));
+    private static SavedData water(long millilitres) {
+        return TankData.FORMAT.write(new MachineBlock<>(TANK, Access.NOBODY, new TankData(WATER, millilitres)));
     }
 
     private static BlockPos at(int x) {

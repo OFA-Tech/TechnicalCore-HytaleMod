@@ -82,7 +82,7 @@ public final class OwnBlocks implements FeatureModule {
         int crankForce = number("crank-force", 200, (int) Engine.MAX_FORCE, "Hand crank: force (J per turn)");
         int crankSpeed = number("crank-speed", 30, LineSpeed.MAX_RPM, "Hand crank: top speed (turns per minute)");
         int pipeItems = number("pipe-items", 8, MOST, "Pipe: items per second for each pulling side");
-        int pipeLitres = number("pipe-litres", 1_000, MOST, "Pipe: litres per second for each pulling side");
+        int pipeLitres = number("pipe-litres", 1_000, MOST / 1_000, "Pipe: litres per second for each pulling side");
         int tankLitres = number("tank-litres", 16_000, MOST, "Tank: liquid it holds (L)");
         var chests = settings.register(SettingDefinition.server(MOD, "pipe-pulls-from-chests", SettingType.bool(), true)
                         .named(Text.key(
@@ -149,8 +149,8 @@ public final class OwnBlocks implements FeatureModule {
         added.add(lists.converters().add(MOD, MOD + ":converter", 0, () -> converter(converterForce, converterSpeed)));
         added.add(lists.converters()
                 .add(MOD, MOD + ":electric_heater", 0, () -> ConverterType.heating(heaterWatts, HEATER_CELSIUS)));
-        added.add(lists.pipes().add(MOD, MOD + ":pipe", 0, () -> PipeType.of(pipeItems, pipeLitres)));
-        added.add(lists.tanks().add(MOD, MOD + ":tank", 0, () -> TankType.of(tankLitres)));
+        added.add(lists.pipes().add(MOD, MOD + ":pipe", 0, () -> PipeType.of(pipeItems, pipeLitres * 1_000)));
+        added.add(lists.tanks().add(MOD, MOD + ":tank", 0, () -> TankType.of(tankLitres * 1_000L)));
         added.add(lists.upgrades()
                 .add(MOD, MOD + ":speed", 0, () -> UpgradeType.of("TechnicalCore_Upgrade_Speed", speedPercent)));
     }

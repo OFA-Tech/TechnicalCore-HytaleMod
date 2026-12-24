@@ -360,9 +360,9 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
                     ? Message.translation("technicalcore.ui.noLiquid")
                     : Message.translation("technicalcore.ui.liquid")
                             .param("liquid", Messages.material(contents.liquid(), materials.find(contents.liquid())))
-                            .param("litres", contents.litres());
-            commands.set("#Liquid.TextSpans", text.param("capacity", contents.capacity()));
-            commands.set("#LiquidBar.Value", share(contents.litres(), contents.capacity()));
+                            .param("litres", contents.millilitres() / 1_000);
+            commands.set("#Liquid.TextSpans", text.param("capacity", contents.capacity() / 1_000));
+            commands.set("#LiquidBar.Value", share(contents.millilitres(), contents.capacity()));
         }
     }
 

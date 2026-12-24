@@ -71,8 +71,8 @@ class OwnBlocksTest {
         assertThat(lists.sources().find("technicalcore:engine"))
                 .contains(SourceType.turning(3_000, 120).capacity(6_000));
         assertThat(lists.converters().find("technicalcore:converter")).contains(ConverterType.of(1_000, 11, 12));
-        assertThat(lists.pipes().find("technicalcore:pipe")).contains(PipeType.of(13, 14));
-        assertThat(lists.tanks().find("technicalcore:tank")).contains(TankType.of(15));
+        assertThat(lists.pipes().find("technicalcore:pipe")).contains(PipeType.of(13, 14_000));
+        assertThat(lists.tanks().find("technicalcore:tank")).contains(TankType.of(15_000));
         assertThat(lists.sources().find("technicalcore:firebox"))
                 .contains(SourceType.heating(16, 600).capacity(1_000));
         SourceType lava = lists.sources().find("technicalcore:lava_collector").orElseThrow();

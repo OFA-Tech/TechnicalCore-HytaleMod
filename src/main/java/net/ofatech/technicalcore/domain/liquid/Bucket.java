@@ -9,5 +9,5 @@ package net.ofatech.technicalcore.domain.liquid;
  */
 public record Bucket(String empty, String full, String liquid) {
 
-    public static final long LITRES = 1_000;
+    public static final long MILLILITRES = 1_000_000;
 }

@@ -8,36 +8,36 @@ import net.ofatech.technicalcore.domain.guard.Guard;
 public final class TankType {
     private static final long MOST = 1_000_000_000_000L;
 
-    private final long litres;
+    private final long millilitres;
 
-    private TankType(long litres) {
-        Guard.inRange(litres, 1, MOST, "litres");
-        this.litres = litres;
+    private TankType(long millilitres) {
+        Guard.inRange(millilitres, 1, MOST, "millilitres");
+        this.millilitres = millilitres;
     }
 
     /**
-     * @param litres how much it holds; a full block or bucket of water is 1,000
+     * @param millilitres how much it holds; a full block or bucket of water is 1,000,000
      */
-    public static TankType of(long litres) {
-        return new TankType(litres);
+    public static TankType of(long millilitres) {
+        return new TankType(millilitres);
     }
 
-    public long litres() {
-        return litres;
+    public long millilitres() {
+        return millilitres;
     }
 
     @Override
     public boolean equals(Object other) {
-        return other instanceof TankType type && type.litres == litres;
+        return other instanceof TankType type && type.millilitres == millilitres;
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(litres);
+        return Objects.hash(millilitres);
     }
 
     @Override
     public String toString() {
-        return "TankType" + List.of(litres);
+        return "TankType" + List.of(millilitres);
     }
 }

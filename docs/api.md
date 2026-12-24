@@ -164,7 +164,8 @@ api.blocks().setFace(player.id(), at, Face.UP, false).thenAccept(done -> done.on
   also be allowed to use the block beside that face, or the answer is `Machine.NotAllowedThere`.
 - A filter knows a full bucket by its liquid. `controlcore:water` lets through water between tanks and full water
   buckets between chests; the item id of the full bucket matches nothing.
-- `emptyBucket` and `fillBucket` move one whole bucket, 1,000 litres, between the player and a tank, or nothing.
+- `emptyBucket` and `fillBucket` move one whole bucket, 1,000,000 millilitres, between the player and a tank, or nothing.
+- Liquid amounts in the API and in saved data are millilitres. Screens and settings show litres.
 - `readout.contents()` is what is in a tank, and null for every other block. A liquid id is `modid:name` in lower
   case, such as `controlcore:water`. It may name a mod that is gone, so show the id if you do not know it.
   Names come from ControlCore's `api.materials()`, where a mod also adds its own liquids. We read no values from it.

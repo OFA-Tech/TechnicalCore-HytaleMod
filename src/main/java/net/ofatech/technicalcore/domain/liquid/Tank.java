@@ -21,7 +21,7 @@ public final class Tank implements Container {
     }
 
     public long room() {
-        return Math.max(0, capacity - data.litres());
+        return Math.max(0, capacity - data.millilitres());
     }
 
     /** @return whether this liquid may go in, if there is room */
@@ -29,17 +29,19 @@ public final class Tank implements Container {
         return data.liquid() == null || data.liquid().equals(liquid);
     }
 
-    public void fill(String liquid, long litres) {
-        Guard.inRange(litres, 1, room(), "litres");
+    public void fill(String liquid, long millilitres) {
+        Guard.inRange(millilitres, 1, room(), "millilitres");
         if (!accepts(liquid)) {
             throw new DomainException("A tank with " + data.liquid() + " cannot take " + liquid);
         }
-        data = new TankData(liquid, data.litres() + litres);
+        data = new TankData(liquid, data.millilitres() + millilitres);
     }
 
-    public void drain(long litres) {
-        Guard.inRange(litres, 1, data.litres(), "litres");
-        data = litres == data.litres() ? TankData.EMPTY : new TankData(data.liquid(), data.litres() - litres);
+    public void drain(long millilitres) {
+        Guard.inRange(millilitres, 1, data.millilitres(), "millilitres");
+        data = millilitres == data.millilitres()
+                ? TankData.EMPTY
+                : new TankData(data.liquid(), data.millilitres() - millilitres);
     }
 
     @Override
@@ -66,12 +68,12 @@ public final class Tank implements Container {
     public long move(int slot, long most, Container into) {
         Tank to = (Tank) into;
         String liquid = data.liquid();
-        long litres = Math.min(Math.min(most, data.litres()), to.room());
-        if (litres < 1 || !to.accepts(liquid)) {
+        long millilitres = Math.min(Math.min(most, data.millilitres()), to.room());
+        if (millilitres < 1 || !to.accepts(liquid)) {
             return 0;
         }
-        to.fill(liquid, litres);
-        drain(litres);
-        return litres;
+        to.fill(liquid, millilitres);
+        drain(millilitres);
+        return millilitres;
     }
 }

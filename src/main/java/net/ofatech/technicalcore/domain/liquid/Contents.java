@@ -5,4 +5,4 @@ package net.ofatech.technicalcore.domain.liquid;
  *
  * @param liquid id of the liquid, or null if the tank is empty. The mod that adds it may be gone.
  */
-public record Contents(String liquid, long litres, long capacity) {}
+public record Contents(String liquid, long millilitres, long capacity) {}
