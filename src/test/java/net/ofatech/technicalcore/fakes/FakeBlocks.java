@@ -39,6 +39,16 @@ public final class FakeBlocks implements BlocksApi {
     }
 
     @Override
+    public CompletableFuture<Result<Void>> emptyBucket(PlayerId player, BlockAddress at) {
+        return gone();
+    }
+
+    @Override
+    public CompletableFuture<Result<Void>> fillBucket(PlayerId player, BlockAddress at) {
+        return gone();
+    }
+
+    @Override
     public CompletableFuture<Result<Void>> addUpgrade(PlayerId player, BlockAddress at, String item) {
         return gone();
     }

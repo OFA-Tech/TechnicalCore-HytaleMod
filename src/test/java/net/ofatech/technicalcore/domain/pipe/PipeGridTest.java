@@ -20,7 +20,7 @@ import org.junit.jupiter.api.Test;
 
 class PipeGridTest {
 
-    private static final int RATE = 8;
+    private static final PipeType RATE = new PipeType(8, 1_000);
     private static final Filter ALL = Filter.NONE;
 
     private final PipeGrid grid = new PipeGrid();
@@ -59,6 +59,11 @@ class PipeGridTest {
         @Override
         public Object identity() {
             return this;
+        }
+
+        @Override
+        public Cargo cargo() {
+            return Cargo.ITEMS;
         }
 
         @Override
@@ -434,7 +439,7 @@ class PipeGridTest {
                                 : FaceMode.CONNECT;
                         faces.put(face, new PipeFace(mode, ALL));
                     }
-                    world.grid.add(pos, 1 + random.nextInt(20), Access.NOBODY, faces);
+                    world.grid.add(pos, new PipeType(1 + random.nextInt(20), 1), Access.NOBODY, faces);
                     pipes.add(pos);
                 }
                 assertThat(world.grid.step(random.nextInt(1, 2_000), world::find))

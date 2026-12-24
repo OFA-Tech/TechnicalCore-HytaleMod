@@ -7,6 +7,7 @@ import java.util.function.Predicate;
 import java.util.function.Supplier;
 import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.line.Face;
+import net.ofatech.technicalcore.domain.liquid.Bucket;
 import net.ofatech.technicalcore.domain.machine.Access;
 import net.ofatech.technicalcore.domain.machine.BlockKind;
 import net.ofatech.technicalcore.domain.machine.Readout;
@@ -41,6 +42,9 @@ public final class MachineActions<S> {
 
         /** Must not lose the item: without room it goes on the ground. */
         void give(S stack);
+
+        /** Gives one new item, as {@link #give} does. */
+        void giveNew(String item);
     }
 
     private final PlacedBlocks<S> blocks;
@@ -97,6 +101,16 @@ public final class MachineActions<S> {
             }
             return blocks.setPipeFace(pos, face, setting) ? Result.success() : off();
         });
+    }
+
+    /** Pours one full bucket the player carries into a tank. */
+    public Result<Void> emptyBucket(Visitor visitor, List<Bucket> buckets, Purse<S> purse) {
+        return change(visitor, () -> blocks.emptyBucket(pos, buckets, purse));
+    }
+
+    /** Fills one empty bucket the player carries from a tank. */
+    public Result<Void> fillBucket(Visitor visitor, List<Bucket> buckets, Purse<S> purse) {
+        return change(visitor, () -> blocks.fillBucket(pos, buckets, purse));
     }
 
     /** @param item id of an upgrade item the player carries */

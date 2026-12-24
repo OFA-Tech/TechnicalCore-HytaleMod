@@ -185,7 +185,7 @@ class MachineActionsTest {
 
     private MachineActions<String> pipe() {
         BlockPos pos = new BlockPos(7, 0, 0);
-        lists.pipes().add("test", "test:pipe", 0, () -> new PipeType(8));
+        lists.pipes().add("test", "test:pipe", 0, () -> new PipeType(8, 1_000));
         blocks.load(pos, BlockKind.PIPE, "test:pipe", null, Face.UP, new Host());
         blocks.own(pos, OWNER);
         return new MachineActions<>(blocks, pos);
@@ -349,6 +349,11 @@ class MachineActionsTest {
         @Override
         public void give(String stack) {
             items.add(stack);
+        }
+
+        @Override
+        public void giveNew(String item) {
+            items.add(item);
         }
     }
 }

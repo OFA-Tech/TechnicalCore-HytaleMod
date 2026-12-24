@@ -7,6 +7,7 @@ import net.ofatech.technicalcore.api.TechnicalCoreApi;
 import net.ofatech.technicalcore.api.TechnicalCoreEvents;
 import net.ofatech.technicalcore.application.addon.AddonLists;
 import net.ofatech.technicalcore.domain.energy.Cable;
+import net.ofatech.technicalcore.domain.liquid.TankType;
 import net.ofatech.technicalcore.domain.machine.BatteryType;
 import net.ofatech.technicalcore.domain.machine.FuelType;
 import net.ofatech.technicalcore.domain.machine.GeneratorType;
@@ -82,5 +83,10 @@ public final class TechnicalCoreApiService implements TechnicalCoreApi {
     @Override
     public AddonList<PipeType> pipes() {
         return lists.pipes();
+    }
+
+    @Override
+    public AddonList<TankType> tanks() {
+        return lists.tanks();
     }
 }

@@ -4,6 +4,7 @@ import net.ofatech.controlcore.api.ClashesApi;
 import net.ofatech.controlcore.domain.model.text.Text;
 import net.ofatech.technicalcore.api.AddonList;
 import net.ofatech.technicalcore.domain.energy.Cable;
+import net.ofatech.technicalcore.domain.liquid.TankType;
 import net.ofatech.technicalcore.domain.machine.BatteryType;
 import net.ofatech.technicalcore.domain.machine.FuelType;
 import net.ofatech.technicalcore.domain.machine.GeneratorType;
@@ -28,6 +29,7 @@ public final class AddonLists {
     private final AddonList<EngineType> engines;
     private final AddonList<ConverterType> converters;
     private final AddonList<PipeType> pipes;
+    private final AddonList<TankType> tanks;
 
     public AddonLists(ClashesApi clashes, Log log) {
         this.clashes = clashes;
@@ -41,6 +43,7 @@ public final class AddonLists {
         engines = list("engines", "Engines", "engine");
         converters = list("converters", "Converters", "converter");
         pipes = list("pipes", "Pipes", "pipe");
+        tanks = list("tanks", "Tanks", "tank");
     }
 
     private <T> AddonList<T> list(String key, String name, String kind) {
@@ -82,5 +85,9 @@ public final class AddonLists {
 
     public AddonList<PipeType> pipes() {
         return pipes;
+    }
+
+    public AddonList<TankType> tanks() {
+        return tanks;
     }
 }

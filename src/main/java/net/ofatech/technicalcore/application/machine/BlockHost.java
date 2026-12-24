@@ -18,6 +18,7 @@ public interface BlockHost<S> {
     /**
      * What is beside a pipe.
      *
+     * @param container its items, or null if it is ours and holds none
      * @param own where our own block is, which is not the next cell if it is larger than one, or null if it is not ours
      */
     record Neighbour(Container container, BlockPos own) {}
@@ -45,7 +46,7 @@ public interface BlockHost<S> {
     /**
      * Only asked of a pipe.
      *
-     * @return the container beside this face, or null if there is none a pipe can use now
+     * @return the block beside this face, or null if there is none a pipe can use now
      */
     Neighbour beside(Face face);
 }

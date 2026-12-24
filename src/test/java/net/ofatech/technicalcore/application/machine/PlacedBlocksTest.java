@@ -701,7 +701,8 @@ class PlacedBlocksTest {
         @Override
         public Neighbour beside(Face face) {
             Container container = beside.get(face);
-            return container == null ? null : new Neighbour(container, own.get(face));
+            BlockPos ours = own.get(face);
+            return container == null && ours == null ? null : new Neighbour(container, ours);
         }
 
         @Override

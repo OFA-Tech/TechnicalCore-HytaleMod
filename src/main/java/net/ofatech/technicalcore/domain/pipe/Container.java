@@ -6,13 +6,15 @@ public interface Container {
     /** @return equal for every block of the same container, such as both halves of a large chest */
     Object identity();
 
+    Cargo cargo();
+
     int slots();
 
     /** @return id of what can be taken out of the slot now, or null */
     String offered(int slot);
 
     /**
-     * Moves from a slot into another container. What does not fit stays, also when it fails.
+     * Moves from a slot into another container of the same cargo. What does not fit stays, also when it fails.
      *
      * @return how much was moved
      */

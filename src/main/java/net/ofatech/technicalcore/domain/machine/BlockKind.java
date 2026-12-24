@@ -12,5 +12,6 @@ public enum BlockKind {
     GEARBOX,
     ENGINE,
     CONVERTER,
-    PIPE
+    PIPE,
+    TANK
 }

@@ -2,6 +2,7 @@ package net.ofatech.technicalcore.application.machine;
 
 import java.util.function.Predicate;
 import java.util.stream.IntStream;
+import net.ofatech.technicalcore.domain.pipe.Cargo;
 import net.ofatech.technicalcore.domain.pipe.Container;
 
 /**
@@ -74,6 +75,11 @@ public final class PipeSlots<S> implements Container {
     }
 
     @Override
+    public Cargo cargo() {
+        return Cargo.ITEMS;
+    }
+
+    @Override
     public int slots() {
         return size - firstOutput;
     }
@@ -86,7 +92,7 @@ public final class PipeSlots<S> implements Container {
 
     @Override
     public long move(int slot, long most, Container into) {
-        @SuppressWarnings("unchecked") // the game has one kind of item stack
+        @SuppressWarnings("unchecked") // the game has one kind of item stack, and a pipe never mixes cargo
         PipeSlots<S> to = (PipeSlots<S>) into;
         int from = firstOutput + slot;
         S stack = box.get(from);

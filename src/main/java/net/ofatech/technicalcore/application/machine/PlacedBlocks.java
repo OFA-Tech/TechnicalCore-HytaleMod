@@ -30,6 +30,11 @@ import net.ofatech.technicalcore.domain.guard.DomainException;
 import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.line.Face;
 import net.ofatech.technicalcore.domain.line.Line;
+import net.ofatech.technicalcore.domain.liquid.Bucket;
+import net.ofatech.technicalcore.domain.liquid.Contents;
+import net.ofatech.technicalcore.domain.liquid.Tank;
+import net.ofatech.technicalcore.domain.liquid.TankData;
+import net.ofatech.technicalcore.domain.liquid.TankType;
 import net.ofatech.technicalcore.domain.machine.Access;
 import net.ofatech.technicalcore.domain.machine.Battery;
 import net.ofatech.technicalcore.domain.machine.BatteryType;
@@ -466,6 +471,31 @@ public final class PlacedBlocks<S> {
         }
     }
 
+    private record TankBody<S>(String type, TankType entry, Tank tank) implements Body<S> {
+
+        @Override
+        public Readout readout(Access access, Set<Face> closed) {
+            TankData data = tank.data();
+            return Readout.simple(BlockKind.TANK, type, access, closed, Readout.State.READY, 0, 0, 0)
+                    .withContents(new Contents(data.liquid(), data.litres(), entry.litres()));
+        }
+
+        @Override
+        public SavedData data(Access access, Set<Face> closed) {
+            return TankData.FORMAT.write(new MachineBlock<>(type, access, closed, tank.data()));
+        }
+
+        @Override
+        public Removed<S> breakUp(BlockPos pos) {
+            return new Removed<>(List.of(), MachineItems.tank(type, tank.data()), 0);
+        }
+
+        @Override
+        public boolean empty() {
+            return tank.data().equals(TankData.EMPTY);
+        }
+    }
+
     /** Its {@code entry} is null if the addon is gone. */
     private final class MachineBody implements Body<S> {
         private final BlockPos pos;
@@ -532,7 +562,8 @@ public final class PlacedBlocks<S> {
                     entry == null ? 0 : entry.upgradeSlots(),
                     null,
                     null,
-                    Map.of());
+                    Map.of(),
+                    null);
         }
 
         private Readout.State shown() {
@@ -638,6 +669,7 @@ public final class PlacedBlocks<S> {
             case ENGINE -> engine(pos, type, saved, facing, host);
             case CONVERTER -> converter(pos, type, saved, facing, host);
             case PIPE -> pipe(pos, type, saved, host);
+            case TANK -> tank(pos, type, saved, host);
         };
         blocks.put(pos, block);
         attach(pos, block);
@@ -655,7 +687,7 @@ public final class PlacedBlocks<S> {
             block.body.drive(shafts, pos);
         }
         if (block.body instanceof PipeBody<S> pipe) {
-            pipes.add(pos, pipe.entry.itemsPerSecond(), block.access, pipe.save.faces());
+            pipes.add(pos, pipe.entry, block.access, pipe.save.faces());
         }
     }
 
@@ -684,7 +716,10 @@ public final class PlacedBlocks<S> {
         }
         PlayerId owner = pipe.access.owner();
         boolean allowed = !there.access.closed() || (owner != null && owner.equals(there.access.owner()));
-        return allowed ? found.container() : null;
+        if (!allowed) {
+            return null;
+        }
+        return there.body instanceof TankBody<S> tank ? tank.tank() : found.container();
     }
 
     /** @return whether there is a working pipe here */
@@ -969,6 +1004,56 @@ public final class PlacedBlocks<S> {
         return result;
     }
 
+    Result<Void> emptyBucket(BlockPos pos, List<Bucket> buckets, MachineActions.Purse<S> purse) {
+        return withTank(pos, tank -> {
+            if (tank.room() < Bucket.LITRES) {
+                return Result.failure(Error.conflict("Machine.TankFull", "There is no room for a bucket"));
+            }
+            for (Bucket bucket : buckets) {
+                if (tank.accepts(bucket.liquid())
+                        && purse.take(Map.of(bucket.full(), 1)).isPresent()) {
+                    tank.fill(bucket.liquid(), Bucket.LITRES);
+                    purse.giveNew(bucket.empty());
+                    return Result.success();
+                }
+            }
+            return Result.failure(
+                    Error.conflict("Machine.NoFullBucket", "You carry no full bucket that fits this tank"));
+        });
+    }
+
+    Result<Void> fillBucket(BlockPos pos, List<Bucket> buckets, MachineActions.Purse<S> purse) {
+        return withTank(pos, tank -> {
+            if (tank.data().litres() < Bucket.LITRES) {
+                return Result.failure(Error.conflict("Machine.TankLow", "There is not enough for a bucket"));
+            }
+            for (Bucket bucket : buckets) {
+                if (bucket.liquid().equals(tank.data().liquid())
+                        && purse.take(Map.of(bucket.empty(), 1)).isPresent()) {
+                    tank.drain(Bucket.LITRES);
+                    purse.giveNew(bucket.full());
+                    return Result.success();
+                }
+            }
+            return Result.failure(Error.conflict("Machine.NoEmptyBucket", "You carry no empty bucket for this liquid"));
+        });
+    }
+
+    private Result<Void> withTank(BlockPos pos, Function<Tank, Result<Void>> action) {
+        Block<S> block = blocks.get(pos);
+        if (block == null || block.body instanceof Off<S>) {
+            return MachineActions.off();
+        }
+        if (!(block.body instanceof TankBody<S> body)) {
+            return Result.failure(Error.conflict("Machine.NoTank", "This block is not a tank"));
+        }
+        Result<Void> result = action.apply(body.tank());
+        if (result.isSuccess()) {
+            save(pos, block);
+        }
+        return result;
+    }
+
     private static Result<Void> notEnough() {
         return Result.failure(Error.conflict("Machine.NotEnoughItems", "You do not have the items this needs"));
     }
@@ -984,7 +1069,7 @@ public final class PlacedBlocks<S> {
         Block<S> block = blocks.get(pos);
         if (block == null
                 || block.body instanceof Off<S>
-                || (block.kind != BlockKind.CABLE && block.body.device() == null)) {
+                || (block.kind != BlockKind.CABLE && block.kind != BlockKind.TANK && block.body.device() == null)) {
             return false;
         }
         Set<Face> closed = EnumSet.noneOf(Face.class);
@@ -997,7 +1082,7 @@ public final class PlacedBlocks<S> {
         block.closed = Set.copyOf(closed);
         if (block.kind == BlockKind.CABLE) {
             grid.lines().setFaces(pos, open(block.closed));
-        } else {
+        } else if (block.body.device() != null) {
             grid.setFaces(pos, cableFaces(block));
         }
         save(pos, block);
@@ -1063,6 +1148,7 @@ public final class PlacedBlocks<S> {
                 MachineItems.placed(MachineFormats.BATTERY, next, owner).saved();
             case GENERATOR, ENGINE ->
                 MachineItems.placed(MachineFormats.GENERATOR, next, owner).saved();
+            case TANK -> MachineItems.placed(TankData.FORMAT, next, owner).saved();
             default -> next;
         };
     }
@@ -1243,6 +1329,18 @@ public final class PlacedBlocks<S> {
                 ? new Off<>(BlockKind.PIPE, type, saved, why(entry))
                 : new PipeBody<>(type, entry.get(), data.get().data());
         return new Block<>(BlockKind.PIPE, type, host, body, accessOf(data), closedOf(data), saved);
+    }
+
+    private Block<S> tank(BlockPos pos, String type, SavedData saved, BlockHost<S> host) {
+        Optional<MachineBlock<TankData>> data = read(pos, type, TankData.FORMAT, saved, TankData.EMPTY);
+        Optional<TankType> entry = lists.tanks().find(type);
+        Body<S> body = missing(pos, type, entry) || data.isEmpty()
+                ? new Off<>(BlockKind.TANK, type, saved, why(entry))
+                : new TankBody<>(
+                        type,
+                        entry.get(),
+                        new Tank(entry.get().litres(), data.get().data()));
+        return new Block<>(BlockKind.TANK, type, host, body, accessOf(data), closedOf(data), saved);
     }
 
     /** A machine without its addon still gives back what is inside it, so it is not simply off. */

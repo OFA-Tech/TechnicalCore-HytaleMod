@@ -1,6 +1,7 @@
 package net.ofatech.technicalcore.domain.machine;
 
 import java.util.Optional;
+import net.ofatech.technicalcore.domain.liquid.TankData;
 import net.ofatech.technicalcore.domain.model.PlayerId;
 import net.ofatech.technicalcore.domain.save.Loaded;
 import net.ofatech.technicalcore.domain.save.SaveFormat;
@@ -25,6 +26,12 @@ public final class MachineItems {
                 ? Optional.empty()
                 : Optional.of(MachineFormats.GENERATOR.write(
                         new MachineBlock<>(type, Access.NOBODY, new GeneratorData(broken.burnMillis(), 0, 0))));
+    }
+
+    public static Optional<SavedData> tank(String type, TankData data) {
+        return data.equals(TankData.EMPTY)
+                ? Optional.empty()
+                : Optional.of(TankData.FORMAT.write(new MachineBlock<>(type, Access.NOBODY, data)));
     }
 
     /** Reads an item that is being placed. The player who places it becomes the owner. */

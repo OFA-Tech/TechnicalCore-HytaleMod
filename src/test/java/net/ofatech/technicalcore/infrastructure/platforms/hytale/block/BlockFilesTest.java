@@ -56,6 +56,7 @@ class BlockFilesTest {
                         "TechnicalCore_Pipe",
                         "TechnicalCore_Shaft",
                         "TechnicalCore_Storage_Crate",
+                        "TechnicalCore_Tank",
                         "TechnicalCore_Upgrade_Speed");
     }
 
@@ -68,7 +69,8 @@ class BlockFilesTest {
                 BlockKind.CABLE, lists.cables(),
                 BlockKind.ENGINE, lists.engines(),
                 BlockKind.CONVERTER, lists.converters(),
-                BlockKind.PIPE, lists.pipes());
+                BlockKind.PIPE, lists.pipes(),
+                BlockKind.TANK, lists.tanks());
         Map<String, OwnBlock> own = own();
 
         assertThat(own.values()).extracting(OwnBlock::kind).containsExactlyInAnyOrder(BlockKind.values());

@@ -1,6 +1,6 @@
 # Pipes for items, liquids and gases
 
-Date: 2026-12-24. Status: **approved by the lead on 2026-12-24** with four changes, which are written in. Step 3 waits for the liquid id. Nothing here was run in Hytale.
+Date: 2026-12-24. Status: **approved by the lead on 2026-12-24** with four changes, which are written in. Nothing here was run in Hytale.
 
 **[call]** marks my own choice where the approved plan is silent. Section 9 lists the decisions.
 
@@ -93,7 +93,7 @@ More rules:
 - **Buckets:** the tank's page has two buttons, "empty my bucket" and "fill my bucket". Hytale's bucket can hold water and two kinds of milk, but no lava. The first version handles water.
 - Moving liquid follows section 3. Tank contents are plain numbers in our own data, so a move is one subtraction and one addition after both were checked.
 
-**Liquid id, proposed to the lead:** ControlCore's approved design fixes no form for material ids, but its lists already use `modId:key`. We use the same form in lower case. Water, which ControlCore will define, is `controlcore:water`, and a liquid only we have is `technicalcore:name`. Hytale's own names, such as `Water_Source`, are translated to it in the adapter and never saved. Step 3 waits for the answer.
+**Liquid id, agreed with the lead:** `modid:name` in lower case, the form ControlCore's materials list uses. Water is `controlcore:water`, and a liquid only we have is `technicalcore:name`. Hytale's own names, such as `Water_Source`, are translated to it in the adapter and never saved. How much a pipe moves is its own setting; no value of a material is used.
 
 ## 6. First blocks
 

@@ -100,6 +100,9 @@ final class HytaleBlockHost implements BlockHost<ItemStack> {
         if (found == null) {
             return null;
         }
+        if (found.items() == null) {
+            return new Neighbour(null, found.pos());
+        }
         var box = new PipeBox(found.block(), found.items());
         int size = found.items().getCapacity();
         OwnBlock own = found.own();

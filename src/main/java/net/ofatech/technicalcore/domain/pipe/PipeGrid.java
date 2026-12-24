@@ -10,7 +10,6 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Function;
 import net.ofatech.technicalcore.domain.guard.DomainException;
-import net.ofatech.technicalcore.domain.guard.Guard;
 import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.line.Face;
 import net.ofatech.technicalcore.domain.line.Line;
@@ -43,7 +42,7 @@ public final class PipeGrid {
 
     private static final class Pull {
         private final Port port;
-        private final int rate;
+        private final PipeType rate;
         private long nextTry;
         private int wait = MILLIS_PER_TRY;
         /** Where the next look goes on: the slot, and how many of its targets were already tried. */
@@ -53,7 +52,7 @@ public final class PipeGrid {
         /** How many slots in a row had nothing that could move. */
         private int slotsDone;
 
-        private Pull(Port port, int rate, long nextTry) {
+        private Pull(Port port, PipeType rate, long nextTry) {
             this.port = port;
             this.rate = rate;
             this.nextTry = nextTry;
@@ -103,11 +102,9 @@ public final class PipeGrid {
     /**
      * Adds a pipe. It joins its neighbours at the next step. To change one, remove it and add it again.
      *
-     * @param rate how much each pulling face moves per second
      * @param faces a face that is missing connects
      */
-    public void add(BlockPos pos, int rate, Access access, Map<Face, PipeFace> faces) {
-        Guard.inRange(rate, 1, Integer.MAX_VALUE, "rate");
+    public void add(BlockPos pos, PipeType rate, Access access, Map<Face, PipeFace> faces) {
         Object group = access.closed() ? Objects.requireNonNullElse(access.owner(), pos) : "open";
         Map<Face, Object> joints = new EnumMap<>(Face.class);
         List<Pull> pulls = new ArrayList<>();
@@ -243,9 +240,11 @@ public final class PipeGrid {
         Container source = neighbours.find(pull.port.pos, pull.port.face);
         int slots = source == null ? 0 : source.slots();
         Function<Port, Optional<Container>> find = port -> Optional.ofNullable(neighbours.find(port.pos, port.face))
-                .filter(target -> !target.identity().equals(source.identity()));
+                .filter(target ->
+                        target.cargo() == source.cargo() && !target.identity().equals(source.identity()));
         Map<Port, Optional<Container>> found = new HashMap<>();
-        long left = pull.rate;
+        long most = source == null ? 0 : pull.rate.perSecond(source.cargo());
+        long left = most;
         for (int looks = 0; looks < LOOKS_PER_TRY && left > 0 && pull.slotsDone < slots; looks++) {
             if (pull.slot >= slots) {
                 pull.slot = 0;
@@ -275,7 +274,7 @@ public final class PipeGrid {
                 pull.slotsDone = 0;
             }
         }
-        plan(pull, left < pull.rate, slots);
+        plan(pull, left < most, slots);
     }
 
     private void plan(Pull pull, boolean moved, int slots) {

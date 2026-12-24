@@ -6,6 +6,7 @@ import net.ofatech.controlcore.domain.model.settings.SettingDefinition;
 import net.ofatech.controlcore.domain.model.settings.SettingType;
 import net.ofatech.technicalcore.application.addon.AddonLists;
 import net.ofatech.technicalcore.domain.energy.Cable;
+import net.ofatech.technicalcore.domain.liquid.TankType;
 import net.ofatech.technicalcore.domain.machine.BatteryType;
 import net.ofatech.technicalcore.domain.machine.GeneratorType;
 import net.ofatech.technicalcore.domain.machine.MachineType;
@@ -37,6 +38,8 @@ class OwnBlocksTest {
         settings.values.put("technicalcore:converter-force", 11);
         settings.values.put("technicalcore:converter-speed", 12);
         settings.values.put("technicalcore:pipe-items", 13);
+        settings.values.put("technicalcore:pipe-litres", 14);
+        settings.values.put("technicalcore:tank-litres", 15);
 
         new OwnBlocks(lists, settings.api).setup(null);
 
@@ -52,7 +55,8 @@ class OwnBlocksTest {
                 .contains(new UpgradeType("TechnicalCore_Upgrade_Speed", 75));
         assertThat(lists.engines().find("technicalcore:engine")).contains(new EngineType(6_000, 3_000, 120));
         assertThat(lists.converters().find("technicalcore:converter")).contains(new ConverterType(1_000, 11, 12));
-        assertThat(lists.pipes().find("technicalcore:pipe")).contains(new PipeType(13));
+        assertThat(lists.pipes().find("technicalcore:pipe")).contains(new PipeType(13, 14));
+        assertThat(lists.tanks().find("technicalcore:tank")).contains(new TankType(15));
     }
 
     /** What is in the buffer is lost when the block breaks. */
@@ -67,7 +71,7 @@ class OwnBlocksTest {
     @Test
     void everyValueASettingAllowsMakesAWorkingBlock() {
         new OwnBlocks(lists, settings.api).setup(null);
-        assertThat(settings.registered).hasSize(12);
+        assertThat(settings.registered).hasSize(14);
 
         for (boolean highest : new boolean[] {false, true}) {
             settings.registered.forEach((id, definition) -> settings.values.put(id, limit(definition, highest)));
@@ -82,6 +86,7 @@ class OwnBlocksTest {
             assertThat(fresh.engines().all()).hasSize(1);
             assertThat(fresh.converters().all()).hasSize(1);
             assertThat(fresh.pipes().all()).hasSize(1);
+            assertThat(fresh.tanks().all()).hasSize(1);
         }
     }
 

@@ -2,6 +2,7 @@ package net.ofatech.technicalcore.api;
 
 import java.util.Optional;
 import net.ofatech.technicalcore.domain.energy.Cable;
+import net.ofatech.technicalcore.domain.liquid.TankType;
 import net.ofatech.technicalcore.domain.machine.BatteryType;
 import net.ofatech.technicalcore.domain.machine.FuelType;
 import net.ofatech.technicalcore.domain.machine.GeneratorType;
@@ -70,6 +71,9 @@ public interface TechnicalCoreApi {
     /** @return the blocks that turn rotation into electricity and back */
     AddonList<ConverterType> converters();
 
-    /** @return the blocks that move items between containers */
+    /** @return the blocks that move items and liquids between containers */
     AddonList<PipeType> pipes();
+
+    /** @return the blocks that store a liquid */
+    AddonList<TankType> tanks();
 }

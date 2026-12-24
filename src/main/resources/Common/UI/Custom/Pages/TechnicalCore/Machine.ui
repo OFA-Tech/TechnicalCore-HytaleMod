@@ -45,6 +45,23 @@ $C.@PageOverlay {
         Anchor: (Height: 22);
       }
 
+      Label #Liquid {
+        Style: @TextStyle;
+        Anchor: (Height: 22);
+      }
+
+      $C.@ProgressBar #LiquidBar {
+        @Anchor = (Bottom: 8);
+      }
+
+      Group #Buckets {
+        LayoutMode: Left;
+        Anchor: (Height: 40);
+
+        $C.@SmallSecondaryTextButton #EmptyBucket { @Text = %technicalcore.ui.emptyBucket; }
+        $C.@SmallSecondaryTextButton #FillBucket { @Text = %technicalcore.ui.fillBucket; }
+      }
+
       Label #Turning {
         Style: @TextStyle;
         Anchor: (Height: 22);

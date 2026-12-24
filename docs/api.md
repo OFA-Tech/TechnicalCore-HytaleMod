@@ -7,7 +7,7 @@ API survives Hytale updates.
 
 | Type | Purpose |
 |---|---|
-| `TechnicalCoreApi` | entry point: `get()`, `find()`, `apiVersion()`, `events()`, `blocks()` and the lists `machines()`, `generators()`, `batteries()`, `cables()`, `fuels()`, `upgrades()`, `engines()`, `converters()`, `pipes()` |
+| `TechnicalCoreApi` | entry point: `get()`, `find()`, `apiVersion()`, `events()`, `blocks()` and the lists `machines()`, `generators()`, `batteries()`, `cables()`, `fuels()`, `upgrades()`, `engines()`, `converters()`, `pipes()`, `tanks()` |
 | `TechnicalCoreEvents` | `subscribe(eventType, listener)` returning a closable `Subscription` |
 | `AddonList<T>` | a list other mods add entries to; a broken entry is skipped and named in the log |
 | `BlocksApi` | read a placed block, or change it for a player |
@@ -44,7 +44,7 @@ Build it with `./gradlew -p exampleaddon build`. An addon machine needs three th
      it, so a stranger could take the contents of a private machine.
 3. **Texts** for its name and description in every language you support.
 
-Generators, batteries, cables, engines, converters and pipes work the same way with their own list and `Kind`. A
+Generators, batteries, cables, engines, converters, pipes and tanks work the same way with their own list and `Kind`. A
 pipe opens the page `TechnicalCore_Pipe` instead. A pipe puts each item into only one input slot of a machine, so one
 ingredient never takes the room of another. Ingredients of different recipes can still fill all input slots: set a filter
 on the pushing face for that. A recipe that needs more of one item than a slot holds must be filled by hand. Fuels
@@ -67,6 +67,9 @@ api.blocks().setFace(player.id(), at, Face.UP, false).thenAccept(done -> done.on
 - `setMode` names the direction you want, so calling it twice is safe.
 - `setPipeFace` replaces the whole setting of one face: its mode and its filter. To pull or push, the player must
   also be allowed to use the block beside that face, or the answer is `Machine.NotAllowedThere`.
+- `emptyBucket` and `fillBucket` move one whole bucket, 1,000 litres, between the player and a tank, or nothing.
+- `readout.contents()` is what is in a tank, and null for every other block. A liquid id is `modid:name` in lower
+  case, such as `controlcore:water`. It may name a mod that is gone, so show the id if you do not know it.
 - `readout.pipe()` holds only the faces that differ from `PipeFace.CONNECT`.
 - `readout.turning()` is null for a block that is not on a shaft, and for one that was just placed.
 - Refusals come back as an `Error` with a code such as `Machine.NotOwner`, `Machine.TooFar` or

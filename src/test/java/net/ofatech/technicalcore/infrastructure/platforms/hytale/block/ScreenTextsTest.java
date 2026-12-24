@@ -96,6 +96,16 @@ class ScreenTextsTest {
         }
     }
 
+    /** A script once cut a text into single letters, and every key still had one. */
+    @ParameterizedTest
+    @ValueSource(strings = {"en-US", "pt-BR", "es-ES"})
+    void noTextIsCutOff(String language) throws IOException {
+        assertThat(Files.readAllLines(LANGUAGES.resolve(language).resolve("technicalcore.lang")))
+                .filteredOn(line -> line.contains(" = "))
+                .isNotEmpty()
+                .allMatch(line -> line.split(" = ", 2)[1].matches("\\S.+\\S"));
+    }
+
     private static Set<String> errorCodes() throws IOException {
         try (Stream<Path> files = Files.walk(Path.of("src/main/java"))) {
             Set<String> codes = new TreeSet<>();

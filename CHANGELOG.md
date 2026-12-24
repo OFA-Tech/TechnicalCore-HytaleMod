@@ -12,7 +12,9 @@
   rotating and electric power. Shafts and gears turn at the real speed of their line.
 - Pipes for items, not tested in the game yet: each side of a pipe joins other pipes, pulls, pushes or is closed, with
   a filter of up to 9 items. They work with Hytale's chests and our machines.
+- A tank for one liquid, not tested in the game yet: pipes move liquids between tanks, and its page fills and
+  empties water buckets. Its item keeps the liquid when it is broken.
 - Private machines: only the owner or an admin can use, change or break them.
-- API for other mods: add machines, generators, batteries, cables, fuels, upgrades, engines, converters and pipes, read and
-  change placed blocks, and hear events. `exampleaddon/` shows a complete addon machine.
+- API for other mods: add machines, generators, batteries, cables, fuels, upgrades, engines, converters, pipes and tanks,
+  read and change placed blocks, and hear events. `exampleaddon/` shows a complete addon machine.
 - ControlCore 0.22.2 or newer is required.

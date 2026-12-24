@@ -1,0 +1,342 @@
+package net.ofatech.technicalcore.application.machine;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import net.ofatech.technicalcore.application.addon.AddonLists;
+import net.ofatech.technicalcore.application.event.DomainEventBus;
+import net.ofatech.technicalcore.application.machine.MachineActions.Purse;
+import net.ofatech.technicalcore.application.machine.MachineActions.Visitor;
+import net.ofatech.technicalcore.application.machine.PlacedBlocksTest.Host;
+import net.ofatech.technicalcore.application.machine.PlacedBlocksTest.TextItems;
+import net.ofatech.technicalcore.domain.line.BlockPos;
+import net.ofatech.technicalcore.domain.line.Face;
+import net.ofatech.technicalcore.domain.liquid.Bucket;
+import net.ofatech.technicalcore.domain.liquid.Contents;
+import net.ofatech.technicalcore.domain.liquid.TankData;
+import net.ofatech.technicalcore.domain.liquid.TankType;
+import net.ofatech.technicalcore.domain.machine.Access;
+import net.ofatech.technicalcore.domain.machine.BlockKind;
+import net.ofatech.technicalcore.domain.machine.MachineBlock;
+import net.ofatech.technicalcore.domain.machine.Readout;
+import net.ofatech.technicalcore.domain.model.PlayerId;
+import net.ofatech.technicalcore.domain.pipe.Cargo;
+import net.ofatech.technicalcore.domain.pipe.Container;
+import net.ofatech.technicalcore.domain.pipe.FaceMode;
+import net.ofatech.technicalcore.domain.pipe.Filter;
+import net.ofatech.technicalcore.domain.pipe.PipeFace;
+import net.ofatech.technicalcore.domain.pipe.PipeType;
+import net.ofatech.technicalcore.domain.result.Result;
+import net.ofatech.technicalcore.domain.save.SavedData;
+import net.ofatech.technicalcore.fakes.FakeClashes;
+import net.ofatech.technicalcore.fakes.RecordingLog;
+import org.junit.jupiter.api.Test;
+
+/** A tank at x = 0, a pipe at 1 that pulls from it and pushes into what is at 2. */
+class TankBlocksTest {
+
+    private static final String TANK = "test:tank";
+    private static final String WATER = "controlcore:water";
+    private static final PlayerId OWNER = PlayerId.of(new UUID(1, 1));
+    private static final PlayerId STRANGER = PlayerId.of(new UUID(2, 2));
+    private static final Visitor NEAR_OWNER = new Visitor(OWNER, false, 2, 5);
+    private static final List<Bucket> BUCKETS =
+            List.of(new Bucket("bucket", "bucket_oil", "test:oil"), new Bucket("bucket", "bucket_water", WATER));
+
+    private final RecordingLog log = new RecordingLog();
+    private final AddonLists lists = new AddonLists(new FakeClashes(), log);
+    private final PlacedBlocks<String> blocks =
+            new PlacedBlocks<>("world", lists, new TextItems(), new DomainEventBus(log), log);
+    private final Pocket pocket = new Pocket();
+
+    TankBlocksTest() {
+        lists.tanks().add("test", TANK, 0, () -> new TankType(16_000));
+        lists.pipes().add("test", "test:pipe", 0, () -> new PipeType(8, 1_000));
+    }
+
+    @Test
+    void aPipeMovesAThousandLitresPerSecond() {
+        load(0, water(5_000));
+        load(2, null);
+        pipe(Filter.NONE);
+
+        run(2_000);
+        assertThat(litres(2)).isEqualTo(2_000);
+        run(10_000);
+        assertThat(litres(0)).isZero();
+        assertThat(litres(2)).isEqualTo(5_000);
+        assertThat(contents(0).liquid()).isNull();
+    }
+
+    @Test
+    void aFilterCanNameTheLiquid() {
+        load(0, water(5_000));
+        load(2, null);
+        pipe(new Filter(List.of(WATER), true));
+        run(20_000);
+        assertThat(litres(2)).isZero();
+
+        blocks.setPipeFace(at(1), Face.WEST, new PipeFace(FaceMode.PULL, new Filter(List.of(WATER), false)));
+        run(20_000);
+        assertThat(litres(2)).isEqualTo(5_000);
+    }
+
+    @Test
+    void liquidsNeverGoIntoAChestAndItemsNeverIntoATank() {
+        Chest chest = new Chest();
+        load(0, water(5_000));
+        Host pipe = pipe(Filter.NONE);
+        pipe.own.remove(Face.EAST);
+        pipe.beside.put(Face.EAST, chest);
+        run(20_000);
+        assertThat(litres(0)).isEqualTo(5_000);
+
+        blocks.setPipeFace(at(1), Face.WEST, new PipeFace(FaceMode.PUSH, Filter.NONE));
+        blocks.setPipeFace(at(1), Face.EAST, new PipeFace(FaceMode.PULL, Filter.NONE));
+        run(20_000);
+        assertThat(blocks.problems()).isEmpty();
+        assertThat(chest.moves).isZero();
+    }
+
+    @Test
+    void twoTanksThatFeedEachOtherKeepEveryLitre() {
+        load(0, water(5_000));
+        load(2, null);
+        pipe(Filter.NONE);
+        Host back = new Host();
+        back.own.put(Face.WEST, at(2));
+        back.own.put(Face.UP, at(0));
+        blocks.load(at(3), BlockKind.PIPE, "test:pipe", null, Face.UP, back);
+        blocks.setPipeFace(at(3), Face.WEST, new PipeFace(FaceMode.PULL, Filter.NONE));
+        blocks.setPipeFace(at(3), Face.UP, new PipeFace(FaceMode.PUSH, Filter.NONE));
+
+        int returns = 0;
+        for (int i = 0; i < 1_000; i++) {
+            long before = litres(2);
+            blocks.step(50);
+            assertThat(litres(0) + litres(2)).isEqualTo(5_000);
+            returns += litres(2) < before ? 1 : 0;
+        }
+        assertThat(returns).isGreaterThan(10);
+    }
+
+    @Test
+    void aPrivateTankAndAClosedFaceStopPipes() {
+        load(0, water(5_000));
+        load(2, null);
+        pipe(Filter.NONE);
+        blocks.own(at(0), OWNER);
+        blocks.own(at(1), STRANGER);
+        blocks.setPrivate(at(0), true);
+        run(20_000);
+        assertThat(litres(2)).isZero();
+
+        blocks.setPrivate(at(0), false);
+        assertThat(blocks.setFace(at(0), Face.EAST, false)).isTrue();
+        run(20_000);
+        assertThat(litres(2)).isZero();
+
+        blocks.setFace(at(0), Face.EAST, true);
+        run(20_000);
+        assertThat(litres(2)).isEqualTo(5_000);
+    }
+
+    @Test
+    void theItemOfABrokenTankKeepsItsLiquid() {
+        load(0, water(5_000));
+        blocks.own(at(0), OWNER);
+
+        SavedData item = blocks.remove(at(0)).orElseThrow().item().orElseThrow();
+        load(0, null);
+        blocks.own(at(0), STRANGER);
+        load(0, blocks.replace(at(0), BlockKind.TANK, TANK, item));
+
+        assertThat(contents(0)).isEqualTo(new Contents(WATER, 5_000, 16_000));
+        assertThat(blocks.access(at(0))).isEqualTo(new Access(STRANGER, false));
+        load(2, null);
+        assertThat(blocks.remove(at(2)).orElseThrow().item()).isEmpty();
+    }
+
+    @Test
+    void aTankNoModAddsKeepsWhatItSaved() {
+        SavedData saved =
+                TankData.FORMAT.write(new MachineBlock<>("gone:tank", Access.NOBODY, new TankData("gone:goo", 7)));
+        blocks.load(at(0), BlockKind.TANK, "gone:tank", saved, Face.UP, new Host());
+
+        assertThat(blocks.readout(at(0)).orElseThrow().state()).isEqualTo(Readout.State.TYPE_MISSING);
+        assertThat(actions().emptyBucket(NEAR_OWNER, BUCKETS, pocket).error().code())
+                .isEqualTo("Machine.NotOwner");
+        assertThat(blocks.unload(at(0))).isEqualTo(saved);
+    }
+
+    @Test
+    void bucketsFillATankAndATankFillsBuckets() {
+        Host host = load(0, null);
+        blocks.own(at(0), OWNER);
+        pocket.items.addAll(List.of("stone", "bucket_water"));
+        int saves = host.saves;
+
+        assertThat(actions().emptyBucket(NEAR_OWNER, BUCKETS, pocket).isSuccess())
+                .isTrue();
+        assertThat(pocket.items).containsExactly("stone", "bucket");
+        assertThat(contents(0)).isEqualTo(new Contents(WATER, 1_000, 16_000));
+        assertThat(host.saves).isEqualTo(saves + 1);
+
+        assertThat(actions().fillBucket(NEAR_OWNER, BUCKETS, pocket).isSuccess())
+                .isTrue();
+        assertThat(pocket.items).containsExactly("stone", "bucket_water");
+        assertThat(contents(0)).isEqualTo(new Contents(null, 0, 16_000));
+    }
+
+    @Test
+    void aBucketThatDoesNotFitStaysWithThePlayer() {
+        load(0, water(15_001));
+        blocks.own(at(0), OWNER);
+        pocket.items.addAll(List.of("bucket_water", "bucket_oil"));
+        assertThat(refusal(actions().emptyBucket(NEAR_OWNER, BUCKETS, pocket))).isEqualTo("Machine.TankFull");
+
+        blocks.remove(at(0));
+        load(0, water(999));
+        blocks.own(at(0), OWNER);
+        assertThat(refusal(actions().fillBucket(NEAR_OWNER, BUCKETS, pocket))).isEqualTo("Machine.TankLow");
+
+        pocket.items.remove("bucket_water");
+        assertThat(refusal(actions().emptyBucket(NEAR_OWNER, BUCKETS, pocket))).isEqualTo("Machine.NoFullBucket");
+        assertThat(pocket.items).containsExactly("bucket_oil");
+        assertThat(litres(0)).isEqualTo(999);
+    }
+
+    @Test
+    void fillingNeedsAnEmptyBucket() {
+        load(0, water(5_000));
+        blocks.own(at(0), OWNER);
+        pocket.items.add("bucket_oil");
+
+        assertThat(refusal(actions().fillBucket(NEAR_OWNER, BUCKETS, pocket))).isEqualTo("Machine.NoEmptyBucket");
+        assertThat(litres(0)).isEqualTo(5_000);
+    }
+
+    @Test
+    void onlyWhoMayChangeATankUsesBucketsOnItAndOnlyOnATank() {
+        load(0, water(5_000));
+        blocks.own(at(0), OWNER);
+        pocket.items.addAll(List.of("bucket", "bucket_water"));
+        for (Visitor visitor : List.of(new Visitor(STRANGER, false, 2, 5), new Visitor(OWNER, false, 5.1, 5))) {
+            assertThat(actions().emptyBucket(visitor, BUCKETS, pocket).isFailure())
+                    .isTrue();
+            assertThat(actions().fillBucket(visitor, BUCKETS, pocket).isFailure())
+                    .isTrue();
+        }
+        assertThat(litres(0)).isEqualTo(5_000);
+        assertThat(pocket.items).containsExactly("bucket", "bucket_water");
+
+        pipe(Filter.NONE);
+        blocks.own(at(1), OWNER);
+        MachineActions<String> pipe = new MachineActions<>(blocks, at(1));
+        assertThat(refusal(pipe.emptyBucket(NEAR_OWNER, BUCKETS, pocket))).isEqualTo("Machine.NoTank");
+        assertThat(blocks.readout(at(1)).orElseThrow().contents()).isNull();
+    }
+
+    private static String refusal(Result<Void> result) {
+        return result.error().code();
+    }
+
+    private MachineActions<String> actions() {
+        return new MachineActions<>(blocks, at(0));
+    }
+
+    private Host load(int x, SavedData saved) {
+        Host host = new Host();
+        blocks.load(at(x), BlockKind.TANK, TANK, saved, Face.UP, host);
+        return host;
+    }
+
+    private Host pipe(Filter pull) {
+        Host host = new Host();
+        host.own.put(Face.WEST, at(0));
+        host.own.put(Face.EAST, at(2));
+        blocks.load(at(1), BlockKind.PIPE, "test:pipe", null, Face.UP, host);
+        blocks.setPipeFace(at(1), Face.WEST, new PipeFace(FaceMode.PULL, pull));
+        blocks.setPipeFace(at(1), Face.EAST, new PipeFace(FaceMode.PUSH, Filter.NONE));
+        return host;
+    }
+
+    private Contents contents(int x) {
+        return blocks.readout(at(x)).orElseThrow().contents();
+    }
+
+    private long litres(int x) {
+        return contents(x).litres();
+    }
+
+    private void run(int millis) {
+        for (int i = 0; i < millis; i += 50) {
+            blocks.step(50);
+        }
+    }
+
+    private static SavedData water(long litres) {
+        return TankData.FORMAT.write(new MachineBlock<>(TANK, Access.NOBODY, new TankData(WATER, litres)));
+    }
+
+    private static BlockPos at(int x) {
+        return new BlockPos(x, 0, 0);
+    }
+
+    /** Would accept anything. */
+    private static final class Chest implements Container {
+        private int moves;
+
+        @Override
+        public Object identity() {
+            return this;
+        }
+
+        @Override
+        public Cargo cargo() {
+            return Cargo.ITEMS;
+        }
+
+        @Override
+        public int slots() {
+            return 1;
+        }
+
+        @Override
+        public String offered(int slot) {
+            return "stone";
+        }
+
+        @Override
+        public long move(int slot, long most, Container into) {
+            moves++;
+            return 1;
+        }
+    }
+
+    private static final class Pocket implements Purse<String> {
+        private final List<String> items = new ArrayList<>();
+
+        @Override
+        public Optional<List<String>> take(Map<String, Integer> wanted) {
+            String item = wanted.keySet().iterator().next();
+            assertThat(wanted).isEqualTo(Map.of(item, 1));
+            return items.remove(item) ? Optional.of(Arrays.asList(item)) : Optional.empty();
+        }
+
+        @Override
+        public void give(String stack) {
+            items.add(stack);
+        }
+
+        @Override
+        public void giveNew(String item) {
+            items.add(item);
+        }
+    }
+}

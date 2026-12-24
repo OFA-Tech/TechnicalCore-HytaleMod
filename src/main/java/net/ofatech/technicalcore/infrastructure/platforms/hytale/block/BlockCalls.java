@@ -68,6 +68,16 @@ record BlockCalls(Supplier<Overview> worlds, HytaleItems items, Predicate<Player
     }
 
     @Override
+    public CompletableFuture<Result<Void>> emptyBucket(PlayerId player, BlockAddress at) {
+        return change(player, at, (actions, visitor, purse) -> actions.emptyBucket(visitor, Buckets.all(), purse));
+    }
+
+    @Override
+    public CompletableFuture<Result<Void>> fillBucket(PlayerId player, BlockAddress at) {
+        return change(player, at, (actions, visitor, purse) -> actions.fillBucket(visitor, Buckets.all(), purse));
+    }
+
+    @Override
     public CompletableFuture<Result<Void>> addUpgrade(PlayerId player, BlockAddress at, String item) {
         return change(player, at, (actions, visitor, purse) -> actions.addUpgrade(visitor, item, purse));
     }

@@ -30,6 +30,7 @@ import net.ofatech.technicalcore.application.machine.SlotMove;
 import net.ofatech.technicalcore.application.machine.SlotMove.Side;
 import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.line.Face;
+import net.ofatech.technicalcore.domain.liquid.Contents;
 import net.ofatech.technicalcore.domain.machine.BlockKind;
 import net.ofatech.technicalcore.domain.machine.Readout;
 import net.ofatech.technicalcore.domain.machine.Turning;
@@ -40,7 +41,7 @@ import net.ofatech.technicalcore.domain.result.Result;
 import net.ofatech.technicalcore.domain.rotation.LineSpeed;
 import net.ofatech.technicalcore.infrastructure.platforms.hytale.mapping.Messages;
 
-/** The screen of a machine, generator, battery, engine or converter. It only shows and asks; {@link MachineActions} checks every click. */
+/** The screen of a machine, generator, battery, engine, converter or tank. It only shows and asks; {@link MachineActions} checks every click. */
 final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> implements WorldBlocks.Viewer {
 
     /** The block asset files name the page with this. */
@@ -105,6 +106,8 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
         click(events, "#Private", "Private", "");
         click(events, "#Tier", "Tier", "");
         click(events, "#Mode", "Mode", "");
+        click(events, "#EmptyBucket", "EmptyBucket", "");
+        click(events, "#FillBucket", "FillBucket", "");
         for (String grid : List.of(BLOCK_GRID, BAG_GRID)) {
             events.addEventBinding(
                     CustomUIEventBindingType.Dropped,
@@ -176,6 +179,8 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
             case "Private" -> actions.setPrivate(visitor, !seen.access().closed());
             case "Tier" -> actions.raiseTier(visitor, seen.tier(), purse);
             case "Mode" -> actions.setMode(visitor, other(seen.mode()));
+            case "EmptyBucket" -> actions.emptyBucket(visitor, Buckets.all(), purse);
+            case "FillBucket" -> actions.fillBucket(visitor, Buckets.all(), purse);
             case "AddUpgrade" -> actions.addUpgrade(visitor, carriedUpgrade(purse), purse);
             case "RemoveUpgrade" -> actions.removeUpgrade(visitor, number(event.value), purse);
             case "Drop", "Quick" -> actions.view(visitor).flatMap(ok -> move(event, purse));
@@ -282,6 +287,7 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
         commands.set("#JobBar.Visible", now.jobJoules() > 0);
         commands.set("#JobBar.Value", share(now.paidJoules(), now.jobJoules()));
         drawTurning(commands, now);
+        drawContents(commands, now.contents());
         // An engine connects to no cable.
         commands.set("#FacesA.Visible", now.kind() != BlockKind.ENGINE);
         commands.set("#FacesB.Visible", now.kind() != BlockKind.ENGINE);
@@ -318,6 +324,26 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
                         now.mode() == Readout.Mode.TO_SHAFT
                                 ? "technicalcore.ui.makeToCable"
                                 : "technicalcore.ui.makeToShaft"));
+    }
+
+    /** A tank shows its liquid in place of energy. */
+    private static void drawContents(UICommandBuilder commands, Contents contents) {
+        boolean tank = contents != null;
+        for (String energy : List.of("#Energy", "#EnergyBar", "#Power")) {
+            commands.set(energy + ".Visible", !tank);
+        }
+        for (String liquid : List.of("#Liquid", "#LiquidBar", "#Buckets")) {
+            commands.set(liquid + ".Visible", tank);
+        }
+        if (tank) {
+            Message text = contents.liquid() == null
+                    ? Message.translation("technicalcore.ui.noLiquid")
+                    : Message.translation("technicalcore.ui.liquid")
+                            .param("liquid", contents.liquid())
+                            .param("litres", contents.litres());
+            commands.set("#Liquid.TextSpans", text.param("capacity", contents.capacity()));
+            commands.set("#LiquidBar.Value", share(contents.litres(), contents.capacity()));
+        }
     }
 
     private static Readout.Mode other(Readout.Mode mode) {

@@ -36,4 +36,9 @@ record HytalePurse(Store<EntityStore> store, Ref<EntityStore> player, HytaleItem
     public void give(ItemStack stack) {
         SimpleItemContainer.addOrDropItemStack(store, player, bag(), stack);
     }
+
+    @Override
+    public void giveNew(String item) {
+        give(new ItemStack(item, 1));
+    }
 }
