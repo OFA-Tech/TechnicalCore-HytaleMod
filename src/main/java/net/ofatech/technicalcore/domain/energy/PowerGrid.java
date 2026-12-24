@@ -1,0 +1,120 @@
+package net.ofatech.technicalcore.domain.energy;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import net.ofatech.technicalcore.domain.guard.DomainException;
+import net.ofatech.technicalcore.domain.line.BlockPos;
+import net.ofatech.technicalcore.domain.line.Face;
+import net.ofatech.technicalcore.domain.line.Line;
+
+/**
+ * The electricity of one block grid: its lines and the devices that touch them. Not thread safe: use it on the world
+ * thread.
+ */
+public final class PowerGrid {
+
+    private record Attached(Device device, Set<Face> open) {}
+
+    private final EnergyLines lines = new EnergyLines();
+    private final Map<BlockPos, Attached> devices = new HashMap<>();
+    private final Map<Line, List<Device>> devicesOf = new HashMap<>();
+    private long knownVersion;
+    private Step last;
+
+    public EnergyLines lines() {
+        return lines;
+    }
+
+    /** @param openFaces the faces a cable can connect to */
+    public void attach(BlockPos pos, Device device, Set<Face> openFaces) {
+        if (devices.putIfAbsent(pos, new Attached(device, Set.copyOf(openFaces))) != null) {
+            throw new DomainException("There is already a device at " + pos);
+        }
+        changedAt(pos);
+    }
+
+    public void detach(BlockPos pos) {
+        devices.remove(pos);
+        changedAt(pos);
+    }
+
+    public void step(int millis) {
+        Step step = last == null ? Step.first(millis) : last.next(millis);
+        last = step;
+        lines.update();
+        if (knownVersion != lines.version()) {
+            knownVersion = lines.version();
+            devicesOf.clear();
+        }
+        lines.step(step, new DevicePorts(step));
+    }
+
+    /** A line that was paused by a faulty device tries again, because removing it is often the repair. */
+    private void changedAt(BlockPos pos) {
+        devicesOf.clear();
+        for (Face face : Face.values()) {
+            Line line = lines.lineAt(pos.next(face));
+            if (line != null) {
+                lines.resume(line);
+            }
+        }
+    }
+
+    private List<Device> find(Line line) {
+        Map<BlockPos, Device> found = new LinkedHashMap<>();
+        for (BlockPos cable : line.members().stream().sorted().toList()) {
+            for (Face face : lines.openFaces(cable)) {
+                BlockPos next = cable.next(face);
+                Attached attached = devices.get(next);
+                if (attached != null && attached.open().contains(face.opposite())) {
+                    found.put(next, attached.device());
+                }
+            }
+        }
+        return List.copyOf(found.values());
+    }
+
+    private final class DevicePorts implements EnergyLines.Ports {
+
+        private final Step step;
+        private final List<Device> batteries = new ArrayList<>();
+
+        private DevicePorts(Step step) {
+            this.step = step;
+        }
+
+        @Override
+        public LineLoad load(Line line) {
+            List<Device> attached = devicesOf.computeIfAbsent(line, PowerGrid.this::find);
+            batteries.clear();
+            List<LineLoad.Battery> states = new ArrayList<>();
+            for (Device device : attached) {
+                LineLoad.Battery state = device.battery(step);
+                if (state != null) {
+                    batteries.add(device);
+                    states.add(state);
+                }
+            }
+            return new LineLoad(
+                    attached.stream().map(Device::demand).toList(),
+                    attached.stream().map(Device::offer).toList(),
+                    states);
+        }
+
+        @Override
+        public void apply(Line line, LineFlow flow) {
+            List<Device> attached = devicesOf.get(line);
+            for (int i = 0; i < attached.size(); i++) {
+                attached.get(i).receive(flow.delivered().get(i));
+                attached.get(i).take(flow.taken().get(i));
+            }
+            for (int i = 0; i < batteries.size(); i++) {
+                batteries.get(i).change(flow.batteryChanges().get(i));
+            }
+        }
+    }
+}

@@ -70,6 +70,11 @@ public final class Lines {
         node(pos).open = copy(openFaces);
     }
 
+    /** @return the faces that can connect, in a fixed order */
+    public Set<Face> openFaces(BlockPos pos) {
+        return Collections.unmodifiableSet(node(pos).open);
+    }
+
     /** @return the blocks directly connected to this one, in position order */
     public List<BlockPos> connected(BlockPos pos) {
         List<BlockPos> result = new ArrayList<>();

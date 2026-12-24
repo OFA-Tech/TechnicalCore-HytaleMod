@@ -59,6 +59,7 @@ public final class EnergyLines {
     private final Lines lines = new Lines();
     private final Map<BlockPos, Cell> cells = new HashMap<>();
     private final Map<Line, Store> stores = new LinkedHashMap<>();
+    private long version;
 
     /** Adds a placed or loaded cable with the energy it saved. It joins its neighbours at the next update. */
     public void add(BlockPos pos, Cable cable, Set<Face> openFaces, long share) {
@@ -66,6 +67,7 @@ public final class EnergyLines {
             throw new DomainException("A cable cannot hold " + share + " joules");
         }
         lines.add(pos, openFaces);
+        version++;
         cells.put(pos, new Cell(cable, share));
     }
 
@@ -75,6 +77,7 @@ public final class EnergyLines {
             settle(lines.lineAt(pos), store);
         }
         lines.setFaces(pos, openFaces);
+        version++;
     }
 
     /** @return the energy the cable takes with it */
@@ -84,6 +87,7 @@ public final class EnergyLines {
             settle(line, stores.get(line));
         }
         lines.remove(pos);
+        version++;
         Cell cell = cells.remove(pos);
         if (line != null) {
             Store store = stores.get(line);
@@ -133,6 +137,16 @@ public final class EnergyLines {
     /** @return the cable's line, or null if there is no cable or it was added after the last update */
     public Line lineAt(BlockPos pos) {
         return lines.lineAt(pos);
+    }
+
+    /** @return the faces of this cable that can connect */
+    public Set<Face> openFaces(BlockPos pos) {
+        return lines.openFaces(pos);
+    }
+
+    /** @return a number that changes whenever a cable is added, removed or turned */
+    long version() {
+        return version;
     }
 
     public List<Line> all() {
@@ -191,7 +205,7 @@ public final class EnergyLines {
     }
 
     /** Moves the energy of one step. A line whose machines fail is paused alone; the others go on. */
-    public void step(int millis, Ports ports) {
+    public void step(Step step, Ports ports) {
         update();
         for (Line line : all()) {
             Store store = stores.get(line);
@@ -200,8 +214,7 @@ public final class EnergyLines {
             }
             try {
                 refresh(line, store);
-                LineFlow flow = ports.load(line)
-                        .plan(store.stored, store.capacity, Shares.multiplyDivide(store.watts, millis, 1_000));
+                LineFlow flow = ports.load(line).plan(store.stored, store.capacity, step.joules(store.watts));
                 store.settled &= flow.stored() == store.stored;
                 store.stored = flow.stored();
                 ports.apply(line, flow);

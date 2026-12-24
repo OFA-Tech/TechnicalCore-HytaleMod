@@ -71,7 +71,7 @@ class EnergyLinesRandomTest {
             }
             if (random.nextBoolean()) {
                 done += "power step";
-                lines.step(1 + random.nextInt(200), new RandomPorts());
+                lines.step(Step.first(1 + random.nextInt(200)), new RandomPorts());
             } else {
                 lines.update();
             }

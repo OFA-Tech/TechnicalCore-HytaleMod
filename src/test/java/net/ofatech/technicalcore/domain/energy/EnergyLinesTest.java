@@ -121,7 +121,7 @@ class EnergyLinesTest {
     void sharesFollowTheSizeOfEachCableAfterEnergyMoved() {
         lines.add(at(0), new Cable(1_000, 10_000), ALL, 0);
         lines.add(at(1), new Cable(3_000, 10_000), ALL, 0);
-        lines.step(1_000, offering(401));
+        lines.step(Step.first(1_000), offering(401));
 
         assertThat(lines.share(at(0))).isEqualTo(101);
         assertThat(lines.share(at(1))).isEqualTo(300);
@@ -137,7 +137,7 @@ class EnergyLinesTest {
         assertThat(lines.status(lines.lineAt(at(0))).weakest()).isEqualTo(at(1));
 
         RecordingPorts ports = new RecordingPorts(new LineLoad(List.of(5_000L), List.of(), List.of()));
-        lines.step(100, ports);
+        lines.step(Step.first(100), ports);
 
         assertThat(ports.flows).singleElement().satisfies(flow -> {
             assertThat(flow.delivered()).containsExactly(50L);
@@ -167,8 +167,8 @@ class EnergyLinesTest {
             public void apply(Line line, LineFlow flow) {}
         };
 
-        lines.step(1_000, ports);
-        lines.step(1_000, ports);
+        lines.step(Step.first(1_000), ports);
+        lines.step(Step.first(1_000), ports);
 
         assertThat(lines.status(bad).stored()).isEqualTo(100);
         assertThat(lines.status(bad).pausedBy()).hasMessage("broken addon");
@@ -183,7 +183,7 @@ class EnergyLinesTest {
     @Test
     void changingAPausedLineLetsItTryAgain() {
         add(0, 100);
-        lines.step(1_000, failing());
+        lines.step(Step.first(1_000), failing());
         assertThat(lines.status(lines.lineAt(at(0))).pausedBy()).isNotNull();
 
         add(1, 0);

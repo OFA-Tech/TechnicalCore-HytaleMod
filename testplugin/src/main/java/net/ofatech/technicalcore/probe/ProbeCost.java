@@ -14,6 +14,7 @@ import net.ofatech.technicalcore.domain.energy.Cable;
 import net.ofatech.technicalcore.domain.energy.EnergyLines;
 import net.ofatech.technicalcore.domain.energy.LineFlow;
 import net.ofatech.technicalcore.domain.energy.LineLoad;
+import net.ofatech.technicalcore.domain.energy.Step;
 import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.line.Face;
 import net.ofatech.technicalcore.domain.line.Line;
@@ -60,7 +61,7 @@ final class ProbeCost extends TickingSystem<ChunkStore> {
             return;
         }
         long start = System.nanoTime();
-        lines.step(50, ports);
+        lines.step(Step.first(50), ports);
         if (ticks % 20 == 0) {
             blocks = 0;
             store.forEachChunk(ProbeBlock.type, (chunk, buffer) -> {
