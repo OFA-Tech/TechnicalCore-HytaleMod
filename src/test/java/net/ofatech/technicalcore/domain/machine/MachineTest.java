@@ -164,6 +164,42 @@ class MachineTest {
     }
 
     @Test
+    void anUpgradeGoesInOnlyWhileThereIsAFreeSlotAndComesOutOnce() {
+        Machine<String> machine = machine(BUFFER);
+
+        assertThat(machine.addUpgrade("speed", 1)).isTrue();
+        assertThat(machine.addUpgrade("speed", 1)).isFalse();
+        assertThat(machine.data().upgrades()).containsExactly("speed");
+
+        assertThat(machine.removeUpgrade(0)).contains("speed");
+        assertThat(machine.removeUpgrade(0)).isEmpty();
+        assertThat(machine.removeUpgrade(-1)).isEmpty();
+        assertThat(machine.data().upgrades()).isEmpty();
+    }
+
+    @Test
+    void aHigherTierKeepsTheJobAndRemembersEverythingPaid() {
+        Machine<String> machine = new Machine<>(100, data(100, null));
+        machine.step(SMELT, slots, 60);
+        Job<String> job = machine.data().job();
+
+        machine.raiseTier(500, List.of("copper"));
+        machine.raiseTier(900, List.of("iron"));
+
+        assertThat(machine.data()).isEqualTo(new MachineData<>(3, List.of(), List.of("copper", "iron"), 40, job));
+        assertThat(machine.demand()).isEqualTo(860);
+    }
+
+    @Test
+    void aBrokenMachineTakesNoItemsThatWouldVanish() {
+        Machine<String> machine = machine(BUFFER);
+        machine.breakUp();
+
+        assertThat(machine.addUpgrade("speed", 1)).isFalse();
+        assertThatThrownBy(() -> machine.raiseTier(500, List.of("copper"))).isInstanceOf(DomainException.class);
+    }
+
+    @Test
     void impossibleNumbersAreRefused() {
         assertThatThrownBy(() -> new Recipe<>(List.of("ore"), List.of("bar"), 0))
                 .isInstanceOf(DomainException.class);

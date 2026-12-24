@@ -8,22 +8,26 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 import net.ofatech.technicalcore.application.addon.AddonLists;
 import net.ofatech.technicalcore.domain.energy.Cable;
 import net.ofatech.technicalcore.domain.energy.CableData;
 import net.ofatech.technicalcore.domain.energy.Device;
 import net.ofatech.technicalcore.domain.energy.EnergyLines;
+import net.ofatech.technicalcore.domain.energy.LineStatus;
 import net.ofatech.technicalcore.domain.energy.PowerGrid;
 import net.ofatech.technicalcore.domain.energy.Step;
 import net.ofatech.technicalcore.domain.guard.DomainException;
 import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.line.Face;
+import net.ofatech.technicalcore.domain.line.Line;
 import net.ofatech.technicalcore.domain.machine.Access;
 import net.ofatech.technicalcore.domain.machine.Battery;
 import net.ofatech.technicalcore.domain.machine.BatteryType;
 import net.ofatech.technicalcore.domain.machine.Generator;
 import net.ofatech.technicalcore.domain.machine.GeneratorData;
 import net.ofatech.technicalcore.domain.machine.GeneratorType;
+import net.ofatech.technicalcore.domain.machine.Job;
 import net.ofatech.technicalcore.domain.machine.Machine;
 import net.ofatech.technicalcore.domain.machine.MachineBlock;
 import net.ofatech.technicalcore.domain.machine.MachineData;
@@ -34,6 +38,8 @@ import net.ofatech.technicalcore.domain.machine.MachineType;
 import net.ofatech.technicalcore.domain.machine.UpgradeType;
 import net.ofatech.technicalcore.domain.model.PlayerId;
 import net.ofatech.technicalcore.domain.ports.system.Log;
+import net.ofatech.technicalcore.domain.result.Error;
+import net.ofatech.technicalcore.domain.result.Result;
 import net.ofatech.technicalcore.domain.save.Loaded;
 import net.ofatech.technicalcore.domain.save.SaveFormat;
 import net.ofatech.technicalcore.domain.save.SavedData;
@@ -103,6 +109,8 @@ public final class PlacedBlocks<S> {
 
         Removed<S> breakUp(BlockPos pos);
 
+        Readout readout(Access access, Set<Face> closed);
+
         /** @return whether it holds nothing that could be lost */
         boolean empty();
 
@@ -118,7 +126,12 @@ public final class PlacedBlocks<S> {
     }
 
     /** A block that cannot be understood, or whose addon is gone. It does nothing and keeps what it saved. */
-    private record Off<S>(SavedData untouched) implements Body<S> {
+    private record Off<S>(Kind kind, String type, SavedData untouched, Readout.State why) implements Body<S> {
+
+        @Override
+        public Readout readout(Access access, Set<Face> closed) {
+            return Readout.simple(kind, type, access, closed, why, 0, 0, 0);
+        }
 
         @Override
         public SavedData data(Access access, Set<Face> closed) {
@@ -136,7 +149,27 @@ public final class PlacedBlocks<S> {
         }
     }
 
-    private record CableBody<S>(EnergyLines lines, BlockPos pos) implements Body<S> {
+    private record CableBody<S>(String type, EnergyLines lines, BlockPos pos, Cable cable) implements Body<S> {
+
+        @Override
+        public Readout readout(Access access, Set<Face> closed) {
+            Line line = lines.lineAt(pos);
+            if (line == null) {
+                return Readout.simple(
+                        Kind.CABLE,
+                        type,
+                        access,
+                        closed,
+                        Readout.State.READY,
+                        lines.share(pos),
+                        cable.capacity(),
+                        cable.watts());
+            }
+            LineStatus status = lines.status(line);
+            Readout.State state = status.pausedBy() == null ? Readout.State.READY : Readout.State.FAILED;
+            return Readout.simple(
+                    Kind.CABLE, type, access, closed, state, status.stored(), status.capacity(), status.watts());
+        }
 
         @Override
         public SavedData data(Access access, Set<Face> closed) {
@@ -154,7 +187,20 @@ public final class PlacedBlocks<S> {
         }
     }
 
-    private record BatteryBody<S>(String type, Battery device) implements Body<S> {
+    private record BatteryBody<S>(String type, BatteryType entry, Battery device) implements Body<S> {
+
+        @Override
+        public Readout readout(Access access, Set<Face> closed) {
+            return Readout.simple(
+                    Kind.BATTERY,
+                    type,
+                    access,
+                    closed,
+                    Readout.State.READY,
+                    device.energy(),
+                    entry.capacity(),
+                    entry.watts());
+        }
 
         @Override
         public SavedData data(Access access, Set<Face> closed) {
@@ -172,7 +218,18 @@ public final class PlacedBlocks<S> {
         }
     }
 
-    private record GeneratorBody<S>(String type, BlockHost<S> host, Generator device) implements Body<S> {
+    private record GeneratorBody<S>(String type, GeneratorType entry, BlockHost<S> host, Generator device)
+            implements Body<S> {
+
+        @Override
+        public Readout readout(Access access, Set<Face> closed) {
+            GeneratorData data = device.data();
+            Readout.State state = data.energy() >= entry.capacity()
+                    ? Readout.State.FULL
+                    : data.burnMillis() > 0 ? Readout.State.BURNING : Readout.State.NO_FUEL;
+            return Readout.simple(
+                    Kind.GENERATOR, type, access, closed, state, data.energy(), entry.capacity(), entry.watts());
+        }
 
         @Override
         public boolean step(Step step) {
@@ -208,6 +265,7 @@ public final class PlacedBlocks<S> {
         private final BlockHost<S> host;
         private final MachineType entry;
         private final Machine<S> machine;
+        private MachineState state = MachineState.IDLE;
 
         private MachineBody(String type, BlockHost<S> host, MachineType entry, Machine<S> machine) {
             this.type = type;
@@ -228,8 +286,43 @@ public final class PlacedBlocks<S> {
                 return false;
             }
             boolean working = machine.data().job() != null;
-            MachineState state = machine.step(working ? null : host.nextRecipe(entry), host.slots(), joules);
+            state = machine.step(working ? null : host.nextRecipe(entry), host.slots(), joules);
             return state == MachineState.FINISHED || working != (machine.data().job() != null);
+        }
+
+        @Override
+        public Readout readout(Access access, Set<Face> closed) {
+            MachineData<S> data = machine.data();
+            Job<S> job = data.job();
+            return new Readout(
+                    Kind.MACHINE,
+                    type,
+                    access,
+                    closed,
+                    entry == null ? Readout.State.TYPE_MISSING : shown(),
+                    data.energy(),
+                    entry == null ? 0 : entry.tier(data.tier()).capacity(),
+                    entry == null ? 0 : watts(),
+                    job == null ? 0 : job.paid(),
+                    job == null ? 0 : job.joules(),
+                    data.tier(),
+                    entry == null
+                            ? Map.of()
+                            : entry.next(data.tier())
+                                    .map(MachineType.Tier::price)
+                                    .orElse(Map.of()),
+                    data.upgrades().stream().map(items::id).toList(),
+                    entry == null ? 0 : entry.upgradeSlots());
+        }
+
+        private Readout.State shown() {
+            return switch (state) {
+                case IDLE, BROKEN -> Readout.State.IDLE;
+                case WORKING, FINISHED -> Readout.State.WORKING;
+                case NO_POWER -> Readout.State.NO_POWER;
+                case OUTPUT_FULL -> Readout.State.OUTPUT_FULL;
+                case TYPE_MISSING -> Readout.State.TYPE_MISSING;
+            };
         }
 
         private long watts() {
@@ -323,6 +416,104 @@ public final class PlacedBlocks<S> {
     public Access access(BlockPos pos) {
         Block<S> block = blocks.get(pos);
         return block == null ? Access.NOBODY : block.access;
+    }
+
+    /** @return something that is the same as long as it is the same block, or null if there is none */
+    Object identity(BlockPos pos) {
+        return blocks.get(pos);
+    }
+
+    public Optional<Readout> readout(BlockPos pos) {
+        Block<S> block = blocks.get(pos);
+        if (block == null) {
+            return Optional.empty();
+        }
+        Readout readout = block.body.readout(block.access, block.closed);
+        return Optional.of(block.stopped ? readout.withState(Readout.State.FAILED) : readout);
+    }
+
+    /** @return whether there was a block here that an error had stopped */
+    public boolean resume(BlockPos pos) {
+        Block<S> block = blocks.get(pos);
+        if (block == null || !block.stopped) {
+            return false;
+        }
+        block.stopped = false;
+        return true;
+    }
+
+    boolean setPrivate(BlockPos pos, boolean closed) {
+        Block<S> block = blocks.get(pos);
+        if (block == null || block.body instanceof Off<S>) {
+            return false;
+        }
+        block.access = new Access(block.access.owner(), closed);
+        save(pos, block);
+        return true;
+    }
+
+    Result<Void> addUpgrade(BlockPos pos, String item, MachineActions.Purse<S> purse) {
+        return withMachine(pos, body -> {
+            if (lists.upgrades().all().values().stream()
+                    .noneMatch(known -> known.item().equals(item))) {
+                return Result.failure(Error.validation("Machine.NotAnUpgrade", "This item is not an upgrade"));
+            }
+            if (body.machine.data().upgrades().size() >= body.entry.upgradeSlots()) {
+                return Result.failure(Error.conflict("Machine.NoUpgradeSlot", "There is no free upgrade slot"));
+            }
+            Optional<List<S>> taken = purse.take(Map.of(item, 1));
+            if (taken.isEmpty()) {
+                return notEnough();
+            }
+            taken.get().forEach(upgrade -> body.machine.addUpgrade(upgrade, body.entry.upgradeSlots()));
+            return Result.success();
+        });
+    }
+
+    Result<Void> removeUpgrade(BlockPos pos, int index, MachineActions.Purse<S> purse) {
+        return withMachine(pos, body -> {
+            Optional<S> removed = body.machine.removeUpgrade(index);
+            if (removed.isEmpty()) {
+                return Result.failure(Error.notFound("Machine.NoUpgrade", "This upgrade is no longer there"));
+            }
+            purse.give(removed.get());
+            return Result.success();
+        });
+    }
+
+    Result<Void> raiseTier(BlockPos pos, int from, MachineActions.Purse<S> purse) {
+        return withMachine(pos, body -> {
+            int tier = body.machine.data().tier();
+            if (tier != from) {
+                return Result.failure(Error.conflict("Machine.TierChanged", "This machine already has another tier"));
+            }
+            Optional<MachineType.Tier> next = body.entry.next(tier);
+            if (next.isEmpty()) {
+                return Result.failure(Error.conflict("Machine.HighestTier", "This machine has the highest tier"));
+            }
+            Optional<List<S>> paid = purse.take(next.get().price());
+            if (paid.isEmpty()) {
+                return notEnough();
+            }
+            body.machine.raiseTier(next.get().capacity(), paid.get());
+            return Result.success();
+        });
+    }
+
+    private Result<Void> withMachine(BlockPos pos, Function<MachineBody, Result<Void>> action) {
+        Block<S> block = blocks.get(pos);
+        if (block == null || !(block.body instanceof PlacedBlocks<S>.MachineBody body) || body.entry == null) {
+            return MachineActions.off();
+        }
+        Result<Void> result = action.apply(body);
+        if (result.isSuccess()) {
+            save(pos, block);
+        }
+        return result;
+    }
+
+    private static Result<Void> notEnough() {
+        return Result.failure(Error.conflict("Machine.NotEnoughItems", "You do not have the items this needs"));
     }
 
     /** @return the faces of the block that connect to no cable */
@@ -499,11 +690,11 @@ public final class PlacedBlocks<S> {
         Optional<CableData> data = saved == null
                 ? Optional.of(new CableData(0, Set.of()))
                 : understand(pos, type, CableData.FORMAT, saved);
-        Body<S> body = new Off<>(saved);
+        Body<S> body = new Off<>(Kind.CABLE, type, saved, why(entry));
         if (!missing(pos, type, entry) && data.isPresent()) {
             grid.lines()
                     .add(pos, entry.get(), open(data.get().closed()), data.get().share());
-            body = new CableBody<>(grid.lines(), pos);
+            body = new CableBody<>(type, grid.lines(), pos, entry.get());
         }
         Set<Face> closed = data.map(CableData::closed).orElse(Set.of());
         return new Block<>(Kind.CABLE, type, host, body, Access.NOBODY, closed, saved);
@@ -513,8 +704,9 @@ public final class PlacedBlocks<S> {
         Optional<MachineBlock<Long>> data = read(pos, type, MachineFormats.BATTERY, saved, 0L);
         Optional<BatteryType> entry = lists.batteries().find(type);
         Body<S> body = missing(pos, type, entry) || data.isEmpty()
-                ? new Off<>(saved)
-                : new BatteryBody<>(type, new Battery(entry.get(), data.get().data()));
+                ? new Off<>(Kind.BATTERY, type, saved, why(entry))
+                : new BatteryBody<>(
+                        type, entry.get(), new Battery(entry.get(), data.get().data()));
         return new Block<>(Kind.BATTERY, type, host, body, accessOf(data), closedOf(data), saved);
     }
 
@@ -523,9 +715,10 @@ public final class PlacedBlocks<S> {
                 read(pos, type, MachineFormats.GENERATOR, saved, new GeneratorData(0, 0, 0));
         Optional<GeneratorType> entry = lists.generators().find(type);
         Body<S> body = missing(pos, type, entry) || data.isEmpty()
-                ? new Off<>(saved)
+                ? new Off<>(Kind.GENERATOR, type, saved, why(entry))
                 : new GeneratorBody<>(
                         type,
+                        entry.get(),
                         host,
                         new Generator(
                                 entry.get().capacity(),
@@ -540,7 +733,7 @@ public final class PlacedBlocks<S> {
                 read(pos, type, machineFormat, saved, new MachineData<>(1, List.of(), List.of(), 0, null));
         Optional<MachineType> entry = lists.machines().find(type);
         boolean missing = missing(pos, type, entry);
-        Body<S> body = new Off<>(saved);
+        Body<S> body = new Off<>(Kind.MACHINE, type, saved, why(entry));
         if (data.isPresent()) {
             MachineData<S> inside = data.get().data();
             body = new MachineBody(
@@ -583,6 +776,10 @@ public final class PlacedBlocks<S> {
             return Optional.empty();
         }
         return Optional.of(loaded.value().value());
+    }
+
+    private static Readout.State why(Optional<?> entry) {
+        return entry.isEmpty() ? Readout.State.TYPE_MISSING : Readout.State.UNREADABLE;
     }
 
     private boolean missing(BlockPos pos, String type, Optional<?> entry) {

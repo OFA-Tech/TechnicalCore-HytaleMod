@@ -422,7 +422,7 @@ class PlacedBlocksTest {
                         joules));
     }
 
-    private static final class TextItems implements ItemStacks<String> {
+    static final class TextItems implements ItemStacks<String> {
         @Override
         public String id(String stack) {
             return stack;
@@ -460,12 +460,12 @@ class PlacedBlocksTest {
     }
 
     /** Smelts one ore into one bar in a second at 500 W. One fuel burns for four seconds. */
-    private static final class Host implements BlockHost<String>, Slots<String> {
-        private final List<String> inputs = new ArrayList<>();
-        private final List<String> outputs = new ArrayList<>();
-        private int fuel;
-        private int saves;
-        private boolean failing;
+    static final class Host implements BlockHost<String>, Slots<String> {
+        final List<String> inputs = new ArrayList<>();
+        final List<String> outputs = new ArrayList<>();
+        int fuel;
+        int saves;
+        boolean failing;
 
         @Override
         public void save(SavedData data) {

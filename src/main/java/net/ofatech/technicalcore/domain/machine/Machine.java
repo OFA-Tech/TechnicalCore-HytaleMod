@@ -2,6 +2,7 @@ package net.ofatech.technicalcore.domain.machine;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import net.ofatech.technicalcore.domain.energy.Device;
 import net.ofatech.technicalcore.domain.guard.DomainException;
 
@@ -19,8 +20,8 @@ public final class Machine<S> implements Device {
      */
     public record Broken<S>(List<S> drops, long energyLost) {}
 
-    private final long capacity;
     private final boolean typeMissing;
+    private long capacity;
     private MachineData<S> data;
     private boolean broken;
 
@@ -104,6 +105,47 @@ public final class Machine<S> implements Device {
         return MachineState.FINISHED;
     }
 
+    /**
+     * @param slots how many upgrades fit
+     * @return whether the upgrade is now inside the machine
+     */
+    public boolean addUpgrade(S upgrade, int slots) {
+        if (broken || data.upgrades().size() >= slots) {
+            return false;
+        }
+        List<S> upgrades = new ArrayList<>(data.upgrades());
+        upgrades.add(upgrade);
+        change(upgrades);
+        return true;
+    }
+
+    /** @return the upgrade that was taken out, or empty if there is none with this number */
+    public Optional<S> removeUpgrade(int index) {
+        if (index < 0 || index >= data.upgrades().size()) {
+            return Optional.empty();
+        }
+        List<S> upgrades = new ArrayList<>(data.upgrades());
+        S removed = upgrades.remove(index);
+        change(upgrades);
+        return Optional.of(removed);
+    }
+
+    /**
+     * Goes up one tier. The job and the energy stay.
+     *
+     * @param newCapacity joules its buffer holds from now on
+     * @param paid the items this cost, given back when it breaks
+     */
+    public void raiseTier(long newCapacity, List<S> paid) {
+        if (broken) {
+            throw new DomainException("A broken machine has no tier");
+        }
+        List<S> all = new ArrayList<>(data.paidForTier());
+        all.addAll(paid);
+        data = new MachineData<>(data.tier() + 1, data.upgrades(), all, data.energy(), data.job());
+        capacity = newCapacity;
+    }
+
     /** Empties the machine for good. A second call gives nothing. */
     public Broken<S> breakUp() {
         List<S> drops = new ArrayList<>(data.upgrades());
@@ -115,6 +157,10 @@ public final class Machine<S> implements Device {
         broken = true;
         data = new MachineData<>(1, List.of(), List.of(), 0, null);
         return result;
+    }
+
+    private void change(List<S> upgrades) {
+        data = new MachineData<>(data.tier(), upgrades, data.paidForTier(), data.energy(), data.job());
     }
 
     private void change(long energy, Job<S> job) {

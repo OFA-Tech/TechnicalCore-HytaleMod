@@ -1,0 +1,99 @@
+package net.ofatech.technicalcore.application.machine;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.function.Supplier;
+import net.ofatech.technicalcore.domain.line.BlockPos;
+import net.ofatech.technicalcore.domain.line.Face;
+import net.ofatech.technicalcore.domain.machine.Access;
+import net.ofatech.technicalcore.domain.model.PlayerId;
+import net.ofatech.technicalcore.domain.result.Error;
+import net.ofatech.technicalcore.domain.result.Result;
+
+/**
+ * What a player can do with one block. Made when its screen opens; every call checks everything again, because the screen
+ * may be older than the world. Use it on the world thread.
+ *
+ * @param <S> an item stack
+ */
+public final class MachineActions<S> {
+
+    /**
+     * @param distance how far the player is from the block now
+     * @param reach the furthest distance that is allowed
+     */
+    public record Visitor(PlayerId player, boolean admin, double distance, double reach) {}
+
+    /** The items of the player. */
+    public interface Purse<S> {
+
+        /**
+         * @param wanted how many of which item id
+         * @return the items taken, or empty if some are missing; then nothing was taken
+         */
+        Optional<List<S>> take(Map<String, Integer> wanted);
+
+        /** Must not lose the item: without room it goes on the ground. */
+        void give(S stack);
+    }
+
+    private final PlacedBlocks<S> blocks;
+    private final BlockPos pos;
+    private final Object opened;
+
+    public MachineActions(PlacedBlocks<S> blocks, BlockPos pos) {
+        this.blocks = blocks;
+        this.pos = pos;
+        this.opened = blocks.identity(pos);
+    }
+
+    public Result<Readout> view(Visitor visitor) {
+        return here(visitor)
+                .flatMap(ok -> blocks.access(pos).use(visitor.player(), visitor.admin()))
+                .map(ok -> blocks.readout(pos).orElseThrow());
+    }
+
+    public Result<Void> setFace(Visitor visitor, Face face, boolean open) {
+        return change(visitor, () -> blocks.setFace(pos, face, open) ? Result.success() : off());
+    }
+
+    public Result<Void> setPrivate(Visitor visitor, boolean closed) {
+        return change(visitor, () -> {
+            Access access = blocks.access(pos);
+            if (closed && access.owner() == null) {
+                return Result.failure(Error.conflict("Machine.NoOwner", "This machine has no owner"));
+            }
+            return blocks.setPrivate(pos, closed) ? Result.success() : off();
+        });
+    }
+
+    /** @param item id of an upgrade item the player carries */
+    public Result<Void> addUpgrade(Visitor visitor, String item, Purse<S> purse) {
+        return change(visitor, () -> blocks.addUpgrade(pos, item, purse));
+    }
+
+    /** @param index which upgrade, from 0 */
+    public Result<Void> removeUpgrade(Visitor visitor, int index, Purse<S> purse) {
+        return change(visitor, () -> blocks.removeUpgrade(pos, index, purse));
+    }
+
+    /** @param from the tier the player saw, so a second click does not buy one more */
+    public Result<Void> raiseTier(Visitor visitor, int from, Purse<S> purse) {
+        return change(visitor, () -> blocks.raiseTier(pos, from, purse));
+    }
+
+    static Result<Void> off() {
+        return Result.failure(Error.unavailable("Machine.Off", "This machine is off and cannot be changed"));
+    }
+
+    private Result<Void> change(Visitor visitor, Supplier<Result<Void>> action) {
+        return here(visitor)
+                .flatMap(ok -> blocks.access(pos).change(visitor.player(), visitor.admin()))
+                .flatMap(ok -> action.get());
+    }
+
+    private Result<Void> here(Visitor visitor) {
+        return Access.click(opened, blocks.identity(pos), visitor.distance(), visitor.reach());
+    }
+}
