@@ -191,6 +191,21 @@ class HeatGridTest {
         assertThat(celsius(1)).isEqualTo(20);
     }
 
+    @Test
+    void joinedLinesOweTheAirWhatBothOwed() {
+        pipe(1, 0, 100);
+        pipe(3, 0, 100);
+        steps(1);
+        EnergyLines lines = grid.lines();
+        lines.lossRest(lines.lineAt(at(1)), 600_000);
+        lines.lossRest(lines.lineAt(at(3)), 700_000);
+
+        pipe(2, 0, 100);
+        lines.update();
+
+        assertThat(lines.lossRest(lines.lineAt(at(1)))).isEqualTo(1_300_000);
+    }
+
     private void pipe(int x, long share, long milliwattsLost) {
         grid.lines().add(at(x), new Cable(PER_DEGREE, 10_000, milliwattsLost), ALL, share);
     }
