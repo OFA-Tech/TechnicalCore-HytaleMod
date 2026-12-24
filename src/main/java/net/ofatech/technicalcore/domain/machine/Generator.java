@@ -30,6 +30,11 @@ public final class Generator implements Device {
         this.data = data;
     }
 
+    /** @return joules its buffer holds */
+    public long capacity() {
+        return capacity;
+    }
+
     public GeneratorData data() {
         return data;
     }
