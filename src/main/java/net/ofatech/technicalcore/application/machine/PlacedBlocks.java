@@ -734,7 +734,7 @@ public final class PlacedBlocks<S> {
     private final LongSupplier nanos;
 
     private final SaveFormat<MachineBlock<MachineData<S>>> machineFormat;
-    private final PowerGrid grid = new PowerGrid();
+    private final PowerGrid grid = PowerGrid.electricity();
     private final ShaftGrid shafts = new ShaftGrid();
     private final PipeGrid pipes = new PipeGrid();
     private final Map<BlockPos, Block<S>> blocks = new LinkedHashMap<>();

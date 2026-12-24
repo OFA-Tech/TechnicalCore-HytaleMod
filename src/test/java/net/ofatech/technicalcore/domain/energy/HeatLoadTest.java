@@ -18,7 +18,7 @@ class HeatLoadTest {
 
     @Test
     void aSourceHeatsTheLineOnlyUpToItsOwnTemperature() {
-        HeatFlow flow = plan(List.of(), List.of(new Side(5_000, 50)), 1_000, 0);
+        LineFlow flow = plan(List.of(), List.of(new Side(5_000, 50)), 1_000, 0);
 
         assertThat(flow.taken()).containsExactly(2_000L);
         assertThat(flow.stored()).isEqualTo(3_000);
@@ -36,14 +36,14 @@ class HeatLoadTest {
 
     @Test
     void theColderSourceGivesFirstAndTheHotterOneTheRest() {
-        HeatFlow flow = plan(List.of(), List.of(new Side(5_000, 60), new Side(5_000, 40)), 0, 0);
+        LineFlow flow = plan(List.of(), List.of(new Side(5_000, 60), new Side(5_000, 40)), 0, 0);
 
         assertThat(flow.taken()).containsExactly(2_000L, 2_000L);
     }
 
     @Test
     void theUserThatNeedsTheHottestLineIsServedFirst() {
-        HeatFlow flow = plan(List.of(new Side(5_000, 20), new Side(5_000, 40)), List.of(), 3_000, 0);
+        LineFlow flow = plan(List.of(new Side(5_000, 20), new Side(5_000, 40)), List.of(), 3_000, 0);
 
         assertThat(flow.delivered()).containsExactly(2_000L, 1_000L);
     }
@@ -57,7 +57,7 @@ class HeatLoadTest {
 
     @Test
     void theLimitCountsOnceForInAndOnceForOut() {
-        HeatFlow flow =
+        LineFlow flow =
                 new HeatLoad(List.of(new Side(500, 20)), List.of(new Side(500, 100))).plan(1_000, PER_DEGREE, 0, 200);
 
         assertThat(flow.delivered()).containsExactly(200L);
@@ -67,7 +67,7 @@ class HeatLoadTest {
 
     @Test
     void theAirNeverTakesMoreThanThereIs() {
-        HeatFlow flow = plan(List.of(), List.of(), 30, 50);
+        LineFlow flow = plan(List.of(), List.of(), 30, 50);
 
         assertThat(flow.lost()).isEqualTo(30);
         assertThat(flow.stored()).isZero();
@@ -81,7 +81,7 @@ class HeatLoadTest {
             List<Side> sources = sides(random);
             long stored = random.nextInt(20_000);
 
-            HeatFlow flow = new HeatLoad(users, sources)
+            LineFlow flow = new HeatLoad(users, sources)
                     .plan(stored, PER_DEGREE, random.nextInt(100), 1 + random.nextInt(10_000));
 
             long in = flow.taken().stream().mapToLong(Long::longValue).sum();
@@ -139,7 +139,7 @@ class HeatLoadTest {
         assertThatThrownBy(() -> new Side(-1, 20)).isInstanceOf(DomainException.class);
     }
 
-    private static HeatFlow plan(List<Side> users, List<Side> sources, long stored, long loss) {
+    private static LineFlow plan(List<Side> users, List<Side> sources, long stored, long loss) {
         return new HeatLoad(users, sources).plan(stored, PER_DEGREE, loss, NO_LIMIT);
     }
 

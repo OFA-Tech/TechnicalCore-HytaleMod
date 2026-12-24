@@ -1,6 +1,6 @@
 package net.ofatech.technicalcore.domain.energy;
 
-/** A block that uses, makes or stores the electricity of the lines it touches. All amounts are joules. */
+/** A block that uses, makes or stores the power of the lines it touches. All amounts are joules. */
 public interface Device {
 
     /** @return what it can take right now */
@@ -18,6 +18,11 @@ public interface Device {
 
     /** @param joules at most its offer */
     default void take(long joules) {}
+
+    /** @return for heat: it takes only above this temperature, and gives only below it */
+    default int celsius() {
+        return HeatLoad.AIR;
+    }
 
     /** @return its state for this step, or null if it is no battery */
     default LineLoad.Battery battery(Step step) {

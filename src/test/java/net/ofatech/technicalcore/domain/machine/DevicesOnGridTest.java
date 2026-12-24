@@ -18,7 +18,7 @@ class DevicesOnGridTest {
     private static final Set<Face> ALL = EnumSet.allOf(Face.class);
     private static final StoreType BATTERY = StoreType.of(PowerKind.ELECTRICITY, 1_000_000, 2_000);
 
-    private final PowerGrid grid = new PowerGrid();
+    private final PowerGrid grid = PowerGrid.electricity();
 
     @Test
     void aGeneratorFillsTheMachineThenTheCableThenTheBattery() {

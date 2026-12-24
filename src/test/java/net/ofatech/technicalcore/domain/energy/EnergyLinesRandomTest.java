@@ -30,13 +30,20 @@ class EnergyLinesRandomTest {
     @Test
     void noJouleAppearsOrVanishes() {
         for (long seed = 1; seed <= SEEDS; seed++) {
-            play(seed);
+            play(seed, false);
+        }
+    }
+
+    @Test
+    void noHeatAppearsOrVanishes() {
+        for (long seed = 1; seed <= SEEDS; seed++) {
+            play(seed, true);
         }
     }
 
     /** To repeat a failure, call this with the seed from the message. */
-    private static void play(long seed) {
-        Game game = new Game(new Random(seed));
+    private static void play(long seed, boolean heat) {
+        Game game = new Game(new Random(seed), heat);
         for (int step = 1; step <= STEPS; step++) {
             try {
                 game.act();
@@ -51,6 +58,7 @@ class EnergyLinesRandomTest {
 
     private static final class Game {
         private final Random random;
+        private final boolean heat;
         private final EnergyLines lines = new EnergyLines();
         private final Map<BlockPos, Cable> cables = new TreeMap<>();
         private final Map<BlockPos, Set<Face>> faces = new HashMap<>();
@@ -58,8 +66,9 @@ class EnergyLinesRandomTest {
         private String done = "";
         private long expected;
 
-        Game(Random random) {
+        Game(Random random, boolean heat) {
             this.random = random;
+            this.heat = heat;
         }
 
         void act() {
@@ -231,9 +240,14 @@ class EnergyLinesRandomTest {
 
         private final class RandomPorts implements EnergyLines.Ports {
             @Override
-            public LineLoad load(Line line) {
+            public Load load(Line line) {
                 if (random.nextInt(20) == 0) {
                     throw new IllegalStateException("a machine failed on purpose");
+                }
+                if (heat) {
+                    HeatLoad load = new HeatLoad(sides(), sides());
+                    long loss = random.nextInt(50);
+                    return (stored, perDegree, limit) -> load.plan(stored, perDegree, loss, limit);
                 }
                 List<Battery> batteries = new ArrayList<>();
                 for (int i = random.nextInt(3); i > 0; i--) {
@@ -243,13 +257,19 @@ class EnergyLinesRandomTest {
                 return new LineLoad(amounts(), amounts(), batteries);
             }
 
+            private List<HeatLoad.Side> sides() {
+                return amounts().stream()
+                        .map(joules -> new HeatLoad.Side(joules, 20 + random.nextInt(5)))
+                        .toList();
+            }
+
             private List<Long> amounts() {
                 return random.longs(random.nextInt(4), 0, 700).boxed().toList();
             }
 
             @Override
             public void apply(Line line, LineFlow flow) {
-                expected += sum(flow.taken()) - sum(flow.delivered()) - sum(flow.batteryChanges());
+                expected += sum(flow.taken()) - sum(flow.delivered()) - sum(flow.batteryChanges()) - flow.lost();
             }
 
             private long sum(List<Long> amounts) {

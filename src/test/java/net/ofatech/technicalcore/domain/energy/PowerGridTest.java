@@ -13,7 +13,7 @@ class PowerGridTest {
     private static final Set<Face> ALL = EnumSet.allOf(Face.class);
     private static final Cable CABLE = new Cable(1_000, 10_000);
 
-    private final PowerGrid grid = new PowerGrid();
+    private final PowerGrid grid = PowerGrid.electricity();
 
     /** Wants or offers a fixed amount until it is used up. */
     private static final class Fake implements Device {

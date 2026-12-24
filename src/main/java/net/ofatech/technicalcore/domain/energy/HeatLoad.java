@@ -47,7 +47,7 @@ public record HeatLoad(List<Side> users, List<Side> sources) {
      * @param loss joules the air takes
      * @param limit the most the line carries in this step, counted once for what goes in and once for what goes out
      */
-    HeatFlow plan(long stored, long perDegree, long loss, long limit) {
+    LineFlow plan(long stored, long perDegree, long loss, long limit) {
         long[] delivered = new long[users.size()];
         long left = stored;
         long out = limit;
@@ -72,7 +72,7 @@ public record HeatLoad(List<Side> users, List<Side> sources) {
             left += moved;
             in -= moved;
         }
-        return new HeatFlow(left, list(delivered), list(taken), lost, atLimit);
+        return new LineFlow(left, list(delivered), list(taken), List.of(), lost, atLimit);
     }
 
     /** @return the places of those with the same temperature, one group for each temperature */

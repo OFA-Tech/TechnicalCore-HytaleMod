@@ -1,0 +1,145 @@
+package net.ofatech.technicalcore.domain.energy;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.EnumSet;
+import java.util.Set;
+import net.ofatech.technicalcore.domain.line.BlockPos;
+import net.ofatech.technicalcore.domain.line.Face;
+import org.junit.jupiter.api.Test;
+
+class HeatGridTest {
+
+    private static final Set<Face> ALL = EnumSet.allOf(Face.class);
+    private static final int PER_DEGREE = 200;
+
+    private final PowerGrid grid = PowerGrid.heat();
+
+    /** Gives or takes any amount at its temperature. */
+    private static final class Fake implements Device {
+        private final int celsius;
+        private final long wants;
+        private final long has;
+        private long got;
+        private long gave;
+
+        private Fake(int celsius, long wants, long has) {
+            this.celsius = celsius;
+            this.wants = wants;
+            this.has = has;
+        }
+
+        @Override
+        public int celsius() {
+            return celsius;
+        }
+
+        @Override
+        public long demand() {
+            return wants;
+        }
+
+        @Override
+        public void receive(long joules) {
+            got += joules;
+        }
+
+        @Override
+        public long offer() {
+            return has;
+        }
+
+        @Override
+        public void take(long joules) {
+            gave += joules;
+        }
+    }
+
+    @Test
+    void aSourceWarmsTheLineUpToItsTemperatureAndNoFurther() {
+        pipe(1, 0, 0);
+        Fake fire = attach(0, new Fake(600, 0, 1_000));
+
+        steps(2_000);
+
+        assertThat(celsius(1)).isEqualTo(600);
+        assertThat(fire.gave).isEqualTo(580 * PER_DEGREE);
+    }
+
+    @Test
+    void aUserGetsNothingUntilTheLineIsWarmEnough() {
+        pipe(1, 99 * PER_DEGREE, 0);
+        Fake boiler = attach(2, new Fake(120, 500, 0));
+        steps(20);
+        assertThat(boiler.got).isZero();
+
+        Fake fire = attach(0, new Fake(600, 0, 500));
+        steps(20);
+
+        assertThat(boiler.got).isPositive();
+        assertThat(fire.gave).isEqualTo(boiler.got + grid.lines().total() - 99 * PER_DEGREE);
+        assertThat(celsius(1)).isGreaterThanOrEqualTo(120);
+    }
+
+    @Test
+    void everyPipeLosesHeatAlsoWhenOneStepIsTooShortForAJoule() {
+        pipe(1, 100 * PER_DEGREE, 100);
+        pipe(2, 100 * PER_DEGREE, 100);
+
+        steps(20);
+
+        // 100 degrees above the air x 0.1 W x 2 pipes, and a little less while it cools.
+        assertThat(200 * PER_DEGREE - grid.lines().total()).isBetween(19L, 20L);
+    }
+
+    @Test
+    void aLineWithoutASourceCoolsToTheAirAndStaysThere() {
+        pipe(1, 5 * PER_DEGREE, 100_000);
+
+        steps(2_000);
+        assertThat(celsius(1)).isEqualTo(20);
+        assertThat(grid.lines().total()).isZero();
+
+        steps(100);
+        assertThat(grid.lines().total()).isZero();
+    }
+
+    @Test
+    void aHotAndAColdLineMeetInTheMiddle() {
+        pipe(1, 100 * PER_DEGREE, 0);
+        pipe(3, 0, 0);
+        steps(1);
+        assertThat(celsius(1)).isEqualTo(120);
+        assertThat(celsius(3)).isEqualTo(20);
+
+        pipe(2, 0, 0);
+        steps(1);
+
+        assertThat(celsius(1)).isEqualTo(53);
+        assertThat(grid.lines().total()).isEqualTo(100 * PER_DEGREE);
+    }
+
+    private long celsius(int x) {
+        LineStatus status = grid.lines().status(grid.lines().lineAt(at(x)));
+        return HeatLoad.celsius(status.stored(), status.capacity());
+    }
+
+    private void pipe(int x, long share, long milliwattsLost) {
+        grid.lines().add(at(x), new Cable(PER_DEGREE, 10_000, milliwattsLost), ALL, share);
+    }
+
+    private Fake attach(int x, Fake device) {
+        grid.attach(at(x), device, ALL);
+        return device;
+    }
+
+    private static BlockPos at(int x) {
+        return new BlockPos(x, 0, 0);
+    }
+
+    private void steps(int count) {
+        for (int i = 0; i < count; i++) {
+            grid.step(50);
+        }
+    }
+}

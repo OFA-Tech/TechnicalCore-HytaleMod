@@ -12,7 +12,7 @@ import net.ofatech.technicalcore.domain.line.Face;
 import net.ofatech.technicalcore.domain.line.Line;
 
 /**
- * The electricity of one block grid: its lines and the devices that touch them. Not thread safe: use it on the world
+ * One kind of power in one block grid: its lines and the devices that touch them. Not thread safe: use it on the world
  * thread.
  */
 public final class PowerGrid {
@@ -22,8 +22,24 @@ public final class PowerGrid {
     private final EnergyLines lines = new EnergyLines();
     private final Map<BlockPos, Attached> devices = new HashMap<>();
     private final Map<Line, List<Device>> devicesOf = new HashMap<>();
+    /** Millionths of a joule each line still has to lose. Forgotten when lines change, which is less than a joule. */
+    private final Map<Line, Long> lossRests = new HashMap<>();
+
+    private final boolean heat;
     private long knownVersion;
     private Step last;
+
+    private PowerGrid(boolean heat) {
+        this.heat = heat;
+    }
+
+    public static PowerGrid electricity() {
+        return new PowerGrid(false);
+    }
+
+    public static PowerGrid heat() {
+        return new PowerGrid(true);
+    }
 
     public EnergyLines lines() {
         return lines;
@@ -56,6 +72,7 @@ public final class PowerGrid {
         if (knownVersion != lines.version()) {
             knownVersion = lines.version();
             devicesOf.clear();
+            lossRests.clear();
         }
         return lines.step(step, new DevicePorts(step));
     }
@@ -95,9 +112,12 @@ public final class PowerGrid {
         }
 
         @Override
-        public LineLoad load(Line line) {
+        public Load load(Line line) {
             List<Device> attached = devicesOf.computeIfAbsent(line, PowerGrid.this::find);
             batteries.clear();
+            if (heat) {
+                return heat(line, attached);
+            }
             List<LineLoad.Battery> states = new ArrayList<>();
             for (Device device : attached) {
                 LineLoad.Battery state = device.battery(step);
@@ -110,6 +130,22 @@ public final class PowerGrid {
                     attached.stream().map(Device::demand).toList(),
                     attached.stream().map(Device::offer).toList(),
                     states);
+        }
+
+        private Load heat(Line line, List<Device> attached) {
+            HeatLoad load = new HeatLoad(
+                    attached.stream()
+                            .map(device -> new HeatLoad.Side(device.demand(), device.celsius()))
+                            .toList(),
+                    attached.stream()
+                            .map(device -> new HeatLoad.Side(device.offer(), device.celsius()))
+                            .toList());
+            return (stored, perDegree, limit) -> {
+                HeatLoss loss = HeatLoss.of(
+                        stored, perDegree, lines.milliwattsLost(line), step.millis(), lossRests.getOrDefault(line, 0L));
+                lossRests.put(line, loss.rest());
+                return load.plan(stored, perDegree, loss.joules(), limit);
+            };
         }
 
         @Override

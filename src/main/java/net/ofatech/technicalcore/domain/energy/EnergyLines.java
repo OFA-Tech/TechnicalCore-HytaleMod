@@ -14,8 +14,8 @@ import net.ofatech.technicalcore.domain.line.Line;
 import net.ofatech.technicalcore.domain.line.Lines;
 
 /**
- * The electric lines of one grid. The cables of a line share one store; {@link #share} says which part of it a cable
- * saves. Not thread safe: use it on the world thread.
+ * The lines of one grid that carry electricity or heat. The cables of a line share one store; {@link #share} says which
+ * part of it a cable saves. Not thread safe: use it on the world thread.
  */
 public final class EnergyLines {
 
@@ -23,7 +23,7 @@ public final class EnergyLines {
     public interface Ports {
 
         /** Reads what is attached. An error here pauses the line before anything moved. */
-        LineLoad load(Line line);
+        Load load(Line line);
 
         /** Writes the result to the same machines, in the same order. It must not fail or change any line. */
         void apply(Line line, LineFlow flow);
@@ -48,6 +48,7 @@ public final class EnergyLines {
 
         private long capacity;
         private long watts;
+        private long milliwattsLost;
         private BlockPos weakest;
         private boolean atLimit;
         private Throwable pausedBy;
@@ -161,6 +162,13 @@ public final class EnergyLines {
         return new LineStatus(store.stored, store.capacity, store.watts, store.weakest, store.atLimit, store.pausedBy);
     }
 
+    /** @return what the line loses to the air for each degree */
+    long milliwattsLost(Line line) {
+        Store store = stores.get(line);
+        refresh(line, store);
+        return store.milliwattsLost;
+    }
+
     /** @return all energy in the cables of this grid, including cables added after the last update */
     public long total() {
         long total = 0;
@@ -254,9 +262,11 @@ public final class EnergyLines {
         store.cells = order.stream().map(cells::get).toList();
         store.capacity = 0;
         store.watts = Long.MAX_VALUE;
+        store.milliwattsLost = 0;
         for (int i = 0; i < order.size(); i++) {
             Cable cable = store.cells.get(i).cable;
             store.capacity += cable.capacity();
+            store.milliwattsLost += cable.milliwattsLost();
             if (cable.watts() < store.watts) {
                 store.watts = cable.watts();
                 store.weakest = order.get(i);

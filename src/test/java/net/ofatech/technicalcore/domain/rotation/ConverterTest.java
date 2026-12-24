@@ -143,7 +143,7 @@ class ConverterTest {
     /** Cable to shaft and back into the same cable. */
     @Test
     void aLoopOfConvertersAlwaysRunsDown() {
-        PowerGrid power = new PowerGrid();
+        PowerGrid power = PowerGrid.electricity();
         ShaftGrid shafts = new ShaftGrid();
         for (int x = 0; x < 4; x++) {
             power.lines().add(new BlockPos(x, 0, 0), new Cable(5_000, 10_000), EnumSet.allOf(Face.class), 5_000);

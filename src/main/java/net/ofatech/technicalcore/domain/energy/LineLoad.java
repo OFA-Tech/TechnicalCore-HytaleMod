@@ -11,7 +11,7 @@ import net.ofatech.technicalcore.domain.guard.DomainException;
  * @param demands what each machine wants
  * @param offers what each generator can give
  */
-public record LineLoad(List<Long> demands, List<Long> offers, List<Battery> batteries) {
+public record LineLoad(List<Long> demands, List<Long> offers, List<Battery> batteries) implements Load {
 
     /** @param perStep the most it takes or gives in this step */
     public record Battery(long stored, long capacity, long perStep) {
@@ -35,10 +35,9 @@ public record LineLoad(List<Long> demands, List<Long> offers, List<Battery> batt
     /**
      * Calculates one step without changing anything: machines take, generators fill, then batteries take what is left
      * over or give what is missing.
-     *
-     * @param limit the most the line carries in this step, counted once for what goes in and once for what goes out
      */
-    LineFlow plan(long stored, long capacity, long limit) {
+    @Override
+    public LineFlow plan(long stored, long capacity, long limit) {
         long[] wanted = amounts(demands, Long::longValue);
         long[] offered = amounts(offers, Long::longValue);
         long wantedSum = sum(wanted);
@@ -64,6 +63,7 @@ public record LineLoad(List<Long> demands, List<Long> offers, List<Battery> batt
                 list(Shares.split(fromLine + fromBatteries, wanted)),
                 list(Shares.split(intoLine + intoBatteries, offered)),
                 list(changes),
+                0,
                 wantedSum > limit && fromLine + fromBatteries == limit);
     }
 
