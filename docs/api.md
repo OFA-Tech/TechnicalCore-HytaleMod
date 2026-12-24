@@ -103,8 +103,12 @@ api.converters().add("mymod", "mymod:converter", 0, () -> ConverterType.of(1_000
 
 ## Heat lines
 
-Heat pipes and heat sources are not placeable yet. When they are, this holds: a broken heat pipe takes its share of the
-line's heat into the air, and the other pipes keep their temperature. Joining lines evens the temperature out at once,
+A heat pipe is a line: `LineType.of(PowerKind.HEAT, joulesPerDegree, watts).loses(milliwatts)`, where `loses` is what one
+pipe gives the air each second for each degree it is warmer than the air. A heat source is
+`SourceType.heating(watts, celsius)`: it burns fuel unless you give it a rule, and gives only while its line is colder
+than `celsius`. Nothing takes heat out of a line yet, and a screen shows the heat in joules, not degrees.
+
+A broken heat pipe takes its share of the line's heat into the air, and the other pipes keep their temperature. Joining lines evens the temperature out at once,
 and nothing a player does to a line makes a pipe hotter than the hottest one was. Electricity differs: a broken cable
 gives its energy to its neighbours.
 
