@@ -45,6 +45,11 @@ $C.@PageOverlay {
         Anchor: (Height: 22);
       }
 
+      Label #Turning {
+        Style: @TextStyle;
+        Anchor: (Height: 22);
+      }
+
       $C.@ProgressBar #JobBar {
         @Anchor = (Bottom: 8);
       }
@@ -95,7 +100,7 @@ $C.@PageOverlay {
         Anchor: (Height: 40);
       }
 
-      Group {
+      Group #FacesA {
         LayoutMode: Left;
         Anchor: (Height: 40);
 
@@ -104,7 +109,7 @@ $C.@PageOverlay {
         $C.@SmallSecondaryTextButton #FaceEAST { @Text = ""; }
       }
 
-      Group {
+      Group #FacesB {
         LayoutMode: Left;
         Anchor: (Height: 40);
 
@@ -119,6 +124,7 @@ $C.@PageOverlay {
 
         $C.@SmallSecondaryTextButton #Private { @Text = ""; }
         $C.@SmallSecondaryTextButton #Tier { @Text = ""; }
+        $C.@SmallSecondaryTextButton #Mode { @Text = ""; }
       }
     }
   }

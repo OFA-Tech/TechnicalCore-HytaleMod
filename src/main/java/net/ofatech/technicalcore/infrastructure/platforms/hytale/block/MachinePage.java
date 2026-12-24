@@ -30,14 +30,17 @@ import net.ofatech.technicalcore.application.machine.SlotMove;
 import net.ofatech.technicalcore.application.machine.SlotMove.Side;
 import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.line.Face;
+import net.ofatech.technicalcore.domain.machine.BlockKind;
 import net.ofatech.technicalcore.domain.machine.Readout;
+import net.ofatech.technicalcore.domain.machine.Turning;
 import net.ofatech.technicalcore.domain.machine.UpgradeType;
 import net.ofatech.technicalcore.domain.model.PlayerId;
 import net.ofatech.technicalcore.domain.ports.system.Log;
 import net.ofatech.technicalcore.domain.result.Result;
+import net.ofatech.technicalcore.domain.rotation.LineSpeed;
 import net.ofatech.technicalcore.infrastructure.platforms.hytale.mapping.Messages;
 
-/** The screen of a machine, generator or battery. It only shows and asks; {@link MachineActions} checks every click. */
+/** The screen of a machine, generator, battery, engine or converter. It only shows and asks; {@link MachineActions} checks every click. */
 final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> implements WorldBlocks.Viewer {
 
     /** The block asset files name the page with this. */
@@ -101,6 +104,7 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
         }
         click(events, "#Private", "Private", "");
         click(events, "#Tier", "Tier", "");
+        click(events, "#Mode", "Mode", "");
         for (String grid : List.of(BLOCK_GRID, BAG_GRID)) {
             events.addEventBinding(
                     CustomUIEventBindingType.Dropped,
@@ -171,6 +175,7 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
             }
             case "Private" -> actions.setPrivate(visitor, !seen.access().closed());
             case "Tier" -> actions.raiseTier(visitor, seen.tier(), purse);
+            case "Mode" -> actions.setMode(visitor, other(seen.mode()));
             case "AddUpgrade" -> actions.addUpgrade(visitor, carriedUpgrade(purse), purse);
             case "RemoveUpgrade" -> actions.removeUpgrade(visitor, number(event.value), purse);
             case "Drop", "Quick" -> actions.view(visitor).flatMap(ok -> move(event, purse));
@@ -276,6 +281,10 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
                 Message.translation("technicalcore.ui.power").param("watts", now.watts()));
         commands.set("#JobBar.Visible", now.jobJoules() > 0);
         commands.set("#JobBar.Value", share(now.paidJoules(), now.jobJoules()));
+        drawTurning(commands, now);
+        // An engine connects to no cable.
+        commands.set("#FacesA.Visible", now.kind() != BlockKind.ENGINE);
+        commands.set("#FacesB.Visible", now.kind() != BlockKind.ENGINE);
         for (Face face : Face.values()) {
             String text = now.closed().contains(face) ? "technicalcore.ui.closed" : "technicalcore.ui.open";
             commands.set(
@@ -289,6 +298,30 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
         commands.set("#Tier.Visible", now.tier() > 0);
         commands.set("#Tier.Disabled", now.nextPrice().isEmpty());
         commands.set("#Tier.TextSpans", tier(now));
+    }
+
+    private static void drawTurning(UICommandBuilder commands, Readout now) {
+        Turning turning = now.turning();
+        commands.set("#Turning.Visible", turning != null);
+        if (turning != null) {
+            commands.set(
+                    "#Turning.TextSpans",
+                    Message.translation("technicalcore.ui.turning")
+                            .param("speed", LineSpeed.text(turning.speed()))
+                            .param("load", turning.load())
+                            .param("force", turning.force()));
+        }
+        commands.set("#Mode.Visible", now.mode() != null);
+        commands.set(
+                "#Mode.TextSpans",
+                Message.translation(
+                        now.mode() == Readout.Mode.TO_SHAFT
+                                ? "technicalcore.ui.makeToCable"
+                                : "technicalcore.ui.makeToShaft"));
+    }
+
+    private static Readout.Mode other(Readout.Mode mode) {
+        return mode == Readout.Mode.TO_SHAFT ? Readout.Mode.TO_CABLE : Readout.Mode.TO_SHAFT;
     }
 
     private static Message tier(Readout now) {

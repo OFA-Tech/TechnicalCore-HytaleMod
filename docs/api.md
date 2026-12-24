@@ -44,8 +44,8 @@ Build it with `./gradlew -p exampleaddon build`. An addon machine needs three th
      it, so a stranger could take the contents of a private machine.
 3. **Texts** for its name and description in every language you support.
 
-Generators, batteries and cables work the same way with their own list and `Kind`. Fuels and upgrades need
-only an entry that names an item. If your mod is removed, its blocks stay, switched off, with everything in
+Generators, batteries, cables, engines and converters work the same way with their own list and `Kind`. Fuels
+and upgrades need only an entry that names an item. If your mod is removed, its blocks stay, switched off, with everything in
 them.
 
 ## Reading and changing placed blocks
@@ -61,9 +61,12 @@ api.blocks().setFace(player.id(), at, Face.UP, false).thenAccept(done -> done.on
 - `read` also shows private blocks. Check `readout.access()` before you show one to a player.
 - A change acts for a player and passes the same checks as a click on the screen: in the same world, within
   7 blocks, the owner or an admin, and paid with what the player carries.
+- `setMode` names the direction you want, so calling it twice is safe.
+- `readout.turning()` is null for a block that is not on a shaft, and for one that was just placed.
 - Refusals come back as an `Error` with a code such as `Machine.NotOwner`, `Machine.TooFar` or
   `Machine.Gone`. After `Machine.NoAnswer` the change may still happen, so read the block before you retry.
 - Only loaded blocks of the world itself are found, not blocks on something that moves.
+
 ## Using it from another mod
 
 1. **Repository and dependency** (GitHub Packages needs a token with `read:packages`):

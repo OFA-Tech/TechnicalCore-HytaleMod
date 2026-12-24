@@ -44,7 +44,16 @@ public record LineSpeed(State state, long speed, int direction, long force, long
         return new LineSpeed(state, 0, direction, force, load, at);
     }
 
-    /** @return the speed in tenths of a turn per minute, rounded, for the screen */
+    /** @return the speed in turns per minute with one decimal, for the screen */
+    public static String text(long speed) {
+        long tenths = Math.abs(tenths(speed));
+        if (tenths == 0 && speed != 0) {
+            return "< 0.1";
+        }
+        return (speed < 0 ? "-" : "") + tenths / 10 + "." + tenths % 10;
+    }
+
+    /** @return the speed in tenths of a turn per minute, rounded */
     public static long tenths(long speed) {
         long rounded = (Math.abs(speed) * 10 + ONE_RPM / 2) / ONE_RPM;
         return speed < 0 ? -rounded : rounded;

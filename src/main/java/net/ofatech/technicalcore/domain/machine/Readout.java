@@ -17,6 +17,7 @@ import net.ofatech.technicalcore.domain.line.Face;
  * @param tier from 1, or 0 if it has no tiers
  * @param nextPrice what the next tier costs by item id, empty at the highest tier
  * @param upgrades item ids of the upgrades inside
+ * @param mode which way a converter works, or null if it is none
  * @param turning how it turns, or null if it is not on a shaft
  */
 public record Readout(
@@ -34,7 +35,16 @@ public record Readout(
         Map<String, Integer> nextPrice,
         List<String> upgrades,
         int upgradeSlots,
+        Mode mode,
         Turning turning) {
+
+    /** Which way a converter works. */
+    public enum Mode {
+        /** Rotation becomes electricity. */
+        TO_CABLE,
+        /** Electricity becomes rotation. */
+        TO_SHAFT
+    }
 
     public enum State {
         READY,
@@ -97,14 +107,23 @@ public record Readout(
             long capacity,
             long watts) {
         return new Readout(
-                kind, type, access, closed, state, energy, capacity, watts, 0, 0, 0, Map.of(), List.of(), 0, null);
+                kind, type, access, closed, state, energy, capacity, watts, 0, 0, 0, Map.of(), List.of(), 0, null,
+                null);
     }
 
     public Readout withState(State other) {
-        return with(other, turning);
+        return with(other, mode, turning);
     }
 
-    public Readout with(State other, Turning turns) {
+    public Readout withMode(Mode other) {
+        return with(state, other, turning);
+    }
+
+    public Readout withTurning(State other, Turning turns) {
+        return with(other, mode, turns);
+    }
+
+    private Readout with(State other, Mode works, Turning turns) {
         return new Readout(
                 kind,
                 type,
@@ -120,6 +139,7 @@ public record Readout(
                 nextPrice,
                 upgrades,
                 upgradeSlots,
+                works,
                 turns);
     }
 }

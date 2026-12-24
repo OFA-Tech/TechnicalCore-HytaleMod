@@ -28,6 +28,11 @@ public final class FakeBlocks implements BlocksApi {
     }
 
     @Override
+    public CompletableFuture<Result<Void>> setMode(PlayerId player, BlockAddress at, Readout.Mode mode) {
+        return gone();
+    }
+
+    @Override
     public CompletableFuture<Result<Void>> addUpgrade(PlayerId player, BlockAddress at, String item) {
         return gone();
     }

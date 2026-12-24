@@ -72,25 +72,41 @@ class TurningBlocksTest {
         run(3_000);
         assertThat(speed(3)).isZero();
 
-        assertThat(blocks.switchConverter(at(2))).isTrue();
+        assertThat(blocks.setMode(at(2), Readout.Mode.TO_SHAFT)).isTrue();
         run(3_000);
 
         assertThat(speed(3)).isEqualTo(120 * LineSpeed.ONE_RPM);
     }
 
     @Test
-    void onlyAConverterCanBeSwitched() {
+    void onlyAConverterHasAMode() {
         load(0, BlockKind.SHAFT, "test:shaft", null, Face.EAST);
 
-        assertThat(blocks.switchConverter(at(0))).isFalse();
-        assertThat(blocks.switchConverter(at(9))).isFalse();
+        assertThat(blocks.setMode(at(0), Readout.Mode.TO_SHAFT)).isFalse();
+        assertThat(blocks.setMode(at(9), Readout.Mode.TO_SHAFT)).isFalse();
+    }
+
+    @Test
+    void settingTheSameModeTwiceChangesNothing() {
+        batteryAndConverter();
+        assertThat(blocks.readout(at(2)).orElseThrow().mode()).isEqualTo(Readout.Mode.TO_CABLE);
+        assertThat(blocks.readout(at(3)).orElseThrow().mode()).isNull();
+
+        blocks.setMode(at(2), Readout.Mode.TO_SHAFT);
+        run(3_000);
+        long turning = speed(3);
+        assertThat(blocks.setMode(at(2), Readout.Mode.TO_SHAFT)).isTrue();
+
+        assertThat(turning).isPositive();
+        assertThat(speed(3)).isEqualTo(turning);
+        assertThat(blocks.readout(at(2)).orElseThrow().mode()).isEqualTo(Readout.Mode.TO_SHAFT);
     }
 
     @Test
     void aConverterRemembersItsModeAndOwner() {
         load(2, BlockKind.CONVERTER, CONVERTER, null, Face.EAST);
         blocks.own(at(2), PLAYER);
-        blocks.switchConverter(at(2));
+        blocks.setMode(at(2), Readout.Mode.TO_SHAFT);
         SavedData saved = blocks.unload(at(2));
 
         blocks = fresh();
@@ -179,7 +195,7 @@ class TurningBlocksTest {
         load(0, BlockKind.BATTERY, "test:battery", chargedBattery(), Face.UP);
         load(1, BlockKind.CABLE, "test:cable", null, Face.UP);
         load(2, BlockKind.CONVERTER, CONVERTER, null, Face.WEST);
-        blocks.switchConverter(at(2));
+        blocks.setMode(at(2), Readout.Mode.TO_SHAFT);
 
         run(3_000);
         assertThat(blocks.readout(at(2)).orElseThrow().energy()).isZero();
@@ -294,7 +310,7 @@ class TurningBlocksTest {
     @Test
     void aConverterWithoutElectricitySaysSo() {
         load(0, BlockKind.CONVERTER, CONVERTER, null, Face.EAST);
-        blocks.switchConverter(at(0));
+        blocks.setMode(at(0), Readout.Mode.TO_SHAFT);
         run(50);
 
         assertThat(state(0)).isEqualTo(Readout.State.NO_POWER);
@@ -303,7 +319,7 @@ class TurningBlocksTest {
     @Test
     void aPausedShaftLineIsListedAndCanBeResumed() {
         batteryAndConverter();
-        blocks.switchConverter(at(2));
+        blocks.setMode(at(2), Readout.Mode.TO_SHAFT);
         run(3_000);
         blocks.shafts().addMotor(at(3), new Engine(1, 1, 1), new Motor() {
             @Override

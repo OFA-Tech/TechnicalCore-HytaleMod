@@ -24,6 +24,7 @@ import net.ofatech.technicalcore.domain.machine.Readout;
 import net.ofatech.technicalcore.domain.machine.UpgradeType;
 import net.ofatech.technicalcore.domain.model.PlayerId;
 import net.ofatech.technicalcore.domain.result.Result;
+import net.ofatech.technicalcore.domain.rotation.ConverterType;
 import net.ofatech.technicalcore.domain.save.SavedData;
 import net.ofatech.technicalcore.fakes.FakeClashes;
 import net.ofatech.technicalcore.fakes.RecordingLog;
@@ -72,6 +73,7 @@ class MachineActionsTest {
         Map<String, Function<Visitor, Result<?>>> changes = Map.of(
                 "face", who -> furnace.setFace(who, Face.UP, false),
                 "private", who -> furnace.setPrivate(who, true),
+                "mode", who -> furnace.setMode(who, Readout.Mode.TO_SHAFT),
                 "add upgrade", who -> furnace.addUpgrade(who, "speed", pocket),
                 "remove upgrade", who -> furnace.removeUpgrade(who, 0, pocket),
                 "tier", who -> furnace.raiseTier(who, 1, pocket));
@@ -107,6 +109,25 @@ class MachineActionsTest {
         assertThat(furnace.view(NEAR_OWNER).value().access().closed()).isTrue();
         assertThat(furnace.view(ADMIN).isSuccess()).isTrue();
         assertThat(blocks.access(POS).owner()).isEqualTo(OWNER);
+    }
+
+    @Test
+    void onlyAConverterCanBeSwitched() {
+        BlockPos pos = new BlockPos(5, 0, 0);
+        lists.converters().add("test", "test:converter", 0, () -> new ConverterType(1_000, 1_000, 120));
+        blocks.load(pos, BlockKind.CONVERTER, "test:converter", null, Face.EAST, new Host());
+        blocks.own(pos, OWNER);
+        MachineActions<String> converter = new MachineActions<>(blocks, pos);
+
+        assertThat(converter.setMode(STRANGER, Readout.Mode.TO_SHAFT).error().code())
+                .isEqualTo("Machine.NotOwner");
+        assertThat(converter.view(NEAR_OWNER).value().mode()).isEqualTo(Readout.Mode.TO_CABLE);
+        assertThat(converter.setMode(NEAR_OWNER, Readout.Mode.TO_SHAFT).isSuccess())
+                .isTrue();
+        assertThat(converter.view(NEAR_OWNER).value().mode()).isEqualTo(Readout.Mode.TO_SHAFT);
+
+        assertThat(furnace.setMode(NEAR_OWNER, Readout.Mode.TO_SHAFT).error().code())
+                .isEqualTo("Machine.NoMode");
     }
 
     @Test

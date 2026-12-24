@@ -310,6 +310,15 @@ class ShaftLinesTest {
         assertThat(lines.isAgainst(at(2, 1))).isFalse();
     }
 
+    @Test
+    void aSpeedIsShownWithOneDecimalAndNeverAsZeroWhileItTurns() {
+        assertThat(LineSpeed.text(0)).isEqualTo("0.0");
+        assertThat(LineSpeed.text(-15 * RPM / 2)).isEqualTo("-7.5");
+        assertThat(LineSpeed.text(60 * RPM)).isEqualTo("60.0");
+        assertThat(LineSpeed.text(1)).isEqualTo("< 0.1");
+        assertThat(LineSpeed.text(-1)).isEqualTo("< 0.1");
+    }
+
     private void gearRow(int stages) {
         engine(at(0, 0), 1, 100, 1);
         for (int i = 0; i < stages; i++) {

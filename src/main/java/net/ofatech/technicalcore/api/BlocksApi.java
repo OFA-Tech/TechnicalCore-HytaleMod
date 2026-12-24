@@ -8,7 +8,7 @@ import net.ofatech.technicalcore.domain.model.PlayerId;
 import net.ofatech.technicalcore.domain.result.Result;
 
 /**
- * The placed machines, generators, batteries and cables. Only loaded blocks of a world itself are found, not blocks on
+ * The placed machines, generators, batteries, cables and turning blocks. Only loaded blocks of a world itself are found, not blocks on
  * something that moves.
  *
  * <p>Call it from any thread, and never wait for an answer on a world's thread: that world gives the answer. What you
@@ -28,6 +28,9 @@ public interface BlocksApi {
 
     /** @param closed whether only the owner and admins may use and break it */
     CompletableFuture<Result<Void>> setPrivate(PlayerId player, BlockAddress at, boolean closed);
+
+    /** Switches a converter. */
+    CompletableFuture<Result<Void>> setMode(PlayerId player, BlockAddress at, Readout.Mode mode);
 
     /** @param item id of an upgrade item the player carries */
     CompletableFuture<Result<Void>> addUpgrade(PlayerId player, BlockAddress at, String item);

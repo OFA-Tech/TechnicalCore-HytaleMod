@@ -69,6 +69,14 @@ public final class MachineActions<S> {
         });
     }
 
+    public Result<Void> setMode(Visitor visitor, Readout.Mode mode) {
+        return change(
+                visitor,
+                () -> blocks.setMode(pos, mode)
+                        ? Result.success()
+                        : Result.failure(Error.conflict("Machine.NoMode", "This block cannot be switched")));
+    }
+
     /** @param item id of an upgrade item the player carries */
     public Result<Void> addUpgrade(Visitor visitor, String item, Purse<S> purse) {
         return change(visitor, () -> blocks.addUpgrade(pos, item, purse));

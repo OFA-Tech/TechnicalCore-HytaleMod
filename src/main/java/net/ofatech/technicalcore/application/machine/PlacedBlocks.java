@@ -380,14 +380,15 @@ public final class PlacedBlocks<S> {
         @Override
         public Readout readout(Access access, Set<Face> closed) {
             return Readout.simple(
-                    BlockKind.CONVERTER,
-                    type,
-                    access,
-                    closed,
-                    toShaft && converter.output().force() == 0 ? Readout.State.NO_POWER : Readout.State.READY,
-                    converter.data().energy(),
-                    entry.capacity(),
-                    entry.watts());
+                            BlockKind.CONVERTER,
+                            type,
+                            access,
+                            closed,
+                            toShaft && converter.output().force() == 0 ? Readout.State.NO_POWER : Readout.State.READY,
+                            converter.data().energy(),
+                            entry.capacity(),
+                            entry.watts())
+                    .withMode(toShaft ? Readout.Mode.TO_SHAFT : Readout.Mode.TO_CABLE);
         }
 
         @Override
@@ -490,6 +491,7 @@ public final class PlacedBlocks<S> {
                                     .orElse(Map.of()),
                     data.upgrades().stream().map(items::id).toList(),
                     entry == null ? 0 : entry.upgradeSlots(),
+                    null,
                     null);
         }
 
@@ -630,14 +632,17 @@ public final class PlacedBlocks<S> {
     }
 
     /**
-     * Makes a converter work the other way round. What is in its buffer stays.
+     * Chooses which way a converter works. What is in its buffer stays.
      *
      * @return whether there is a working converter here
      */
-    public boolean switchConverter(BlockPos pos) {
+    boolean setMode(BlockPos pos, Readout.Mode mode) {
         Block<S> block = blocks.get(pos);
         if (block == null || !(block.body instanceof ConverterBody<S> converter)) {
             return false;
+        }
+        if (converter.toShaft == (mode == Readout.Mode.TO_SHAFT)) {
+            return true;
         }
         detach(pos, block);
         converter.toShaft = !converter.toShaft;
@@ -679,7 +684,7 @@ public final class PlacedBlocks<S> {
             return Optional.of(readout);
         }
         Turning turning = new Turning(shafts.lines().speedOf(pos), speed.force(), speed.load(), speed.at());
-        return Optional.of(readout.with(turningState(pos, readout.state(), stateOf(line, speed)), turning));
+        return Optional.of(readout.withTurning(turningState(pos, readout.state(), stateOf(line, speed)), turning));
     }
 
     /** @return what the block says about itself, without its line */
