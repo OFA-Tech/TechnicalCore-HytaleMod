@@ -65,6 +65,9 @@ dependencies {
     // Loads ControlCore in the dev server (runServer) on the shared class path; vineMod would hide its classes.
     vineImplementation("net.ofatech:controlcore:${prop("controlcore_version")}")
 
+    // The server jar holds Bson, Hytale's save format. Tests use only that part and never start a server.
+    testImplementation(files(configurations.named("vineServerJar")))
+
     testImplementation(platform("org.junit:junit-bom:6.1.3"))
     testImplementation("org.junit.jupiter:junit-jupiter")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
