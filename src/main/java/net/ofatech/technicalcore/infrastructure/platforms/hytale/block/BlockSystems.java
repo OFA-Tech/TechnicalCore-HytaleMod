@@ -31,6 +31,7 @@ import com.hypixel.hytale.server.core.universe.world.storage.ChunkStore;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import net.ofatech.controlcore.api.MaterialsApi;
 import net.ofatech.technicalcore.application.addon.AddonLists;
 import net.ofatech.technicalcore.application.machine.PlacedBlocks;
 import net.ofatech.technicalcore.domain.line.BlockPos;
@@ -66,6 +67,7 @@ final class BlockSystems {
         private final ResourceType<ChunkStore, WorldBlocks> worldBlocks;
         private final AddonLists lists;
         private final HytaleItems items;
+        private final MaterialsApi materials;
         private final Log log;
 
         Presence(
@@ -73,11 +75,13 @@ final class BlockSystems {
                 ResourceType<ChunkStore, WorldBlocks> worldBlocks,
                 AddonLists lists,
                 HytaleItems items,
+                MaterialsApi materials,
                 Log log) {
             this.type = type;
             this.worldBlocks = worldBlocks;
             this.lists = lists;
             this.items = items;
+            this.materials = materials;
             this.log = log;
         }
 
@@ -125,6 +129,7 @@ final class BlockSystems {
                                     block,
                                     ref,
                                     face -> BlockContainer.find(chunkGrid, pos.next(face), type),
+                                    new HytaleSurroundings(chunkGrid, pos, materials::ofLiquid),
                                     lists,
                                     items));
             world.add(ref, new Live(grid, pos, section, blockType));

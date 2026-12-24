@@ -34,6 +34,7 @@ state.OUTPUT_FULL = Sem espaço para o resultado
 state.BURNING = Queimando combustível
 state.NO_FUEL = Sem combustível
 state.FULL = Cheio de energia
+state.NOT_NOW = Não gera nada agora
 state.AT_LIMIT = O cabo mais fraco limita esta linha
 state.TYPE_MISSING = Falta o mod que adiciona este bloco
 state.UNREADABLE = Os dados salvos não podem ser lidos. Eles são mantidos como estão

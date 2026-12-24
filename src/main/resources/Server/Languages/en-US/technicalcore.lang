@@ -34,6 +34,7 @@ state.OUTPUT_FULL = No room for the result
 state.BURNING = Burning fuel
 state.NO_FUEL = No fuel
 state.FULL = Full of energy
+state.NOT_NOW = Gives nothing right now
 state.AT_LIMIT = The weakest cable limits this line
 state.TYPE_MISSING = The mod that adds this block is missing
 state.UNREADABLE = Its saved data cannot be read. It is kept as it is

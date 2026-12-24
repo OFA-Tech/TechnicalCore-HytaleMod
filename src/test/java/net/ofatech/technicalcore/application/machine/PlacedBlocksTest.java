@@ -37,6 +37,7 @@ import net.ofatech.technicalcore.domain.machine.Recipe;
 import net.ofatech.technicalcore.domain.machine.Slots;
 import net.ofatech.technicalcore.domain.machine.SourceType;
 import net.ofatech.technicalcore.domain.machine.StoreType;
+import net.ofatech.technicalcore.domain.machine.Surroundings;
 import net.ofatech.technicalcore.domain.machine.UpgradeType;
 import net.ofatech.technicalcore.domain.model.PlayerId;
 import net.ofatech.technicalcore.domain.pipe.Container;
@@ -926,6 +927,7 @@ class PlacedBlocksTest {
         SavedData saved;
         boolean failing;
         boolean full;
+        Surroundings around;
         final Map<Face, Container> beside = new EnumMap<>(Face.class);
         /** Where the containers beside it are, if they are our own blocks. */
         final Map<Face, BlockPos> own = new EnumMap<>(Face.class);
@@ -940,6 +942,11 @@ class PlacedBlocksTest {
                 return null;
             }
             return new Neighbour(container, ours == null ? CHEST : ours, ours != null);
+        }
+
+        @Override
+        public Surroundings around() {
+            return around;
         }
 
         @Override

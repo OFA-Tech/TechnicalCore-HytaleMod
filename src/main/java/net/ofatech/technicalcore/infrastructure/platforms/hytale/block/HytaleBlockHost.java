@@ -25,6 +25,7 @@ import net.ofatech.technicalcore.domain.line.Face;
 import net.ofatech.technicalcore.domain.machine.FuelType;
 import net.ofatech.technicalcore.domain.machine.MachineType;
 import net.ofatech.technicalcore.domain.machine.Recipe;
+import net.ofatech.technicalcore.domain.machine.Surroundings;
 import net.ofatech.technicalcore.domain.save.SavedData;
 
 /** One of our blocks in the world. Use it only while the block is there, on the world thread. */
@@ -35,6 +36,7 @@ final class HytaleBlockHost implements BlockHost<ItemStack> {
     private final OwnBlock block;
     private final Ref<ChunkStore> ref;
     private final Function<Face, BlockContainer> neighbours;
+    private final Surroundings around;
     private final AddonLists lists;
     private final HytaleItems items;
 
@@ -42,11 +44,13 @@ final class HytaleBlockHost implements BlockHost<ItemStack> {
             OwnBlock block,
             Ref<ChunkStore> ref,
             Function<Face, BlockContainer> neighbours,
+            Surroundings around,
             AddonLists lists,
             HytaleItems items) {
         this.block = block;
         this.ref = ref;
         this.neighbours = neighbours;
+        this.around = around;
         this.lists = lists;
         this.items = items;
     }
@@ -112,6 +116,11 @@ final class HytaleBlockHost implements BlockHost<ItemStack> {
                         PipeSlots.machine(items, box, Math.min(own.inputs(), size), size, stack -> uses(own, stack)),
                         found.pos(),
                         true);
+    }
+
+    @Override
+    public Surroundings around() {
+        return around;
     }
 
     /** @return whether the block has a use for the item, so a pipe never clogs its input slots */

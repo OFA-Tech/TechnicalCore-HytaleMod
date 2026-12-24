@@ -1,0 +1,268 @@
+package net.ofatech.technicalcore.application.machine;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import net.ofatech.technicalcore.application.addon.AddonLists;
+import net.ofatech.technicalcore.application.event.DomainEventBus;
+import net.ofatech.technicalcore.application.machine.PlacedBlocksTest.Host;
+import net.ofatech.technicalcore.application.machine.PlacedBlocksTest.TextItems;
+import net.ofatech.technicalcore.domain.energy.PowerKind;
+import net.ofatech.technicalcore.domain.line.BlockPos;
+import net.ofatech.technicalcore.domain.line.Face;
+import net.ofatech.technicalcore.domain.machine.BlockKind;
+import net.ofatech.technicalcore.domain.machine.Readout;
+import net.ofatech.technicalcore.domain.machine.SourceType;
+import net.ofatech.technicalcore.domain.machine.Surroundings;
+import net.ofatech.technicalcore.domain.model.PlayerId;
+import net.ofatech.technicalcore.domain.rule.BlockView;
+import net.ofatech.technicalcore.domain.rule.Share;
+import net.ofatech.technicalcore.domain.rule.SourceRule;
+import net.ofatech.technicalcore.domain.save.SavedData;
+import net.ofatech.technicalcore.fakes.FakeClashes;
+import net.ofatech.technicalcore.fakes.RecordingLog;
+import org.junit.jupiter.api.Test;
+
+class SourceRuleTest {
+
+    private static final String PANEL = "test:panel";
+    private static final String MILL = "test:mill";
+
+    private final RecordingLog log = new RecordingLog();
+    private final AddonLists lists = new AddonLists(new FakeClashes(), log);
+    private long nanos;
+    private final PlacedBlocks<String> blocks =
+            new PlacedBlocks<>("world", "", lists, new TextItems(), new DomainEventBus(log), log, () -> nanos);
+
+    private int daylight = 1_000;
+    private int asked;
+    private BlockView seen;
+    private boolean broken;
+
+    private Share sun(BlockView view) {
+        asked++;
+        seen = view;
+        if (broken) {
+            throw new IllegalStateException("addon bug");
+        }
+        int light = view.around().daylight();
+        return light == 0 ? Share.none("test.night") : Share.of(light);
+    }
+
+    @Test
+    void aPanelGivesItsShareOfThePower() {
+        panel(this::sun);
+        daylight = 500;
+        load(0, PANEL, null);
+
+        run(5_000);
+
+        Readout readout = readout(0);
+        assertThat(readout.energy()).isEqualTo(500);
+        assertThat(readout.watts()).isEqualTo(100);
+        assertThat(readout.state()).isEqualTo(Readout.State.WORKING);
+    }
+
+    @Test
+    void theAddonSeesWhereItsBlockIsAndWhoOwnsIt() {
+        panel(this::sun);
+        load(3, PANEL, null);
+        PlayerId owner = PlayerId.of(new UUID(1, 2));
+        blocks.own(at(3), owner);
+
+        run(50);
+
+        assertThat(seen.at()).isEqualTo(blocks.address(at(3)));
+        assertThat(seen.owner()).isEqualTo(owner);
+    }
+
+    @Test
+    void theAddonIsAskedOnlyEveryFiveSeconds() {
+        panel(this::sun);
+        load(0, PANEL, null);
+
+        run(20_000);
+
+        assertThat(asked).isEqualTo(4);
+    }
+
+    @Test
+    void aPanelThatGivesNothingSaysWhy() {
+        panel(this::sun);
+        daylight = 0;
+        load(0, PANEL, null);
+
+        run(5_000);
+
+        assertThat(readout(0).energy()).isZero();
+        assertThat(readout(0).state()).isEqualTo(Readout.State.NOT_NOW);
+        assertThat(readout(0).reason()).isEqualTo("test.night");
+        assertThat(blocks.problems()).isEmpty();
+    }
+
+    @Test
+    void codeThatThrowsStopsOnlyItsOwnBlocksUntilTheyAreResumed() {
+        panel(this::sun);
+        lists.sources()
+                .add(
+                        "test",
+                        "test:good",
+                        0,
+                        () -> SourceType.of(PowerKind.ELECTRICITY, 200).rule(view -> Share.FULL));
+        broken = true;
+        load(0, PANEL, null);
+        load(2, "test:good", null);
+
+        run(1_000);
+
+        assertThat(readout(0).state()).isEqualTo(Readout.State.FAILED);
+        assertThat(asked).isEqualTo(1);
+        assertThat(readout(2).energy()).isEqualTo(200);
+
+        broken = false;
+        assertThat(blocks.resume(at(0))).isTrue();
+        run(1_000);
+        assertThat(readout(0).energy()).isEqualTo(200);
+    }
+
+    @Test
+    void codeThatGivesNoAnswerStopsItsBlock() {
+        panel(view -> null);
+        load(0, PANEL, null);
+
+        run(50);
+
+        assertThat(readout(0).state()).isEqualTo(Readout.State.FAILED);
+    }
+
+    @Test
+    void codeThatIsSlowFiveTimesInARowStopsItsBlock() {
+        panel(view -> {
+            nanos += 11_000_000;
+            return Share.FULL;
+        });
+        load(0, PANEL, null);
+
+        run(20_000);
+        assertThat(readout(0).state()).isNotEqualTo(Readout.State.FAILED);
+        run(50);
+        assertThat(readout(0).state()).isEqualTo(Readout.State.FAILED);
+    }
+
+    @Test
+    void aMillTurnsItsShaftUntilTheWindStops() {
+        mill(this::sun);
+        load(0, MILL, null);
+        blocks.load(at(1), BlockKind.SHAFT, "test:shaft", null, Face.EAST, new Host());
+
+        run(1_000);
+        assertThat(speed()).isPositive();
+        assertThat(readout(0).state()).isEqualTo(Readout.State.TURNING);
+
+        daylight = 0;
+        run(11_000);
+        assertThat(speed()).isZero();
+        assertThat(readout(0).state()).isEqualTo(Readout.State.NOT_NOW);
+    }
+
+    @Test
+    void aMillWhoseCodeBreaksStopsTurning() {
+        mill(this::sun);
+        load(0, MILL, null);
+        blocks.load(at(1), BlockKind.SHAFT, "test:shaft", null, Face.EAST, new Host());
+        run(1_000);
+        assertThat(speed()).isPositive();
+
+        broken = true;
+        run(11_000);
+
+        assertThat(readout(0).state()).isEqualTo(Readout.State.FAILED);
+        assertThat(speed()).isZero();
+    }
+
+    /** An addon may give a block that burned fuel a rule later. What was in it must not be lost by that. */
+    @Test
+    void aMillKeepsWhatItSavedAsAFuelEngine() {
+        mill(this::sun);
+        SavedData saved = new SavedData(
+                1, Map.of("Type", MILL, "Private", false, "BurnMillis", 700L, "Energy", 30L, "Millijoules", 0L));
+        load(0, MILL, saved);
+        run(1_000);
+
+        SavedData after = blocks.unload(at(0));
+
+        assertThat(after).isEqualTo(saved);
+    }
+
+    @Test
+    void aBrokenAddonIsLoggedOnceForAllItsBlocks() {
+        panel(this::sun);
+        broken = true;
+        load(0, PANEL, null);
+        load(2, PANEL, null);
+
+        run(100);
+
+        assertThat(readout(2).state()).isEqualTo(Readout.State.FAILED);
+        assertThat(log.lines).filteredOn(line -> line.contains("addon bug")).hasSize(1);
+    }
+
+    private void panel(SourceRule rule) {
+        lists.sources()
+                .add(
+                        "test",
+                        PANEL,
+                        0,
+                        () -> SourceType.of(PowerKind.ELECTRICITY, 200).rule(rule));
+    }
+
+    private void mill(SourceRule rule) {
+        lists.sources().add("test", MILL, 0, () -> SourceType.turning(1_000, 30).rule(rule));
+    }
+
+    private void load(int x, String type, SavedData saved) {
+        Host host = new Host();
+        host.around = new Surroundings() {
+            @Override
+            public int daylight() {
+                return daylight;
+            }
+
+            @Override
+            public boolean openSky() {
+                return true;
+            }
+
+            @Override
+            public int height() {
+                return 64;
+            }
+
+            @Override
+            public Optional<Liquid> liquid(Face face) {
+                return Optional.empty();
+            }
+        };
+        blocks.load(at(x), BlockKind.SOURCE, type, saved, Face.EAST, host);
+    }
+
+    private Readout readout(int x) {
+        return blocks.readout(at(x)).orElseThrow();
+    }
+
+    private long speed() {
+        return blocks.shafts().lines().speedOf(at(1));
+    }
+
+    private void run(int millis) {
+        for (int i = 0; i < millis; i += 50) {
+            blocks.step(50);
+        }
+    }
+
+    private static BlockPos at(int x) {
+        return new BlockPos(x, 0, 0);
+    }
+}

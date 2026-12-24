@@ -1,5 +1,6 @@
 package net.ofatech.technicalcore.domain.machine;
 
+import java.util.Optional;
 import net.ofatech.technicalcore.domain.energy.Cable;
 import net.ofatech.technicalcore.domain.energy.PowerKind;
 import net.ofatech.technicalcore.domain.guard.DomainException;
@@ -7,12 +8,13 @@ import net.ofatech.technicalcore.domain.guard.Guard;
 import net.ofatech.technicalcore.domain.line.Face;
 import net.ofatech.technicalcore.domain.rotation.Engine;
 import net.ofatech.technicalcore.domain.rotation.FuelEngine;
+import net.ofatech.technicalcore.domain.rule.SourceRule;
 
-/** A block that burns fuel for power: electricity, or rotation for a shaft. */
+/** A block that makes power: electricity, or rotation for a shaft. It burns fuel unless it has a {@link #rule}. */
 public final class SourceType {
 
     /** Force and top speed are 0 unless it turns a shaft. */
-    private record Values(String kind, long capacity, long watts, long force, int topSpeed) {}
+    private record Values(String kind, long capacity, long watts, long force, int topSpeed, SourceRule rule) {}
 
     private final Values values;
 
@@ -34,7 +36,7 @@ public final class SourceType {
         if (PowerKind.ROTATION.equals(kind)) {
             throw new DomainException("A source that turns a shaft needs a force and a top speed");
         }
-        return new SourceType(new Values(kind, Math.max(1_000, watts), watts, 0, 0));
+        return new SourceType(new Values(kind, Math.max(1_000, watts), watts, 0, 0, null));
     }
 
     /**
@@ -44,7 +46,7 @@ public final class SourceType {
     public static SourceType turning(long force, int topSpeed) {
         long watts = FuelEngine.watts(new Engine(1, force, topSpeed));
         long capacity = Math.min(Engine.MAX_FORCE, Math.max(1_000, watts));
-        return new SourceType(new Values(PowerKind.ROTATION, capacity, watts, force, topSpeed));
+        return new SourceType(new Values(PowerKind.ROTATION, capacity, watts, force, topSpeed, null));
     }
 
     /**
@@ -52,7 +54,20 @@ public final class SourceType {
      *     buffer is full.
      */
     public SourceType capacity(long joules) {
-        return new SourceType(new Values(values.kind, joules, values.watts, values.force, values.topSpeed));
+        return new SourceType(
+                new Values(values.kind, joules, values.watts, values.force, values.topSpeed, values.rule));
+    }
+
+    /** @param rule decides how much it gives. It burns no fuel then, and one that turns a shaft has no buffer. */
+    public SourceType rule(SourceRule rule) {
+        Guard.notNull(rule, "rule");
+        return new SourceType(
+                new Values(values.kind, values.capacity, values.watts, values.force, values.topSpeed, rule));
+    }
+
+    /** @return what decides how much it gives, or empty if it burns fuel */
+    public Optional<SourceRule> rule() {
+        return Optional.ofNullable(values.rule);
     }
 
     public String kind() {

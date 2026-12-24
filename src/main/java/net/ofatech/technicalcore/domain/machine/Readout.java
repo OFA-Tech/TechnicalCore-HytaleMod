@@ -23,6 +23,7 @@ import net.ofatech.technicalcore.domain.pipe.PipeFace;
  * @param turning how it turns, or null if it is not on a shaft
  * @param pipe the faces of a pipe that differ from {@link PipeFace#CONNECT}, empty for every other block
  * @param contents what is in a tank, or null for every other block
+ * @param reason key of the text that says why an addon's block gives nothing, or empty
  */
 public record Readout(
         BlockKind kind,
@@ -42,7 +43,8 @@ public record Readout(
         Mode mode,
         Turning turning,
         Map<Face, PipeFace> pipe,
-        Contents contents) {
+        Contents contents,
+        String reason) {
 
     /** Which way a converter works. */
     public enum Mode {
@@ -61,6 +63,8 @@ public record Readout(
         BURNING,
         NO_FUEL,
         FULL,
+        /** A source whose sun, wind or other cause is missing now. */
+        NOT_NOW,
         /** Machines on the line want more than its weakest cable carries, so they run slower. */
         AT_LIMIT,
         TURNING,
@@ -114,30 +118,58 @@ public record Readout(
             long watts) {
         return new Readout(
                 kind, type, access, closed, state, energy, capacity, watts, 0, 0, 0, Map.of(), List.of(), 0, null, null,
-                Map.of(), null);
+                Map.of(), null, "");
     }
 
     public Readout withState(State other) {
-        return with(other, mode, turning, pipe, contents);
+        return with(other, mode, turning, pipe, contents, reason);
+    }
+
+    public Readout withEnergy(long joules, long most) {
+        return new Readout(
+                kind,
+                type,
+                access,
+                closed,
+                state,
+                joules,
+                most,
+                watts,
+                paidJoules,
+                jobJoules,
+                tier,
+                nextPrice,
+                upgrades,
+                upgradeSlots,
+                mode,
+                turning,
+                pipe,
+                contents,
+                reason);
     }
 
     public Readout withMode(Mode other) {
-        return with(state, other, turning, pipe, contents);
+        return with(state, other, turning, pipe, contents, reason);
     }
 
     public Readout withTurning(State other, Turning turns) {
-        return with(other, mode, turns, pipe, contents);
+        return with(other, mode, turns, pipe, contents, reason);
     }
 
     public Readout withPipe(Map<Face, PipeFace> faces) {
-        return with(state, mode, turning, faces, contents);
+        return with(state, mode, turning, faces, contents, reason);
     }
 
     public Readout withContents(Contents inside) {
-        return with(state, mode, turning, pipe, inside);
+        return with(state, mode, turning, pipe, inside, reason);
     }
 
-    private Readout with(State other, Mode works, Turning turns, Map<Face, PipeFace> faces, Contents inside) {
+    public Readout withReason(String why) {
+        return with(state, mode, turning, pipe, contents, why);
+    }
+
+    private Readout with(
+            State other, Mode works, Turning turns, Map<Face, PipeFace> faces, Contents inside, String why) {
         return new Readout(
                 kind,
                 type,
@@ -156,6 +188,7 @@ public record Readout(
                 works,
                 turns,
                 faces,
-                inside);
+                inside,
+                why);
     }
 }

@@ -5,6 +5,7 @@ import net.ofatech.technicalcore.domain.line.Face;
 import net.ofatech.technicalcore.domain.machine.MachineType;
 import net.ofatech.technicalcore.domain.machine.Recipe;
 import net.ofatech.technicalcore.domain.machine.Slots;
+import net.ofatech.technicalcore.domain.machine.Surroundings;
 import net.ofatech.technicalcore.domain.pipe.Container;
 import net.ofatech.technicalcore.domain.save.SavedData;
 
@@ -49,4 +50,7 @@ public interface BlockHost<S> {
      * @return the block beside this face, or null if there is none a pipe can use now
      */
     Neighbour beside(Face face);
+
+    /** Only asked of a block with addon code. */
+    Surroundings around();
 }

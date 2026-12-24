@@ -3,6 +3,7 @@ package net.ofatech.technicalcore.application.machine;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -79,6 +80,9 @@ import net.ofatech.technicalcore.domain.rotation.LineSpeed;
 import net.ofatech.technicalcore.domain.rotation.Part;
 import net.ofatech.technicalcore.domain.rotation.ShaftGrid;
 import net.ofatech.technicalcore.domain.rotation.ShaftLines;
+import net.ofatech.technicalcore.domain.rotation.ShareMotor;
+import net.ofatech.technicalcore.domain.rule.BlockView;
+import net.ofatech.technicalcore.domain.rule.Share;
 import net.ofatech.technicalcore.domain.save.Loaded;
 import net.ofatech.technicalcore.domain.save.SaveFormat;
 import net.ofatech.technicalcore.domain.save.SavedData;
@@ -265,22 +269,32 @@ public final class PlacedBlocks<S> {
         }
     }
 
-    private record GeneratorBody<S>(String type, SourceType entry, BlockHost<S> host, Generator device)
-            implements Body<S> {
+    /** @param share what its rule says, or null if it burns fuel */
+    private record GeneratorBody<S>(
+            String type, SourceType entry, BlockHost<S> host, Generator device, AskedShare share) implements Body<S> {
 
         @Override
         public Readout readout(Access access, Set<Face> closed) {
             GeneratorData data = device.data();
-            Readout.State state = data.energy() >= entry.capacity()
-                    ? Readout.State.FULL
-                    : data.burnMillis() > 0 ? Readout.State.BURNING : Readout.State.NO_FUEL;
+            boolean full = data.energy() >= entry.capacity();
+            if (share != null) {
+                return shared(type, access, closed, full ? Readout.State.FULL : Readout.State.WORKING, share, entry)
+                        .withEnergy(data.energy(), entry.capacity());
+            }
+            Readout.State state =
+                    full ? Readout.State.FULL : data.burnMillis() > 0 ? Readout.State.BURNING : Readout.State.NO_FUEL;
             return Readout.simple(
                     BlockKind.SOURCE, type, access, closed, state, data.energy(), entry.capacity(), entry.watts());
         }
 
         @Override
         public boolean step(Step step) {
-            return burn(device::step, host, step);
+            if (share == null) {
+                return burn(device::step, host, step);
+            }
+            share.step(step.millis());
+            device.make(step.millis(), share.last());
+            return false;
         }
 
         @Override
@@ -378,6 +392,67 @@ public final class PlacedBlocks<S> {
         @Override
         public boolean empty() {
             return engine.data().equals(new GeneratorData(0, 0, 0));
+        }
+    }
+
+    /** @param giving its state while its rule lets it give something */
+    private static Readout shared(
+            String type, Access access, Set<Face> closed, Readout.State giving, AskedShare share, SourceType entry) {
+        Share now = share.last();
+        Readout.State state = now.thousandths() > 0 ? giving : Readout.State.NOT_NOW;
+        return Readout.simple(BlockKind.SOURCE, type, access, closed, state, 0, 0, now.part(entry.watts()))
+                .withReason(now.reason());
+    }
+
+    /**
+     * An engine whose rule decides its force. It has no buffer.
+     *
+     * @param kept what it saved while it still burned fuel, so that changing its entry loses nothing
+     */
+    private record ShareEngineBody<S>(
+            String type, SourceType entry, Face facing, GeneratorData kept, ShareMotor motor, AskedShare share)
+            implements Body<S> {
+
+        @Override
+        public Readout readout(Access access, Set<Face> closed) {
+            return shared(type, access, closed, Readout.State.READY, share, entry);
+        }
+
+        @Override
+        public Part part() {
+            return Part.shaft(Part.Axis.of(facing));
+        }
+
+        @Override
+        public void drive(ShaftGrid shafts, BlockPos pos) {
+            shafts.addMotor(pos, entry.engine(facing), motor);
+        }
+
+        @Override
+        public boolean step(Step step) {
+            try {
+                share.step(step.millis());
+            } finally {
+                // Also after an error, or a broken rule would leave it turning for ever.
+                motor.share(share.last());
+            }
+            return false;
+        }
+
+        @Override
+        public SavedData data(Access access, Set<Face> closed) {
+            return MachineFormats.GENERATOR.write(new MachineBlock<>(type, access, closed, kept));
+        }
+
+        @Override
+        public Removed<S> breakUp(BlockPos pos) {
+            var broken = new Generator.Broken(kept.burnMillis(), kept.energy());
+            return new Removed<>(List.of(), MachineItems.generator(type, broken), broken.energyLost());
+        }
+
+        @Override
+        public boolean empty() {
+            return kept.equals(new GeneratorData(0, 0, 0));
         }
     }
 
@@ -573,7 +648,8 @@ public final class PlacedBlocks<S> {
                     null,
                     null,
                     Map.of(),
-                    null);
+                    null,
+                    "");
         }
 
         private Readout.State shown() {
@@ -622,6 +698,9 @@ public final class PlacedBlocks<S> {
     private final ItemStacks<S> items;
     private final EventPublisher events;
     private final Log log;
+    /** Measures how long addon code takes. */
+    private final LongSupplier nanos;
+
     private final SaveFormat<MachineBlock<MachineData<S>>> machineFormat;
     private final PowerGrid grid = new PowerGrid();
     private final ShaftGrid shafts = new ShaftGrid();
@@ -632,6 +711,9 @@ public final class PlacedBlocks<S> {
 
     /** What the current step has to announce. */
     private final List<BlockEvent> happened = new ArrayList<>();
+
+    /** The errors already in the log, so a broken addon does not fill it with one line for each block. */
+    private final Set<String> reported = new HashSet<>();
 
     private Step last;
     private int sinceSave;
@@ -646,12 +728,24 @@ public final class PlacedBlocks<S> {
      */
     public PlacedBlocks(
             String world, String gridId, AddonLists lists, ItemStacks<S> items, EventPublisher events, Log log) {
+        this(world, gridId, lists, items, events, log, System::nanoTime);
+    }
+
+    PlacedBlocks(
+            String world,
+            String gridId,
+            AddonLists lists,
+            ItemStacks<S> items,
+            EventPublisher events,
+            Log log,
+            LongSupplier nanos) {
         this.world = world;
         this.gridId = gridId;
         this.lists = lists;
         this.items = items;
         this.events = events;
         this.log = log;
+        this.nanos = nanos;
         machineFormat = MachineFormats.machine(items::write, items::read);
     }
 
@@ -720,6 +814,7 @@ public final class PlacedBlocks<S> {
             return;
         }
         knownChanges = now;
+        reported.clear();
         for (Map.Entry<BlockPos, Block<S>> entry : List.copyOf(blocks.entrySet())) {
             Block<S> block = entry.getValue();
             // By identity: the same entry added again is a new try.
@@ -1271,7 +1366,9 @@ public final class PlacedBlocks<S> {
                 }
             } catch (RuntimeException | LinkageError e) {
                 block.stoppedBy = e;
-                log.error("Stopped " + block.type + " at " + entry.getKey(), e);
+                if (reported.add(block.type + e)) {
+                    log.error("Stopped " + block.type + " at " + entry.getKey(), e);
+                }
                 happened.add(new MachineStopped(address(entry.getKey()), block.type, reason(e)));
                 save(entry.getKey(), block);
             }
@@ -1372,13 +1469,24 @@ public final class PlacedBlocks<S> {
         Body<S> body = new Off<>(BlockKind.SOURCE, type, saved, why(entry));
         if (!missing(pos, type, entry) && data.isPresent()) {
             SourceType known = entry.get();
-            Generator fire =
-                    new Generator(known.capacity(), known.watts(), data.get().data());
-            body = electric(known.kind())
-                    ? new GeneratorBody<>(type, known, host, fire)
-                    : new EngineBody<>(type, known, facing, host, new FuelEngine(known.engine(facing), fire));
+            GeneratorData inside = data.get().data();
+            Generator fire = new Generator(known.capacity(), known.watts(), inside);
+            AskedShare share = known.rule()
+                    .map(rule -> new AskedShare(rule, () -> view(pos, host), nanos))
+                    .orElse(null);
+            if (electric(known.kind())) {
+                body = new GeneratorBody<>(type, known, host, fire, share);
+            } else if (share == null) {
+                body = new EngineBody<>(type, known, facing, host, new FuelEngine(known.engine(facing), fire));
+            } else {
+                body = new ShareEngineBody<>(type, known, facing, inside, new ShareMotor(known.force()), share);
+            }
         }
         return new Block<>(BlockKind.SOURCE, type, host, body, accessOf(data), closedOf(data), saved);
+    }
+
+    private BlockView view(BlockPos pos, BlockHost<S> host) {
+        return new BlockView(address(pos), access(pos).owner(), host.around());
     }
 
     /** Other kinds of power have no lines yet, so a block of one counts as missing its addon. */

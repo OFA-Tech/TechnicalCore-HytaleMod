@@ -278,7 +278,9 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
     }
 
     private void drawReadout(UICommandBuilder commands, Readout now) {
-        commands.set("#State.TextSpans", Message.translation("technicalcore.state." + now.state()));
+        commands.set(
+                "#State.TextSpans",
+                Message.translation(now.reason().isEmpty() ? "technicalcore.state." + now.state() : now.reason()));
         commands.set(
                 "#Energy.TextSpans",
                 Message.translation("technicalcore.ui.energy")

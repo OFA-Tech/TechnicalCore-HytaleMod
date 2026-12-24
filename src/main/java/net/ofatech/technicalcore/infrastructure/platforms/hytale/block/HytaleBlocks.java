@@ -65,7 +65,7 @@ public final class HytaleBlocks {
         var blocks = plugin.getChunkStoreRegistry();
         var type = blocks.registerComponent(OwnBlock.class, COMPONENT, OwnBlock.CODEC);
         var worldBlocks = blocks.registerResource(WorldBlocks.class, () -> new WorldBlocks(lists, items, events, log));
-        blocks.registerSystem(new BlockSystems.Presence(type, worldBlocks, lists, items, log));
+        blocks.registerSystem(new BlockSystems.Presence(type, worldBlocks, lists, items, materials, log));
         blocks.registerSystem(new BlockSystems.Replaced(type, worldBlocks));
         blocks.registerSystem(new BlockSystems.ReplacedStored(type));
         blocks.registerSystem(new BlockSystems.Unloading(worldBlocks));
