@@ -181,3 +181,6 @@ settings.lava_collector_watts = Lava collector: heat it makes (W)
 settings.heat_pipe_joules = Heat pipe: joules for one degree
 settings.heat_pipe_watts = Heat pipe: heat it carries (W)
 settings.heat_pipe_loss = Heat pipe: milliwatts lost for each degree above the air
+items.TechnicalCore_Electric_Heater.name = Electric Heater
+items.TechnicalCore_Electric_Heater.description = Turns electric power into heat. Nothing is lost.
+settings.heater_watts = Electric heater: power it takes (W)

@@ -53,6 +53,7 @@ class OwnBlocksTest {
         settings.values.put("technicalcore:heat-pipe-joules", 18);
         settings.values.put("technicalcore:heat-pipe-watts", 19);
         settings.values.put("technicalcore:heat-pipe-loss", 20);
+        settings.values.put("technicalcore:heater-watts", 21);
 
         new OwnBlocks(lists, settings.api).setup(null);
 
@@ -79,6 +80,7 @@ class OwnBlocksTest {
         assertThat(lava.celsius()).isEqualTo(700);
         assertThat(lists.lines().find("technicalcore:heat_pipe"))
                 .contains(LineType.of(PowerKind.HEAT, 18, 19).loses(20));
+        assertThat(lists.converters().find("technicalcore:electric_heater")).contains(ConverterType.heating(21, 600));
     }
 
     /** What is in the buffer is lost when the block breaks. */
@@ -94,7 +96,7 @@ class OwnBlocksTest {
     @Test
     void everyValueASettingAllowsMakesAWorkingBlock() {
         new OwnBlocks(lists, settings.api).setup(null);
-        assertThat(settings.registered).hasSize(27);
+        assertThat(settings.registered).hasSize(28);
 
         for (boolean highest : new boolean[] {false, true}) {
             settings.registered.forEach((id, definition) -> settings.values.put(id, limit(definition, highest)));
@@ -108,7 +110,7 @@ class OwnBlocksTest {
             assertThat(fresh.lines().all()).hasSize(2);
             assertThat(fresh.stores().all()).hasSize(1);
             assertThat(fresh.machines().all()).hasSize(1);
-            assertThat(fresh.converters().all()).hasSize(1);
+            assertThat(fresh.converters().all()).hasSize(2);
             assertThat(fresh.pipes().all()).hasSize(1);
             assertThat(fresh.tanks().all()).hasSize(1);
         }

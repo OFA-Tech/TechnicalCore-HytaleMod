@@ -181,3 +181,6 @@ settings.lava_collector_watts = Coletor de lava: calor que produz (W)
 settings.heat_pipe_joules = Tubo de calor: joules para um grau
 settings.heat_pipe_watts = Tubo de calor: calor que leva (W)
 settings.heat_pipe_loss = Tubo de calor: miliwatts perdidos por grau acima do ar
+items.TechnicalCore_Electric_Heater.name = Aquecedor Elétrico
+items.TechnicalCore_Electric_Heater.description = Transforma energia elétrica em calor. Nada se perde.
+settings.heater_watts = Aquecedor elétrico: energia que consome (W)

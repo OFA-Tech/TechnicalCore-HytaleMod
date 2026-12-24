@@ -38,6 +38,7 @@ public final class OwnBlocks implements FeatureModule {
 
     private static final int FIREBOX_CELSIUS = 600;
     private static final int LAVA_CELSIUS = 700;
+    private static final int HEATER_CELSIUS = 600;
 
     private final AddonLists lists;
     private final SettingsApi settings;
@@ -99,6 +100,7 @@ public final class OwnBlocks implements FeatureModule {
         int heatPipeWatts = number("heat-pipe-watts", 10_000, MOST, "Heat pipe: heat it carries (W)");
         int heatPipeLoss =
                 number("heat-pipe-loss", 100, MOST, "Heat pipe: milliwatts lost for each degree above the air");
+        int heaterWatts = number("heater-watts", 2_000, (int) Engine.MAX_FORCE, "Electric heater: power it takes (W)");
         int speedPercent = number("speed-percent", 50, 1_000, "Speed upgrade: extra speed (%)");
 
         added.add(lists.sources()
@@ -145,6 +147,8 @@ public final class OwnBlocks implements FeatureModule {
                         () -> LineType.of(PowerKind.HEAT, heatPipeJoules, heatPipeWatts)
                                 .loses(heatPipeLoss)));
         added.add(lists.converters().add(MOD, MOD + ":converter", 0, () -> converter(converterForce, converterSpeed)));
+        added.add(lists.converters()
+                .add(MOD, MOD + ":electric_heater", 0, () -> ConverterType.heating(heaterWatts, HEATER_CELSIUS)));
         added.add(lists.pipes().add(MOD, MOD + ":pipe", 0, () -> PipeType.of(pipeItems, pipeLitres)));
         added.add(lists.tanks().add(MOD, MOD + ":tank", 0, () -> TankType.of(tankLitres)));
         added.add(lists.upgrades()

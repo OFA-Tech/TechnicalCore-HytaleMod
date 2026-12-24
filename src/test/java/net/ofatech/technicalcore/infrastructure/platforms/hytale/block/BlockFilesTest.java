@@ -49,6 +49,7 @@ class BlockFilesTest {
                         "TechnicalCore_Cable",
                         "TechnicalCore_Converter",
                         "TechnicalCore_Electric_Furnace",
+                        "TechnicalCore_Electric_Heater",
                         "TechnicalCore_Engine",
                         "TechnicalCore_Firebox",
                         "TechnicalCore_Gear_Large",
@@ -162,7 +163,8 @@ class BlockFilesTest {
         turning.values()
                 .removeIf(block ->
                         !PARTS.contains(block.kind()) && !turnsAShaft(block) && block.kind() != BlockKind.CONVERTER
-                                || block.kind() == BlockKind.GEARBOX);
+                                || block.kind() == BlockKind.GEARBOX
+                                || block.type().equals("technicalcore:electric_heater"));
         assertThat(turning).hasSize(8);
 
         for (String id : turning.keySet()) {

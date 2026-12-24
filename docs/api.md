@@ -101,6 +101,10 @@ api.converters().add("mymod", "mymod:converter", 0, () -> ConverterType.of(1_000
 - It is asked at most once a second. Everything else is as for a source: the thread, the time limit, and what happens
   when your code fails. A converter that is stopped takes in nothing and keeps what it holds.
 
+An electric heater is a converter too: `ConverterType.heating(watts, celsius)`. It takes at most `watts` from its cables,
+keeps all of it, and warms its heat pipes only while they are colder than `celsius`. It has no way to switch around.
+`kept` and `rule` work as above.
+
 ## Heat lines
 
 A heat pipe is a line: `LineType.of(PowerKind.HEAT, joulesPerDegree, watts).loses(milliwatts)`, where `loses` is what one
