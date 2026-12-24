@@ -48,8 +48,13 @@ final class WorldBlocks implements Resource<ChunkStore> {
     /** An open screen that shows one of our blocks. */
     interface Viewer {
 
+        /** @return the block it shows */
+        BlockPos pos();
+
         /** Shows what changed. @return false once the screen is closed */
         boolean refresh();
+
+        void close();
     }
 
     /** A block that is loaded. Its section can be gone before the block is, so everything is kept here. */
@@ -106,9 +111,25 @@ final class WorldBlocks implements Resource<ChunkStore> {
         return true;
     }
 
+    /** A screen that fails is closed alone, so the machines and the other screens go on. */
+    private boolean isOpen(Viewer viewer) {
+        try {
+            return viewer.refresh();
+        } catch (RuntimeException | LinkageError e) {
+            log.error("Closed the screen of the block at " + viewer.pos() + " because it failed", e);
+        }
+        try {
+            viewer.close();
+        } catch (RuntimeException | LinkageError e) {
+            log.error("The failed screen could not be closed", e);
+        }
+        return false;
+    }
+
     void tick(float seconds) {
         if (refreshDue(seconds)) {
-            viewers.removeIf(viewer -> !viewer.refresh());
+            // A copy, because closing a screen runs code of the game that may open another one.
+            List.copyOf(viewers).stream().filter(viewer -> !isOpen(viewer)).forEach(viewers::remove);
         }
         millis += seconds * 1_000.0;
         int whole = (int) millis;

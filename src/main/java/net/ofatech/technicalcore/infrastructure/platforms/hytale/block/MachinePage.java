@@ -118,6 +118,16 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
     }
 
     @Override
+    public BlockPos pos() {
+        return subject.pos();
+    }
+
+    @Override
+    public void close() {
+        super.close();
+    }
+
+    @Override
     public boolean refresh() {
         Ref<EntityStore> ref = playerRef.getReference();
         if (ref == null || !ref.isValid()) {
