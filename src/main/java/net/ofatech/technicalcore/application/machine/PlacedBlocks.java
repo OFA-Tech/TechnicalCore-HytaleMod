@@ -1390,7 +1390,7 @@ public final class PlacedBlocks<S> {
         }
         CableData cable = from.value().value();
         long share = Math.addExact(cable.share(), into.value().value().share());
-        return CableData.FORMAT.write(new CableData(share, cable.closed()));
+        return CableData.FORMAT.write(new CableData(share, cable.closed(), cable.perDegree()));
     }
 
     /** Runs every block and line for one step. A block that fails is stopped alone; the others go on. */

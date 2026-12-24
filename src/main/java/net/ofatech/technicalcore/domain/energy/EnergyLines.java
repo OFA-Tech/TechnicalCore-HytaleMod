@@ -64,6 +64,17 @@ public final class EnergyLines {
     private final Map<Line, Store> stores = new LinkedHashMap<>();
     private long version;
 
+    private final boolean heat;
+
+    public EnergyLines() {
+        this(false);
+    }
+
+    /** @param heat whether the lines carry heat, which evens out in a line and goes into the air with a broken pipe */
+    public EnergyLines(boolean heat) {
+        this.heat = heat;
+    }
+
     /** Adds a placed or loaded cable with the energy it saved. It joins its neighbours at the next update. */
     public void add(BlockPos pos, Cable cable, Set<Face> openFaces, long share) {
         if (share < 0) {
@@ -104,14 +115,15 @@ public final class EnergyLines {
     }
 
     /**
-     * Removes a broken cable and gives its energy to the cables it touched.
+     * Removes a broken cable and gives its energy to the cables it touched. The heat of a broken pipe goes into the air,
+     * so that the others do not get hotter than any source made them.
      *
-     * @return the energy lost, which is zero unless it touched no other cable
+     * @return the energy lost, which for electricity is zero unless it touched no other cable
      */
     public long breakCable(BlockPos pos) {
         List<BlockPos> neighbours = lines.connected(pos);
         long share = unload(pos);
-        if (neighbours.isEmpty()) {
+        if (heat || neighbours.isEmpty()) {
             return share;
         }
         long[] equal = new long[neighbours.size()];
@@ -208,7 +220,7 @@ public final class EnergyLines {
                 Store store = stores.get(into);
                 Store other = stores.remove(gone);
                 store.stored += other.stored;
-                store.settled &= other.settled;
+                store.settled &= other.settled && !heat;
                 store.changed();
             }
         });

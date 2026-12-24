@@ -19,7 +19,7 @@ public final class PowerGrid {
 
     private record Attached(Device device, Set<Face> open) {}
 
-    private final EnergyLines lines = new EnergyLines();
+    private final EnergyLines lines;
     private final Map<BlockPos, Attached> devices = new HashMap<>();
     private final Map<Line, List<Device>> devicesOf = new HashMap<>();
     /** Millionths of a joule each line still has to lose. Forgotten when lines change, which is less than a joule. */
@@ -31,6 +31,7 @@ public final class PowerGrid {
 
     private PowerGrid(boolean heat) {
         this.heat = heat;
+        lines = new EnergyLines(heat);
     }
 
     public static PowerGrid electricity() {

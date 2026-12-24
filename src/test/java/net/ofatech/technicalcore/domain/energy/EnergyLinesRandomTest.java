@@ -59,7 +59,7 @@ class EnergyLinesRandomTest {
     private static final class Game {
         private final Random random;
         private final boolean heat;
-        private final EnergyLines lines = new EnergyLines();
+        private final EnergyLines lines;
         private final Map<BlockPos, Cable> cables = new TreeMap<>();
         private final Map<BlockPos, Set<Face>> faces = new HashMap<>();
         private final Map<BlockPos, Unloaded> unloaded = new TreeMap<>();
@@ -69,7 +69,11 @@ class EnergyLinesRandomTest {
         Game(Random random, boolean heat) {
             this.random = random;
             this.heat = heat;
+            lines = new EnergyLines(heat);
         }
+
+        /** Joules per unit of capacity that the hottest pipe had at most, loaded or not. */
+        private double hottest;
 
         void act() {
             done = "";
@@ -78,12 +82,43 @@ class EnergyLinesRandomTest {
                 done += change() + "; ";
                 assertThat(lines.total()).as("total before the update").isEqualTo(expected);
             }
+            if (heat) {
+                lines.update();
+                assertNotHotter();
+            }
             if (random.nextBoolean()) {
                 done += "power step";
                 lines.step(Step.first(1 + random.nextInt(200)), new RandomPorts());
             } else {
                 lines.update();
             }
+            if (heat) {
+                lines.update();
+                // A source may heat the line, so this is the new mark.
+                hottest = hottestNow();
+            }
+        }
+
+        private void assertNotHotter() {
+            for (Line line : lines.all()) {
+                LineStatus status = lines.status(line);
+                // Whole joules can put one more on a pipe than its part.
+                assertThat((double) (status.stored() - line.members().size()) / status.capacity())
+                        .as("heat of the line with %s", line.members())
+                        .isLessThanOrEqualTo(hottest);
+            }
+        }
+
+        private double hottestNow() {
+            double most = 0;
+            for (Line line : lines.all()) {
+                LineStatus status = lines.status(line);
+                most = Math.max(most, (double) status.stored() / status.capacity());
+            }
+            for (Unloaded saved : unloaded.values()) {
+                most = Math.max(most, (double) saved.share() / saved.cable().capacity());
+            }
+            return most;
         }
 
         private String change() {
@@ -104,6 +139,7 @@ class EnergyLinesRandomTest {
             Cable cable = new Cable(1 + random.nextInt(1_000), 1 + random.nextInt(50_000));
             long share = random.nextInt(1_500);
             put(pos, cable, randomFaces(), share);
+            hottest = Math.max(hottest, (double) share / cable.capacity());
             expected += share;
             return "place " + pos;
         }
@@ -115,7 +151,7 @@ class EnergyLinesRandomTest {
             }
             boolean alone = neighbours(pos).isEmpty();
             long lost = lines.breakCable(pos);
-            if (!alone) {
+            if (!alone && !heat) {
                 assertThat(lost).as("energy lost although a cable was left").isZero();
             }
             expected -= lost;

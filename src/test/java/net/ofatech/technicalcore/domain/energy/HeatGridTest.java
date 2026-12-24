@@ -143,8 +143,32 @@ class HeatGridTest {
         long before = grid.lines().total();
         steps(20);
 
-        // The pipe left has all the heat: about 1,000 degrees above the air x 1 W x 1 pipe for one second.
-        assertThat(before - grid.lines().total()).isBetween(980L, 1_000L);
+        // About 500 degrees above the air x 1 W x 1 pipe for one second.
+        assertThat(before - grid.lines().total()).isBetween(490L, 500L);
+    }
+
+    @Test
+    void aBrokenPipeTakesItsHeatIntoTheAir() {
+        pipe(1, 500 * PER_DEGREE, 0);
+        pipe(2, 500 * PER_DEGREE, 0);
+        steps(1);
+
+        assertThat(grid.lines().breakCable(at(2))).isEqualTo(500 * PER_DEGREE);
+        assertThat(celsius(1)).isEqualTo(520);
+    }
+
+    @Test
+    void joinedPipesEvenOutAtOnceAlsoIfOneIsTakenAwayBeforeAnythingFlows() {
+        pipe(1, 100 * PER_DEGREE, 0);
+        pipe(3, 0, 0);
+        grid.lines().update();
+        pipe(2, 0, 0);
+        grid.lines().update();
+
+        grid.lines().breakCable(at(3));
+        grid.lines().update();
+
+        assertThat(celsius(1)).isEqualTo(53);
     }
 
     private long celsius(int x) {

@@ -101,6 +101,13 @@ api.converters().add("mymod", "mymod:converter", 0, () -> ConverterType.of(1_000
 - It is asked at most once a second. Everything else is as for a source: the thread, the time limit, and what happens
   when your code fails. A converter that is stopped takes in nothing and keeps what it holds.
 
+## Heat lines
+
+Heat pipes and heat sources are not placeable yet. When they are, this holds: a broken heat pipe takes its share of the
+line's heat into the air, and the other pipes keep their temperature. Joining lines evens the temperature out at once,
+and nothing a player does to a line makes a pipe hotter than the hottest one was. Electricity differs: a broken cable
+gives its energy to its neighbours.
+
 ## Reading and changing placed blocks
 
 ```java

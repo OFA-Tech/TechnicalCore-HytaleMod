@@ -48,6 +48,7 @@ Everything fits one of two sorts. An addon can add to both.
 - The temperature is 20 °C plus the stored joules divided by what the line needs per degree.
 - A source gives heat only while the line is colder than the source's top temperature. A user takes heat only above the temperature it needs. So heat never flows from cold to hot.
 - Each pipe loses heat to the air in proportion to how much warmer it is. The remainder of each division is carried.
+- **A broken heat pipe takes its share of the heat into the air**, and the rest of the line keeps its temperature. No building, breaking, splitting, joining, unloading or loading leaves a pipe hotter than the hottest one was before. A saved pipe whose block now takes less heat per degree comes back no hotter. Electricity is different: a broken cable gives its energy to its neighbours.
 - The air is always 20 °C at first [call]. Real temperatures can come later through a link to MultiversalTale.
 - Nothing melts or explodes. A line at its limit takes no more.
 
@@ -303,15 +304,20 @@ Machines that mine, farm or place blocks need one function that asks protection 
 
 **ControlCore should own it.** MultiversalTale needs it too: the plan already sends its weather damage through land claims. A protection mod should have to answer one mod, not four.
 
+ControlCore has built it as `api.blockChanges()` (API 2.10.0, its `docs/api.md`, "Changing blocks"):
+
 ```java
-Result<List<ItemStack>> broken = api.blockChanges().breakBlock(actor, at);
-Result<Void> placed = api.blockChanges().place(actor, at, block, rotation);
-Subscription guard = api.blockChanges().guard("myclaims", change -> claims.may(change.actor().owner(), change.at()));
+var blocks = api.blockChanges();
+if (blocks.prepareBreak(actor, at) instanceof Result.Success<BlockBreak> ready
+        && output.fits(ready.value().preview())
+        && ready.value().finish() instanceof Result.Success<List<BlockDrop>> drops) {
+    output.add(drops.value());
+}
 ```
 
-- `actor` is the owner, or nobody, plus the mod and the block that acts.
-- **Order:** loaded and in range, then admin switch, then limit per tick, then all guards, then the change. One refusal is enough, and an error in a guard is a refusal. This is what `guardPipes` does today.
-- If the owner is online, it also sends Hytale's own `BreakBlockEvent` or `PlaceBlockEvent` for them, so protection mods that never heard of us can refuse.
+- Call it on the world's thread and **outside tick systems** (`world.execute`). `prepareBreak`, the check and `finish` happen in the same tick. Only what `finish` returns is ours.
+- `Blocks.Busy`: try again in the next tick. After any other refusal, wait at least a second.
+- Block-changing machines are not being built yet, and farming machines also wait until ControlCore lets machines touch crops.
 - **If the owner is offline**, a machine changes blocks only inside land the owner has claimed in ControlCore, and the guards are asked too. An admin setting has three values: only in the owner's claims (the default), everywhere, nowhere. **Until ControlCore has claims, machines change blocks only while the owner is online.** The reason: in the 0.8.3 source a break without a player sends `EnvironmentBreakBlockEvent`, which cannot be cancelled, so a protection mod that does not know our guard could not refuse.
 - It breaks our own private blocks only for their owner or an admin, through the check we have.
 - The drops are returned and not thrown on the ground. A machine asks what would drop, checks that it fits, saves the drops in its job, and only then removes the block.

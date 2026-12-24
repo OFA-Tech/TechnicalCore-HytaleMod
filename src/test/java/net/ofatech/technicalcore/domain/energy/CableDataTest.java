@@ -29,4 +29,29 @@ class CableDataTest {
             assertThat(CableData.FORMAT.read(saved).saved()).isEqualTo(saved);
         }
     }
+
+    private static final Cable SMALL = new Cable(100, 10);
+
+    @Test
+    void aHeatPipeIsNeverHotterWhenItsBlockNowTakesLessPerDegree() {
+        CableData saved = new CableData(1_000, Set.of(), 200);
+
+        assertThat(saved.shareIn(SMALL, true)).isEqualTo(500);
+        assertThat(saved.shareIn(new Cable(400, 10), true)).isEqualTo(1_000);
+    }
+
+    @Test
+    void heatDoesNotBecomeElectricityWhenTheBlockChangesItsKind() {
+        assertThat(new CableData(1_000, Set.of(), 200).shareIn(SMALL, false)).isZero();
+        assertThat(new CableData(1_000, Set.of()).shareIn(SMALL, true)).isZero();
+        assertThat(new CableData(1_000, Set.of()).shareIn(SMALL, false)).isEqualTo(1_000);
+    }
+
+    @Test
+    void whatAHeatPipeTakesPerDegreeIsSaved() {
+        CableData saved = new CableData(1_000, Set.of(), 200);
+
+        assertThat(CableData.FORMAT.read(CableData.FORMAT.write(saved)).value().value())
+                .isEqualTo(saved);
+    }
 }
