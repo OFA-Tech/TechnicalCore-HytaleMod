@@ -20,10 +20,23 @@ public final class RuleCalls {
         this.nanos = nanos;
     }
 
+    /** Errors of the machine itself go on. Every other one, an endless recursion too, is the addon's. */
+    public static void rethrowIfTheMachines(Throwable error) {
+        if (error instanceof VirtualMachineError machine && !(machine instanceof StackOverflowError)) {
+            throw machine;
+        }
+    }
+
     /** @return the answer, never null */
     public <T> T ask(Supplier<T> code) {
         long start = nanos.getAsLong();
-        T answer = code.get();
+        T answer;
+        try {
+            answer = code.get();
+        } catch (Error e) {
+            rethrowIfTheMachines(e);
+            throw new IllegalStateException("The addon's code failed: " + e, e);
+        }
         slow = nanos.getAsLong() - start > SLOW_NANOS ? slow + 1 : 0;
         if (slow == SLOW_CALLS) {
             slow = 0;

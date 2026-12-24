@@ -8,6 +8,7 @@ import net.ofatech.technicalcore.domain.event.Subscription;
 import net.ofatech.technicalcore.domain.pipe.PipeGuard;
 import net.ofatech.technicalcore.domain.pipe.PipeUse;
 import net.ofatech.technicalcore.domain.ports.system.Log;
+import net.ofatech.technicalcore.domain.rule.RuleCalls;
 
 /** What pipes may touch: the admin's switch, and what protection mods say. */
 public final class PipeRules {
@@ -48,7 +49,8 @@ public final class PipeRules {
     private boolean allows(Guard guard, PipeUse use) {
         try {
             return guard.asked.mayUse(use);
-        } catch (RuntimeException | LinkageError e) {
+        } catch (RuntimeException | Error e) {
+            RuleCalls.rethrowIfTheMachines(e);
             if (guard.failed.compareAndSet(false, true)) {
                 log.error("Pipes stop wherever " + guard.modId + " fails to say whether they may use a block", e);
             }

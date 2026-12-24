@@ -893,6 +893,107 @@ class PlacedBlocksTest {
         return millis;
     }
 
+    @Test
+    void addonCodeThatOverflowsStopsOnlyItsOwnBlock() {
+        lists.sources()
+                .add(
+                        "late",
+                        "late:bad",
+                        0,
+                        () -> SourceType.of(PowerKind.ELECTRICITY, 1_000)
+                                .capacity(1_000)
+                                .rule(view -> {
+                                    throw new StackOverflowError();
+                                }));
+        load(5, BlockKind.SOURCE, "late:bad", null);
+        Host generator = load(0, BlockKind.SOURCE, GENERATOR, null);
+        load(1, BlockKind.LINE, CABLE, null);
+        Host furnace = load(2, BlockKind.MACHINE, FURNACE, null);
+        generator.fuel = 1;
+        furnace.inputs.add("ore");
+
+        run(4_000);
+
+        assertThat(events).filteredOn(MachineStopped.class::isInstance).hasSize(1);
+        assertThat(furnace.outputs).containsExactly("bar");
+    }
+
+    @Test
+    void aBlockThatCannotBeLoadedAgainIsOffAndKeepsItsOwnerWhileTheOthersFollow() {
+        Subscription added = lists.stores()
+                .add("late", "late:battery", 0, () -> StoreType.of(PowerKind.ELECTRICITY, 1_000_000, 2_000));
+        load(0, BlockKind.STORE, "late:battery", null);
+        load(1, BlockKind.STORE, "late:battery", null);
+        blocks.own(at(0), PLAYER);
+        blocks.own(at(1), PLAYER);
+        run(50);
+
+        added.close();
+        log.warnFails = true;
+        run(50);
+
+        for (int x = 0; x < 2; x++) {
+            assertThat(blocks.access(at(x)).owner()).isEqualTo(PLAYER);
+            assertThat(blocks.readout(at(x)).orElseThrow().state()).isEqualTo(Readout.State.UNREADABLE);
+        }
+        log.warnFails = false;
+        lists.stores().add("late", "late:battery", 0, () -> StoreType.of(PowerKind.ELECTRICITY, 1_000_000, 2_000));
+        run(50);
+        assertThat(blocks.readout(at(0)).orElseThrow().state()).isNotEqualTo(Readout.State.UNREADABLE);
+        assertThat(blocks.access(at(0)).owner()).isEqualTo(PLAYER);
+    }
+
+    @Test
+    void aBlockThatCannotBeSavedStillFollowsItsListAndIsSavedLater() {
+        Subscription added = lists.stores()
+                .add("late", "late:battery", 0, () -> StoreType.of(PowerKind.ELECTRICITY, 1_000_000, 2_000));
+        Host battery = load(0, BlockKind.STORE, "late:battery", block("late:battery", Map.of("Energy", 500_000L)));
+        load(1, BlockKind.LINE, CABLE, null);
+        load(2, BlockKind.MACHINE, FURNACE, null).inputs.add("ore");
+        run(200);
+        long held = blocks.readout(at(0)).orElseThrow().energy();
+
+        battery.unsavable = true;
+        added.close();
+        blocks.step(50);
+
+        assertThat(blocks.readout(at(0)).orElseThrow().state()).isEqualTo(Readout.State.TYPE_MISSING);
+        battery.unsavable = false;
+        blocks.saveAll();
+        assertThat(held).isLessThan(500_000);
+        assertThat((Long) battery.saved.values().get("Energy")).isEqualTo(held);
+    }
+
+    @Test
+    void aBlockPlacedWhileItsAddonIsMissingKeepsWhoPlacedIt() {
+        List<Late> placed = List.of(
+                new Late(BlockKind.STORE, "late:battery", null),
+                new Late(BlockKind.SOURCE, "late:generator", null),
+                new Late(BlockKind.CONVERTER, "late:converter", null),
+                new Late(BlockKind.TANK, "late:tank", null),
+                new Late(BlockKind.PIPE, "late:pipe", null),
+                new Late(BlockKind.MACHINE, "late:machine", null));
+        List<Host> hosts = new ArrayList<>();
+        for (int i = 0; i < placed.size(); i++) {
+            hosts.add(load(i * 2, placed.get(i).kind(), placed.get(i).type(), null));
+            blocks.own(at(i * 2), PLAYER);
+        }
+
+        blocks = fresh();
+        addLate();
+        lists.machines().add("late", "late:machine", 0, () -> furnace(500));
+        for (int i = 0; i < placed.size(); i++) {
+            load(i * 2, placed.get(i).kind(), placed.get(i).type(), hosts.get(i).saved);
+
+            assertThat(blocks.access(at(i * 2)).owner())
+                    .as(placed.get(i).type())
+                    .isEqualTo(PLAYER);
+            assertThat(blocks.readout(at(i * 2)).orElseThrow().state())
+                    .as(placed.get(i).type())
+                    .isNotIn(Readout.State.TYPE_MISSING, Readout.State.UNREADABLE);
+        }
+    }
+
     private PlacedBlocks<String> fresh() {
         return new PlacedBlocks<>("world", "", lists, items, bus, log);
     }
@@ -1031,6 +1132,7 @@ class PlacedBlocksTest {
         SavedData saved;
         boolean failing;
         boolean full;
+        boolean unsavable;
         Surroundings around;
         final Map<Face, Container> beside = new EnumMap<>(Face.class);
         /** Where the containers beside it are, if they are our own blocks. */
@@ -1055,6 +1157,9 @@ class PlacedBlocksTest {
 
         @Override
         public void save(SavedData data) {
+            if (unsavable) {
+                throw new IllegalStateException("cannot save");
+            }
             saves++;
             saved = data;
         }

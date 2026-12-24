@@ -8,6 +8,7 @@ import net.ofatech.technicalcore.api.AddonList;
 import net.ofatech.technicalcore.domain.event.Subscription;
 import net.ofatech.technicalcore.domain.guard.DomainException;
 import net.ofatech.technicalcore.domain.ports.system.Log;
+import net.ofatech.technicalcore.domain.rule.RuleCalls;
 
 /** ControlCore's table decides who wins; this adds that a broken entry only costs itself. */
 public final class AddonListService<T> implements AddonList<T> {
@@ -44,7 +45,8 @@ public final class AddonListService<T> implements AddonList<T> {
                 added.close();
                 changed.run();
             };
-        } catch (RuntimeException e) {
+        } catch (RuntimeException | Error e) {
+            RuleCalls.rethrowIfTheMachines(e);
             log.warn("Skipped " + kind + " " + entryId + " from " + modId + ": " + e.getMessage());
             return () -> {};
         }

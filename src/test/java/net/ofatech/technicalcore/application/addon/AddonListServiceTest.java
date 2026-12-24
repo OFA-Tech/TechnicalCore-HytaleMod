@@ -38,6 +38,20 @@ class AddonListServiceTest {
     }
 
     @Test
+    void anEntryOfAnAddonBuiltForAnotherVersionCostsOnlyItself() {
+        list.add("mymod", "mymod:old", 0, () -> {
+            throw new NoSuchMethodError("gone");
+        });
+        list.add("mymod", "mymod:endless", 0, () -> {
+            throw new StackOverflowError();
+        });
+        list.add("mymod", "mymod:crusher", 0, () -> "crusher");
+
+        assertThat(list.all()).containsOnlyKeys("mymod:crusher");
+        assertThat(log.contains("Skipped machine mymod:old from mymod")).isTrue();
+    }
+
+    @Test
     void anEntryThatIsNullIsSkippedToo() {
         list.add("mymod", "mymod:nothing", 0, () -> null);
 

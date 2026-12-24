@@ -15,11 +15,19 @@ import net.ofatech.technicalcore.domain.machine.Surroundings;
 /**
  * Reads what is around a block. Call it on the world's thread. On a grid that moves there is no sun, sky or liquid,
  * because its positions are not places in the world.
- *
- * @param materialOf the material's id for a Hytale fluid id
  */
-public record HytaleSurroundings(ChunkGrid grid, BlockPos pos, Function<String, Optional<String>> materialOf)
-        implements Surroundings {
+public final class HytaleSurroundings implements Surroundings {
+
+    private final ChunkGrid grid;
+    private final BlockPos pos;
+    private final Function<String, Optional<String>> materialOf;
+
+    /** @param materialOf the material's id for a Hytale fluid id */
+    public HytaleSurroundings(ChunkGrid grid, BlockPos pos, Function<String, Optional<String>> materialOf) {
+        this.grid = grid;
+        this.pos = pos;
+        this.materialOf = materialOf;
+    }
 
     @Override
     public int daylight() {

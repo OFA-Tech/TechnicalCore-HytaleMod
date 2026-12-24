@@ -10,6 +10,7 @@ import net.ofatech.technicalcore.domain.event.DomainEvent;
 import net.ofatech.technicalcore.domain.event.Subscription;
 import net.ofatech.technicalcore.domain.ports.event.EventPublisher;
 import net.ofatech.technicalcore.domain.ports.system.Log;
+import net.ofatech.technicalcore.domain.rule.RuleCalls;
 
 /** Synchronous in-process event bus shared by our features and other mods. */
 public final class DomainEventBus implements TechnicalCoreEvents, EventPublisher {
@@ -48,7 +49,8 @@ public final class DomainEventBus implements TechnicalCoreEvents, EventPublisher
     private void deliver(Consumer<Object> listener, DomainEvent event) {
         try {
             listener.accept(event);
-        } catch (RuntimeException | LinkageError e) {
+        } catch (RuntimeException | Error e) {
+            RuleCalls.rethrowIfTheMachines(e);
             log.error("A listener of " + event.getClass().getSimpleName() + " failed", e);
         }
     }

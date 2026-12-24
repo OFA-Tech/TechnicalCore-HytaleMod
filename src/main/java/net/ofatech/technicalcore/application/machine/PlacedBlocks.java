@@ -11,6 +11,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.BiConsumer;
+import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.function.LongSupplier;
 import java.util.stream.Collectors;
@@ -179,7 +180,13 @@ public final class PlacedBlocks<S> {
     }
 
     /** A block that cannot be understood, or whose addon is gone. It does nothing and keeps what it saved. */
-    private record Off<S>(BlockKind kind, String type, SavedData untouched, Readout.State why) implements Body<S> {
+    private record Off<S>(
+            BlockKind kind,
+            String type,
+            SavedData untouched,
+            Readout.State why,
+            BiFunction<Access, Set<Face>, SavedData> blank)
+            implements Body<S> {
 
         @Override
         public Readout readout(Access access, Set<Face> closed) {
@@ -188,7 +195,9 @@ public final class PlacedBlocks<S> {
 
         @Override
         public SavedData data(Access access, Set<Face> closed) {
-            return untouched;
+            // A new block has nothing saved yet, but its owner must not be forgotten.
+            boolean owned = untouched == null && blank != null && access.owner() != null;
+            return owned ? blank.apply(access, closed) : untouched;
         }
 
         @Override
@@ -872,12 +881,29 @@ public final class PlacedBlocks<S> {
             log.error("Could not save " + block.type + " at " + pos + ", so it goes on with its old numbers", e);
             return;
         }
-        if (!Objects.equals(data, block.lastSaved)) {
-            block.host.save(data);
-        }
+        store(pos, block, data);
         unload(pos);
-        load(pos, block.kind, block.type, data, block.facing, block.host);
-        blocks.get(pos).identity = block.identity;
+        try {
+            load(pos, block.kind, block.type, data, block.facing, block.host);
+        } catch (RuntimeException | LinkageError e) {
+            log.error("Could not load " + block.type + " at " + pos + " again, so it is off", e);
+            keepOff(pos, block, data);
+        }
+        Block<S> loaded = blocks.get(pos);
+        loaded.identity = block.identity;
+        // Still the old data if it could not be saved, so that it is tried again.
+        loaded.lastSaved = block.lastSaved;
+    }
+
+    private void keepOff(BlockPos pos, Block<S> block, SavedData data) {
+        unload(pos);
+        Body<S> body = new Off<>(block.kind, block.type, data, Readout.State.UNREADABLE, null);
+        Block<S> off = new Block<>(block.kind, block.type, block.host, body, block.access, block.closed, data);
+        off.facing = block.facing;
+        // Its old entry, so the next change of the lists tries again.
+        off.entry = block.entry;
+        off.grid = block.grid;
+        blocks.put(pos, off);
     }
 
     private void attach(BlockPos pos, Block<S> block) {
@@ -1484,10 +1510,18 @@ public final class PlacedBlocks<S> {
     }
 
     private void save(BlockPos pos, Block<S> block) {
-        SavedData data = dataOf(pos, block);
-        if (!Objects.equals(data, block.lastSaved)) {
+        store(pos, block, dataOf(pos, block));
+    }
+
+    private void store(BlockPos pos, Block<S> block, SavedData data) {
+        if (Objects.equals(data, block.lastSaved)) {
+            return;
+        }
+        try {
             block.host.save(data);
             block.lastSaved = data;
+        } catch (RuntimeException | LinkageError e) {
+            log.error("Could not save " + block.type + " at " + pos, e);
         }
     }
 
@@ -1506,7 +1540,7 @@ public final class PlacedBlocks<S> {
         Optional<CableData> data = saved == null
                 ? Optional.of(new CableData(0, Set.of()))
                 : understand(pos, type, CableData.FORMAT, saved);
-        Body<S> body = new Off<>(BlockKind.LINE, type, saved, why(entry));
+        Body<S> body = new Off<>(BlockKind.LINE, type, saved, why(entry), null);
         PowerGrid power = entry.map(line -> gridOf(line.kind())).orElse(grid);
         if (!missing(pos, type, entry) && data.isPresent()) {
             LineType line = entry.get();
@@ -1525,7 +1559,7 @@ public final class PlacedBlocks<S> {
         Optional<MachineBlock<Long>> data = read(pos, type, MachineFormats.BATTERY, saved, 0L);
         Optional<StoreType> entry = lists.stores().find(type).filter(store -> electric(store.kind()));
         Body<S> body = missing(pos, type, entry) || data.isEmpty()
-                ? new Off<>(BlockKind.STORE, type, saved, why(entry))
+                ? new Off<>(BlockKind.STORE, type, saved, why(entry), blank(MachineFormats.BATTERY, type, 0L))
                 : new BatteryBody<>(
                         type, entry.get(), new Battery(entry.get(), data.get().data()));
         return new Block<>(BlockKind.STORE, type, host, body, accessOf(data), closedOf(data), saved);
@@ -1537,7 +1571,12 @@ public final class PlacedBlocks<S> {
         Optional<SourceType> entry = lists.sources()
                 .find(type)
                 .filter(source -> carried(source.kind()) || PowerKind.ROTATION.equals(source.kind()));
-        Body<S> body = new Off<>(BlockKind.SOURCE, type, saved, why(entry));
+        Body<S> body = new Off<>(
+                BlockKind.SOURCE,
+                type,
+                saved,
+                why(entry),
+                blank(MachineFormats.GENERATOR, type, new GeneratorData(0, 0, 0)));
         if (!missing(pos, type, entry) && data.isPresent()) {
             SourceType known = entry.get();
             GeneratorData inside = data.get().data();
@@ -1588,7 +1627,12 @@ public final class PlacedBlocks<S> {
                 read(pos, type, ConverterSave.FORMAT, saved, new ConverterSave(false, new ConverterData(0, 0)));
         Optional<ConverterType> entry = lists.converters().find(type);
         Body<S> body = missing(pos, type, entry) || data.isEmpty()
-                ? new Off<>(BlockKind.CONVERTER, type, saved, why(entry))
+                ? new Off<>(
+                        BlockKind.CONVERTER,
+                        type,
+                        saved,
+                        why(entry),
+                        blank(ConverterSave.FORMAT, type, new ConverterSave(false, new ConverterData(0, 0))))
                 : new ConverterBody<>(
                         type,
                         entry.get(),
@@ -1606,7 +1650,7 @@ public final class PlacedBlocks<S> {
         Optional<MachineBlock<PipeSave>> data = read(pos, type, PipeSave.FORMAT, saved, PipeSave.NEW);
         Optional<PipeType> entry = lists.pipes().find(type);
         Body<S> body = missing(pos, type, entry) || data.isEmpty()
-                ? new Off<>(BlockKind.PIPE, type, saved, why(entry))
+                ? new Off<>(BlockKind.PIPE, type, saved, why(entry), blank(PipeSave.FORMAT, type, PipeSave.NEW))
                 : new PipeBody<>(type, entry.get(), data.get().data());
         return new Block<>(BlockKind.PIPE, type, host, body, accessOf(data), closedOf(data), saved);
     }
@@ -1615,7 +1659,7 @@ public final class PlacedBlocks<S> {
         Optional<MachineBlock<TankData>> data = read(pos, type, TankData.FORMAT, saved, TankData.EMPTY);
         Optional<TankType> entry = lists.tanks().find(type);
         Body<S> body = missing(pos, type, entry) || data.isEmpty()
-                ? new Off<>(BlockKind.TANK, type, saved, why(entry))
+                ? new Off<>(BlockKind.TANK, type, saved, why(entry), blank(TankData.FORMAT, type, TankData.EMPTY))
                 : new TankBody<>(
                         type,
                         entry.get(),
@@ -1629,7 +1673,7 @@ public final class PlacedBlocks<S> {
                 read(pos, type, machineFormat, saved, new MachineData<>(1, List.of(), List.of(), 0, null));
         Optional<MachineType> entry = lists.machines().find(type);
         boolean missing = missing(pos, type, entry);
-        Body<S> body = new Off<>(BlockKind.MACHINE, type, saved, why(entry));
+        Body<S> body = new Off<>(BlockKind.MACHINE, type, saved, why(entry), null);
         if (data.isPresent()) {
             MachineData<S> inside = data.get().data();
             body = new MachineBody(
@@ -1642,6 +1686,11 @@ public final class PlacedBlocks<S> {
                             : new Machine<>(entry.get().tier(inside.tier()).capacity(), inside));
         }
         return new Block<>(BlockKind.MACHINE, type, host, body, accessOf(data), closedOf(data), saved);
+    }
+
+    private static <D> BiFunction<Access, Set<Face>, SavedData> blank(
+            SaveFormat<MachineBlock<D>> format, String type, D fresh) {
+        return (access, closed) -> format.write(new MachineBlock<>(type, access, closed, fresh));
     }
 
     private static Access accessOf(Optional<? extends MachineBlock<?>> data) {

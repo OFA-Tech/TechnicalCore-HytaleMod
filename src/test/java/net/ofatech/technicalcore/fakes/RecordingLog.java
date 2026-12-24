@@ -18,8 +18,14 @@ public final class RecordingLog implements Log {
         lines.add("INFO " + message);
     }
 
+    /** Makes a warning fail, the only way found to make loading a block fail. */
+    public boolean warnFails;
+
     @Override
     public void warn(String message) {
+        if (warnFails) {
+            throw new IllegalStateException("the log is broken");
+        }
         lines.add("WARN " + message);
     }
 

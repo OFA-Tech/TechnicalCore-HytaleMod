@@ -3,6 +3,7 @@ package net.ofatech.technicalcore.domain.rule;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.util.List;
 import net.ofatech.technicalcore.domain.guard.DomainException;
 import org.junit.jupiter.api.Test;
 
@@ -35,6 +36,26 @@ class RuleCallsTest {
     @Test
     void noAnswerIsAnError() {
         assertThatThrownBy(() -> calls.ask(() -> null)).isInstanceOf(DomainException.class);
+    }
+
+    @Test
+    void anErrorOfTheAddonIsAnOrdinaryFailure() {
+        for (Error error : List.of(new StackOverflowError(), new AssertionError("no"), new NoSuchMethodError("old"))) {
+            assertThatThrownBy(() -> calls.ask(() -> {
+                        throw error;
+                    }))
+                    .isInstanceOf(RuntimeException.class)
+                    .hasCause(error);
+        }
+    }
+
+    @Test
+    void anErrorOfTheMachineIsNotTaken() {
+        Error error = new OutOfMemoryError("full");
+        assertThatThrownBy(() -> calls.ask(() -> {
+                    throw error;
+                }))
+                .isSameAs(error);
     }
 
     private String call(long millis) {
