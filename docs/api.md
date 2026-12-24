@@ -61,6 +61,28 @@ on the pushing face for that. A recipe that needs more of one item than a slot h
 and upgrades need only an entry that names an item. If your mod is removed, its blocks stay, switched off, with everything in
 them.
 
+## A source with your own code
+
+A source burns fuel unless you give it a rule. Then your code decides how much of its highest power it gives:
+
+```java
+api.sources().add("mymod", "mymod:panel", 0, () -> SourceType.of(PowerKind.ELECTRICITY, 200)
+        .rule(view -> view.around().openSky()
+                ? Share.of(view.around().daylight())
+                : Share.none("mymod.no_sky")));
+```
+
+- `Share.of` takes thousandths, 0 to 1,000. `Share.none` takes the key of a text in your language files, and the
+  block's screen shows that text.
+- `view` holds the position, the owner (null if nobody knows) and what is around the block. Use it only during the call.
+- We ask at most once every 5 seconds, on the thread of the block's world. Several worlds may call the same object at
+  once, so keep nothing in it.
+- If your code throws, answers null, or takes more than 10 ms five times in a row, that block stops and keeps
+  everything. Admins see it in `/tc-lines` and can resume it. It also gets a new try after a restart and when you add
+  the entry again. The log names each error once, not once for each block.
+- **We cannot stop code that never returns.** An endless loop or a wait freezes the whole world. Never wait for a file,
+  a website or another thread in a rule.
+
 ## Reading and changing placed blocks
 
 ```java
