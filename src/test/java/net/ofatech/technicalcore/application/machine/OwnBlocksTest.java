@@ -2,21 +2,25 @@ package net.ofatech.technicalcore.application.machine;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.Optional;
 import net.ofatech.controlcore.domain.model.settings.SettingDefinition;
 import net.ofatech.controlcore.domain.model.settings.SettingType;
 import net.ofatech.technicalcore.application.addon.AddonLists;
 import net.ofatech.technicalcore.domain.energy.PowerKind;
 import net.ofatech.technicalcore.domain.line.BlockPos;
+import net.ofatech.technicalcore.domain.line.Face;
 import net.ofatech.technicalcore.domain.liquid.TankType;
 import net.ofatech.technicalcore.domain.machine.BlockAddress;
 import net.ofatech.technicalcore.domain.machine.LineType;
 import net.ofatech.technicalcore.domain.machine.MachineType;
 import net.ofatech.technicalcore.domain.machine.SourceType;
 import net.ofatech.technicalcore.domain.machine.StoreType;
+import net.ofatech.technicalcore.domain.machine.Surroundings;
 import net.ofatech.technicalcore.domain.machine.UpgradeType;
 import net.ofatech.technicalcore.domain.pipe.PipeType;
 import net.ofatech.technicalcore.domain.pipe.PipeUse;
 import net.ofatech.technicalcore.domain.rotation.ConverterType;
+import net.ofatech.technicalcore.domain.rule.BlockView;
 import net.ofatech.technicalcore.fakes.FakeClashes;
 import net.ofatech.technicalcore.fakes.FakeSettings;
 import net.ofatech.technicalcore.fakes.RecordingLog;
@@ -77,7 +81,7 @@ class OwnBlocksTest {
     @Test
     void everyValueASettingAllowsMakesAWorkingBlock() {
         new OwnBlocks(lists, settings.api).setup(null);
-        assertThat(settings.registered).hasSize(15);
+        assertThat(settings.registered).hasSize(22);
 
         for (boolean highest : new boolean[] {false, true}) {
             settings.registered.forEach((id, definition) -> settings.values.put(id, limit(definition, highest)));
@@ -87,7 +91,7 @@ class OwnBlocksTest {
             new OwnBlocks(fresh, settings.api).setup(null);
 
             assertThat(log.contains("Skipped")).as("highest: " + highest).isFalse();
-            assertThat(fresh.sources().all()).hasSize(2);
+            assertThat(fresh.sources().all()).hasSize(6);
             assertThat(fresh.lines().all()).hasSize(1);
             assertThat(fresh.stores().all()).hasSize(1);
             assertThat(fresh.machines().all()).hasSize(1);
@@ -95,6 +99,47 @@ class OwnBlocksTest {
             assertThat(fresh.pipes().all()).hasSize(1);
             assertThat(fresh.tanks().all()).hasSize(1);
         }
+    }
+
+    @Test
+    void theSourcesWithoutFuelFollowTheirOwnCause() {
+        new OwnBlocks(lists, settings.api).setup(null);
+
+        assertThat(reason("solar_panel")).isEqualTo("technicalcore.reason.night");
+        assertThat(reason("windmill")).isEqualTo("technicalcore.reason.too_low");
+        assertThat(reason("water_wheel")).isEqualTo("technicalcore.reason.no_flowing_water");
+        SourceType crank = lists.sources().find("technicalcore:hand_crank").orElseThrow();
+        assertThat(crank).isEqualTo(SourceType.turnedByHand(200, 30, 2_000));
+    }
+
+    private String reason(String source) {
+        Surroundings around = new Surroundings() {
+            @Override
+            public int daylight() {
+                return 0;
+            }
+
+            @Override
+            public boolean openSky() {
+                return true;
+            }
+
+            @Override
+            public int height() {
+                return 0;
+            }
+
+            @Override
+            public Optional<Liquid> liquid(Face face) {
+                return Optional.empty();
+            }
+        };
+        return lists.sources()
+                .find("technicalcore:" + source)
+                .flatMap(SourceType::rule)
+                .orElseThrow()
+                .share(new BlockView(new BlockAddress("world", new BlockPos(0, 0, 0)), null, around))
+                .reason();
     }
 
     private static Object limit(SettingDefinition<?> definition, boolean highest) {

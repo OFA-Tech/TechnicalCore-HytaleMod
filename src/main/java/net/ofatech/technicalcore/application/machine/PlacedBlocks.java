@@ -271,7 +271,7 @@ public final class PlacedBlocks<S> {
 
     /** @param share what its rule says, or null if it burns fuel */
     private record GeneratorBody<S>(
-            String type, SourceType entry, BlockHost<S> host, Generator device, AskedShare share) implements Body<S> {
+            String type, SourceType entry, BlockHost<S> host, Generator device, GivenShare share) implements Body<S> {
 
         @Override
         public Readout readout(Access access, Set<Face> closed) {
@@ -397,7 +397,7 @@ public final class PlacedBlocks<S> {
 
     /** @param giving its state while its rule lets it give something */
     private static Readout shared(
-            String type, Access access, Set<Face> closed, Readout.State giving, AskedShare share, SourceType entry) {
+            String type, Access access, Set<Face> closed, Readout.State giving, GivenShare share, SourceType entry) {
         Share now = share.last();
         Readout.State state = now.thousandths() > 0 ? giving : Readout.State.NOT_NOW;
         return Readout.simple(BlockKind.SOURCE, type, access, closed, state, 0, 0, now.part(entry.watts()))
@@ -405,12 +405,12 @@ public final class PlacedBlocks<S> {
     }
 
     /**
-     * An engine whose rule decides its force. It has no buffer.
+     * An engine whose rule, or the hand of a player, decides its force. It has no buffer.
      *
      * @param kept what it saved while it still burned fuel, so that changing its entry loses nothing
      */
     private record ShareEngineBody<S>(
-            String type, SourceType entry, Face facing, GeneratorData kept, ShareMotor motor, AskedShare share)
+            String type, SourceType entry, Face facing, GeneratorData kept, ShareMotor motor, GivenShare share)
             implements Body<S> {
 
         @Override
@@ -987,6 +987,16 @@ public final class PlacedBlocks<S> {
         return true;
     }
 
+    /** @return whether there is a working block here that is turned by hand */
+    boolean press(BlockPos pos) {
+        Block<S> block = blocks.get(pos);
+        if (block == null || !(block.body instanceof ShareEngineBody<S> body) || !(body.share instanceof Crank crank)) {
+            return false;
+        }
+        crank.press();
+        return true;
+    }
+
     /** Makes a player the owner of a block that was just placed. */
     public void own(BlockPos pos, PlayerId player) {
         Block<S> block = blocks.get(pos);
@@ -1503,9 +1513,11 @@ public final class PlacedBlocks<S> {
             SourceType known = entry.get();
             GeneratorData inside = data.get().data();
             Generator fire = new Generator(known.capacity(), known.watts(), inside);
-            AskedShare share = known.rule()
-                    .map(rule -> new AskedShare(rule::share, () -> view(pos, host), SOURCE_MILLIS, nanos))
-                    .orElse(null);
+            GivenShare share = known.pressMillis() > 0
+                    ? new Crank(known.pressMillis())
+                    : known.rule()
+                            .map(rule -> new AskedShare(rule::share, () -> view(pos, host), SOURCE_MILLIS, nanos))
+                            .orElse(null);
             if (electric(known.kind())) {
                 body = new GeneratorBody<>(type, known, host, fire, share);
             } else if (share == null) {

@@ -17,7 +17,7 @@ import net.ofatech.technicalcore.domain.result.Result;
  * {@code Machine.NoAnswer}; the change may then still happen later.
  *
  * <p>Every change acts for a player and is checked like a click on the block's screen: the player is in that world and
- * in reach, is the owner or an admin, and pays with the items they carry.
+ * in reach, is the owner or an admin unless the call says otherwise, and pays with the items they carry.
  */
 public interface BlocksApi {
 
@@ -32,6 +32,9 @@ public interface BlocksApi {
 
     /** Switches a converter. */
     CompletableFuture<Result<Void>> setMode(PlayerId player, BlockAddress at, Readout.Mode mode);
+
+    /** Turns a hand crank for a while. Everyone who may use the block can do it. */
+    CompletableFuture<Result<Void>> press(PlayerId player, BlockAddress at);
 
     /**
      * Sets what one face of a pipe does. To pull or push, the player must also be allowed to use the block beside it.

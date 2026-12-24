@@ -85,6 +85,14 @@ public final class MachineActions<S> {
                         : Result.failure(Error.conflict("Machine.NoMode", "This block cannot be switched")));
     }
 
+    /** Turns a hand crank. Everyone who may use the block can do it. */
+    public Result<Void> press(Visitor visitor) {
+        return view(visitor)
+                .flatMap(ok -> blocks.press(pos)
+                        ? Result.success()
+                        : Result.failure(Error.conflict("Machine.NoCrank", "This block is not turned by hand")));
+    }
+
     /**
      * @param mayUse whether the player may use the block beside this face; asked only if the pipe would pull from it or
      *     push into it

@@ -33,6 +33,9 @@ public final class OwnBlocks implements FeatureModule {
     /** Far above any sensible value, and low enough that a line of such blocks cannot overflow. */
     private static final int MOST = 1_000_000_000;
 
+    /** How long one press turns the hand crank. */
+    private static final int CRANK_MILLIS = 2_000;
+
     private final AddonLists lists;
     private final SettingsApi settings;
     private static final Text CATEGORY_TEXT = Text.key("technicalcore.settings.category", "Machines and electricity");
@@ -66,6 +69,14 @@ public final class OwnBlocks implements FeatureModule {
                 "converter-force", 1_000, (int) Engine.MAX_FORCE, "Converter: force (J per turn)", CONVERTER_TEXT);
         int converterSpeed = number(
                 "converter-speed", 120, LineSpeed.MAX_RPM, "Converter: top speed (turns per minute)", CONVERTER_TEXT);
+        int solarWatts = number("solar-watts", 200, MOST, "Solar panel: power in full sun (W)");
+        int windForce = number("windmill-force", 1_000, (int) Engine.MAX_FORCE, "Windmill: force (J per turn)");
+        int windSpeed = number("windmill-speed", 30, LineSpeed.MAX_RPM, "Windmill: top speed (turns per minute)");
+        int wheelForce = number("water-wheel-force", 1_000, (int) Engine.MAX_FORCE, "Water wheel: force (J per turn)");
+        int wheelSpeed =
+                number("water-wheel-speed", 15, LineSpeed.MAX_RPM, "Water wheel: top speed (turns per minute)");
+        int crankForce = number("crank-force", 200, (int) Engine.MAX_FORCE, "Hand crank: force (J per turn)");
+        int crankSpeed = number("crank-speed", 30, LineSpeed.MAX_RPM, "Hand crank: top speed (turns per minute)");
         int pipeItems = number("pipe-items", 8, MOST, "Pipe: items per second for each pulling side");
         int pipeLitres = number("pipe-litres", 1_000, MOST, "Pipe: litres per second for each pulling side");
         int tankLitres = number("tank-litres", 16_000, MOST, "Tank: liquid it holds (L)");
@@ -89,6 +100,26 @@ public final class OwnBlocks implements FeatureModule {
                 .add(MOD, MOD + ":battery", 0, () -> StoreType.of(PowerKind.ELECTRICITY, batteryJoules, batteryWatts)));
         added.add(lists.machines().add(MOD, MOD + ":electric_furnace", 0, () -> furnace(furnaceWatts)));
         added.add(lists.sources().add(MOD, MOD + ":engine", 0, () -> SourceType.turning(engineForce, engineSpeed)));
+        added.add(lists.sources()
+                .add(
+                        MOD,
+                        MOD + ":solar_panel",
+                        0,
+                        () -> SourceType.of(PowerKind.ELECTRICITY, solarWatts).rule(OwnRules::sun)));
+        added.add(lists.sources()
+                .add(
+                        MOD,
+                        MOD + ":windmill",
+                        0,
+                        () -> SourceType.turning(windForce, windSpeed).rule(OwnRules::wind)));
+        added.add(lists.sources()
+                .add(
+                        MOD,
+                        MOD + ":water_wheel",
+                        0,
+                        () -> SourceType.turning(wheelForce, wheelSpeed).rule(OwnRules::water)));
+        added.add(lists.sources()
+                .add(MOD, MOD + ":hand_crank", 0, () -> SourceType.turnedByHand(crankForce, crankSpeed, CRANK_MILLIS)));
         added.add(lists.converters().add(MOD, MOD + ":converter", 0, () -> converter(converterForce, converterSpeed)));
         added.add(lists.pipes().add(MOD, MOD + ":pipe", 0, () -> PipeType.of(pipeItems, pipeLitres)));
         added.add(lists.tanks().add(MOD, MOD + ":tank", 0, () -> TankType.of(tankLitres)));

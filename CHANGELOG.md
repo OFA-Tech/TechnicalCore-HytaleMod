@@ -10,6 +10,8 @@
   upgrade, with a machine screen, settings and `/tc-lines` for admins.
 - Rotating power, not tested in the game yet: a shaft, small and large gear, gearbox, engine, and a converter between
   rotating and electric power. Shafts and gears turn at the real speed of their line.
+- Power without fuel, not tested in the game yet: a solar panel, windmill, water wheel and hand crank. Their models are
+  placeholders.
 - Pipes for items, not tested in the game yet: each side of a pipe joins other pipes, pulls, pushes or is closed, with
   a filter of up to 9 items. They work with Hytale's chests and our machines. Admins can stop pipes from taking items
   out of chests, and protection mods can refuse every move.

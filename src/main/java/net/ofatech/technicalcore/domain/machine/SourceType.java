@@ -10,11 +10,15 @@ import net.ofatech.technicalcore.domain.rotation.Engine;
 import net.ofatech.technicalcore.domain.rotation.FuelEngine;
 import net.ofatech.technicalcore.domain.rule.SourceRule;
 
-/** A block that makes power: electricity, or rotation for a shaft. It burns fuel unless it has a {@link #rule}. */
+/**
+ * A block that makes power: electricity, or rotation for a shaft. It burns fuel unless it has a
+ * {@link #rule} or is {@link #turnedByHand}.
+ */
 public final class SourceType {
 
     /** Force and top speed are 0 unless it turns a shaft. */
-    private record Values(String kind, long capacity, long watts, long force, int topSpeed, SourceRule rule) {}
+    private record Values(
+            String kind, long capacity, long watts, long force, int topSpeed, int pressMillis, SourceRule rule) {}
 
     private final Values values;
 
@@ -36,7 +40,7 @@ public final class SourceType {
         if (PowerKind.ROTATION.equals(kind)) {
             throw new DomainException("A source that turns a shaft needs a force and a top speed");
         }
-        return new SourceType(new Values(kind, Math.max(1_000, watts), watts, 0, 0, null));
+        return new SourceType(new Values(kind, Math.max(1_000, watts), watts, 0, 0, 0, null));
     }
 
     /**
@@ -46,7 +50,20 @@ public final class SourceType {
     public static SourceType turning(long force, int topSpeed) {
         long watts = FuelEngine.watts(new Engine(1, force, topSpeed));
         long capacity = Math.min(Engine.MAX_FORCE, Math.max(1_000, watts));
-        return new SourceType(new Values(PowerKind.ROTATION, capacity, watts, force, topSpeed, null));
+        return new SourceType(new Values(PowerKind.ROTATION, capacity, watts, force, topSpeed, 0, null));
+    }
+
+    /**
+     * A source that turns a shaft while players press it. It has no buffer.
+     *
+     * @param pressMillis how long it turns after a press. Pressing again before that starts the time again, so pressing
+     *     faster gives no more.
+     */
+    public static SourceType turnedByHand(long force, int topSpeed, int pressMillis) {
+        Guard.inRange(pressMillis, 1, 60_000, "pressMillis");
+        Values turning = turning(force, topSpeed).values;
+        return new SourceType(
+                new Values(turning.kind, turning.capacity, turning.watts, force, topSpeed, pressMillis, null));
     }
 
     /**
@@ -54,15 +71,18 @@ public final class SourceType {
      *     buffer is full.
      */
     public SourceType capacity(long joules) {
-        return new SourceType(
-                new Values(values.kind, joules, values.watts, values.force, values.topSpeed, values.rule));
+        return new SourceType(new Values(
+                values.kind, joules, values.watts, values.force, values.topSpeed, values.pressMillis, values.rule));
     }
 
     /** @param rule decides how much it gives. It burns no fuel then, and one that turns a shaft has no buffer. */
     public SourceType rule(SourceRule rule) {
         Guard.notNull(rule, "rule");
+        if (values.pressMillis > 0) {
+            throw new DomainException("A source that is turned by hand cannot have a rule");
+        }
         return new SourceType(
-                new Values(values.kind, values.capacity, values.watts, values.force, values.topSpeed, rule));
+                new Values(values.kind, values.capacity, values.watts, values.force, values.topSpeed, 0, rule));
     }
 
     /** @return what decides how much it gives, or empty if it burns fuel */
@@ -90,6 +110,11 @@ public final class SourceType {
     /** @return turns per minute, or 0 if it does not turn a shaft */
     public int topSpeed() {
         return values.topSpeed;
+    }
+
+    /** @return how long it turns after a press, or 0 if it is not turned by hand */
+    public int pressMillis() {
+        return values.pressMillis;
     }
 
     /** @param facing engines of one line that face the same way help each other */

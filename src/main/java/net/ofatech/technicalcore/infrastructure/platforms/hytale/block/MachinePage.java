@@ -110,6 +110,7 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
         click(events, "#Private", "Private", "");
         click(events, "#Tier", "Tier", "");
         click(events, "#Mode", "Mode", "");
+        click(events, "#Press", "Press", "");
         click(events, "#EmptyBucket", "EmptyBucket", "");
         click(events, "#FillBucket", "FillBucket", "");
         for (String grid : List.of(BLOCK_GRID, BAG_GRID)) {
@@ -183,6 +184,7 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
             case "Private" -> actions.setPrivate(visitor, !seen.access().closed());
             case "Tier" -> actions.raiseTier(visitor, seen.tier(), purse);
             case "Mode" -> actions.setMode(visitor, other(seen.mode()));
+            case "Press" -> actions.press(visitor);
             case "EmptyBucket" -> actions.emptyBucket(visitor, Buckets.all(), purse);
             case "FillBucket" -> actions.fillBucket(visitor, Buckets.all(), purse);
             case "AddUpgrade" -> actions.addUpgrade(visitor, carriedUpgrade(purse), purse);
@@ -294,6 +296,13 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
         commands.set("#JobBar.Value", share(now.paidJoules(), now.jobJoules()));
         drawTurning(commands, now);
         drawContents(commands, now.contents());
+        commands.set(
+                "#Press.Visible",
+                now.kind() == BlockKind.SOURCE
+                        && lists.sources()
+                                .find(now.type())
+                                .filter(source -> source.pressMillis() > 0)
+                                .isPresent());
         // A source that turns a shaft connects to no cable.
         boolean faces = now.kind() != BlockKind.SOURCE || now.turning() == null;
         commands.set("#FacesA.Visible", faces);

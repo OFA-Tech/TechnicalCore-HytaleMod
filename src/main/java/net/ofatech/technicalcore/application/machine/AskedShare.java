@@ -8,7 +8,7 @@ import net.ofatech.technicalcore.domain.rule.RuleCalls;
 import net.ofatech.technicalcore.domain.rule.Share;
 
 /** The last answer of addon code that says how much its block does. It is asked again after a fixed time. */
-final class AskedShare {
+final class AskedShare implements GivenShare {
 
     private static final Share UNKNOWN = Share.of(0);
 
@@ -27,11 +27,13 @@ final class AskedShare {
     }
 
     /** @return the last answer, or nothing if there is none or the last call failed */
-    Share last() {
+    @Override
+    public Share last() {
         return share;
     }
 
-    void step(int millis) {
+    @Override
+    public void step(int millis) {
         untilNext -= millis;
         if (untilNext <= 0) {
             // Forgotten first, so a rule that fails gives nothing and is asked at once after a resume.

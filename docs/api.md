@@ -83,6 +83,10 @@ api.sources().add("mymod", "mymod:panel", 0, () -> SourceType.of(PowerKind.ELECT
 - **We cannot stop code that never returns.** An endless loop or a wait freezes the whole world. Never wait for a file,
   a website or another thread in a rule.
 
+`SourceType.turnedByHand(force, topSpeed, pressMillis)` turns a shaft for a while after a player presses the button on its
+screen, or after `api.blocks().press(player, at)`. Pressing again before that starts the time again and adds nothing. It
+takes no rule.
+
 ## A converter with your own code
 
 ```java
@@ -110,6 +114,7 @@ api.blocks().setFace(player.id(), at, Face.UP, false).thenAccept(done -> done.on
 - `read` also shows private blocks. Check `readout.access()` before you show one to a player.
 - A change acts for a player and passes the same checks as a click on the screen: in the same world, within
   7 blocks, the owner or an admin, and paid with what the player carries.
+- `press` turns a hand crank. It is the one change that everyone who may use the block can make.
 - `setMode` names the direction you want, so calling it twice is safe.
 - `setPipeFace` replaces the whole setting of one face: its mode and its filter. To pull or push, the player must
   also be allowed to use the block beside that face, or the answer is `Machine.NotAllowedThere`.

@@ -54,11 +54,15 @@ class BlockFilesTest {
                         "TechnicalCore_Gear_Small",
                         "TechnicalCore_Gearbox",
                         "TechnicalCore_Generator",
+                        "TechnicalCore_Hand_Crank",
                         "TechnicalCore_Pipe",
                         "TechnicalCore_Shaft",
+                        "TechnicalCore_Solar_Panel",
                         "TechnicalCore_Storage_Crate",
                         "TechnicalCore_Tank",
-                        "TechnicalCore_Upgrade_Speed");
+                        "TechnicalCore_Upgrade_Speed",
+                        "TechnicalCore_Water_Wheel",
+                        "TechnicalCore_Windmill");
     }
 
     @Test
@@ -156,7 +160,7 @@ class BlockFilesTest {
                 .removeIf(block ->
                         !PARTS.contains(block.kind()) && !turnsAShaft(block) && block.kind() != BlockKind.CONVERTER
                                 || block.kind() == BlockKind.GEARBOX);
-        assertThat(turning).hasSize(5);
+        assertThat(turning).hasSize(8);
 
         for (String id : turning.keySet()) {
             BsonDocument type = blockType(id);

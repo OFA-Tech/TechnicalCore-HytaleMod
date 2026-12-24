@@ -1,0 +1,94 @@
+{
+  "TranslationProperties": {
+    "Name": "technicalcore.items.TechnicalCore_Windmill.name",
+    "Description": "technicalcore.items.TechnicalCore_Windmill.description"
+  },
+  "MaxStack": 50,
+  "Icon": "Icons/ItemsGenerated/Metal_Iron.png",
+  "Categories": [
+    "Blocks.Metal"
+  ],
+  "PlayerAnimationsId": "Block",
+  "BlockType": {
+    "Material": "Solid",
+    "DrawType": "Model",
+    "Opacity": "Transparent",
+    "CustomModel": "Blocks/TechnicalCore/Engine.blockymodel",
+    "CustomModelTexture": [
+      {
+        "Texture": "BlockTextures/Wood_Softwood_Planks_Side.png",
+        "Weight": 1
+      }
+    ],
+    "CustomModelAnimation": "Blocks/TechnicalCore/Turning.blockyanim",
+    "CustomModelAnimationSpeed": 0,
+    "Looping": true,
+    "HitboxType": "Full",
+    "VariantRotation": "DoublePipe",
+    "IgnoreSupportWhenPlaced": true,
+    "InteractionHint": "server.interactionHints.openDoor",
+    "Interactions": {
+      "Use": {
+        "Interactions": [
+          {
+            "Type": "OpenCustomUI",
+            "Page": {
+              "Id": "TechnicalCore_Machine"
+            }
+          }
+        ]
+      }
+    },
+    "Gathering": {
+      "Breaking": {
+        "GatherType": "Rocks",
+        "DropList": "Empty"
+      }
+    },
+    "BlockParticleSetId": "Metal",
+    "BlockSoundSetId": "Metal",
+    "PhysicalMaterialId": "Metal",
+    "BlockEntity": {
+      "Components": {
+        "TechnicalCoreBlock": {
+          "Kind": "Source",
+          "Type": "technicalcore:windmill"
+        }
+      }
+    },
+    "State": {
+      "Definitions": {
+        "Backwards": {
+          "CustomModelAnimation": "Blocks/TechnicalCore/Turning_Backwards.blockyanim"
+        }
+      }
+    }
+  },
+  "Recipe": {
+    "Input": [
+      {
+        "ItemId": "Ingredient_Stick",
+        "Quantity": 16
+      },
+      {
+        "ItemId": "Ingredient_Bolt_Linen",
+        "Quantity": 4
+      },
+      {
+        "ItemId": "Ingredient_Bar_Iron",
+        "Quantity": 2
+      }
+    ],
+    "OutputQuantity": 1,
+    "BenchRequirement": [
+      {
+        "Type": "Crafting",
+        "Id": "Workbench",
+        "Categories": [
+          "Workbench_Crafting"
+        ]
+      }
+    ],
+    "TimeSeconds": 3
+  }
+}

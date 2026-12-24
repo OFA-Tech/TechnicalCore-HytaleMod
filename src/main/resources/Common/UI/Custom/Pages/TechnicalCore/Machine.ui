@@ -142,6 +142,7 @@ $C.@PageOverlay {
         $C.@SmallSecondaryTextButton #Private { @Text = ""; }
         $C.@SmallSecondaryTextButton #Tier { @Text = ""; }
         $C.@SmallSecondaryTextButton #Mode { @Text = ""; }
+        $C.@SmallSecondaryTextButton #Press { @Text = %technicalcore.ui.press; }
       }
     }
   }

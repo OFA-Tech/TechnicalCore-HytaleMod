@@ -29,6 +29,7 @@ class ScreenTextsTest {
     private static final Path LANGUAGES = Path.of("src/main/resources/Server/Languages");
     private static final Pattern ERROR_CODE = Pattern.compile("\\(\\s*\"(Machine\\.\\w+)\"");
 
+    private static final Pattern REASON = Pattern.compile("\"technicalcore\\.(reason\\.\\w+)\"");
     private static final Pattern UI_TEXT = Pattern.compile("technicalcore\\.(ui\\.\\w+)[\";]");
 
     @ParameterizedTest
@@ -67,6 +68,24 @@ class ScreenTextsTest {
                         .map(line -> line.split(" = ", 2))
                         .filter(parts -> parts.length == 2 && !parts[1].isBlank())
                         .map(parts -> parts[0]))
+                .containsExactlyInAnyOrderElementsOf(wanted);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"en-US", "pt-BR", "es-ES"})
+    void everyReasonHasAText(String language) throws IOException {
+        Set<String> wanted = new TreeSet<>();
+        try (Stream<Path> files = Files.walk(Path.of("src/main/java"))) {
+            for (Path file :
+                    files.filter(path -> path.toString().endsWith(".java")).toList()) {
+                REASON.matcher(Files.readString(file)).results().forEach(found -> wanted.add(found.group(1)));
+            }
+        }
+        assertThat(wanted).contains("reason.night", "reason.not_turned");
+
+        assertThat(Files.readAllLines(LANGUAGES.resolve(language).resolve("technicalcore.lang")).stream()
+                        .filter(line -> line.startsWith("reason."))
+                        .map(line -> line.split(" = ", 2)[0]))
                 .containsExactlyInAnyOrderElementsOf(wanted);
     }
 
