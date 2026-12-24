@@ -5,5 +5,11 @@ public enum BlockKind {
     CABLE,
     BATTERY,
     GENERATOR,
-    MACHINE
+    MACHINE,
+    SHAFT,
+    SMALL_GEAR,
+    LARGE_GEAR,
+    GEARBOX,
+    ENGINE,
+    CONVERTER
 }

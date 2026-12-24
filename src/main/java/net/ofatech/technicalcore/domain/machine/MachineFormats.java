@@ -74,7 +74,8 @@ public final class MachineFormats {
                                 : null));
     }
 
-    private static <D> SaveFormat<MachineBlock<D>> format(
+    /** The format of a block that saves {@code D} next to what every block of ours saves. */
+    public static <D> SaveFormat<MachineBlock<D>> format(
             BiConsumer<D, Map<String, Object>> writer, Function<Map<String, Object>, D> reader) {
         return new SaveFormat<>(
                 block -> {

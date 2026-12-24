@@ -17,6 +17,7 @@ import com.hypixel.hytale.component.system.RefSystem;
 import com.hypixel.hytale.component.system.tick.TickingSystem;
 import com.hypixel.hytale.math.vector.Rotation3f;
 import com.hypixel.hytale.server.core.asset.type.blocktype.config.BlockType;
+import com.hypixel.hytale.server.core.asset.type.blocktype.config.RotationTuple;
 import com.hypixel.hytale.server.core.asset.type.item.config.Item;
 import com.hypixel.hytale.server.core.inventory.ItemStack;
 import com.hypixel.hytale.server.core.modules.block.BlockModule;
@@ -33,6 +34,7 @@ import java.util.Objects;
 import net.ofatech.technicalcore.application.addon.AddonLists;
 import net.ofatech.technicalcore.application.machine.PlacedBlocks;
 import net.ofatech.technicalcore.domain.line.BlockPos;
+import net.ofatech.technicalcore.domain.line.Face;
 import net.ofatech.technicalcore.domain.model.PlayerId;
 import net.ofatech.technicalcore.domain.ports.system.Log;
 import net.ofatech.technicalcore.domain.save.SavedData;
@@ -44,6 +46,18 @@ import org.joml.Vector3i;
 final class BlockSystems {
 
     private BlockSystems() {}
+
+    /** @return where the top of a block points after this rotation */
+    static Face facing(RotationTuple rotation) {
+        Vector3i top = new Vector3i(0, 1, 0);
+        rotation.applyRotationTo(top);
+        for (Face face : Face.values()) {
+            if (face.x() == top.x && face.y() == top.y && face.z() == top.z) {
+                return face;
+            }
+        }
+        throw new IllegalStateException("Not a quarter turn: " + rotation);
+    }
 
     /** Notices our blocks when they appear and go, whatever caused it. */
     static final class Presence extends RefSystem<ChunkStore> {
@@ -106,6 +120,7 @@ final class BlockSystems {
                             block.kind(),
                             block.type(),
                             block.saved(),
+                            facing(blocks.getRotation(at.x, at.y, at.z)),
                             new HytaleBlockHost(block, ref, lists, items));
             world.add(ref, new Live(grid, pos, section, blockType));
             PlayerId player = reason == AddReason.SPAWN ? grid.placedBy(pos) : null;

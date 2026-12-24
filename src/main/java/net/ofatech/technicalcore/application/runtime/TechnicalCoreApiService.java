@@ -12,6 +12,8 @@ import net.ofatech.technicalcore.domain.machine.FuelType;
 import net.ofatech.technicalcore.domain.machine.GeneratorType;
 import net.ofatech.technicalcore.domain.machine.MachineType;
 import net.ofatech.technicalcore.domain.machine.UpgradeType;
+import net.ofatech.technicalcore.domain.rotation.ConverterType;
+import net.ofatech.technicalcore.domain.rotation.EngineType;
 
 @AutoService(TechnicalCoreApi.class)
 public final class TechnicalCoreApiService implements TechnicalCoreApi {
@@ -64,5 +66,15 @@ public final class TechnicalCoreApiService implements TechnicalCoreApi {
     @Override
     public AddonList<UpgradeType> upgrades() {
         return lists.upgrades();
+    }
+
+    @Override
+    public AddonList<EngineType> engines() {
+        return lists.engines();
+    }
+
+    @Override
+    public AddonList<ConverterType> converters() {
+        return lists.converters();
     }
 }

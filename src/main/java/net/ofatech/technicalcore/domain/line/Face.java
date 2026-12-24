@@ -31,6 +31,11 @@ public enum Face {
         return z;
     }
 
+    /** @return 1 if it points along the positive direction of its axis, otherwise -1 */
+    public int sign() {
+        return x + y + z;
+    }
+
     public Face opposite() {
         return switch (this) {
             case EAST -> WEST;

@@ -82,3 +82,5 @@ lists.batteries = Baterías
 lists.cables = Cables
 lists.fuels = Combustibles
 lists.upgrades = Mejoras de máquina
+lists.engines = Motores
+lists.converters = Convertidores

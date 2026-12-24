@@ -1,0 +1,232 @@
+package net.ofatech.technicalcore.application.machine;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import net.ofatech.technicalcore.application.addon.AddonLists;
+import net.ofatech.technicalcore.application.event.DomainEventBus;
+import net.ofatech.technicalcore.application.machine.PlacedBlocksTest.Host;
+import net.ofatech.technicalcore.application.machine.PlacedBlocksTest.TextItems;
+import net.ofatech.technicalcore.domain.energy.Cable;
+import net.ofatech.technicalcore.domain.line.BlockPos;
+import net.ofatech.technicalcore.domain.line.Face;
+import net.ofatech.technicalcore.domain.machine.BatteryType;
+import net.ofatech.technicalcore.domain.machine.BlockKind;
+import net.ofatech.technicalcore.domain.machine.MachineType;
+import net.ofatech.technicalcore.domain.model.PlayerId;
+import net.ofatech.technicalcore.domain.rotation.ConverterType;
+import net.ofatech.technicalcore.domain.rotation.EngineType;
+import net.ofatech.technicalcore.domain.rotation.LineSpeed;
+import net.ofatech.technicalcore.domain.save.SavedData;
+import net.ofatech.technicalcore.fakes.FakeClashes;
+import net.ofatech.technicalcore.fakes.RecordingLog;
+import org.junit.jupiter.api.Test;
+
+class TurningBlocksTest {
+
+    private static final String ENGINE = "test:engine";
+    private static final String CONVERTER = "test:converter";
+    private static final PlayerId PLAYER = PlayerId.of(new UUID(1, 2));
+
+    private final RecordingLog log = new RecordingLog();
+    private final AddonLists lists = new AddonLists(new FakeClashes(), log);
+    private PlacedBlocks<String> blocks = fresh();
+
+    TurningBlocksTest() {
+        lists.engines().add("test", ENGINE, 0, () -> new EngineType(1_000, 1_000, 60));
+        lists.converters().add("test", CONVERTER, 0, () -> new ConverterType(1_000, 1_000, 120));
+        lists.cables().add("test", "test:cable", 0, () -> new Cable(1_000, 10_000));
+        lists.batteries().add("test", "test:battery", 0, () -> new BatteryType(1_000_000, 2_000));
+        lists.machines()
+                .add(
+                        "test",
+                        "test:furnace",
+                        0,
+                        () -> new MachineType("Furnace", List.of(new MachineType.Tier(1_000, 500, Map.of())), 1));
+    }
+
+    @Test
+    void anEngineDrivesAFurnaceThroughAConverter() {
+        load(0, BlockKind.ENGINE, ENGINE, null, Face.EAST).fuel = 1;
+        load(1, BlockKind.SHAFT, "test:shaft", null, Face.EAST);
+        load(2, BlockKind.CONVERTER, CONVERTER, null, Face.WEST);
+        load(3, BlockKind.CABLE, "test:cable", null, Face.UP);
+        Host furnace = load(4, BlockKind.MACHINE, "test:furnace", null, Face.UP);
+        furnace.inputs.add("ore");
+
+        run(8_000);
+
+        assertThat(furnace.outputs).containsExactly("bar");
+    }
+
+    @Test
+    void aSwitchedConverterTurnsAShaftWithElectricity() {
+        batteryAndConverter();
+        run(3_000);
+        assertThat(speed(3)).isZero();
+
+        assertThat(blocks.switchConverter(at(2))).isTrue();
+        run(3_000);
+
+        assertThat(speed(3)).isEqualTo(120 * LineSpeed.ONE_RPM);
+    }
+
+    @Test
+    void onlyAConverterCanBeSwitched() {
+        load(0, BlockKind.SHAFT, "test:shaft", null, Face.EAST);
+
+        assertThat(blocks.switchConverter(at(0))).isFalse();
+        assertThat(blocks.switchConverter(at(9))).isFalse();
+    }
+
+    @Test
+    void aConverterRemembersItsModeAndOwner() {
+        load(2, BlockKind.CONVERTER, CONVERTER, null, Face.EAST);
+        blocks.own(at(2), PLAYER);
+        blocks.switchConverter(at(2));
+        SavedData saved = blocks.unload(at(2));
+
+        blocks = fresh();
+        load(0, BlockKind.BATTERY, "test:battery", chargedBattery(), Face.UP);
+        load(1, BlockKind.CABLE, "test:cable", null, Face.UP);
+        load(2, BlockKind.CONVERTER, CONVERTER, saved, Face.EAST);
+        load(3, BlockKind.SHAFT, "test:shaft", null, Face.EAST);
+        run(3_000);
+
+        assertThat(speed(3)).isPositive();
+        assertThat(blocks.access(at(2)).owner()).isEqualTo(PLAYER);
+    }
+
+    @Test
+    void enginesInARowThatFaceTheSameWayAddUp() {
+        load(0, BlockKind.ENGINE, ENGINE, null, Face.EAST).fuel = 1;
+        load(1, BlockKind.ENGINE, ENGINE, null, Face.EAST).fuel = 1;
+        run(1_100);
+
+        assertThat(blocks.shafts().speed(blocks.shafts().lineAt(at(0))).force()).isEqualTo(2_000);
+    }
+
+    @Test
+    void theFacingOfAnEngineDecidesTheDirection() {
+        load(0, BlockKind.ENGINE, ENGINE, null, Face.WEST).fuel = 1;
+        load(1, BlockKind.SHAFT, "test:shaft", null, Face.EAST);
+        run(1_100);
+
+        assertThat(speed(1)).isEqualTo(-60 * LineSpeed.ONE_RPM);
+    }
+
+    @Test
+    void aBrokenEngineKeepsItsBurnTimeAndLosesItsEnergyOnce() {
+        load(0, BlockKind.ENGINE, ENGINE, null, Face.EAST).fuel = 1;
+        run(500);
+
+        var removed = blocks.remove(at(0)).orElseThrow();
+
+        assertThat(removed.item().orElseThrow().values()).containsEntry("BurnMillis", 3_500L);
+        assertThat(removed.energyLost()).isEqualTo(500);
+        assertThat(blocks.remove(at(0))).isEmpty();
+    }
+
+    @Test
+    void anEngineItemKeepsItsBurnTimeAndGetsAnOwner() {
+        load(0, BlockKind.ENGINE, ENGINE, null, Face.EAST).fuel = 1;
+        run(500);
+        SavedData item = blocks.remove(at(0)).orElseThrow().item().orElseThrow();
+
+        load(0, BlockKind.ENGINE, ENGINE, null, Face.EAST);
+        blocks.own(at(0), PLAYER);
+        SavedData next = blocks.replace(at(0), BlockKind.ENGINE, ENGINE, item);
+
+        assertThat(next.values()).containsEntry("BurnMillis", 3_500L).containsEntry("Owner", PLAYER.toString());
+    }
+
+    @Test
+    void removingAShaftStopsWhatWasBehindIt() {
+        load(0, BlockKind.ENGINE, ENGINE, null, Face.EAST).fuel = 1;
+        load(1, BlockKind.SHAFT, "test:shaft", null, Face.EAST);
+        load(2, BlockKind.SHAFT, "test:shaft", null, Face.EAST);
+        run(1_100);
+        assertThat(speed(2)).isPositive();
+
+        blocks.remove(at(1));
+        run(50);
+
+        assertThat(speed(2)).isZero();
+        assertThat(speed(0)).isPositive();
+    }
+
+    @Test
+    void aTurningBlockWithoutItsAddonStaysOffAndKeepsItsData() {
+        SavedData saved = new SavedData(1, Map.of("Anything", 1));
+
+        load(0, BlockKind.ENGINE, "gone:engine", saved, Face.EAST);
+        load(1, BlockKind.CONVERTER, "gone:converter", saved, Face.EAST);
+        run(100);
+
+        assertThat(blocks.unload(at(0))).isEqualTo(saved);
+        assertThat(blocks.unload(at(1))).isEqualTo(saved);
+    }
+
+    @Test
+    void aCableOnTheShaftSideOfAConverterGivesItNothing() {
+        load(0, BlockKind.BATTERY, "test:battery", chargedBattery(), Face.UP);
+        load(1, BlockKind.CABLE, "test:cable", null, Face.UP);
+        load(2, BlockKind.CONVERTER, CONVERTER, null, Face.WEST);
+        blocks.switchConverter(at(2));
+
+        run(3_000);
+        assertThat(blocks.readout(at(2)).orElseThrow().energy()).isZero();
+
+        blocks.setFace(at(2), Face.UP, false);
+        run(3_000);
+        assertThat(blocks.readout(at(2)).orElseThrow().energy()).isZero();
+    }
+
+    @Test
+    void onlyBlocksThatConnectToCablesHaveFacesToClose() {
+        load(0, BlockKind.SHAFT, "test:shaft", null, Face.EAST);
+        load(1, BlockKind.ENGINE, ENGINE, null, Face.EAST);
+        load(2, BlockKind.CONVERTER, CONVERTER, null, Face.WEST);
+
+        assertThat(blocks.setFace(at(0), Face.EAST, false)).isFalse();
+        assertThat(blocks.setFace(at(1), Face.EAST, false)).isFalse();
+        assertThat(blocks.setFace(at(2), Face.EAST, false)).isTrue();
+    }
+
+    private void batteryAndConverter() {
+        load(0, BlockKind.BATTERY, "test:battery", chargedBattery(), Face.UP);
+        load(1, BlockKind.CABLE, "test:cable", null, Face.UP);
+        load(2, BlockKind.CONVERTER, CONVERTER, null, Face.EAST);
+        load(3, BlockKind.SHAFT, "test:shaft", null, Face.EAST);
+    }
+
+    private static SavedData chargedBattery() {
+        return new SavedData(1, Map.of("Type", "test:battery", "Private", false, "Energy", 100_000L));
+    }
+
+    private PlacedBlocks<String> fresh() {
+        return new PlacedBlocks<>("world", lists, new TextItems(), new DomainEventBus(log), log);
+    }
+
+    private Host load(int x, BlockKind kind, String type, SavedData saved, Face facing) {
+        Host host = new Host();
+        blocks.load(at(x), kind, type, saved, facing, host);
+        return host;
+    }
+
+    private long speed(int x) {
+        return blocks.shafts().speedOf(at(x));
+    }
+
+    private void run(int millis) {
+        for (int i = 0; i < millis; i += 50) {
+            blocks.step(50);
+        }
+    }
+
+    private static BlockPos at(int x) {
+        return new BlockPos(x, 0, 0);
+    }
+}

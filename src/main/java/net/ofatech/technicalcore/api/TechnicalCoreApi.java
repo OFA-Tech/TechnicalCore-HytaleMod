@@ -7,6 +7,8 @@ import net.ofatech.technicalcore.domain.machine.FuelType;
 import net.ofatech.technicalcore.domain.machine.GeneratorType;
 import net.ofatech.technicalcore.domain.machine.MachineType;
 import net.ofatech.technicalcore.domain.machine.UpgradeType;
+import net.ofatech.technicalcore.domain.rotation.ConverterType;
+import net.ofatech.technicalcore.domain.rotation.EngineType;
 
 /**
  * Entry point for other mods. Available once this mod finished {@code setup()}; declare this mod
@@ -60,4 +62,10 @@ public interface TechnicalCoreApi {
 
     /** @return the items that improve a machine */
     AddonList<UpgradeType> upgrades();
+
+    /** @return the blocks that burn fuel to turn a shaft */
+    AddonList<EngineType> engines();
+
+    /** @return the blocks that turn rotation into electricity and back */
+    AddonList<ConverterType> converters();
 }

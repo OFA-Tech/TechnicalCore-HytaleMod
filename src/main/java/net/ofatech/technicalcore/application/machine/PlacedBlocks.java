@@ -51,6 +51,15 @@ import net.ofatech.technicalcore.domain.ports.event.EventPublisher;
 import net.ofatech.technicalcore.domain.ports.system.Log;
 import net.ofatech.technicalcore.domain.result.Error;
 import net.ofatech.technicalcore.domain.result.Result;
+import net.ofatech.technicalcore.domain.rotation.Converter;
+import net.ofatech.technicalcore.domain.rotation.ConverterData;
+import net.ofatech.technicalcore.domain.rotation.ConverterSave;
+import net.ofatech.technicalcore.domain.rotation.ConverterType;
+import net.ofatech.technicalcore.domain.rotation.EngineType;
+import net.ofatech.technicalcore.domain.rotation.FuelEngine;
+import net.ofatech.technicalcore.domain.rotation.Part;
+import net.ofatech.technicalcore.domain.rotation.ShaftGrid;
+import net.ofatech.technicalcore.domain.rotation.ShaftLines;
 import net.ofatech.technicalcore.domain.save.Loaded;
 import net.ofatech.technicalcore.domain.save.SaveFormat;
 import net.ofatech.technicalcore.domain.save.SavedData;
@@ -123,6 +132,14 @@ public final class PlacedBlocks<S> {
         default Device device() {
             return null;
         }
+
+        /** @return how it connects to shafts, or null */
+        default Part part() {
+            return null;
+        }
+
+        /** Makes the part here an engine or a load, if it is one. */
+        default void drive(ShaftGrid shafts, BlockPos pos) {}
 
         /** @return whether items moved between the slots and the block, which must be saved together */
         default boolean step(Step step) {
@@ -238,13 +255,7 @@ public final class PlacedBlocks<S> {
 
         @Override
         public boolean step(Step step) {
-            boolean[] tookFuel = {false};
-            device.step(step.millis(), () -> {
-                long burn = host.useFuel();
-                tookFuel[0] |= burn > 0;
-                return burn;
-            });
-            return tookFuel[0];
+            return burn(device, host, step);
         }
 
         @Override
@@ -261,6 +272,154 @@ public final class PlacedBlocks<S> {
         @Override
         public boolean empty() {
             return device.data().equals(new GeneratorData(0, 0, 0));
+        }
+    }
+
+    /** @return whether it used up fuel */
+    private static boolean burn(Generator fire, BlockHost<?> host, Step step) {
+        boolean[] tookFuel = {false};
+        fire.step(step.millis(), () -> {
+            long burn = host.useFuel();
+            tookFuel[0] |= burn > 0;
+            return burn;
+        });
+        return tookFuel[0];
+    }
+
+    /** A shaft, gear or gearbox. It has nothing to save. */
+    private record PartBody<S>(BlockKind kind, String type, Part part) implements Body<S> {
+
+        @Override
+        public Readout readout(Access access, Set<Face> closed) {
+            return Readout.simple(kind, type, access, closed, Readout.State.READY, 0, 0, 0);
+        }
+
+        @Override
+        public SavedData data(Access access, Set<Face> closed) {
+            return null;
+        }
+
+        @Override
+        public Removed<S> breakUp(BlockPos pos) {
+            return new Removed<>(List.of(), Optional.empty(), 0);
+        }
+
+        @Override
+        public boolean empty() {
+            return true;
+        }
+    }
+
+    private record EngineBody<S>(String type, EngineType entry, Face facing, BlockHost<S> host, FuelEngine engine)
+            implements Body<S> {
+
+        @Override
+        public Readout readout(Access access, Set<Face> closed) {
+            GeneratorData data = engine.fire().data();
+            Readout.State state = data.energy() >= entry.capacity()
+                    ? Readout.State.FULL
+                    : data.burnMillis() > 0 ? Readout.State.BURNING : Readout.State.NO_FUEL;
+            return Readout.simple(
+                    BlockKind.ENGINE, type, access, closed, state, data.energy(), entry.capacity(), entry.watts());
+        }
+
+        /** The shaft goes through it, so engines in a row work together. */
+        @Override
+        public Part part() {
+            return Part.shaft(Part.Axis.of(facing));
+        }
+
+        @Override
+        public void drive(ShaftGrid shafts, BlockPos pos) {
+            shafts.addMotor(pos, entry.engine(facing), engine);
+        }
+
+        @Override
+        public boolean step(Step step) {
+            return burn(engine.fire(), host, step);
+        }
+
+        @Override
+        public SavedData data(Access access, Set<Face> closed) {
+            return MachineFormats.GENERATOR.write(
+                    new MachineBlock<>(type, access, closed, engine.fire().data()));
+        }
+
+        @Override
+        public Removed<S> breakUp(BlockPos pos) {
+            Generator.Broken broken = engine.fire().breakUp();
+            return new Removed<>(List.of(), MachineItems.generator(type, broken), broken.energyLost());
+        }
+
+        @Override
+        public boolean empty() {
+            return engine.fire().data().equals(new GeneratorData(0, 0, 0));
+        }
+    }
+
+    private static final class ConverterBody<S> implements Body<S> {
+        private final String type;
+        private final ConverterType entry;
+        /** The side of its shaft. The other sides connect to cables. */
+        private final Face facing;
+
+        private final Converter converter;
+        private boolean toShaft;
+
+        private ConverterBody(String type, ConverterType entry, Face facing, ConverterSave saved) {
+            this.type = type;
+            this.entry = entry;
+            this.facing = facing;
+            converter = new Converter(entry.capacity(), entry.force(), saved.data());
+            toShaft = saved.toShaft();
+        }
+
+        @Override
+        public Readout readout(Access access, Set<Face> closed) {
+            return Readout.simple(
+                    BlockKind.CONVERTER,
+                    type,
+                    access,
+                    closed,
+                    Readout.State.READY,
+                    converter.data().energy(),
+                    entry.capacity(),
+                    entry.watts());
+        }
+
+        @Override
+        public Device device() {
+            return toShaft ? converter.input() : converter.supply();
+        }
+
+        @Override
+        public Part part() {
+            return Part.end(facing);
+        }
+
+        @Override
+        public void drive(ShaftGrid shafts, BlockPos pos) {
+            if (toShaft) {
+                shafts.addMotor(pos, entry.engine(facing), converter.output());
+            } else {
+                shafts.addMachine(pos, entry.force(), converter.input());
+            }
+        }
+
+        @Override
+        public SavedData data(Access access, Set<Face> closed) {
+            return ConverterSave.FORMAT.write(
+                    new MachineBlock<>(type, access, closed, new ConverterSave(toShaft, converter.data())));
+        }
+
+        @Override
+        public Removed<S> breakUp(BlockPos pos) {
+            return new Removed<>(List.of(), Optional.empty(), converter.data().energy());
+        }
+
+        @Override
+        public boolean empty() {
+            return converter.data().equals(new ConverterData(0, 0));
         }
     }
 
@@ -377,6 +536,7 @@ public final class PlacedBlocks<S> {
     private final Log log;
     private final SaveFormat<MachineBlock<MachineData<S>>> machineFormat;
     private final PowerGrid grid = new PowerGrid();
+    private final ShaftGrid shafts = new ShaftGrid();
     private final Map<BlockPos, Block<S>> blocks = new LinkedHashMap<>();
     /** The blocks that do something by themselves. Cables and batteries only take part in their line. */
     private final Map<BlockPos, Block<S>> working = new LinkedHashMap<>();
@@ -386,6 +546,8 @@ public final class PlacedBlocks<S> {
 
     private Step last;
     private int sinceSave;
+    /** Milliseconds these blocks have run. */
+    private long clock;
 
     /** @param world name of the world these blocks are in */
     public PlacedBlocks(String world, AddonLists lists, ItemStacks<S> items, EventPublisher events, Log log) {
@@ -401,13 +563,19 @@ public final class PlacedBlocks<S> {
         return grid;
     }
 
+    /** @return how the shafts turn. Only for reading. */
+    public ShaftLines shafts() {
+        return shafts.lines();
+    }
+
     /**
      * Adds a block that was placed or loaded.
      *
      * @param type id of its entry in the addon lists
      * @param saved what it saved, or null for a new block
+     * @param facing where its top points after it was turned; only turning blocks use it
      */
-    public void load(BlockPos pos, BlockKind kind, String type, SavedData saved, BlockHost<S> host) {
+    public void load(BlockPos pos, BlockKind kind, String type, SavedData saved, Face facing, BlockHost<S> host) {
         if (blocks.containsKey(pos)) {
             throw new DomainException("There is already a block at " + pos);
         }
@@ -416,14 +584,62 @@ public final class PlacedBlocks<S> {
             case BATTERY -> battery(pos, type, saved, host);
             case GENERATOR -> generator(pos, type, saved, host);
             case MACHINE -> machine(pos, type, saved, host);
+            case SHAFT -> part(kind, type, Part.shaft(Part.Axis.of(facing)), host);
+            case SMALL_GEAR -> part(kind, type, Part.gear(Part.Axis.of(facing), false), host);
+            case LARGE_GEAR -> part(kind, type, Part.gear(Part.Axis.of(facing), true), host);
+            case GEARBOX -> part(kind, type, Part.gearbox(), host);
+            case ENGINE -> engine(pos, type, saved, facing, host);
+            case CONVERTER -> converter(pos, type, saved, facing, host);
         };
         blocks.put(pos, block);
-        if (block.body.device() != null) {
-            grid.attach(pos, block.body.device(), open(block.closed));
-        }
-        if (kind == BlockKind.GENERATOR || kind == BlockKind.MACHINE) {
+        attach(pos, block);
+        if (kind == BlockKind.GENERATOR || kind == BlockKind.MACHINE || kind == BlockKind.ENGINE) {
             working.put(pos, block);
         }
+    }
+
+    private void attach(BlockPos pos, Block<S> block) {
+        if (block.body.device() != null) {
+            grid.attach(pos, block.body.device(), cableFaces(block));
+        }
+        if (block.body.part() != null) {
+            shafts.add(pos, block.body.part());
+            block.body.drive(shafts, pos);
+        }
+    }
+
+    private void detach(BlockPos pos, Block<S> block) {
+        if (block.body.device() != null) {
+            grid.detach(pos);
+        }
+        if (block.body.part() != null) {
+            shafts.remove(pos);
+        }
+    }
+
+    private static Set<Face> cableFaces(Block<?> block) {
+        Set<Face> open = open(block.closed);
+        if (block.body instanceof ConverterBody<?> converter) {
+            open.remove(converter.facing);
+        }
+        return open;
+    }
+
+    /**
+     * Makes a converter work the other way round. What is in its buffer stays.
+     *
+     * @return whether there is a working converter here
+     */
+    public boolean switchConverter(BlockPos pos) {
+        Block<S> block = blocks.get(pos);
+        if (block == null || !(block.body instanceof ConverterBody<S> converter)) {
+            return false;
+        }
+        detach(pos, block);
+        converter.toShaft = !converter.toShaft;
+        attach(pos, block);
+        save(pos, block);
+        return true;
     }
 
     /** Makes a player the owner of a block that was just placed. */
@@ -590,7 +806,9 @@ public final class PlacedBlocks<S> {
     /** @return whether there is a block here whose faces can change */
     public boolean setFace(BlockPos pos, Face face, boolean open) {
         Block<S> block = blocks.get(pos);
-        if (block == null || block.body instanceof Off<S>) {
+        if (block == null
+                || block.body instanceof Off<S>
+                || (block.kind != BlockKind.CABLE && block.body.device() == null)) {
             return false;
         }
         Set<Face> closed = EnumSet.noneOf(Face.class);
@@ -604,7 +822,7 @@ public final class PlacedBlocks<S> {
         if (block.kind == BlockKind.CABLE) {
             grid.lines().setFaces(pos, open(block.closed));
         } else {
-            grid.setFaces(pos, open(block.closed));
+            grid.setFaces(pos, cableFaces(block));
         }
         save(pos, block);
         return true;
@@ -625,7 +843,7 @@ public final class PlacedBlocks<S> {
         if (block.body instanceof CableBody<S>) {
             grid.lines().unload(pos);
         } else {
-            grid.detach(pos);
+            detach(pos, block);
         }
         return data;
     }
@@ -637,9 +855,7 @@ public final class PlacedBlocks<S> {
             return Optional.empty();
         }
         working.remove(pos);
-        if (block.body.device() != null) {
-            grid.detach(pos);
-        }
+        detach(pos, block);
         return Optional.of(block.body.breakUp(pos));
     }
 
@@ -669,7 +885,7 @@ public final class PlacedBlocks<S> {
         return switch (kind) {
             case BATTERY ->
                 MachineItems.placed(MachineFormats.BATTERY, next, owner).saved();
-            case GENERATOR ->
+            case GENERATOR, ENGINE ->
                 MachineItems.placed(MachineFormats.GENERATOR, next, owner).saved();
             default -> next;
         };
@@ -713,10 +929,11 @@ public final class PlacedBlocks<S> {
             }
         }
         for (Line line : grid.step(millis)) {
-            BlockPos pos = Collections.min(line.members());
-            Throwable error = grid.lines().status(line).pausedBy();
-            log.error("Paused the line at " + pos, error);
-            happened.add(new LinePaused(address(pos), blocks.get(pos).type, reason(error)));
+            paused(line, grid.lines().status(line).pausedBy());
+        }
+        clock += millis;
+        for (Line line : shafts.step(millis, clock)) {
+            paused(line, shafts.lines().pausedBy(line));
         }
         sinceSave += millis;
         if (sinceSave >= SAVE_MILLIS) {
@@ -726,6 +943,12 @@ public final class PlacedBlocks<S> {
         List<BlockEvent> news = List.copyOf(happened);
         happened.clear();
         news.forEach(events::publish);
+    }
+
+    private void paused(Line line, Throwable error) {
+        BlockPos pos = Collections.min(line.members());
+        log.error("Paused the line at " + pos, error);
+        happened.add(new LinePaused(address(pos), blocks.get(pos).type, reason(error)));
     }
 
     private BlockAddress address(BlockPos pos) {
@@ -804,6 +1027,34 @@ public final class PlacedBlocks<S> {
                                 entry.get().watts(),
                                 data.get().data()));
         return new Block<>(BlockKind.GENERATOR, type, host, body, accessOf(data), closedOf(data), saved);
+    }
+
+    private static <S> Block<S> part(BlockKind kind, String type, Part part, BlockHost<S> host) {
+        return new Block<>(kind, type, host, new PartBody<>(kind, type, part), Access.NOBODY, Set.of(), null);
+    }
+
+    private Block<S> engine(BlockPos pos, String type, SavedData saved, Face facing, BlockHost<S> host) {
+        Optional<MachineBlock<GeneratorData>> data =
+                read(pos, type, MachineFormats.GENERATOR, saved, new GeneratorData(0, 0, 0));
+        Optional<EngineType> entry = lists.engines().find(type);
+        Body<S> body = new Off<>(BlockKind.ENGINE, type, saved, why(entry));
+        if (!missing(pos, type, entry) && data.isPresent()) {
+            EngineType known = entry.get();
+            Generator fire =
+                    new Generator(known.capacity(), known.watts(), data.get().data());
+            body = new EngineBody<>(type, known, facing, host, new FuelEngine(known.engine(facing), fire));
+        }
+        return new Block<>(BlockKind.ENGINE, type, host, body, accessOf(data), closedOf(data), saved);
+    }
+
+    private Block<S> converter(BlockPos pos, String type, SavedData saved, Face facing, BlockHost<S> host) {
+        Optional<MachineBlock<ConverterSave>> data =
+                read(pos, type, ConverterSave.FORMAT, saved, new ConverterSave(false, new ConverterData(0, 0)));
+        Optional<ConverterType> entry = lists.converters().find(type);
+        Body<S> body = missing(pos, type, entry) || data.isEmpty()
+                ? new Off<>(BlockKind.CONVERTER, type, saved, why(entry))
+                : new ConverterBody<>(type, entry.get(), facing, data.get().data());
+        return new Block<>(BlockKind.CONVERTER, type, host, body, accessOf(data), closedOf(data), saved);
     }
 
     /** A machine without its addon still gives back what is inside it, so it is not simply off. */

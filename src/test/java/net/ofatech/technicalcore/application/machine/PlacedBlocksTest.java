@@ -32,6 +32,8 @@ import net.ofatech.technicalcore.domain.machine.Recipe;
 import net.ofatech.technicalcore.domain.machine.Slots;
 import net.ofatech.technicalcore.domain.machine.UpgradeType;
 import net.ofatech.technicalcore.domain.model.PlayerId;
+import net.ofatech.technicalcore.domain.rotation.ConverterType;
+import net.ofatech.technicalcore.domain.rotation.EngineType;
 import net.ofatech.technicalcore.domain.save.SavedData;
 import net.ofatech.technicalcore.fakes.FakeClashes;
 import net.ofatech.technicalcore.fakes.RecordingLog;
@@ -62,6 +64,8 @@ class PlacedBlocksTest {
                         FURNACE,
                         0,
                         () -> new MachineType("Furnace", List.of(new MachineType.Tier(1_000, 500, Map.of())), 1));
+        lists.engines().add("test", "test:engine", 0, () -> new EngineType(1_000, 1_000, 60));
+        lists.converters().add("test", "test:converter", 0, () -> new ConverterType(1_000, 1_000, 120));
         lists.upgrades().add("test", "test:speed", 0, () -> new UpgradeType("speed", 100));
     }
 
@@ -294,18 +298,22 @@ class PlacedBlocksTest {
     @Test
     void aBlockFromANewerVersionStaysOffAndIsKeptUntouched() {
         SavedData newer = new SavedData(99, Map.of("Secret", 1));
-        for (BlockKind kind : BlockKind.values()) {
-            String type = Map.of(
-                            BlockKind.CABLE,
-                            CABLE,
-                            BlockKind.BATTERY,
-                            BATTERY,
-                            BlockKind.GENERATOR,
-                            GENERATOR,
-                            BlockKind.MACHINE,
-                            FURNACE)
-                    .get(kind);
-            Host host = load(0, kind, type, newer);
+        for (Map.Entry<BlockKind, String> entry : Map.of(
+                        BlockKind.CABLE,
+                        CABLE,
+                        BlockKind.BATTERY,
+                        BATTERY,
+                        BlockKind.GENERATOR,
+                        GENERATOR,
+                        BlockKind.MACHINE,
+                        FURNACE,
+                        BlockKind.ENGINE,
+                        "test:engine",
+                        BlockKind.CONVERTER,
+                        "test:converter")
+                .entrySet()) {
+            BlockKind kind = entry.getKey();
+            Host host = load(0, kind, entry.getValue(), newer);
             run(5_000);
 
             assertThat(host.saves).as("%s", kind).isZero();
@@ -553,7 +561,7 @@ class PlacedBlocksTest {
 
     private Host load(int x, BlockKind kind, String type, SavedData saved) {
         Host host = new Host();
-        blocks.load(at(x), kind, type, saved, host);
+        blocks.load(at(x), kind, type, saved, Face.UP, host);
         return host;
     }
 

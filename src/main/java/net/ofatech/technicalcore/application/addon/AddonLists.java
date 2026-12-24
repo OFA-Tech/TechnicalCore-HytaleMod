@@ -10,6 +10,8 @@ import net.ofatech.technicalcore.domain.machine.GeneratorType;
 import net.ofatech.technicalcore.domain.machine.MachineType;
 import net.ofatech.technicalcore.domain.machine.UpgradeType;
 import net.ofatech.technicalcore.domain.ports.system.Log;
+import net.ofatech.technicalcore.domain.rotation.ConverterType;
+import net.ofatech.technicalcore.domain.rotation.EngineType;
 
 /** Every list other mods can add to. */
 public final class AddonLists {
@@ -22,6 +24,8 @@ public final class AddonLists {
     private final AddonList<Cable> cables;
     private final AddonList<FuelType> fuels;
     private final AddonList<UpgradeType> upgrades;
+    private final AddonList<EngineType> engines;
+    private final AddonList<ConverterType> converters;
 
     public AddonLists(ClashesApi clashes, Log log) {
         this.clashes = clashes;
@@ -32,6 +36,8 @@ public final class AddonLists {
         cables = list("cables", "Cables", "cable");
         fuels = list("fuels", "Fuels", "fuel");
         upgrades = list("upgrades", "Machine upgrades", "upgrade");
+        engines = list("engines", "Engines", "engine");
+        converters = list("converters", "Converters", "converter");
     }
 
     private <T> AddonList<T> list(String key, String name, String kind) {
@@ -61,5 +67,13 @@ public final class AddonLists {
 
     public AddonList<UpgradeType> upgrades() {
         return upgrades;
+    }
+
+    public AddonList<EngineType> engines() {
+        return engines;
+    }
+
+    public AddonList<ConverterType> converters() {
+        return converters;
     }
 }

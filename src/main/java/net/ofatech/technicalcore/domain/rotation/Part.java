@@ -35,6 +35,15 @@ public record Part(Map<Face, Joint> joints, boolean large) {
             this.end = end;
             this.teeth = teeth;
         }
+
+        /** @return the axis this face points along */
+        public static Axis of(Face face) {
+            return switch (face) {
+                case EAST, WEST -> X;
+                case UP, DOWN -> Y;
+                case SOUTH, NORTH -> Z;
+            };
+        }
     }
 
     public Part {
@@ -43,6 +52,11 @@ public record Part(Map<Face, Joint> joints, boolean large) {
 
     public static Part shaft(Axis axis) {
         return new Part(Map.of(axis.end, Joint.SHAFT, axis.end.opposite(), Joint.SHAFT), false);
+    }
+
+    /** A block with a shaft on one side only. */
+    public static Part end(Face face) {
+        return new Part(Map.of(face, Joint.SHAFT), false);
     }
 
     public static Part gear(Axis axis, boolean large) {

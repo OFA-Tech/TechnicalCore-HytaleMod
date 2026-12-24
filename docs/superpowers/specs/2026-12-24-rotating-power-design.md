@@ -88,6 +88,8 @@ An error pauses that one line, like an electric line, and shows up in the same a
 
 **Who may break them:** the engine and the converter follow the machine rule. A private one is broken only by its owner or an admin.
 
+**Shaft sides [call]:** the shaft goes through an engine, so engines in a row that face the same way add up. A converter has its shaft only on the side it faces; its other sides connect to cables.
+
 **Converter.** One block with a shaft side and a cable side, and a switch:
 
 | Mode | It is | Loss |
