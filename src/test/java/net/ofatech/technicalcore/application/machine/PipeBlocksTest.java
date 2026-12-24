@@ -278,6 +278,19 @@ class PipeBlocksTest {
     }
 
     @Test
+    void aGuardWithAnErrorOfItsOwnRefusesAndStopsNothingElse() {
+        lists.pipeRules().guard("claims", use -> {
+            throw new AssertionError("broken guard");
+        });
+        pipes();
+        connectChests();
+
+        run(3_000);
+
+        assertThat(source.items).hasSize(3);
+    }
+
+    @Test
     void aProtectionModIsToldWhichShipAPipeIsOn() {
         List<PipeUse> asked = new ArrayList<>();
         lists.pipeRules().guard("claims", asked::add);
