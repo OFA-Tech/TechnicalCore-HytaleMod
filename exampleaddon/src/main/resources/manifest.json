@@ -1,0 +1,26 @@
+{
+    "Group": "OFATech",
+    "Name": "TechnicalCoreExample",
+    "Version": "0.0.1",
+    "Description": "Example addon for TechnicalCore: an electric tannery.",
+    "Authors": [
+        {
+            "Name": "CaioMBA"
+        }
+    ],
+    "Website": "",
+    "ServerVersion": ">=0.8.0 <0.9.0",
+    "Dependencies": {
+        "Hytale:AssetModule": "*",
+        "OFATech:TechnicalCore": ">=0.1.0"
+    },
+    "OptionalDependencies": {
+        
+    },
+    "DisabledByDefault": false,
+    "Main": "net.ofatech.technicalcore.example.ExampleAddon",
+    "IncludesAssetPack": true,
+    "UpdateChecker": {
+        "CurseForge": ""
+    }
+}

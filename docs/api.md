@@ -7,12 +7,63 @@ API survives Hytale updates.
 
 | Type | Purpose |
 |---|---|
-| `TechnicalCoreApi` | entry point: `get()`, `find()`, `apiVersion()`, `events()` and the lists `machines()`, `generators()`, `batteries()`, `cables()`, `fuels()`, `upgrades()` |
+| `TechnicalCoreApi` | entry point: `get()`, `find()`, `apiVersion()`, `events()`, `blocks()` and the lists `machines()`, `generators()`, `batteries()`, `cables()`, `fuels()`, `upgrades()` |
 | `TechnicalCoreEvents` | `subscribe(eventType, listener)` returning a closable `Subscription` |
 | `AddonList<T>` | a list other mods add entries to; a broken entry is skipped and named in the log |
+| `BlocksApi` | read a placed block, or change it for a player |
 
-Translated game events (`PlayerJoined`, `PlayerLeft`) are delivered on the events bus.
+## Events
 
+| Event | When |
+|---|---|
+| `JobStarted` | a machine took its ingredients and began to work |
+| `JobFinished` | a machine put its results into its output slots |
+| `MachineStopped` | an error stopped a machine or generator until an admin resumes it |
+| `LinePaused` | an error paused a line until it is resumed or changed |
+| `PlayerJoined`, `PlayerLeft` | translated game events |
+
+The first four are `BlockEvent`s, so subscribing to `BlockEvent` hears them all. They name the block as
+`world:x,y,z` and its type. Listeners run on the thread that published the event, for blocks the world's
+own thread, so keep them short.
+
+## Adding a machine
+
+`exampleaddon/` is a complete addon: an electric tannery. It is its own build and never part of our jar.
+Build it with `./gradlew -p exampleaddon build`. An addon machine needs three things:
+
+1. **An entry**, added in your plugin's `setup()`, so that it is known before a world loads its blocks:
+   `TechnicalCoreApi.get().machines().add("mymod", "mymod:crusher", 0, () -> new MachineType(...))`. `bench`
+   is the id of a Hytale processing bench, and the machine makes that bench's recipes. Energy is in joules
+   and power in watts. Close the returned `Subscription` in `shutdown()`.
+2. **An asset file** for the block. Copy the one in `exampleaddon/` and change the names. These parts matter:
+   - `TechnicalCoreBlock` with `Kind`, the same `Type` as the entry, and `Inputs`, the number of input slots.
+   - `ItemContainerBlock` with a `Capacity` above `Inputs`; the slots after the inputs are for results.
+   - `"DropList": "Empty"`, because we drop the item ourselves. Without it the block drops twice.
+   - The `OpenCustomUI` interaction with the page `TechnicalCore_Machine`, which opens our screen.
+   - Never let the block be carried (`CarryBlock`). Hytale empties a carried block before anyone can refuse
+     it, so a stranger could take the contents of a private machine.
+3. **Texts** for its name and description in every language you support.
+
+Generators, batteries and cables work the same way with their own list and `Kind`. Fuels and upgrades need
+only an entry that names an item. If your mod is removed, its blocks stay, switched off, with everything in
+them.
+
+## Reading and changing placed blocks
+
+```java
+var at = new BlockAddress("default", new BlockPos(10, 64, -3));
+api.blocks().read(at).thenAccept(answer -> answer.onSuccess(readout -> show(readout.energy())));
+api.blocks().setFace(player.id(), at, Face.UP, false).thenAccept(done -> done.onFailure(this::explain));
+```
+
+- Every call answers later, because a block may only be touched on its world's thread. Never wait for the
+  answer with `join()` on a world's thread: that world would wait for itself.
+- `read` also shows private blocks. Check `readout.access()` before you show one to a player.
+- A change acts for a player and passes the same checks as a click on the screen: in the same world, within
+  7 blocks, the owner or an admin, and paid with what the player carries.
+- Refusals come back as an `Error` with a code such as `Machine.NotOwner`, `Machine.TooFar` or
+  `Machine.Gone`. After `Machine.NoAnswer` the change may still happen, so read the block before you retry.
+- Only loaded blocks of the world itself are found, not blocks on something that moves.
 ## Using it from another mod
 
 1. **Repository and dependency** (GitHub Packages needs a token with `read:packages`):
