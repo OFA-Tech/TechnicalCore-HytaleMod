@@ -64,7 +64,7 @@ public record LineLoad(List<Long> demands, List<Long> offers, List<Battery> batt
                 list(Shares.split(fromLine + fromBatteries, wanted)),
                 list(Shares.split(intoLine + intoBatteries, offered)),
                 list(changes),
-                wantedSum > limit);
+                wantedSum > limit && fromLine + fromBatteries == limit);
     }
 
     private static <T> long[] amounts(List<T> of, ToLongFunction<T> amount) {

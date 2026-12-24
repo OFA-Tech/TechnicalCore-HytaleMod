@@ -9,7 +9,7 @@ import java.util.List;
  * @param delivered joules each machine gets
  * @param taken joules each generator gives
  * @param batteryChanges joules each battery gains, or loses if negative
- * @param atLimit whether machines wanted more than the weakest cable carries
+ * @param atLimit whether machines got less than they wanted because the weakest cable carries no more
  */
 public record LineFlow(
         long stored, List<Long> delivered, List<Long> taken, List<Long> batteryChanges, boolean atLimit) {}

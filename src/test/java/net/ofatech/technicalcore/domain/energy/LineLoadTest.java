@@ -40,6 +40,22 @@ class LineLoadTest {
     }
 
     @Test
+    void aLineWithTooLittleEnergyIsNotAtItsLimit() {
+        LineFlow flow = load(List.of(100L, 100L), List.of()).plan(40, 1_000, 60);
+
+        assertThat(flow.delivered()).containsExactly(20L, 20L);
+        assertThat(flow.atLimit()).isFalse();
+    }
+
+    @Test
+    void deliveringEverythingAtExactlyTheLimitIsNoProblem() {
+        LineFlow flow = load(List.of(60L), List.of()).plan(1_000, 1_000, 60);
+
+        assertThat(flow.delivered()).containsExactly(60L);
+        assertThat(flow.atLimit()).isFalse();
+    }
+
+    @Test
     void generatorsAreOnlyEmptiedAsFarAsThereIsRoom() {
         LineFlow flow = load(List.of(), List.of(40L, 40L)).plan(970, 1_000, NO_LIMIT);
 

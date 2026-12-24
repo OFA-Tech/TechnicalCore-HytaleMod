@@ -44,6 +44,8 @@ public record Readout(
         BURNING,
         NO_FUEL,
         FULL,
+        /** Machines on the line want more than its weakest cable carries, so they run slower. */
+        AT_LIMIT,
         /** The addon that adds this block is not installed. */
         TYPE_MISSING,
         /** What it saved cannot be read, so it is kept untouched. */
@@ -52,7 +54,7 @@ public record Readout(
         FAILED;
 
         public boolean isProblem() {
-            return this == TYPE_MISSING || this == UNREADABLE || this == FAILED;
+            return this == AT_LIMIT || this == TYPE_MISSING || this == UNREADABLE || this == FAILED;
         }
     }
 

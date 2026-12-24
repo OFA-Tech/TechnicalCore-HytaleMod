@@ -1,6 +1,7 @@
 package net.ofatech.technicalcore.application.machine;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -81,7 +82,8 @@ public final class PlacedBlocks<S> {
         private Set<Face> closed;
 
         private SavedData lastSaved;
-        private boolean stopped;
+        /** The error that stopped it, or null. */
+        private Throwable stoppedBy;
 
         private Block(
                 Kind kind,
@@ -166,7 +168,7 @@ public final class PlacedBlocks<S> {
                         cable.watts());
             }
             LineStatus status = lines.status(line);
-            Readout.State state = status.pausedBy() == null ? Readout.State.READY : Readout.State.FAILED;
+            Readout.State state = stateOf(status);
             return Readout.simple(
                     Kind.CABLE, type, access, closed, state, status.stored(), status.capacity(), status.watts());
         }
@@ -429,17 +431,59 @@ public final class PlacedBlocks<S> {
             return Optional.empty();
         }
         Readout readout = block.body.readout(block.access, block.closed);
-        return Optional.of(block.stopped ? readout.withState(Readout.State.FAILED) : readout);
+        return Optional.of(block.stoppedBy != null ? readout.withState(Readout.State.FAILED) : readout);
     }
 
-    /** @return whether there was a block here that an error had stopped */
+    /** @return whether an error had stopped the block here, or the line of the cable here */
     public boolean resume(BlockPos pos) {
         Block<S> block = blocks.get(pos);
-        if (block == null || !block.stopped) {
+        if (block != null && block.stoppedBy != null) {
+            block.stoppedBy = null;
+            return true;
+        }
+        Line line = grid.lines().lineAt(pos);
+        if (line == null || grid.lines().status(line).pausedBy() == null) {
             return false;
         }
-        block.stopped = false;
+        grid.lines().resume(line);
         return true;
+    }
+
+    /** @return everything an admin should look at, each line once */
+    public List<Problem> problems() {
+        List<Problem> problems = new ArrayList<>();
+        blocks.forEach((pos, block) -> {
+            if (block.body instanceof CableBody<S>) {
+                return;
+            }
+            Readout.State state = readout(pos).orElseThrow().state();
+            if (state.isProblem()) {
+                problems.add(new Problem(pos, block.type, state, reason(block.stoppedBy)));
+            }
+        });
+        for (Line line : grid.lines().all()) {
+            LineStatus status = grid.lines().status(line);
+            Readout.State state = stateOf(status);
+            if (state.isProblem()) {
+                BlockPos pos = state == Readout.State.AT_LIMIT ? status.weakest() : Collections.min(line.members());
+                problems.add(new Problem(pos, blocks.get(pos).type, state, reason(status.pausedBy())));
+            }
+        }
+        return problems;
+    }
+
+    private static Readout.State stateOf(LineStatus status) {
+        if (status.pausedBy() != null) {
+            return Readout.State.FAILED;
+        }
+        return status.atLimit() ? Readout.State.AT_LIMIT : Readout.State.READY;
+    }
+
+    private static String reason(Throwable error) {
+        if (error == null) {
+            return "";
+        }
+        return error.getMessage() == null ? error.getClass().getSimpleName() : error.getMessage();
     }
 
     boolean setPrivate(BlockPos pos, boolean closed) {
@@ -633,7 +677,7 @@ public final class PlacedBlocks<S> {
         last = last == null ? Step.first(millis) : last.next(millis);
         for (Map.Entry<BlockPos, Block<S>> entry : List.copyOf(working.entrySet())) {
             Block<S> block = entry.getValue();
-            if (block.stopped) {
+            if (block.stoppedBy != null) {
                 continue;
             }
             try {
@@ -641,7 +685,7 @@ public final class PlacedBlocks<S> {
                     save(entry.getKey(), block);
                 }
             } catch (RuntimeException | LinkageError e) {
-                block.stopped = true;
+                block.stoppedBy = e;
                 log.error("Stopped " + block.type + " at " + entry.getKey(), e);
                 save(entry.getKey(), block);
             }

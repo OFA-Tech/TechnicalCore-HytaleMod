@@ -13,6 +13,7 @@ import net.ofatech.technicalcore.application.addon.AddonLists;
 import net.ofatech.technicalcore.application.machine.PlacedBlocks.Kind;
 import net.ofatech.technicalcore.domain.energy.Cable;
 import net.ofatech.technicalcore.domain.energy.CableData;
+import net.ofatech.technicalcore.domain.energy.Device;
 import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.line.Face;
 import net.ofatech.technicalcore.domain.machine.BatteryType;
@@ -320,6 +321,93 @@ class PlacedBlocksTest {
         assertThat(fine.outputs).containsExactly("bar");
         assertThat(log.lines.stream().filter(line -> line.contains("Stopped " + FURNACE)))
                 .hasSize(1);
+    }
+
+    @Test
+    void healthyBlocksAreNoProblem() {
+        load(0, Kind.CABLE, CABLE, cable(300));
+        load(1, Kind.MACHINE, FURNACE, null);
+        load(2, Kind.GENERATOR, GENERATOR, null);
+        run(100);
+
+        assertThat(blocks.problems()).isEmpty();
+    }
+
+    @Test
+    void aStoppedMachineAndAMissingAddonAreListedWithTheirReason() {
+        load(0, Kind.MACHINE, FURNACE, null).failing = true;
+        load(5, Kind.BATTERY, "gone:battery", null);
+        run(50);
+
+        assertThat(blocks.problems())
+                .containsExactly(
+                        new Problem(at(0), FURNACE, Readout.State.FAILED, "broken addon"),
+                        new Problem(at(5), "gone:battery", Readout.State.TYPE_MISSING, ""));
+    }
+
+    @Test
+    void aStoppedMachineWorksAgainAfterResume() {
+        Host furnace = load(0, Kind.MACHINE, FURNACE, furnaceWith(1_000, List.of()));
+        furnace.failing = true;
+        furnace.inputs.add("ore");
+        run(50);
+
+        furnace.failing = false;
+        run(1_000);
+        assertThat(furnace.outputs).isEmpty();
+
+        assertThat(blocks.resume(at(0))).isTrue();
+        run(1_000);
+        assertThat(furnace.outputs).containsExactly("bar");
+        assertThat(blocks.problems()).isEmpty();
+        assertThat(blocks.resume(at(0))).isFalse();
+    }
+
+    @Test
+    void aPausedLineIsListedOnceAndRunsAgainAfterResume() {
+        load(1, Kind.CABLE, CABLE, cable(300));
+        load(2, Kind.CABLE, CABLE, cable(300));
+        boolean[] failing = {true};
+        blocks.grid()
+                .attach(
+                        at(3),
+                        new Device() {
+                            @Override
+                            public long demand() {
+                                if (failing[0]) {
+                                    throw new IllegalStateException("bad device");
+                                }
+                                return 0;
+                            }
+                        },
+                        Set.of(Face.values()));
+        run(50);
+
+        assertThat(blocks.problems()).containsExactly(new Problem(at(1), CABLE, Readout.State.FAILED, "bad device"));
+        assertThat(blocks.readout(at(2)).orElseThrow().state()).isEqualTo(Readout.State.FAILED);
+
+        failing[0] = false;
+        run(50);
+        assertThat(blocks.problems()).hasSize(1);
+        assertThat(blocks.resume(at(2))).isTrue();
+        run(50);
+        assertThat(blocks.problems()).isEmpty();
+        assertThat(blocks.resume(at(2))).isFalse();
+    }
+
+    @Test
+    void aLineAtItsLimitNamesItsWeakestCable() {
+        lists.cables().add("test", "test:thin", 0, () -> new Cable(1_000, 100));
+        load(1, Kind.CABLE, CABLE, cable(300));
+        load(2, Kind.CABLE, "test:thin", cable(300));
+        load(3, Kind.MACHINE, FURNACE, null);
+        run(50);
+
+        assertThat(blocks.problems()).containsExactly(new Problem(at(2), "test:thin", Readout.State.AT_LIMIT, ""));
+
+        blocks.remove(at(3));
+        run(50);
+        assertThat(blocks.problems()).isEmpty();
     }
 
     @Test

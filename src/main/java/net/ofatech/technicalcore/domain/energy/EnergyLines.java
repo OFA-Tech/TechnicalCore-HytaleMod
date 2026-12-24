@@ -48,6 +48,7 @@ public final class EnergyLines {
         private long capacity;
         private long watts;
         private BlockPos weakest;
+        private boolean atLimit;
         private Throwable pausedBy;
 
         private void changed() {
@@ -156,7 +157,7 @@ public final class EnergyLines {
     public LineStatus status(Line line) {
         Store store = stores.get(line);
         refresh(line, store);
-        return new LineStatus(store.stored, store.capacity, store.watts, store.weakest, store.pausedBy);
+        return new LineStatus(store.stored, store.capacity, store.watts, store.weakest, store.atLimit, store.pausedBy);
     }
 
     /** @return all energy in the cables of this grid, including cables added after the last update */
@@ -217,6 +218,7 @@ public final class EnergyLines {
                 LineFlow flow = ports.load(line).plan(store.stored, store.capacity, step.joules(store.watts));
                 store.settled &= flow.stored() == store.stored;
                 store.stored = flow.stored();
+                store.atLimit = flow.atLimit();
                 ports.apply(line, flow);
             } catch (RuntimeException | LinkageError e) {
                 store.pausedBy = e;
