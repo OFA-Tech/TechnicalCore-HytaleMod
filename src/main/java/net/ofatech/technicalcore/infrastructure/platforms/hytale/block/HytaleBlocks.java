@@ -6,7 +6,6 @@ import com.hypixel.hytale.server.core.universe.Universe;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import net.ofatech.technicalcore.application.addon.AddonLists;
-import net.ofatech.technicalcore.domain.ports.game.Messenger;
 import net.ofatech.technicalcore.domain.ports.game.Permissions;
 import net.ofatech.technicalcore.domain.ports.system.Log;
 
@@ -21,14 +20,12 @@ public final class HytaleBlocks {
     private final JavaPlugin plugin;
     private final AddonLists lists;
     private final Permissions permissions;
-    private final Messenger messenger;
     private final Log log;
 
-    public HytaleBlocks(JavaPlugin plugin, AddonLists lists, Permissions permissions, Messenger messenger, Log log) {
+    public HytaleBlocks(JavaPlugin plugin, AddonLists lists, Permissions permissions, Log log) {
         this.plugin = plugin;
         this.lists = lists;
         this.permissions = permissions;
-        this.messenger = messenger;
         this.log = log;
     }
 
@@ -43,7 +40,7 @@ public final class HytaleBlocks {
         blocks.registerSystem(new BlockSystems.Unloading(worldBlocks));
         blocks.registerSystem(new BlockSystems.Ticking(worldBlocks));
 
-        var guard = new GuardSystems.Guard(worldBlocks, permissions, messenger, plugin.getBasePermission() + ".admin");
+        var guard = new GuardSystems.Guard(worldBlocks, permissions, plugin.getBasePermission() + ".admin");
         var entities = plugin.getEntityStoreRegistry();
         entities.registerSystem(new GuardSystems.Breaking(guard));
         entities.registerSystem(new GuardSystems.Damaging(guard));

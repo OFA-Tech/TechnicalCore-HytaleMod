@@ -66,7 +66,7 @@ public final class HytalePlatform implements Platform {
         binder.bind(ModLookup.class, new HytaleModLookup());
         binder.bind(ClashesApi.class, clashes);
         binder.bind(AddonLists.class, lists);
-        blocks = new HytaleBlocks(plugin, lists, permissions, messenger, log);
+        blocks = new HytaleBlocks(plugin, lists, permissions, log);
     }
 
     @Override

@@ -17,7 +17,10 @@ public final class Messages {
         return Message.raw(text).color(ERROR_COLOR);
     }
 
+    /** Refusals of machines have a text in every language, see {@code technicalcore.lang}. */
     public static Message error(Error error) {
-        return error(error.description());
+        return error.code().startsWith("Machine.")
+                ? Message.translation("technicalcore.error." + error.code()).color(ERROR_COLOR)
+                : error(error.description());
     }
 }

@@ -12,14 +12,15 @@ import com.hypixel.hytale.server.core.event.events.ecs.BreakBlockEvent;
 import com.hypixel.hytale.server.core.event.events.ecs.DamageBlockEvent;
 import com.hypixel.hytale.server.core.event.events.ecs.PlaceBlockEvent;
 import com.hypixel.hytale.server.core.universe.PlayerRef;
+import com.hypixel.hytale.server.core.universe.Universe;
 import com.hypixel.hytale.server.core.universe.world.storage.ChunkGrid;
 import com.hypixel.hytale.server.core.universe.world.storage.ChunkStore;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
 import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.model.PlayerId;
-import net.ofatech.technicalcore.domain.ports.game.Messenger;
 import net.ofatech.technicalcore.domain.ports.game.Permissions;
 import net.ofatech.technicalcore.domain.result.Result;
+import net.ofatech.technicalcore.infrastructure.platforms.hytale.mapping.Messages;
 import org.joml.Vector3i;
 
 /** Keeps private blocks from being broken by others, and learns who places a block. */
@@ -28,11 +29,7 @@ final class GuardSystems {
     private GuardSystems() {}
 
     /** Asks the rule of the block itself. */
-    record Guard(
-            ResourceType<ChunkStore, WorldBlocks> worldBlocks,
-            Permissions permissions,
-            Messenger messenger,
-            String adminPermission) {
+    record Guard(ResourceType<ChunkStore, WorldBlocks> worldBlocks, Permissions permissions, String adminPermission) {
 
         /** @param player who does it, or null if it is no player */
         boolean refuses(Store<EntityStore> store, ChunkGrid grid, Vector3i at, PlayerId player) {
@@ -40,7 +37,10 @@ final class GuardSystems {
             Result<Void> allowed =
                     grid(store, grid).blocks().access(position(at)).breakBlock(player, admin);
             if (allowed.isFailure() && player != null) {
-                messenger.send(player, allowed.error().description());
+                PlayerRef ref = Universe.get().getPlayer(player.value());
+                if (ref != null) {
+                    ref.sendMessage(Messages.error(allowed.error()));
+                }
             }
             return allowed.isFailure();
         }

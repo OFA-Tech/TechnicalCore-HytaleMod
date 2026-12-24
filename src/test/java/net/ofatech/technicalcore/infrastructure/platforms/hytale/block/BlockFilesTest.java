@@ -123,7 +123,7 @@ class BlockFilesTest {
         for (String language : LANGUAGES) {
             Map<String, String> texts =
                     Files.readAllLines(SERVER.resolve("Languages/" + language + "/technicalcore.lang")).stream()
-                            .filter(line -> line.contains(" = "))
+                            .filter(line -> line.startsWith("items.") && line.contains(" = "))
                             .map(line -> line.split(" = ", 2))
                             .collect(Collectors.toMap(pair -> "technicalcore." + pair[0], pair -> pair[1]));
             assertThat(texts).as(language).containsOnlyKeys(keys);
