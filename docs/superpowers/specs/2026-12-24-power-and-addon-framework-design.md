@@ -204,11 +204,12 @@ A new list, `recipes()`, holds recipes that Hytale's benches cannot: `Recipe` ge
 | From most to least exact | Example | Asked of |
 |---|---|---|
 | Item id | `Ingredient_Bar_Iron` | The item |
-| ControlCore material with its form | `controlcore:iron` as `bar` | ControlCore's `ofItem`, which comes with step 3 of its materials list. Until then such an entry is refused with that reason |
+| ControlCore material with its form | `controlcore:iron` as `bar` | ControlCore's `materials().ofItem`, not the Hytale tag ControlCore puts on such items |
 | Hytale tag | `Family=Seeds` | The tags on the item itself |
 | Hytale resource type | `Metal_Bars` | The item. Hytale's own recipes use it |
 
 - **An item that fits two ingredients** goes to the more exact one. Between equals, the ingredient listed first gets it. If that leaves another ingredient short although a different division would work, that division is used. So a recipe never fails just because of the order.
+- **A result can name a material too.** ControlCore's `preferredItem` says which item that is. It is asked when the job starts and kept with the job. If no item is linked, the job does not start and the screen says why.
 - **Several recipes that fit:** the one with more ingredients wins, as now, then the one with more exact ingredients, then the id.
 - **Fuels** can be named in the same four ways. The more exact entry wins, then the usual clash rule, and all of them win over Hytale's own burn time.
 - Pipes use the same match, so they bring exactly what a machine can use.

@@ -31,7 +31,11 @@ import com.hypixel.hytale.server.core.universe.world.commands.block.SimpleBlockC
 import com.hypixel.hytale.server.core.universe.world.storage.ChunkStore;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
 import com.hypixel.hytale.server.core.util.FillerBlockUtil;
+import java.util.Optional;
 import javax.annotation.Nonnull;
+import net.ofatech.technicalcore.domain.line.BlockPos;
+import net.ofatech.technicalcore.domain.line.Face;
+import net.ofatech.technicalcore.infrastructure.platforms.hytale.block.HytaleSurroundings;
 import org.joml.Vector3i;
 
 final class ProbeCommands extends AbstractCommandCollection {
@@ -50,6 +54,7 @@ final class ProbeCommands extends AbstractCommandCollection {
         addSubCommand(new PlaceEvent());
         addSubCommand(new Cost());
         addSubCommand(new Fill());
+        addSubCommand(new Around());
     }
 
     private static ProbeBlock find(CommandContext context, ChunkStore chunks, Ref<ChunkStore> section, int x, int y, int z) {
@@ -256,6 +261,28 @@ final class ProbeCommands extends AbstractCommandCollection {
                     ProbeSystems.DenyPlace.deny = false;
                 }
                 context.sendMessage(Message.raw("Listener cancels: " + deny + ", we see cancelled: " + event.isCancelled()));
+            }
+        }
+    }
+
+    /** Row 26 of docs/in-game-checks.md: sun, sky and liquids as the real adapter reads them. */
+    private static final class Around extends SimpleBlockCommand {
+        Around() {
+            super("around", "Show daylight, free sky and the liquids beside a position");
+        }
+
+        @Override
+        protected void executeWithBlock(
+                @Nonnull CommandContext context,
+                @Nonnull ChunkStore chunks,
+                @Nonnull Ref<ChunkStore> section,
+                int x,
+                int y,
+                int z) {
+            var around = new HytaleSurroundings(chunks, new BlockPos(x, y, z), fluid -> Optional.of(fluid));
+            context.sendMessage(Message.raw("daylight=" + around.daylight() + " openSky=" + around.openSky()));
+            for (Face face : Face.values()) {
+                around.liquid(face).ifPresent(liquid -> context.sendMessage(Message.raw(face + ": " + liquid)));
             }
         }
     }

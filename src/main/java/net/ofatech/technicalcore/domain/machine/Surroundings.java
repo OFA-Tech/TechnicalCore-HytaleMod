@@ -1,0 +1,27 @@
+package net.ofatech.technicalcore.domain.machine;
+
+import java.util.Optional;
+import net.ofatech.technicalcore.domain.line.Face;
+
+/** What is around a block right now. It never loads an area: what is not loaded counts as not there. */
+public interface Surroundings {
+
+    /**
+     * A liquid beside a block.
+     *
+     * @param id the material's id, for example {@code controlcore:water}
+     * @param flowing false for a still source
+     */
+    record Liquid(String id, boolean flowing) {}
+
+    /** @return the light of the sun from the time of day alone, 0 to 1,000 */
+    int daylight();
+
+    /** @return whether nothing opaque is above the block */
+    boolean openSky();
+
+    /** @return the block's height in the world */
+    int height();
+
+    Optional<Liquid> liquid(Face face);
+}

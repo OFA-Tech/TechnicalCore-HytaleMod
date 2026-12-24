@@ -33,7 +33,7 @@ tasks.withType<JavaCompile>().configureEach {
     options.compilerArgs.addAll(listOf("-Xlint:all", "-Xlint:-processing"))
 }
 
-// Check 10 times the real line code, compiled into the probe jar.
+// Check 10 times the real line code, and "around" uses the real adapter. Both are compiled into the probe jar.
 val lineCode = tasks.register<Sync>("lineCode") {
     from("../src/main/java") {
         include("net/ofatech/technicalcore/domain/energy/**")
@@ -41,6 +41,8 @@ val lineCode = tasks.register<Sync>("lineCode") {
         include("net/ofatech/technicalcore/domain/guard/**")
         include("net/ofatech/technicalcore/domain/result/**")
         include("net/ofatech/technicalcore/domain/save/**")
+        include("net/ofatech/technicalcore/domain/machine/Surroundings.java")
+        include("net/ofatech/technicalcore/infrastructure/platforms/hytale/block/HytaleSurroundings.java")
     }
     into(layout.buildDirectory.dir("line-code"))
 }
