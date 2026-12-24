@@ -10,6 +10,17 @@ public interface ItemStacks<S> {
     /** @return id of the item */
     String id(S stack);
 
+    int count(S stack);
+
+    /** @param count at least 1 */
+    S withCount(S stack, int count);
+
+    /** @return how many of the item one slot holds */
+    int maxCount(S stack);
+
+    /** @return whether both can be in one stack */
+    boolean same(S one, S other);
+
     /** @return something that can be saved */
     Object write(S stack);
 

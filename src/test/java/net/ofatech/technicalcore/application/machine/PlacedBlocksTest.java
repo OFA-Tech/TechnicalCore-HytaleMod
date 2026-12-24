@@ -358,6 +358,26 @@ class PlacedBlocksTest {
         }
 
         @Override
+        public int count(String stack) {
+            return 1;
+        }
+
+        @Override
+        public String withCount(String stack, int count) {
+            return stack;
+        }
+
+        @Override
+        public int maxCount(String stack) {
+            return 1;
+        }
+
+        @Override
+        public boolean same(String one, String other) {
+            return one.equals(other);
+        }
+
+        @Override
         public Object write(String stack) {
             return stack;
         }

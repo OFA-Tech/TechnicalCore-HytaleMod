@@ -1,0 +1,156 @@
+package net.ofatech.technicalcore.application.machine;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.Arrays;
+import java.util.List;
+import net.ofatech.technicalcore.application.machine.ItemSlots.Need;
+import org.junit.jupiter.api.Test;
+
+class ItemSlotsTest {
+
+    private record Stack(String id, int count) {}
+
+    /** Two input slots, then two output slots. */
+    private final Stack[] stored = new Stack[4];
+
+    private final ItemSlots<Stack> slots = new ItemSlots<>(new Items(), new Stored(), 2, 2);
+
+    @Test
+    void takesIngredientsFromSeveralInputSlots() {
+        put(ore(3), ore(4), null, null);
+
+        assertThat(slots.take(List.of(ore(5)))).isTrue();
+
+        assertThat(stored).containsExactly(null, ore(2), null, null);
+    }
+
+    @Test
+    void takesNothingIfOneIngredientIsMissing() {
+        put(ore(3), null, null, null);
+
+        assertThat(slots.take(List.of(ore(1), coal(1)))).isFalse();
+
+        assertThat(stored).containsExactly(ore(3), null, null, null);
+    }
+
+    @Test
+    void neverTakesFromTheOutputSlots() {
+        put(null, null, ore(5), null);
+
+        assertThat(slots.take(List.of(ore(1)))).isFalse();
+        assertThat(slots.pick(List.of(new Need<>(ore(1)::equals, 1)))).isEmpty();
+    }
+
+    @Test
+    void fillsAStackBeforeItUsesAnEmptyOutputSlot() {
+        put(null, null, null, bar(9));
+
+        assertThat(slots.add(List.of(bar(3)))).isTrue();
+
+        assertThat(stored).containsExactly(null, null, bar(2), bar(10));
+    }
+
+    @Test
+    void twoResultsCannotShareTheLastEmptySlot() {
+        put(null, null, bar(10), null);
+
+        assertThat(slots.fits(List.of(ore(1), coal(1)))).isFalse();
+        assertThat(slots.add(List.of(ore(1), coal(1)))).isFalse();
+
+        assertThat(stored).containsExactly(null, null, bar(10), null);
+    }
+
+    @Test
+    void checkingWhetherResultsFitChangesNothing() {
+        assertThat(slots.fits(List.of(bar(20)))).isTrue();
+        assertThat(slots.fits(List.of(bar(21)))).isFalse();
+
+        assertThat(stored).containsOnlyNulls();
+    }
+
+    @Test
+    void picksTheRealItemsForAGeneralNeedAndLeavesThemInPlace() {
+        put(ore(1), coal(2), null, null);
+
+        assertThat(slots.pick(List.of(new Need<>(stack -> true, 2)))).contains(List.of(ore(1), coal(1)));
+
+        assertThat(stored).containsExactly(ore(1), coal(2), null, null);
+    }
+
+    @Test
+    void doesNotCountTheSameItemForTwoNeeds() {
+        put(ore(1), null, null, null);
+        Need<Stack> anything = new Need<>(stack -> true, 1);
+
+        assertThat(slots.pick(List.of(anything, anything))).isEmpty();
+    }
+
+    private void put(Stack... stacks) {
+        System.arraycopy(stacks, 0, stored, 0, stored.length);
+    }
+
+    private static Stack ore(int count) {
+        return new Stack("ore", count);
+    }
+
+    private static Stack coal(int count) {
+        return new Stack("coal", count);
+    }
+
+    private static Stack bar(int count) {
+        return new Stack("bar", count);
+    }
+
+    private final class Stored implements ItemSlots.Store<Stack> {
+
+        @Override
+        public Stack get(int slot) {
+            return stored[slot];
+        }
+
+        @Override
+        public void set(int slot, Stack stack) {
+            stored[slot] = stack;
+        }
+    }
+
+    /** Every item stacks up to ten. */
+    private static final class Items implements ItemStacks<Stack> {
+
+        @Override
+        public String id(Stack stack) {
+            return stack.id();
+        }
+
+        @Override
+        public int count(Stack stack) {
+            return stack.count();
+        }
+
+        @Override
+        public Stack withCount(Stack stack, int count) {
+            return new Stack(stack.id(), count);
+        }
+
+        @Override
+        public int maxCount(Stack stack) {
+            return 10;
+        }
+
+        @Override
+        public boolean same(Stack one, Stack other) {
+            return one.id().equals(other.id());
+        }
+
+        @Override
+        public Object write(Stack stack) {
+            return Arrays.asList(stack.id(), stack.count());
+        }
+
+        @Override
+        public Stack read(Object saved) {
+            throw new UnsupportedOperationException();
+        }
+    }
+}
