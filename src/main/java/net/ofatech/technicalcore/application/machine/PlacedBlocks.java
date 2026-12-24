@@ -1513,9 +1513,12 @@ public final class PlacedBlocks<S> {
         if (block == null) {
             return null;
         }
-        SavedData data = dataOf(pos, block);
-        takeOut(pos, block);
-        return data;
+        try {
+            return dataOf(pos, block);
+        } finally {
+            // Also when saving fails, or a block nobody lists any more would stay on its lines.
+            takeOut(pos, block);
+        }
     }
 
     private void takeOut(BlockPos pos, Block<S> block) {
