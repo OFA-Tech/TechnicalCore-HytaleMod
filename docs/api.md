@@ -9,6 +9,7 @@ API survives Hytale updates.
 |---|---|
 | `TechnicalCoreApi` | entry point: `get()`, `find()`, `apiVersion()`, `events()` |
 | `TechnicalCoreEvents` | `subscribe(eventType, listener)` returning a closable `Subscription` |
+| `AddonList<T>` | a list other mods add entries to; a broken entry is skipped and named in the log |
 
 Translated game events (`PlayerJoined`, `PlayerLeft`) are delivered on the events bus.
 
