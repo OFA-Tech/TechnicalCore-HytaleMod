@@ -275,6 +275,55 @@ class PlacedBlocksTest {
         assertThat(broken.toString()).contains("3000");
     }
 
+    @Test
+    void anElectricHeaterTurnsEveryJouleIntoHeatAtNoMoreThanItsPower() {
+        heaterParts();
+        load(0, BlockKind.STORE, BATTERY, chargedBattery(50_000));
+        load(1, BlockKind.LINE, CABLE, null);
+        load(2, BlockKind.CONVERTER, "test:heater", null);
+        load(3, BlockKind.LINE, "test:heatpipe", null);
+
+        run(1_000);
+
+        assertThat(energyAt(3)).isBetween(900L, 1_000L);
+        assertThat(energyAt(0) + energyAt(1) + energyAt(2) + energyAt(3)).isEqualTo(50_000);
+    }
+
+    @Test
+    void anElectricHeaterTakesNoMoreOnceItsPipeIsHotEnough() {
+        heaterParts();
+        load(0, BlockKind.STORE, BATTERY, chargedBattery(50_000));
+        load(1, BlockKind.LINE, CABLE, null);
+        load(2, BlockKind.CONVERTER, "test:heater", null);
+        load(3, BlockKind.LINE, "test:heatpipe", null);
+        run(30_000);
+        long left = energyAt(0);
+
+        run(10_000);
+
+        assertThat(blocks.readout(at(3)).orElseThrow().celsius()).isEqualTo(100);
+        assertThat(energyAt(0)).isEqualTo(left);
+        assertThat(energyAt(1) + energyAt(2) + energyAt(3) + left).isEqualTo(50_000);
+    }
+
+    @Test
+    void anElectricHeaterHasNoWayToTurnAround() {
+        heaterParts();
+        load(2, BlockKind.CONVERTER, "test:heater", null);
+
+        assertThat(blocks.readout(at(2)).orElseThrow().mode()).isNull();
+        assertThat(blocks.setMode(at(2), Readout.Mode.TO_SHAFT)).isFalse();
+    }
+
+    private long energyAt(int x) {
+        return blocks.readout(at(x)).orElseThrow().energy();
+    }
+
+    private void heaterParts() {
+        heatParts(0);
+        lists.converters().add("test", "test:heater", 0, () -> ConverterType.heating(1_000, 100));
+    }
+
     private static SavedData heated(long joules) {
         return CableData.FORMAT.write(new CableData(joules, Set.of(), 200));
     }

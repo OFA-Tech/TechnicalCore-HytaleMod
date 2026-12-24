@@ -105,6 +105,26 @@ public final class Converter {
         return supply;
     }
 
+    /** @return the side that warms a line of heat, up to this temperature */
+    public Device warming(int celsius) {
+        return new Device() {
+            @Override
+            public long offer() {
+                return data.energy();
+            }
+
+            @Override
+            public void take(long joules) {
+                Converter.this.take(joules);
+            }
+
+            @Override
+            public int celsius() {
+                return celsius;
+            }
+        };
+    }
+
     /** @return the side that turns a shaft */
     public Motor output() {
         return output;

@@ -166,6 +166,11 @@ public final class PlacedBlocks<S> {
             return null;
         }
 
+        /** @return what it gives to a line of heat on top of its device, or null */
+        default Device warms() {
+            return null;
+        }
+
         /** @return how it connects to shafts, or null */
         default Part part() {
             return null;
@@ -581,6 +586,80 @@ public final class PlacedBlocks<S> {
         }
     }
 
+    /** Takes electricity from its cables and warms its heat pipes. */
+    private static final class HeaterBody<S> implements Body<S> {
+        private final String type;
+        private final ConverterType entry;
+        private final Converter converter;
+        private final Device warming;
+        /** What its rule says, or null if it has none. */
+        private final AskedShare share;
+
+        private HeaterBody(String type, ConverterType entry, ConverterData saved, AskedShare share) {
+            this.type = type;
+            this.entry = entry;
+            this.share = share;
+            converter = new Converter(entry.capacity(), entry.force(), entry.kept(), saved);
+            warming = converter.warming(entry.celsius());
+        }
+
+        @Override
+        public boolean step(Step step) {
+            // Nothing first, so that a rule that breaks leaves it taking nothing.
+            converter.limit(0, step.millis());
+            long watts = entry.watts();
+            if (share != null) {
+                share.step(step.millis());
+                watts = share.last().part(watts);
+            }
+            converter.limit(watts, step.millis());
+            return false;
+        }
+
+        @Override
+        public Readout readout(Access access, Set<Face> closed) {
+            Readout now = Readout.simple(
+                    BlockKind.CONVERTER,
+                    type,
+                    access,
+                    closed,
+                    Readout.State.READY,
+                    converter.data().energy(),
+                    entry.capacity(),
+                    entry.watts());
+            return share == null || share.last().thousandths() > 0
+                    ? now
+                    : now.withState(Readout.State.NOT_NOW)
+                            .withReason(share.last().reason());
+        }
+
+        @Override
+        public Device device() {
+            return converter.input();
+        }
+
+        @Override
+        public Device warms() {
+            return warming;
+        }
+
+        @Override
+        public SavedData data(Access access, Set<Face> closed) {
+            return ConverterSave.FORMAT.write(
+                    new MachineBlock<>(type, access, closed, new ConverterSave(false, converter.data())));
+        }
+
+        @Override
+        public Removed<S> breakUp(BlockPos pos) {
+            return new Removed<>(List.of(), Optional.empty(), converter.data().energy());
+        }
+
+        @Override
+        public boolean empty() {
+            return converter.data().equals(new ConverterData(0, 0));
+        }
+    }
+
     private static final class PipeBody<S> implements Body<S> {
         private final String type;
         private final PipeType entry;
@@ -929,6 +1008,9 @@ public final class PlacedBlocks<S> {
         if (block.body.device() != null) {
             block.grid.attach(pos, block.body.device(), cableFaces(block));
         }
+        if (block.body.warms() != null) {
+            heat.attach(pos, block.body.warms(), cableFaces(block));
+        }
         if (block.body.part() != null) {
             shafts.add(pos, block.body.part());
             block.body.drive(shafts, pos);
@@ -941,6 +1023,9 @@ public final class PlacedBlocks<S> {
     private void detach(BlockPos pos, Block<S> block) {
         if (block.body.device() != null) {
             block.grid.detach(pos);
+        }
+        if (block.body.warms() != null) {
+            heat.detach(pos);
         }
         if (block.body.part() != null) {
             shafts.remove(pos);
@@ -1364,6 +1449,9 @@ public final class PlacedBlocks<S> {
         } else if (block.body.device() != null) {
             block.grid.setFaces(pos, cableFaces(block));
         }
+        if (block.body.warms() != null) {
+            heat.setFaces(pos, cableFaces(block));
+        }
         save(pos, block);
         return true;
     }
@@ -1652,17 +1740,18 @@ public final class PlacedBlocks<S> {
                         saved,
                         why(entry),
                         blank(ConverterSave.FORMAT, type, new ConverterSave(false, new ConverterData(0, 0))))
-                : new ConverterBody<>(
-                        type,
-                        entry.get(),
-                        facing,
-                        data.get().data(),
-                        entry.get()
-                                .rule()
-                                .map(rule ->
-                                        new AskedShare(rule::share, () -> view(pos, host), CONVERTER_MILLIS, nanos))
-                                .orElse(null));
+                : converterBody(pos, type, entry.get(), facing, data.get().data(), host);
         return new Block<>(BlockKind.CONVERTER, type, host, body, accessOf(data), closedOf(data), saved);
+    }
+
+    private Body<S> converterBody(
+            BlockPos pos, String type, ConverterType entry, Face facing, ConverterSave saved, BlockHost<S> host) {
+        AskedShare share = entry.rule()
+                .map(rule -> new AskedShare(rule::share, () -> view(pos, host), CONVERTER_MILLIS, nanos))
+                .orElse(null);
+        return entry.celsius() > 0
+                ? new HeaterBody<>(type, entry, saved.data(), share)
+                : new ConverterBody<>(type, entry, facing, saved, share);
     }
 
     private Block<S> pipe(BlockPos pos, String type, SavedData saved, BlockHost<S> host) {
