@@ -7,6 +7,7 @@ import java.util.function.Supplier;
 import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.line.Face;
 import net.ofatech.technicalcore.domain.machine.Access;
+import net.ofatech.technicalcore.domain.machine.Readout;
 import net.ofatech.technicalcore.domain.model.PlayerId;
 import net.ofatech.technicalcore.domain.result.Error;
 import net.ofatech.technicalcore.domain.result.Result;

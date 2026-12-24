@@ -1,4 +1,4 @@
-package net.ofatech.technicalcore.application.machine;
+package net.ofatech.technicalcore.domain.machine;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

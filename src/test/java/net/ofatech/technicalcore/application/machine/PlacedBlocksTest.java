@@ -10,15 +10,17 @@ import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
 import net.ofatech.technicalcore.application.addon.AddonLists;
-import net.ofatech.technicalcore.application.machine.PlacedBlocks.Kind;
 import net.ofatech.technicalcore.domain.energy.Cable;
 import net.ofatech.technicalcore.domain.energy.CableData;
 import net.ofatech.technicalcore.domain.energy.Device;
 import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.line.Face;
 import net.ofatech.technicalcore.domain.machine.BatteryType;
+import net.ofatech.technicalcore.domain.machine.BlockKind;
 import net.ofatech.technicalcore.domain.machine.GeneratorType;
 import net.ofatech.technicalcore.domain.machine.MachineType;
+import net.ofatech.technicalcore.domain.machine.Problem;
+import net.ofatech.technicalcore.domain.machine.Readout;
 import net.ofatech.technicalcore.domain.machine.Recipe;
 import net.ofatech.technicalcore.domain.machine.Slots;
 import net.ofatech.technicalcore.domain.machine.UpgradeType;
@@ -55,9 +57,9 @@ class PlacedBlocksTest {
 
     @Test
     void aGeneratorPowersAFurnaceThatSmeltsItsOre() {
-        Host generator = load(0, Kind.GENERATOR, GENERATOR, null);
-        load(1, Kind.CABLE, CABLE, null);
-        Host furnace = load(2, Kind.MACHINE, FURNACE, null);
+        Host generator = load(0, BlockKind.GENERATOR, GENERATOR, null);
+        load(1, BlockKind.CABLE, CABLE, null);
+        Host furnace = load(2, BlockKind.MACHINE, FURNACE, null);
         generator.fuel = 1;
         furnace.inputs.add("ore");
 
@@ -76,7 +78,7 @@ class PlacedBlocksTest {
 
     @Test
     void movedItemsAreSavedAtOnceButEnergyEveryFiveSeconds() {
-        Host furnace = load(0, Kind.MACHINE, FURNACE, furnaceWith(1_000, List.of()));
+        Host furnace = load(0, BlockKind.MACHINE, FURNACE, furnaceWith(1_000, List.of()));
         furnace.inputs.add("ore");
 
         run(50);
@@ -90,7 +92,7 @@ class PlacedBlocksTest {
 
     @Test
     void aBlockThatDidNotChangeIsNotSavedAgain() {
-        Host battery = load(0, Kind.BATTERY, BATTERY, null);
+        Host battery = load(0, BlockKind.BATTERY, BATTERY, null);
 
         run(5_000);
         assertThat(battery.saves).isEqualTo(1);
@@ -100,16 +102,16 @@ class PlacedBlocksTest {
 
     @Test
     void unloadingAndLoadingAgainKeepsAJobAndTheEnergy() {
-        Host furnace = load(0, Kind.MACHINE, FURNACE, furnaceWith(1_000, List.of()));
-        load(1, Kind.CABLE, CABLE, cable(300));
+        Host furnace = load(0, BlockKind.MACHINE, FURNACE, furnaceWith(1_000, List.of()));
+        load(1, BlockKind.CABLE, CABLE, cable(300));
         furnace.inputs.add("ore");
         run(500);
 
         SavedData machine = blocks.unload(at(0));
         SavedData cable = blocks.unload(at(1));
         blocks = fresh();
-        Host again = load(0, Kind.MACHINE, FURNACE, machine);
-        load(1, Kind.CABLE, CABLE, cable);
+        Host again = load(0, BlockKind.MACHINE, FURNACE, machine);
+        load(1, BlockKind.CABLE, CABLE, cable);
         run(500);
 
         assertThat(again.outputs).containsExactly("bar");
@@ -117,7 +119,7 @@ class PlacedBlocksTest {
 
     @Test
     void breakingDropsWhatIsInsideOnlyOnce() {
-        Host furnace = load(0, Kind.MACHINE, FURNACE, furnaceWith(1_000, List.of("speed")));
+        Host furnace = load(0, BlockKind.MACHINE, FURNACE, furnaceWith(1_000, List.of("speed")));
         furnace.inputs.add("ore");
         run(50);
 
@@ -132,7 +134,7 @@ class PlacedBlocksTest {
     @Test
     void aBatteryItemKeepsItsChargeButNotItsOwner() {
         SavedData item = chargedBattery(5_000);
-        load(0, Kind.BATTERY, BATTERY, item);
+        load(0, BlockKind.BATTERY, BATTERY, item);
         blocks.own(at(0), PLAYER);
 
         assertThat(blocks.access(at(0)).owner()).isEqualTo(PLAYER);
@@ -141,13 +143,13 @@ class PlacedBlocksTest {
 
     @Test
     void aCableThatChangesShapeKeepsItsEnergyAndDropsNothing() {
-        load(0, Kind.CABLE, CABLE, cable(300));
-        load(1, Kind.CABLE, CABLE, cable(100));
+        load(0, BlockKind.CABLE, CABLE, cable(300));
+        load(1, BlockKind.CABLE, CABLE, cable(100));
         run(50);
 
-        SavedData next = blocks.replace(at(0), Kind.CABLE, CABLE, null);
+        SavedData next = blocks.replace(at(0), BlockKind.CABLE, CABLE, null);
         assertThat(blocks.remove(at(0))).isEmpty();
-        load(0, Kind.CABLE, CABLE, next);
+        load(0, BlockKind.CABLE, CABLE, next);
         run(50);
 
         assertThat(blocks.grid().lines().total()).isEqualTo(400);
@@ -156,12 +158,12 @@ class PlacedBlocksTest {
 
     @Test
     void placingAChargedBatteryKeepsItsChargeAndThePlacerAndDropsNothing() {
-        load(0, Kind.BATTERY, BATTERY, null);
+        load(0, BlockKind.BATTERY, BATTERY, null);
         blocks.own(at(0), PLAYER);
 
-        SavedData next = blocks.replace(at(0), Kind.BATTERY, BATTERY, chargedBattery(5_000));
+        SavedData next = blocks.replace(at(0), BlockKind.BATTERY, BATTERY, chargedBattery(5_000));
         assertThat(blocks.remove(at(0))).isEmpty();
-        load(0, Kind.BATTERY, BATTERY, next);
+        load(0, BlockKind.BATTERY, BATTERY, next);
 
         assertThat(blocks.access(at(0)).owner()).isEqualTo(PLAYER);
         assertThat(blocks.remove(at(0)).orElseThrow().item()).contains(chargedBattery(5_000));
@@ -169,9 +171,9 @@ class PlacedBlocksTest {
 
     @Test
     void aChargedBatteryThatIsReplacedByAnotherOneStillDropsItsCharge() {
-        load(0, Kind.BATTERY, BATTERY, chargedBattery(3_000));
+        load(0, BlockKind.BATTERY, BATTERY, chargedBattery(3_000));
 
-        assertThat(blocks.replace(at(0), Kind.BATTERY, BATTERY, chargedBattery(5_000)))
+        assertThat(blocks.replace(at(0), BlockKind.BATTERY, BATTERY, chargedBattery(5_000)))
                 .isEqualTo(chargedBattery(5_000));
         assertThat(blocks.remove(at(0)).orElseThrow().item()).contains(chargedBattery(3_000));
     }
@@ -180,12 +182,12 @@ class PlacedBlocksTest {
     void placingAGeneratorWithFuelLeftKeepsTheBurnTimeAndThePlacer() {
         SavedData item = new SavedData(
                 1, Map.of("Type", GENERATOR, "Private", false, "BurnMillis", 700L, "Energy", 0L, "Millijoules", 0L));
-        load(0, Kind.GENERATOR, GENERATOR, null);
+        load(0, BlockKind.GENERATOR, GENERATOR, null);
         blocks.own(at(0), PLAYER);
 
-        SavedData next = blocks.replace(at(0), Kind.GENERATOR, GENERATOR, item);
+        SavedData next = blocks.replace(at(0), BlockKind.GENERATOR, GENERATOR, item);
         assertThat(blocks.remove(at(0))).isEmpty();
-        load(0, Kind.GENERATOR, GENERATOR, next);
+        load(0, BlockKind.GENERATOR, GENERATOR, next);
 
         assertThat(blocks.access(at(0)).owner()).isEqualTo(PLAYER);
         assertThat(blocks.remove(at(0)).orElseThrow().item()).contains(item);
@@ -193,21 +195,21 @@ class PlacedBlocksTest {
 
     @Test
     void anotherKindOfBlockDoesNotTakeTheContents() {
-        load(0, Kind.BATTERY, BATTERY, chargedBattery(5_000));
+        load(0, BlockKind.BATTERY, BATTERY, chargedBattery(5_000));
 
-        assertThat(blocks.replace(at(0), Kind.CABLE, CABLE, null)).isNull();
+        assertThat(blocks.replace(at(0), BlockKind.CABLE, CABLE, null)).isNull();
         assertThat(blocks.remove(at(0)).orElseThrow().item()).contains(chargedBattery(5_000));
     }
 
     /** Hytale takes the old block out before it adds the new one. */
     @Test
     void aBatteryPlacedOverACableTakesItsPlaceAndTheCableLeavesItsEnergyToTheLine() {
-        load(0, Kind.CABLE, CABLE, cable(300));
-        load(1, Kind.CABLE, CABLE, cable(100));
+        load(0, BlockKind.CABLE, CABLE, cable(300));
+        load(1, BlockKind.CABLE, CABLE, cable(100));
 
-        SavedData next = blocks.replace(at(0), Kind.BATTERY, BATTERY, null);
+        SavedData next = blocks.replace(at(0), BlockKind.BATTERY, BATTERY, null);
         var removed = blocks.remove(at(0)).orElseThrow();
-        load(0, Kind.BATTERY, BATTERY, next);
+        load(0, BlockKind.BATTERY, BATTERY, next);
 
         assertThat(removed.energyLost()).isZero();
         assertThat(blocks.grid().lines().total()).isEqualTo(400);
@@ -217,8 +219,8 @@ class PlacedBlocksTest {
 
     @Test
     void aMachineWithAClosedFaceGetsNoPowerUntilItIsOpenedAgain() {
-        load(0, Kind.CABLE, CABLE, cable(300));
-        load(1, Kind.MACHINE, FURNACE, null);
+        load(0, BlockKind.CABLE, CABLE, cable(300));
+        load(1, BlockKind.MACHINE, FURNACE, null);
 
         assertThat(blocks.setFace(at(1), Face.WEST, false)).isTrue();
         run(50);
@@ -231,13 +233,13 @@ class PlacedBlocksTest {
 
     @Test
     void aClosedFaceOfAMachineIsSavedAtOnceAndLoadedAgain() {
-        Host furnace = load(1, Kind.MACHINE, FURNACE, null);
+        Host furnace = load(1, BlockKind.MACHINE, FURNACE, null);
 
         blocks.setFace(at(1), Face.WEST, false);
         assertThat(furnace.saves).isEqualTo(1);
         SavedData saved = blocks.unload(at(1));
-        load(1, Kind.MACHINE, FURNACE, saved);
-        load(0, Kind.CABLE, CABLE, cable(300));
+        load(1, BlockKind.MACHINE, FURNACE, saved);
+        load(0, BlockKind.CABLE, CABLE, cable(300));
         run(50);
 
         assertThat(blocks.closed(at(1))).containsExactly(Face.WEST);
@@ -246,8 +248,8 @@ class PlacedBlocksTest {
 
     @Test
     void closingAFaceOfACableCutsTheLineAndLosesNoEnergy() {
-        load(0, Kind.CABLE, CABLE, cable(300));
-        load(1, Kind.CABLE, CABLE, cable(100));
+        load(0, BlockKind.CABLE, CABLE, cable(300));
+        load(1, BlockKind.CABLE, CABLE, cable(100));
         run(50);
         assertThat(blocks.grid().lines().all()).hasSize(1);
 
@@ -262,7 +264,7 @@ class PlacedBlocksTest {
     @Test
     void aFaceOfABlockThatIsOffOrGoneCannotBeChanged() {
         SavedData newer = new SavedData(99, Map.of("Secret", 1));
-        Host off = load(0, Kind.BATTERY, BATTERY, newer);
+        Host off = load(0, BlockKind.BATTERY, BATTERY, newer);
 
         assertThat(blocks.setFace(at(0), Face.UP, false)).isFalse();
         assertThat(blocks.setFace(at(9), Face.UP, false)).isFalse();
@@ -274,7 +276,7 @@ class PlacedBlocksTest {
     void aStoredCableCarriesItsShareAndItsClosedFaces() {
         SavedData old = CableData.FORMAT.write(new CableData(300, Set.of(Face.UP)));
 
-        SavedData carried = PlacedBlocks.carry(Kind.CABLE, old, cable(50));
+        SavedData carried = PlacedBlocks.carry(BlockKind.CABLE, old, cable(50));
 
         assertThat(CableData.FORMAT.read(carried).value().value()).isEqualTo(new CableData(350, Set.of(Face.UP)));
     }
@@ -282,9 +284,16 @@ class PlacedBlocksTest {
     @Test
     void aBlockFromANewerVersionStaysOffAndIsKeptUntouched() {
         SavedData newer = new SavedData(99, Map.of("Secret", 1));
-        for (Kind kind : Kind.values()) {
+        for (BlockKind kind : BlockKind.values()) {
             String type = Map.of(
-                            Kind.CABLE, CABLE, Kind.BATTERY, BATTERY, Kind.GENERATOR, GENERATOR, Kind.MACHINE, FURNACE)
+                            BlockKind.CABLE,
+                            CABLE,
+                            BlockKind.BATTERY,
+                            BATTERY,
+                            BlockKind.GENERATOR,
+                            GENERATOR,
+                            BlockKind.MACHINE,
+                            FURNACE)
                     .get(kind);
             Host host = load(0, kind, type, newer);
             run(5_000);
@@ -298,8 +307,8 @@ class PlacedBlocksTest {
     @Test
     void aBlockWhoseAddonIsGoneKeepsItsData() {
         SavedData charged = chargedBattery(5_000);
-        load(0, Kind.BATTERY, "gone:battery", charged);
-        load(5, Kind.MACHINE, "gone:machine", furnaceWith(700, List.of("speed")));
+        load(0, BlockKind.BATTERY, "gone:battery", charged);
+        load(5, BlockKind.MACHINE, "gone:machine", furnaceWith(700, List.of("speed")));
 
         run(5_000);
 
@@ -311,9 +320,9 @@ class PlacedBlocksTest {
 
     @Test
     void aMachineThatFailsStopsAloneAndIsNamed() {
-        Host broken = load(0, Kind.MACHINE, FURNACE, furnaceWith(1_000, List.of()));
+        Host broken = load(0, BlockKind.MACHINE, FURNACE, furnaceWith(1_000, List.of()));
         broken.failing = true;
-        Host fine = load(5, Kind.MACHINE, FURNACE, furnaceWith(1_000, List.of()));
+        Host fine = load(5, BlockKind.MACHINE, FURNACE, furnaceWith(1_000, List.of()));
         fine.inputs.add("ore");
 
         run(1_000);
@@ -325,9 +334,9 @@ class PlacedBlocksTest {
 
     @Test
     void healthyBlocksAreNoProblem() {
-        load(0, Kind.CABLE, CABLE, cable(300));
-        load(1, Kind.MACHINE, FURNACE, null);
-        load(2, Kind.GENERATOR, GENERATOR, null);
+        load(0, BlockKind.CABLE, CABLE, cable(300));
+        load(1, BlockKind.MACHINE, FURNACE, null);
+        load(2, BlockKind.GENERATOR, GENERATOR, null);
         run(100);
 
         assertThat(blocks.problems()).isEmpty();
@@ -335,8 +344,8 @@ class PlacedBlocksTest {
 
     @Test
     void aStoppedMachineAndAMissingAddonAreListedWithTheirReason() {
-        load(0, Kind.MACHINE, FURNACE, null).failing = true;
-        load(5, Kind.BATTERY, "gone:battery", null);
+        load(0, BlockKind.MACHINE, FURNACE, null).failing = true;
+        load(5, BlockKind.BATTERY, "gone:battery", null);
         run(50);
 
         assertThat(blocks.problems())
@@ -347,7 +356,7 @@ class PlacedBlocksTest {
 
     @Test
     void aStoppedMachineWorksAgainAfterResume() {
-        Host furnace = load(0, Kind.MACHINE, FURNACE, furnaceWith(1_000, List.of()));
+        Host furnace = load(0, BlockKind.MACHINE, FURNACE, furnaceWith(1_000, List.of()));
         furnace.failing = true;
         furnace.inputs.add("ore");
         run(50);
@@ -365,8 +374,8 @@ class PlacedBlocksTest {
 
     @Test
     void aPausedLineIsListedOnceAndRunsAgainAfterResume() {
-        load(1, Kind.CABLE, CABLE, cable(300));
-        load(2, Kind.CABLE, CABLE, cable(300));
+        load(1, BlockKind.CABLE, CABLE, cable(300));
+        load(2, BlockKind.CABLE, CABLE, cable(300));
         boolean[] failing = {true};
         blocks.grid()
                 .attach(
@@ -398,9 +407,9 @@ class PlacedBlocksTest {
     @Test
     void aLineAtItsLimitNamesItsWeakestCable() {
         lists.cables().add("test", "test:thin", 0, () -> new Cable(1_000, 100));
-        load(1, Kind.CABLE, CABLE, cable(300));
-        load(2, Kind.CABLE, "test:thin", cable(300));
-        load(3, Kind.MACHINE, FURNACE, null);
+        load(1, BlockKind.CABLE, CABLE, cable(300));
+        load(2, BlockKind.CABLE, "test:thin", cable(300));
+        load(3, BlockKind.MACHINE, FURNACE, null);
         run(50);
 
         assertThat(blocks.problems()).containsExactly(new Problem(at(2), "test:thin", Readout.State.AT_LIMIT, ""));
@@ -417,13 +426,13 @@ class PlacedBlocksTest {
             blocks = fresh();
             Map<Integer, SavedData> away = new HashMap<>();
             for (int x = 0; x < 6; x++) {
-                load(x, Kind.CABLE, CABLE, cable(random.nextInt(1_000)));
+                load(x, BlockKind.CABLE, CABLE, cable(random.nextInt(1_000)));
             }
-            load(6, Kind.BATTERY, BATTERY, chargedBattery(10_000));
+            load(6, BlockKind.BATTERY, BATTERY, chargedBattery(10_000));
             long expected = energy(away);
             for (int i = 1; i <= 200; i++) {
                 int x = random.nextInt(7);
-                Kind kind = x == 6 ? Kind.BATTERY : Kind.CABLE;
+                BlockKind kind = x == 6 ? BlockKind.BATTERY : BlockKind.CABLE;
                 String type = x == 6 ? BATTERY : CABLE;
                 if (away.containsKey(x)) {
                     load(x, kind, type, away.remove(x));
@@ -447,14 +456,14 @@ class PlacedBlocksTest {
         if (!away.containsKey(6)) {
             SavedData battery = blocks.unload(at(6));
             sum += (Long) battery.values().get("Energy");
-            load(6, Kind.BATTERY, BATTERY, battery);
+            load(6, BlockKind.BATTERY, BATTERY, battery);
         }
         return sum;
     }
 
     private int millisToSmelt(List<String> upgrades) {
         blocks = fresh();
-        Host furnace = load(0, Kind.MACHINE, FURNACE, furnaceWith(1_000, upgrades));
+        Host furnace = load(0, BlockKind.MACHINE, FURNACE, furnaceWith(1_000, upgrades));
         furnace.inputs.add("ore");
         int millis = 0;
         while (furnace.outputs.isEmpty() && millis < 10_000) {
@@ -468,7 +477,7 @@ class PlacedBlocksTest {
         return new PlacedBlocks<>(lists, new TextItems(), log);
     }
 
-    private Host load(int x, Kind kind, String type, SavedData saved) {
+    private Host load(int x, BlockKind kind, String type, SavedData saved) {
         Host host = new Host();
         blocks.load(at(x), kind, type, saved, host);
         return host;

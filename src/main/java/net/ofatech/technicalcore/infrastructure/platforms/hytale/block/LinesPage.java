@@ -18,8 +18,8 @@ import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Predicate;
-import net.ofatech.technicalcore.application.machine.BlockAddress;
-import net.ofatech.technicalcore.application.machine.Readout;
+import net.ofatech.technicalcore.domain.machine.BlockAddress;
+import net.ofatech.technicalcore.domain.machine.Readout;
 import net.ofatech.technicalcore.domain.model.PlayerId;
 import net.ofatech.technicalcore.domain.ports.system.Log;
 

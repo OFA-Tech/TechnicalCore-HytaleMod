@@ -14,7 +14,7 @@ import java.util.stream.Stream;
 import net.ofatech.technicalcore.api.AddonList;
 import net.ofatech.technicalcore.application.addon.AddonLists;
 import net.ofatech.technicalcore.application.machine.OwnBlocks;
-import net.ofatech.technicalcore.application.machine.PlacedBlocks.Kind;
+import net.ofatech.technicalcore.domain.machine.BlockKind;
 import net.ofatech.technicalcore.fakes.FakeClashes;
 import net.ofatech.technicalcore.fakes.FakeSettings;
 import net.ofatech.technicalcore.fakes.RecordingLog;
@@ -48,11 +48,11 @@ class BlockFilesTest {
 
     @Test
     void everyBlockOfOursNamesATypeWeRegister() {
-        Map<Kind, AddonList<?>> byKind = Map.of(
-                Kind.MACHINE, lists.machines(),
-                Kind.GENERATOR, lists.generators(),
-                Kind.BATTERY, lists.batteries(),
-                Kind.CABLE, lists.cables());
+        Map<BlockKind, AddonList<?>> byKind = Map.of(
+                BlockKind.MACHINE, lists.machines(),
+                BlockKind.GENERATOR, lists.generators(),
+                BlockKind.BATTERY, lists.batteries(),
+                BlockKind.CABLE, lists.cables());
         Map<String, OwnBlock> own = own();
 
         assertThat(own).hasSize(4);
@@ -81,7 +81,7 @@ class BlockFilesTest {
     void everyBlockOfOursExceptTheCableOpensOurPage() {
         own().forEach((id, block) -> {
             BsonDocument interactions = blockType(id).getDocument("Interactions", new BsonDocument());
-            if (block.kind() == Kind.CABLE) {
+            if (block.kind() == BlockKind.CABLE) {
                 assertThat(interactions).as(id).isEmpty();
                 return;
             }

@@ -11,14 +11,15 @@ import java.util.function.Function;
 import net.ofatech.technicalcore.application.addon.AddonLists;
 import net.ofatech.technicalcore.application.machine.MachineActions.Purse;
 import net.ofatech.technicalcore.application.machine.MachineActions.Visitor;
-import net.ofatech.technicalcore.application.machine.PlacedBlocks.Kind;
 import net.ofatech.technicalcore.application.machine.PlacedBlocksTest.Host;
 import net.ofatech.technicalcore.application.machine.PlacedBlocksTest.TextItems;
 import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.line.Face;
 import net.ofatech.technicalcore.domain.machine.BatteryType;
+import net.ofatech.technicalcore.domain.machine.BlockKind;
 import net.ofatech.technicalcore.domain.machine.GeneratorType;
 import net.ofatech.technicalcore.domain.machine.MachineType;
+import net.ofatech.technicalcore.domain.machine.Readout;
 import net.ofatech.technicalcore.domain.machine.UpgradeType;
 import net.ofatech.technicalcore.domain.model.PlayerId;
 import net.ofatech.technicalcore.domain.result.Result;
@@ -58,7 +59,7 @@ class MachineActionsTest {
         lists.generators().add("test", "test:generator", 0, () -> new GeneratorType(1_000, 1_000));
         lists.batteries().add("test", "test:battery", 0, () -> new BatteryType(9_000, 2_000));
         lists.upgrades().add("test", "test:speed", 0, () -> new UpgradeType("speed", 100));
-        blocks.load(POS, Kind.MACHINE, "test:furnace", null, host);
+        blocks.load(POS, BlockKind.MACHINE, "test:furnace", null, host);
         blocks.own(POS, OWNER);
         furnace = new MachineActions<>(blocks, POS);
     }
@@ -87,7 +88,7 @@ class MachineActionsTest {
         assertThat(blocks.readout(POS)).contains(before);
 
         blocks.remove(POS);
-        blocks.load(POS, Kind.MACHINE, "test:furnace", null, new Host());
+        blocks.load(POS, BlockKind.MACHINE, "test:furnace", null, new Host());
         blocks.own(POS, OWNER);
         changes.forEach((name, change) ->
                 assertThat(change.apply(NEAR_OWNER).error().code()).as(name).isEqualTo("Machine.Gone"));
@@ -187,7 +188,7 @@ class MachineActionsTest {
 
         host.failing = true;
         blocks.remove(POS);
-        blocks.load(POS, Kind.MACHINE, "test:furnace", null, host);
+        blocks.load(POS, BlockKind.MACHINE, "test:furnace", null, host);
         blocks.step(50);
         assertThat(state()).isEqualTo(Readout.State.FAILED);
     }
@@ -211,7 +212,7 @@ class MachineActionsTest {
     void generatorsBatteriesAndBlocksThatAreOffHaveAReadoutToo() {
         Host fuelled = new Host();
         BlockPos generator = new BlockPos(5, 0, 0);
-        blocks.load(generator, Kind.GENERATOR, "test:generator", null, fuelled);
+        blocks.load(generator, BlockKind.GENERATOR, "test:generator", null, fuelled);
         blocks.step(50);
         assertThat(blocks.readout(generator).orElseThrow().state()).isEqualTo(Readout.State.NO_FUEL);
         fuelled.fuel = 1;
@@ -223,15 +224,15 @@ class MachineActionsTest {
         assertThat(blocks.readout(generator).orElseThrow().state()).isEqualTo(Readout.State.FULL);
 
         BlockPos battery = new BlockPos(6, 5, 0);
-        blocks.load(battery, Kind.BATTERY, "test:battery", null, new Host());
+        blocks.load(battery, BlockKind.BATTERY, "test:battery", null, new Host());
         assertThat(blocks.readout(battery).orElseThrow().capacity()).isEqualTo(9_000);
         assertThat(blocks.readout(battery).orElseThrow().state()).isEqualTo(Readout.State.READY);
 
         BlockPos gone = new BlockPos(7, 5, 0);
-        blocks.load(gone, Kind.MACHINE, "gone:machine", null, new Host());
+        blocks.load(gone, BlockKind.MACHINE, "gone:machine", null, new Host());
         assertThat(blocks.readout(gone).orElseThrow().state()).isEqualTo(Readout.State.TYPE_MISSING);
         BlockPos newer = new BlockPos(8, 5, 0);
-        blocks.load(newer, Kind.BATTERY, "test:battery", new SavedData(99, Map.of()), new Host());
+        blocks.load(newer, BlockKind.BATTERY, "test:battery", new SavedData(99, Map.of()), new Host());
         assertThat(blocks.readout(newer).orElseThrow().state()).isEqualTo(Readout.State.UNREADABLE);
 
         assertThat(blocks.readout(new BlockPos(99, 0, 0))).isEmpty();

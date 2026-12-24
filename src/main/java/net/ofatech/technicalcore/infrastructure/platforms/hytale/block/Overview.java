@@ -9,8 +9,8 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
-import net.ofatech.technicalcore.application.machine.BlockAddress;
-import net.ofatech.technicalcore.application.machine.Problem;
+import net.ofatech.technicalcore.domain.machine.BlockAddress;
+import net.ofatech.technicalcore.domain.machine.Problem;
 import net.ofatech.technicalcore.domain.ports.system.Log;
 
 /** Asks every world about our blocks. Each world answers on its own thread, so nothing here waits. */

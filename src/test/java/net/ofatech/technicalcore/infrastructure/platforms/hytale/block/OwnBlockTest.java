@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.hypixel.hytale.codec.ExtraInfo;
 import java.util.List;
 import java.util.Map;
-import net.ofatech.technicalcore.application.machine.PlacedBlocks.Kind;
+import net.ofatech.technicalcore.domain.machine.BlockKind;
 import net.ofatech.technicalcore.domain.save.SavedData;
 import org.bson.BsonDocument;
 import org.junit.jupiter.api.Test;
@@ -18,7 +18,7 @@ class OwnBlockTest {
     void readsWhatTheAssetFileSetsAndStartsWithoutSavedData() {
         OwnBlock block = decode(BsonDocument.parse(ASSET));
 
-        assertThat(block.kind()).isEqualTo(Kind.MACHINE);
+        assertThat(block.kind()).isEqualTo(BlockKind.MACHINE);
         assertThat(block.type()).isEqualTo("test:furnace");
         assertThat(block.inputs()).isEqualTo(2);
         assertThat(block.saved()).isNull();

@@ -1,4 +1,4 @@
-package net.ofatech.technicalcore.application.machine;
+package net.ofatech.technicalcore.domain.machine;
 
 import java.util.Optional;
 import java.util.regex.Matcher;

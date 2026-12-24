@@ -6,7 +6,7 @@ import com.hypixel.hytale.codec.builder.BuilderCodec;
 import com.hypixel.hytale.codec.codecs.EnumCodec;
 import com.hypixel.hytale.component.Component;
 import com.hypixel.hytale.server.core.universe.world.storage.ChunkStore;
-import net.ofatech.technicalcore.application.machine.PlacedBlocks.Kind;
+import net.ofatech.technicalcore.domain.machine.BlockKind;
 import net.ofatech.technicalcore.domain.save.SavedData;
 import org.bson.BsonDocument;
 import org.bson.BsonInt32;
@@ -18,7 +18,7 @@ public final class OwnBlock implements Component<ChunkStore> {
     /** The saved values have no fixed shape, because data from a newer version is kept untouched. */
     @SuppressWarnings("deprecation")
     static final BuilderCodec<OwnBlock> CODEC = BuilderCodec.builder(OwnBlock.class, OwnBlock::new)
-            .append(new KeyedCodec<>("Kind", new EnumCodec<>(Kind.class)), (b, v) -> b.kind = v, b -> b.kind)
+            .append(new KeyedCodec<>("Kind", new EnumCodec<>(BlockKind.class)), (b, v) -> b.kind = v, b -> b.kind)
             .add()
             .append(new KeyedCodec<>("Type", Codec.STRING), (b, v) -> b.type = v, b -> b.type)
             .add()
@@ -28,12 +28,12 @@ public final class OwnBlock implements Component<ChunkStore> {
             .add()
             .build();
 
-    private Kind kind;
+    private BlockKind kind;
     private String type;
     private int inputs;
     private BsonDocument saved;
 
-    Kind kind() {
+    BlockKind kind() {
         return kind;
     }
 

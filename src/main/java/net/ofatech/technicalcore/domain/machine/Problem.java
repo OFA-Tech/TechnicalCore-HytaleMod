@@ -1,4 +1,4 @@
-package net.ofatech.technicalcore.application.machine;
+package net.ofatech.technicalcore.domain.machine;
 
 import net.ofatech.technicalcore.domain.line.BlockPos;
 

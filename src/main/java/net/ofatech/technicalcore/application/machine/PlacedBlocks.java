@@ -25,6 +25,7 @@ import net.ofatech.technicalcore.domain.line.Line;
 import net.ofatech.technicalcore.domain.machine.Access;
 import net.ofatech.technicalcore.domain.machine.Battery;
 import net.ofatech.technicalcore.domain.machine.BatteryType;
+import net.ofatech.technicalcore.domain.machine.BlockKind;
 import net.ofatech.technicalcore.domain.machine.Generator;
 import net.ofatech.technicalcore.domain.machine.GeneratorData;
 import net.ofatech.technicalcore.domain.machine.GeneratorType;
@@ -36,6 +37,8 @@ import net.ofatech.technicalcore.domain.machine.MachineFormats;
 import net.ofatech.technicalcore.domain.machine.MachineItems;
 import net.ofatech.technicalcore.domain.machine.MachineState;
 import net.ofatech.technicalcore.domain.machine.MachineType;
+import net.ofatech.technicalcore.domain.machine.Problem;
+import net.ofatech.technicalcore.domain.machine.Readout;
 import net.ofatech.technicalcore.domain.machine.UpgradeType;
 import net.ofatech.technicalcore.domain.model.PlayerId;
 import net.ofatech.technicalcore.domain.ports.system.Log;
@@ -56,13 +59,6 @@ public final class PlacedBlocks<S> {
     /** Energy that moved since the last save can shift after a crash. Moved items are saved at once. */
     private static final int SAVE_MILLIS = 5_000;
 
-    public enum Kind {
-        CABLE,
-        BATTERY,
-        GENERATOR,
-        MACHINE
-    }
-
     /**
      * What a broken block leaves behind, next to one item of the block itself. The game must not drop that item as
      * well, or it is duplicated. The items in its slots are not included, because Hytale drops those.
@@ -73,7 +69,7 @@ public final class PlacedBlocks<S> {
     public record Removed<S>(List<S> drops, Optional<SavedData> item, long energyLost) {}
 
     private static final class Block<S> {
-        private final Kind kind;
+        private final BlockKind kind;
         private final String type;
         private final BlockHost<S> host;
         private final Body<S> body;
@@ -86,7 +82,7 @@ public final class PlacedBlocks<S> {
         private Throwable stoppedBy;
 
         private Block(
-                Kind kind,
+                BlockKind kind,
                 String type,
                 BlockHost<S> host,
                 Body<S> body,
@@ -128,7 +124,7 @@ public final class PlacedBlocks<S> {
     }
 
     /** A block that cannot be understood, or whose addon is gone. It does nothing and keeps what it saved. */
-    private record Off<S>(Kind kind, String type, SavedData untouched, Readout.State why) implements Body<S> {
+    private record Off<S>(BlockKind kind, String type, SavedData untouched, Readout.State why) implements Body<S> {
 
         @Override
         public Readout readout(Access access, Set<Face> closed) {
@@ -158,7 +154,7 @@ public final class PlacedBlocks<S> {
             Line line = lines.lineAt(pos);
             if (line == null) {
                 return Readout.simple(
-                        Kind.CABLE,
+                        BlockKind.CABLE,
                         type,
                         access,
                         closed,
@@ -170,7 +166,7 @@ public final class PlacedBlocks<S> {
             LineStatus status = lines.status(line);
             Readout.State state = stateOf(status);
             return Readout.simple(
-                    Kind.CABLE, type, access, closed, state, status.stored(), status.capacity(), status.watts());
+                    BlockKind.CABLE, type, access, closed, state, status.stored(), status.capacity(), status.watts());
         }
 
         @Override
@@ -194,7 +190,7 @@ public final class PlacedBlocks<S> {
         @Override
         public Readout readout(Access access, Set<Face> closed) {
             return Readout.simple(
-                    Kind.BATTERY,
+                    BlockKind.BATTERY,
                     type,
                     access,
                     closed,
@@ -230,7 +226,7 @@ public final class PlacedBlocks<S> {
                     ? Readout.State.FULL
                     : data.burnMillis() > 0 ? Readout.State.BURNING : Readout.State.NO_FUEL;
             return Readout.simple(
-                    Kind.GENERATOR, type, access, closed, state, data.energy(), entry.capacity(), entry.watts());
+                    BlockKind.GENERATOR, type, access, closed, state, data.energy(), entry.capacity(), entry.watts());
         }
 
         @Override
@@ -297,7 +293,7 @@ public final class PlacedBlocks<S> {
             MachineData<S> data = machine.data();
             Job<S> job = data.job();
             return new Readout(
-                    Kind.MACHINE,
+                    BlockKind.MACHINE,
                     type,
                     access,
                     closed,
@@ -386,7 +382,7 @@ public final class PlacedBlocks<S> {
      * @param type id of its entry in the addon lists
      * @param saved what it saved, or null for a new block
      */
-    public void load(BlockPos pos, Kind kind, String type, SavedData saved, BlockHost<S> host) {
+    public void load(BlockPos pos, BlockKind kind, String type, SavedData saved, BlockHost<S> host) {
         if (blocks.containsKey(pos)) {
             throw new DomainException("There is already a block at " + pos);
         }
@@ -400,7 +396,7 @@ public final class PlacedBlocks<S> {
         if (block.body.device() != null) {
             grid.attach(pos, block.body.device(), open(block.closed));
         }
-        if (kind == Kind.GENERATOR || kind == Kind.MACHINE) {
+        if (kind == BlockKind.GENERATOR || kind == BlockKind.MACHINE) {
             working.put(pos, block);
         }
     }
@@ -580,7 +576,7 @@ public final class PlacedBlocks<S> {
             closed.add(face);
         }
         block.closed = Set.copyOf(closed);
-        if (block.kind == Kind.CABLE) {
+        if (block.kind == BlockKind.CABLE) {
             grid.lines().setFaces(pos, open(block.closed));
         } else {
             grid.setFaces(pos, open(block.closed));
@@ -632,12 +628,12 @@ public final class PlacedBlocks<S> {
      * @param next what the new block already holds, or null
      * @return what the new block has to hold, or null
      */
-    public SavedData replace(BlockPos pos, Kind kind, String type, SavedData next) {
+    public SavedData replace(BlockPos pos, BlockKind kind, String type, SavedData next) {
         Block<S> old = blocks.get(pos);
         if (old == null || old.kind != kind || !old.type.equals(type)) {
             return next;
         }
-        if (next == null || kind == Kind.CABLE) {
+        if (next == null || kind == BlockKind.CABLE) {
             return carry(kind, unload(pos), next);
         }
         if (!old.body.empty()) {
@@ -655,8 +651,8 @@ public final class PlacedBlocks<S> {
     }
 
     /** The same for a block that is only stored data, because its area is not ticking. */
-    public static SavedData carry(Kind kind, SavedData old, SavedData next) {
-        if (old == null || (next != null && kind != Kind.CABLE)) {
+    public static SavedData carry(BlockKind kind, SavedData old, SavedData next) {
+        if (old == null || (next != null && kind != BlockKind.CABLE)) {
             return next;
         }
         if (next == null) {
@@ -734,24 +730,24 @@ public final class PlacedBlocks<S> {
         Optional<CableData> data = saved == null
                 ? Optional.of(new CableData(0, Set.of()))
                 : understand(pos, type, CableData.FORMAT, saved);
-        Body<S> body = new Off<>(Kind.CABLE, type, saved, why(entry));
+        Body<S> body = new Off<>(BlockKind.CABLE, type, saved, why(entry));
         if (!missing(pos, type, entry) && data.isPresent()) {
             grid.lines()
                     .add(pos, entry.get(), open(data.get().closed()), data.get().share());
             body = new CableBody<>(type, grid.lines(), pos, entry.get());
         }
         Set<Face> closed = data.map(CableData::closed).orElse(Set.of());
-        return new Block<>(Kind.CABLE, type, host, body, Access.NOBODY, closed, saved);
+        return new Block<>(BlockKind.CABLE, type, host, body, Access.NOBODY, closed, saved);
     }
 
     private Block<S> battery(BlockPos pos, String type, SavedData saved, BlockHost<S> host) {
         Optional<MachineBlock<Long>> data = read(pos, type, MachineFormats.BATTERY, saved, 0L);
         Optional<BatteryType> entry = lists.batteries().find(type);
         Body<S> body = missing(pos, type, entry) || data.isEmpty()
-                ? new Off<>(Kind.BATTERY, type, saved, why(entry))
+                ? new Off<>(BlockKind.BATTERY, type, saved, why(entry))
                 : new BatteryBody<>(
                         type, entry.get(), new Battery(entry.get(), data.get().data()));
-        return new Block<>(Kind.BATTERY, type, host, body, accessOf(data), closedOf(data), saved);
+        return new Block<>(BlockKind.BATTERY, type, host, body, accessOf(data), closedOf(data), saved);
     }
 
     private Block<S> generator(BlockPos pos, String type, SavedData saved, BlockHost<S> host) {
@@ -759,7 +755,7 @@ public final class PlacedBlocks<S> {
                 read(pos, type, MachineFormats.GENERATOR, saved, new GeneratorData(0, 0, 0));
         Optional<GeneratorType> entry = lists.generators().find(type);
         Body<S> body = missing(pos, type, entry) || data.isEmpty()
-                ? new Off<>(Kind.GENERATOR, type, saved, why(entry))
+                ? new Off<>(BlockKind.GENERATOR, type, saved, why(entry))
                 : new GeneratorBody<>(
                         type,
                         entry.get(),
@@ -768,7 +764,7 @@ public final class PlacedBlocks<S> {
                                 entry.get().capacity(),
                                 entry.get().watts(),
                                 data.get().data()));
-        return new Block<>(Kind.GENERATOR, type, host, body, accessOf(data), closedOf(data), saved);
+        return new Block<>(BlockKind.GENERATOR, type, host, body, accessOf(data), closedOf(data), saved);
     }
 
     /** A machine without its addon still gives back what is inside it, so it is not simply off. */
@@ -777,7 +773,7 @@ public final class PlacedBlocks<S> {
                 read(pos, type, machineFormat, saved, new MachineData<>(1, List.of(), List.of(), 0, null));
         Optional<MachineType> entry = lists.machines().find(type);
         boolean missing = missing(pos, type, entry);
-        Body<S> body = new Off<>(Kind.MACHINE, type, saved, why(entry));
+        Body<S> body = new Off<>(BlockKind.MACHINE, type, saved, why(entry));
         if (data.isPresent()) {
             MachineData<S> inside = data.get().data();
             body = new MachineBody(
@@ -788,7 +784,7 @@ public final class PlacedBlocks<S> {
                             ? Machine.withoutType(inside)
                             : new Machine<>(entry.get().tier(inside.tier()).capacity(), inside));
         }
-        return new Block<>(Kind.MACHINE, type, host, body, accessOf(data), closedOf(data), saved);
+        return new Block<>(BlockKind.MACHINE, type, host, body, accessOf(data), closedOf(data), saved);
     }
 
     private static Access accessOf(Optional<? extends MachineBlock<?>> data) {

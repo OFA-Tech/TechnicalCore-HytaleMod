@@ -1,10 +1,9 @@
-package net.ofatech.technicalcore.application.machine;
+package net.ofatech.technicalcore.domain.machine;
 
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import net.ofatech.technicalcore.domain.line.Face;
-import net.ofatech.technicalcore.domain.machine.Access;
 
 /**
  * What can be shown about one block. Screens, commands and later goggles all use this.
@@ -20,7 +19,7 @@ import net.ofatech.technicalcore.domain.machine.Access;
  * @param upgrades item ids of the upgrades inside
  */
 public record Readout(
-        PlacedBlocks.Kind kind,
+        BlockKind kind,
         String type,
         Access access,
         Set<Face> closed,
@@ -58,8 +57,8 @@ public record Readout(
         }
     }
 
-    static Readout simple(
-            PlacedBlocks.Kind kind,
+    public static Readout simple(
+            BlockKind kind,
             String type,
             Access access,
             Set<Face> closed,
@@ -70,7 +69,7 @@ public record Readout(
         return new Readout(kind, type, access, closed, state, energy, capacity, watts, 0, 0, 0, Map.of(), List.of(), 0);
     }
 
-    Readout withState(State other) {
+    public Readout withState(State other) {
         return new Readout(
                 kind,
                 type,
