@@ -10,16 +10,17 @@ import net.ofatech.technicalcore.application.addon.AddonLists;
 import net.ofatech.technicalcore.application.event.DomainEventBus;
 import net.ofatech.technicalcore.application.machine.PlacedBlocksTest.Host;
 import net.ofatech.technicalcore.application.machine.PlacedBlocksTest.TextItems;
+import net.ofatech.technicalcore.domain.energy.PowerKind;
 import net.ofatech.technicalcore.domain.event.DomainEvent;
 import net.ofatech.technicalcore.domain.event.LinePaused;
 import net.ofatech.technicalcore.domain.event.Subscription;
 import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.line.Face;
-import net.ofatech.technicalcore.domain.machine.BatteryType;
 import net.ofatech.technicalcore.domain.machine.BlockAddress;
 import net.ofatech.technicalcore.domain.machine.BlockKind;
 import net.ofatech.technicalcore.domain.machine.Problem;
 import net.ofatech.technicalcore.domain.machine.Readout;
+import net.ofatech.technicalcore.domain.machine.StoreType;
 import net.ofatech.technicalcore.domain.model.PlayerId;
 import net.ofatech.technicalcore.domain.pipe.Cargo;
 import net.ofatech.technicalcore.domain.pipe.Container;
@@ -40,8 +41,8 @@ class PipeBlocksTest {
     private static final String BATTERY = "test:battery";
     private static final PlayerId OWNER = PlayerId.of(new UUID(1, 2));
     private static final PlayerId STRANGER = PlayerId.of(new UUID(3, 4));
-    private static final PipeFace PULL = new PipeFace(FaceMode.PULL, Filter.NONE);
-    private static final PipeFace PUSH = new PipeFace(FaceMode.PUSH, Filter.NONE);
+    private static final PipeFace PULL = PipeFace.of(FaceMode.PULL, Filter.NONE);
+    private static final PipeFace PUSH = PipeFace.of(FaceMode.PUSH, Filter.NONE);
 
     private final RecordingLog log = new RecordingLog();
     private final AddonLists lists = new AddonLists(new FakeClashes(), log);
@@ -56,8 +57,8 @@ class PipeBlocksTest {
 
     PipeBlocksTest() {
         bus.subscribe(DomainEvent.class, events::add);
-        lists.pipes().add("test", PIPE, 0, () -> new PipeType(8, 1_000));
-        lists.batteries().add("test", BATTERY, 0, () -> new BatteryType(1_000, 100));
+        lists.pipes().add("test", PIPE, 0, () -> PipeType.of(8, 1_000));
+        lists.stores().add("test", BATTERY, 0, () -> StoreType.of(PowerKind.ELECTRICITY, 1_000, 100));
         source.items.addAll(List.of("ore", "ore", "ore"));
     }
 
@@ -184,7 +185,7 @@ class PipeBlocksTest {
     @Test
     void aBlockLargerThanOneCellIsPrivateInAllOfThem() {
         ownSource = at(-1);
-        blocks.load(ownSource, BlockKind.BATTERY, BATTERY, null, Face.UP, new Host());
+        blocks.load(ownSource, BlockKind.STORE, BATTERY, null, Face.UP, new Host());
         blocks.own(ownSource, OWNER);
         blocks.setPrivate(ownSource, true);
         pipes();
@@ -199,7 +200,7 @@ class PipeBlocksTest {
 
     @Test
     void aMachineThatIsOffIsLeftAlone() {
-        blocks.load(at(0), BlockKind.BATTERY, BATTERY, new SavedData(99, Map.of()), Face.UP, new Host());
+        blocks.load(at(0), BlockKind.STORE, BATTERY, new SavedData(99, Map.of()), Face.UP, new Host());
         ownSource = at(0);
         pipes();
         connectChests();
@@ -357,7 +358,7 @@ class PipeBlocksTest {
 
     private void machineAtTheSource() {
         ownSource = at(0);
-        blocks.load(at(0), BlockKind.BATTERY, BATTERY, null, Face.UP, new Host());
+        blocks.load(at(0), BlockKind.STORE, BATTERY, null, Face.UP, new Host());
     }
 
     /** @return the host of the first pipe */

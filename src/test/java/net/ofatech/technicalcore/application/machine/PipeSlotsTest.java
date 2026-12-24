@@ -112,10 +112,10 @@ class PipeSlotsTest {
 
     @Test
     void aFilterThatNamesALiquidAlsoMeansItsFullBucket() {
-        Filter water = new Filter(List.of("controlcore:water"), false);
+        Filter water = Filter.of(List.of("controlcore:water"), false);
         assertThat(piped(water)).containsExactly(stack("bucket_water", 1), null, null);
 
-        Filter allButWater = new Filter(List.of("controlcore:water"), true);
+        Filter allButWater = Filter.of(List.of("controlcore:water"), true);
         assertThat(piped(allButWater)).containsExactly(stack("bucket", 1), stack("ore", 1), null);
     }
 
@@ -126,13 +126,13 @@ class PipeSlotsTest {
         PipeGrid grid = new PipeGrid();
         grid.add(
                 new BlockPos(0, 0, 0),
-                new PipeType(8, 1_000),
+                PipeType.of(8, 1_000),
                 Access.NOBODY,
                 Map.of(
                         Face.WEST,
-                        new PipeFace(FaceMode.PULL, filter),
+                        PipeFace.of(FaceMode.PULL, filter),
                         Face.EAST,
-                        new PipeFace(FaceMode.PUSH, Filter.NONE)));
+                        PipeFace.of(FaceMode.PUSH, Filter.NONE)));
         for (int i = 0; i < 200; i++) {
             grid.step(50, (pipe, face) -> chest(face == Face.WEST ? from : to));
         }

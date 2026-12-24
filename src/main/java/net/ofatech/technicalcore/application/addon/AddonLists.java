@@ -4,17 +4,16 @@ import java.util.concurrent.atomic.AtomicLong;
 import net.ofatech.controlcore.api.ClashesApi;
 import net.ofatech.controlcore.domain.model.text.Text;
 import net.ofatech.technicalcore.api.AddonList;
-import net.ofatech.technicalcore.domain.energy.Cable;
 import net.ofatech.technicalcore.domain.liquid.TankType;
-import net.ofatech.technicalcore.domain.machine.BatteryType;
 import net.ofatech.technicalcore.domain.machine.FuelType;
-import net.ofatech.technicalcore.domain.machine.GeneratorType;
+import net.ofatech.technicalcore.domain.machine.LineType;
 import net.ofatech.technicalcore.domain.machine.MachineType;
+import net.ofatech.technicalcore.domain.machine.SourceType;
+import net.ofatech.technicalcore.domain.machine.StoreType;
 import net.ofatech.technicalcore.domain.machine.UpgradeType;
 import net.ofatech.technicalcore.domain.pipe.PipeType;
 import net.ofatech.technicalcore.domain.ports.system.Log;
 import net.ofatech.technicalcore.domain.rotation.ConverterType;
-import net.ofatech.technicalcore.domain.rotation.EngineType;
 
 /** Everything other mods can add to. */
 public final class AddonLists {
@@ -23,12 +22,11 @@ public final class AddonLists {
     private final Log log;
     private final AtomicLong changes = new AtomicLong();
     private final AddonList<MachineType> machines;
-    private final AddonList<GeneratorType> generators;
-    private final AddonList<BatteryType> batteries;
-    private final AddonList<Cable> cables;
+    private final AddonList<SourceType> sources;
+    private final AddonList<StoreType> stores;
+    private final AddonList<LineType> lines;
     private final AddonList<FuelType> fuels;
     private final AddonList<UpgradeType> upgrades;
-    private final AddonList<EngineType> engines;
     private final AddonList<ConverterType> converters;
     private final AddonList<PipeType> pipes;
     private final AddonList<TankType> tanks;
@@ -38,12 +36,11 @@ public final class AddonLists {
         this.clashes = clashes;
         this.log = log;
         machines = list("machines", "Machines", "machine");
-        generators = list("generators", "Generators", "generator");
-        batteries = list("batteries", "Batteries", "battery");
-        cables = list("cables", "Cables", "cable");
+        sources = list("sources", "Sources of power", "source");
+        stores = list("stores", "Stores of power", "store");
+        lines = list("lines", "Lines for power", "line");
         fuels = list("fuels", "Fuels", "fuel");
         upgrades = list("upgrades", "Machine upgrades", "upgrade");
-        engines = list("engines", "Engines", "engine");
         converters = list("converters", "Converters", "converter");
         pipes = list("pipes", "Pipes", "pipe");
         tanks = list("tanks", "Tanks", "tank");
@@ -67,16 +64,16 @@ public final class AddonLists {
         return machines;
     }
 
-    public AddonList<GeneratorType> generators() {
-        return generators;
+    public AddonList<SourceType> sources() {
+        return sources;
     }
 
-    public AddonList<BatteryType> batteries() {
-        return batteries;
+    public AddonList<StoreType> stores() {
+        return stores;
     }
 
-    public AddonList<Cable> cables() {
-        return cables;
+    public AddonList<LineType> lines() {
+        return lines;
     }
 
     public AddonList<FuelType> fuels() {
@@ -85,10 +82,6 @@ public final class AddonLists {
 
     public AddonList<UpgradeType> upgrades() {
         return upgrades;
-    }
-
-    public AddonList<EngineType> engines() {
-        return engines;
     }
 
     public AddonList<ConverterType> converters() {

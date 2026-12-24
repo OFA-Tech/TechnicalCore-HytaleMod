@@ -7,7 +7,7 @@ API survives Hytale updates.
 
 | Type | Purpose |
 |---|---|
-| `TechnicalCoreApi` | entry point: `get()`, `find()`, `apiVersion()`, `events()`, `blocks()`, `guardPipes()` and the lists `machines()`, `generators()`, `batteries()`, `cables()`, `fuels()`, `upgrades()`, `engines()`, `converters()`, `pipes()`, `tanks()` |
+| `TechnicalCoreApi` | entry point: `get()`, `find()`, `apiVersion()`, `events()`, `blocks()`, `guardPipes()` and the lists `machines()`, `sources()`, `stores()`, `lines()`, `fuels()`, `upgrades()`, `converters()`, `pipes()`, `tanks()` |
 | `TechnicalCoreEvents` | `subscribe(eventType, listener)` returning a closable `Subscription` |
 | `AddonList<T>` | a list other mods add entries to; a broken entry is skipped and named in the log |
 | `BlocksApi` | read a placed block, or change it for a player |
@@ -32,7 +32,7 @@ own thread, so keep them short.
 Build it with `./gradlew -p exampleaddon build`. An addon machine needs three things:
 
 1. **An entry**, added in your plugin's `setup()`, so that it is known before a world loads its blocks:
-   `TechnicalCoreApi.get().machines().add("mymod", "mymod:crusher", 0, () -> new MachineType(...))`. `bench`
+   `TechnicalCoreApi.get().machines().add("mymod", "mymod:crusher", 0, () -> MachineType.of(...))`. `bench`
    is the id of a Hytale processing bench, and the machine makes that bench's recipes. Energy is in joules
    and power in watts. Close the returned `Subscription` in `shutdown()`.
 2. **An asset file** for the block. Copy the one in `exampleaddon/` and change the names. These parts matter:
@@ -44,7 +44,17 @@ Build it with `./gradlew -p exampleaddon build`. An addon machine needs three th
      it, so a stranger could take the contents of a private machine.
 3. **Texts** for its name and description in every language you support.
 
-Generators, batteries, cables, engines, converters, pipes and tanks work the same way with their own list and `Kind`. A
+The other blocks work the same way with their own list and `Kind`:
+
+| List | `Kind` | For example |
+|---|---|---|
+| `sources()` | `Source` | `SourceType.of(PowerKind.ELECTRICITY, watts)`, a generator, or `SourceType.turning(force, topSpeed)`, an engine |
+| `stores()` | `Store` | `StoreType.of(PowerKind.ELECTRICITY, capacity, watts)`, a battery |
+| `lines()` | `Line` | `LineType.of(PowerKind.ELECTRICITY, capacity, watts)`, a cable |
+| `converters()`, `pipes()`, `tanks()` | `Converter`, `Pipe`, `Tank` | |
+
+Every entry is made with `of(...)`, so a later version can add a value without breaking your code. Sources, stores and
+lines name their kind of power. Only the kinds in `PowerKind` work so far; a block of another kind stays off. A
 pipe opens the page `TechnicalCore_Pipe` instead. A pipe puts each item into only one input slot of a machine, so one
 ingredient never takes the room of another. Ingredients of different recipes can still fill all input slots: set a filter
 on the pushing face for that. A recipe that needs more of one item than a slot holds must be filled by hand. Fuels

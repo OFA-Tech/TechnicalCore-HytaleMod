@@ -55,7 +55,7 @@ public record PipeSave(Map<Face, PipeFace> faces) {
     private static PipeFace read(Map<?, ?> setting) {
         List<String> ids =
                 ((List<?>) setting.get("Ids")).stream().map(String.class::cast).toList();
-        return new PipeFace(
-                FaceMode.valueOf((String) setting.get("Mode")), new Filter(ids, (Boolean) setting.get("AllBut")));
+        return PipeFace.of(
+                FaceMode.valueOf((String) setting.get("Mode")), Filter.of(ids, (Boolean) setting.get("AllBut")));
     }
 }

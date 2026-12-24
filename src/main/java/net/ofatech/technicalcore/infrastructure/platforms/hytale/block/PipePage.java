@@ -139,14 +139,14 @@ final class PipePage extends InteractiveCustomUIPage<PipePage.Event> implements 
         Filter filter = seen.filter();
         return switch (event.action) {
             case "Mode" -> Result.success(seen.next());
-            case "AllBut" -> Result.success(new PipeFace(seen.mode(), new Filter(filter.ids(), !filter.allBut())));
+            case "AllBut" -> Result.success(PipeFace.of(seen.mode(), Filter.of(filter.ids(), !filter.allBut())));
             case "Remove" -> {
                 boolean known = event.slot != null
                         && event.slot >= 0
                         && event.slot < filter.ids().size();
                 yield Result.success(
                         known
-                                ? new PipeFace(
+                                ? PipeFace.of(
                                         seen.mode(), filter.without(filter.ids().get(event.slot)))
                                 : seen);
             }
@@ -158,7 +158,7 @@ final class PipePage extends InteractiveCustomUIPage<PipePage.Event> implements 
                 String id = Buckets.liquidIn(held.getItemId());
                 Filter more = filter.with(id);
                 yield more.ids().contains(id)
-                        ? Result.success(new PipeFace(seen.mode(), more))
+                        ? Result.success(PipeFace.of(seen.mode(), more))
                         : Result.failure(Error.conflict("Machine.FilterFull", "This filter is full"));
             }
             default -> Result.success(seen);

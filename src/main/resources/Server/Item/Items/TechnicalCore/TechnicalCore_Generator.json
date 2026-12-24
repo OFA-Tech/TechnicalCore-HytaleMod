@@ -44,7 +44,7 @@
     "BlockEntity": {
       "Components": {
         "TechnicalCoreBlock": {
-          "Kind": "Generator",
+          "Kind": "Source",
           "Type": "technicalcore:generator",
           "Inputs": 1
         },

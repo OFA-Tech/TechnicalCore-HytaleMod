@@ -15,6 +15,7 @@ import java.util.stream.Stream;
 import net.ofatech.technicalcore.api.AddonList;
 import net.ofatech.technicalcore.application.addon.AddonLists;
 import net.ofatech.technicalcore.application.machine.OwnBlocks;
+import net.ofatech.technicalcore.domain.energy.PowerKind;
 import net.ofatech.technicalcore.domain.machine.BlockKind;
 import net.ofatech.technicalcore.fakes.FakeClashes;
 import net.ofatech.technicalcore.fakes.FakeSettings;
@@ -64,16 +65,15 @@ class BlockFilesTest {
     void everyBlockOfOursNamesATypeWeRegister() {
         Map<BlockKind, AddonList<?>> byKind = Map.of(
                 BlockKind.MACHINE, lists.machines(),
-                BlockKind.GENERATOR, lists.generators(),
-                BlockKind.BATTERY, lists.batteries(),
-                BlockKind.CABLE, lists.cables(),
-                BlockKind.ENGINE, lists.engines(),
+                BlockKind.SOURCE, lists.sources(),
+                BlockKind.STORE, lists.stores(),
+                BlockKind.LINE, lists.lines(),
                 BlockKind.CONVERTER, lists.converters(),
                 BlockKind.PIPE, lists.pipes(),
                 BlockKind.TANK, lists.tanks());
         Map<String, OwnBlock> own = own();
 
-        assertThat(own.values()).extracting(OwnBlock::kind).containsExactlyInAnyOrder(BlockKind.values());
+        assertThat(own.values()).extracting(OwnBlock::kind).containsOnly(BlockKind.values());
         own.forEach((id, block) -> {
             if (PARTS.contains(block.kind())) {
                 assertThat(block.type()).as(id).startsWith("technicalcore:");
@@ -104,7 +104,7 @@ class BlockFilesTest {
     void everyBlockOfOursExceptTheCableOpensOurPage() {
         own().forEach((id, block) -> {
             BsonDocument interactions = blockType(id).getDocument("Interactions", new BsonDocument());
-            if (block.kind() == BlockKind.CABLE) {
+            if (block.kind() == BlockKind.LINE) {
                 assertThat(interactions).as(id).isEmpty();
                 return;
             }
@@ -153,10 +153,9 @@ class BlockFilesTest {
     void everyTurningBlockHasAnAnimationForBothWays() throws IOException {
         Map<String, OwnBlock> turning = own();
         turning.values()
-                .removeIf(block -> !PARTS.contains(block.kind())
-                                && block.kind() != BlockKind.ENGINE
-                                && block.kind() != BlockKind.CONVERTER
-                        || block.kind() == BlockKind.GEARBOX);
+                .removeIf(block ->
+                        !PARTS.contains(block.kind()) && !turnsAShaft(block) && block.kind() != BlockKind.CONVERTER
+                                || block.kind() == BlockKind.GEARBOX);
         assertThat(turning).hasSize(5);
 
         for (String id : turning.keySet()) {
@@ -176,6 +175,27 @@ class BlockFilesTest {
             assertThat(type.getInt32("CustomModelAnimationSpeed").getValue())
                     .as(id)
                     .isZero();
+        }
+    }
+
+    private boolean turnsAShaft(OwnBlock block) {
+        return lists.sources()
+                .find(block.type())
+                .filter(source -> source.kind().equals(PowerKind.ROTATION))
+                .isPresent();
+    }
+
+    /** Our blocks get nothing an addon could not have: only the class that adds them knows their names. */
+    @Test
+    void noOtherCodeNamesOneOfOurBlocks() throws IOException {
+        List<String> types = own().values().stream().map(OwnBlock::type).toList();
+        try (Stream<Path> sources = Files.walk(Path.of("src/main/java"))) {
+            for (Path file : sources.filter(path -> path.toString().endsWith(".java"))
+                    .filter(path -> !path.endsWith("OwnBlocks.java"))
+                    .toList()) {
+                String code = Files.readString(file);
+                assertThat(types).as(file.toString()).noneMatch(type -> code.contains('"' + type + '"'));
+            }
         }
     }
 

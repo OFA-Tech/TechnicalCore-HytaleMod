@@ -292,9 +292,10 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
         commands.set("#JobBar.Value", share(now.paidJoules(), now.jobJoules()));
         drawTurning(commands, now);
         drawContents(commands, now.contents());
-        // An engine connects to no cable.
-        commands.set("#FacesA.Visible", now.kind() != BlockKind.ENGINE);
-        commands.set("#FacesB.Visible", now.kind() != BlockKind.ENGINE);
+        // A source that turns a shaft connects to no cable.
+        boolean faces = now.kind() != BlockKind.SOURCE || now.turning() == null;
+        commands.set("#FacesA.Visible", faces);
+        commands.set("#FacesB.Visible", faces);
         for (Face face : Face.values()) {
             String text = now.closed().contains(face) ? "technicalcore.ui.closed" : "technicalcore.ui.open";
             commands.set(

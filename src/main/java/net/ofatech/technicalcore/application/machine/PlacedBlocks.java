@@ -21,6 +21,7 @@ import net.ofatech.technicalcore.domain.energy.Device;
 import net.ofatech.technicalcore.domain.energy.EnergyLines;
 import net.ofatech.technicalcore.domain.energy.LineStatus;
 import net.ofatech.technicalcore.domain.energy.PowerGrid;
+import net.ofatech.technicalcore.domain.energy.PowerKind;
 import net.ofatech.technicalcore.domain.energy.Step;
 import net.ofatech.technicalcore.domain.event.BlockEvent;
 import net.ofatech.technicalcore.domain.event.JobFinished;
@@ -38,13 +39,12 @@ import net.ofatech.technicalcore.domain.liquid.TankData;
 import net.ofatech.technicalcore.domain.liquid.TankType;
 import net.ofatech.technicalcore.domain.machine.Access;
 import net.ofatech.technicalcore.domain.machine.Battery;
-import net.ofatech.technicalcore.domain.machine.BatteryType;
 import net.ofatech.technicalcore.domain.machine.BlockAddress;
 import net.ofatech.technicalcore.domain.machine.BlockKind;
 import net.ofatech.technicalcore.domain.machine.Generator;
 import net.ofatech.technicalcore.domain.machine.GeneratorData;
-import net.ofatech.technicalcore.domain.machine.GeneratorType;
 import net.ofatech.technicalcore.domain.machine.Job;
+import net.ofatech.technicalcore.domain.machine.LineType;
 import net.ofatech.technicalcore.domain.machine.Machine;
 import net.ofatech.technicalcore.domain.machine.MachineBlock;
 import net.ofatech.technicalcore.domain.machine.MachineData;
@@ -54,6 +54,8 @@ import net.ofatech.technicalcore.domain.machine.MachineState;
 import net.ofatech.technicalcore.domain.machine.MachineType;
 import net.ofatech.technicalcore.domain.machine.Problem;
 import net.ofatech.technicalcore.domain.machine.Readout;
+import net.ofatech.technicalcore.domain.machine.SourceType;
+import net.ofatech.technicalcore.domain.machine.StoreType;
 import net.ofatech.technicalcore.domain.machine.Turning;
 import net.ofatech.technicalcore.domain.machine.UpgradeType;
 import net.ofatech.technicalcore.domain.model.PlayerId;
@@ -72,7 +74,6 @@ import net.ofatech.technicalcore.domain.rotation.Converter;
 import net.ofatech.technicalcore.domain.rotation.ConverterData;
 import net.ofatech.technicalcore.domain.rotation.ConverterSave;
 import net.ofatech.technicalcore.domain.rotation.ConverterType;
-import net.ofatech.technicalcore.domain.rotation.EngineType;
 import net.ofatech.technicalcore.domain.rotation.FuelEngine;
 import net.ofatech.technicalcore.domain.rotation.LineSpeed;
 import net.ofatech.technicalcore.domain.rotation.Part;
@@ -202,7 +203,7 @@ public final class PlacedBlocks<S> {
             Line line = lines.lineAt(pos);
             if (line == null) {
                 return Readout.simple(
-                        BlockKind.CABLE,
+                        BlockKind.LINE,
                         type,
                         access,
                         closed,
@@ -214,7 +215,7 @@ public final class PlacedBlocks<S> {
             LineStatus status = lines.status(line);
             Readout.State state = stateOf(status);
             return Readout.simple(
-                    BlockKind.CABLE, type, access, closed, state, status.stored(), status.capacity(), status.watts());
+                    BlockKind.LINE, type, access, closed, state, status.stored(), status.capacity(), status.watts());
         }
 
         @Override
@@ -233,12 +234,12 @@ public final class PlacedBlocks<S> {
         }
     }
 
-    private record BatteryBody<S>(String type, BatteryType entry, Battery device) implements Body<S> {
+    private record BatteryBody<S>(String type, StoreType entry, Battery device) implements Body<S> {
 
         @Override
         public Readout readout(Access access, Set<Face> closed) {
             return Readout.simple(
-                    BlockKind.BATTERY,
+                    BlockKind.STORE,
                     type,
                     access,
                     closed,
@@ -264,7 +265,7 @@ public final class PlacedBlocks<S> {
         }
     }
 
-    private record GeneratorBody<S>(String type, GeneratorType entry, BlockHost<S> host, Generator device)
+    private record GeneratorBody<S>(String type, SourceType entry, BlockHost<S> host, Generator device)
             implements Body<S> {
 
         @Override
@@ -274,7 +275,7 @@ public final class PlacedBlocks<S> {
                     ? Readout.State.FULL
                     : data.burnMillis() > 0 ? Readout.State.BURNING : Readout.State.NO_FUEL;
             return Readout.simple(
-                    BlockKind.GENERATOR, type, access, closed, state, data.energy(), entry.capacity(), entry.watts());
+                    BlockKind.SOURCE, type, access, closed, state, data.energy(), entry.capacity(), entry.watts());
         }
 
         @Override
@@ -334,7 +335,7 @@ public final class PlacedBlocks<S> {
         }
     }
 
-    private record EngineBody<S>(String type, EngineType entry, Face facing, BlockHost<S> host, FuelEngine engine)
+    private record EngineBody<S>(String type, SourceType entry, Face facing, BlockHost<S> host, FuelEngine engine)
             implements Body<S> {
 
         @Override
@@ -344,7 +345,7 @@ public final class PlacedBlocks<S> {
                     ? Readout.State.FULL
                     : data.burnMillis() > 0 ? Readout.State.BURNING : Readout.State.NO_FUEL;
             return Readout.simple(
-                    BlockKind.ENGINE, type, access, closed, state, data.energy(), entry.capacity(), entry.watts());
+                    BlockKind.SOURCE, type, access, closed, state, data.energy(), entry.capacity(), entry.watts());
         }
 
         /** The shaft goes through it, so engines in a row work together. */
@@ -677,15 +678,14 @@ public final class PlacedBlocks<S> {
         // Read first: if it changes while the block is made, the next step only loads the block once more.
         Object entry = entryOf(kind, type);
         Block<S> block = switch (kind) {
-            case CABLE -> cable(pos, type, saved, host);
-            case BATTERY -> battery(pos, type, saved, host);
-            case GENERATOR -> generator(pos, type, saved, host);
+            case LINE -> cable(pos, type, saved, host);
+            case STORE -> battery(pos, type, saved, host);
+            case SOURCE -> source(pos, type, saved, facing, host);
             case MACHINE -> machine(pos, type, saved, host);
             case SHAFT -> part(kind, type, Part.shaft(Part.Axis.of(facing)), host);
             case SMALL_GEAR -> part(kind, type, Part.gear(Part.Axis.of(facing), false), host);
             case LARGE_GEAR -> part(kind, type, Part.gear(Part.Axis.of(facing), true), host);
             case GEARBOX -> part(kind, type, Part.gearbox(), host);
-            case ENGINE -> engine(pos, type, saved, facing, host);
             case CONVERTER -> converter(pos, type, saved, facing, host);
             case PIPE -> pipe(pos, type, saved, host);
             case TANK -> tank(pos, type, saved, host);
@@ -694,18 +694,17 @@ public final class PlacedBlocks<S> {
         block.entry = entry;
         blocks.put(pos, block);
         attach(pos, block);
-        if (kind == BlockKind.GENERATOR || kind == BlockKind.MACHINE || kind == BlockKind.ENGINE) {
+        if (kind == BlockKind.SOURCE || kind == BlockKind.MACHINE) {
             working.put(pos, block);
         }
     }
 
     private Object entryOf(BlockKind kind, String type) {
         AddonList<?> list = switch (kind) {
-            case CABLE -> lists.cables();
-            case BATTERY -> lists.batteries();
-            case GENERATOR -> lists.generators();
+            case LINE -> lists.lines();
+            case STORE -> lists.stores();
+            case SOURCE -> lists.sources();
             case MACHINE -> lists.machines();
-            case ENGINE -> lists.engines();
             case CONVERTER -> lists.converters();
             case PIPE -> lists.pipes();
             case TANK -> lists.tanks();
@@ -1155,7 +1154,7 @@ public final class PlacedBlocks<S> {
         Block<S> block = blocks.get(pos);
         if (block == null
                 || block.body instanceof Off<S>
-                || (block.kind != BlockKind.CABLE && block.kind != BlockKind.TANK && block.body.device() == null)) {
+                || (block.kind != BlockKind.LINE && block.kind != BlockKind.TANK && block.body.device() == null)) {
             return false;
         }
         Set<Face> closed = EnumSet.noneOf(Face.class);
@@ -1166,7 +1165,7 @@ public final class PlacedBlocks<S> {
             closed.add(face);
         }
         block.closed = Set.copyOf(closed);
-        if (block.kind == BlockKind.CABLE) {
+        if (block.kind == BlockKind.LINE) {
             grid.lines().setFaces(pos, open(block.closed));
         } else if (block.body.device() != null) {
             grid.setFaces(pos, cableFaces(block));
@@ -1221,7 +1220,7 @@ public final class PlacedBlocks<S> {
         if (old == null || old.kind != kind || !old.type.equals(type)) {
             return next;
         }
-        if (next == null || kind == BlockKind.CABLE) {
+        if (next == null || kind == BlockKind.LINE) {
             return carry(kind, unload(pos), next);
         }
         if (!old.body.empty()) {
@@ -1230,9 +1229,9 @@ public final class PlacedBlocks<S> {
         unload(pos);
         PlayerId owner = old.access.owner();
         return switch (kind) {
-            case BATTERY ->
+            case STORE ->
                 MachineItems.placed(MachineFormats.BATTERY, next, owner).saved();
-            case GENERATOR, ENGINE ->
+            case SOURCE ->
                 MachineItems.placed(MachineFormats.GENERATOR, next, owner).saved();
             case TANK -> MachineItems.placed(TankData.FORMAT, next, owner).saved();
             default -> next;
@@ -1241,7 +1240,7 @@ public final class PlacedBlocks<S> {
 
     /** The same for a block that is only stored data, because its area is not ticking. */
     public static SavedData carry(BlockKind kind, SavedData old, SavedData next) {
-        if (old == null || (next != null && kind != BlockKind.CABLE)) {
+        if (old == null || (next != null && kind != BlockKind.LINE)) {
             return next;
         }
         if (next == null) {
@@ -1340,63 +1339,55 @@ public final class PlacedBlocks<S> {
     }
 
     private Block<S> cable(BlockPos pos, String type, SavedData saved, BlockHost<S> host) {
-        Optional<Cable> entry = lists.cables().find(type);
+        Optional<LineType> entry = lists.lines().find(type).filter(line -> electric(line.kind()));
         Optional<CableData> data = saved == null
                 ? Optional.of(new CableData(0, Set.of()))
                 : understand(pos, type, CableData.FORMAT, saved);
-        Body<S> body = new Off<>(BlockKind.CABLE, type, saved, why(entry));
+        Body<S> body = new Off<>(BlockKind.LINE, type, saved, why(entry));
         if (!missing(pos, type, entry) && data.isPresent()) {
-            grid.lines()
-                    .add(pos, entry.get(), open(data.get().closed()), data.get().share());
-            body = new CableBody<>(type, grid.lines(), pos, entry.get());
+            Cable cable = new Cable(entry.get().capacity(), entry.get().watts());
+            grid.lines().add(pos, cable, open(data.get().closed()), data.get().share());
+            body = new CableBody<>(type, grid.lines(), pos, cable);
         }
         Set<Face> closed = data.map(CableData::closed).orElse(Set.of());
-        return new Block<>(BlockKind.CABLE, type, host, body, Access.NOBODY, closed, saved);
+        return new Block<>(BlockKind.LINE, type, host, body, Access.NOBODY, closed, saved);
     }
 
     private Block<S> battery(BlockPos pos, String type, SavedData saved, BlockHost<S> host) {
         Optional<MachineBlock<Long>> data = read(pos, type, MachineFormats.BATTERY, saved, 0L);
-        Optional<BatteryType> entry = lists.batteries().find(type);
+        Optional<StoreType> entry = lists.stores().find(type).filter(store -> electric(store.kind()));
         Body<S> body = missing(pos, type, entry) || data.isEmpty()
-                ? new Off<>(BlockKind.BATTERY, type, saved, why(entry))
+                ? new Off<>(BlockKind.STORE, type, saved, why(entry))
                 : new BatteryBody<>(
                         type, entry.get(), new Battery(entry.get(), data.get().data()));
-        return new Block<>(BlockKind.BATTERY, type, host, body, accessOf(data), closedOf(data), saved);
+        return new Block<>(BlockKind.STORE, type, host, body, accessOf(data), closedOf(data), saved);
     }
 
-    private Block<S> generator(BlockPos pos, String type, SavedData saved, BlockHost<S> host) {
+    private Block<S> source(BlockPos pos, String type, SavedData saved, Face facing, BlockHost<S> host) {
         Optional<MachineBlock<GeneratorData>> data =
                 read(pos, type, MachineFormats.GENERATOR, saved, new GeneratorData(0, 0, 0));
-        Optional<GeneratorType> entry = lists.generators().find(type);
-        Body<S> body = missing(pos, type, entry) || data.isEmpty()
-                ? new Off<>(BlockKind.GENERATOR, type, saved, why(entry))
-                : new GeneratorBody<>(
-                        type,
-                        entry.get(),
-                        host,
-                        new Generator(
-                                entry.get().capacity(),
-                                entry.get().watts(),
-                                data.get().data()));
-        return new Block<>(BlockKind.GENERATOR, type, host, body, accessOf(data), closedOf(data), saved);
+        Optional<SourceType> entry = lists.sources()
+                .find(type)
+                .filter(source -> electric(source.kind()) || PowerKind.ROTATION.equals(source.kind()));
+        Body<S> body = new Off<>(BlockKind.SOURCE, type, saved, why(entry));
+        if (!missing(pos, type, entry) && data.isPresent()) {
+            SourceType known = entry.get();
+            Generator fire =
+                    new Generator(known.capacity(), known.watts(), data.get().data());
+            body = electric(known.kind())
+                    ? new GeneratorBody<>(type, known, host, fire)
+                    : new EngineBody<>(type, known, facing, host, new FuelEngine(known.engine(facing), fire));
+        }
+        return new Block<>(BlockKind.SOURCE, type, host, body, accessOf(data), closedOf(data), saved);
+    }
+
+    /** Other kinds of power have no lines yet, so a block of one counts as missing its addon. */
+    private static boolean electric(String kind) {
+        return PowerKind.ELECTRICITY.equals(kind);
     }
 
     private static <S> Block<S> part(BlockKind kind, String type, Part part, BlockHost<S> host) {
         return new Block<>(kind, type, host, new PartBody<>(kind, type, part), Access.NOBODY, Set.of(), null);
-    }
-
-    private Block<S> engine(BlockPos pos, String type, SavedData saved, Face facing, BlockHost<S> host) {
-        Optional<MachineBlock<GeneratorData>> data =
-                read(pos, type, MachineFormats.GENERATOR, saved, new GeneratorData(0, 0, 0));
-        Optional<EngineType> entry = lists.engines().find(type);
-        Body<S> body = new Off<>(BlockKind.ENGINE, type, saved, why(entry));
-        if (!missing(pos, type, entry) && data.isPresent()) {
-            EngineType known = entry.get();
-            Generator fire =
-                    new Generator(known.capacity(), known.watts(), data.get().data());
-            body = new EngineBody<>(type, known, facing, host, new FuelEngine(known.engine(facing), fire));
-        }
-        return new Block<>(BlockKind.ENGINE, type, host, body, accessOf(data), closedOf(data), saved);
     }
 
     private Block<S> converter(BlockPos pos, String type, SavedData saved, Face facing, BlockHost<S> host) {

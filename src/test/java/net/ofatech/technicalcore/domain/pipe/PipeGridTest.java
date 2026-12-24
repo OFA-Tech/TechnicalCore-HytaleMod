@@ -20,7 +20,7 @@ import org.junit.jupiter.api.Test;
 
 class PipeGridTest {
 
-    private static final PipeType RATE = new PipeType(8, 1_000);
+    private static final PipeType RATE = PipeType.of(8, 1_000);
     private static final Filter ALL = Filter.NONE;
 
     private final PipeGrid grid = new PipeGrid();
@@ -139,11 +139,11 @@ class PipeGridTest {
 
     @Test
     void filtersLetThroughOnlyTheseOrAllButThese() {
-        assertThat(moved(new Filter(List.of("iron"), false), ALL)).containsExactlyInAnyOrder("iron");
-        assertThat(moved(new Filter(List.of("iron"), true), ALL)).containsExactlyInAnyOrder("gold");
-        assertThat(moved(ALL, new Filter(List.of("gold"), false))).containsExactlyInAnyOrder("gold");
-        assertThat(moved(ALL, new Filter(List.of("gold"), true))).containsExactlyInAnyOrder("iron");
-        assertThat(moved(ALL, new Filter(List.of(), true))).containsExactlyInAnyOrder("iron", "gold");
+        assertThat(moved(Filter.of(List.of("iron"), false), ALL)).containsExactlyInAnyOrder("iron");
+        assertThat(moved(Filter.of(List.of("iron"), true), ALL)).containsExactlyInAnyOrder("gold");
+        assertThat(moved(ALL, Filter.of(List.of("gold"), false))).containsExactlyInAnyOrder("gold");
+        assertThat(moved(ALL, Filter.of(List.of("gold"), true))).containsExactlyInAnyOrder("iron");
+        assertThat(moved(ALL, Filter.of(List.of(), true))).containsExactlyInAnyOrder("iron", "gold");
     }
 
     private Set<String> moved(Filter pull, Filter push) {
@@ -154,7 +154,7 @@ class PipeGridTest {
                 at(1),
                 RATE,
                 Access.NOBODY,
-                Map.of(Face.WEST, new PipeFace(FaceMode.PULL, pull), Face.EAST, new PipeFace(FaceMode.PUSH, push)));
+                Map.of(Face.WEST, PipeFace.of(FaceMode.PULL, pull), Face.EAST, PipeFace.of(FaceMode.PUSH, push)));
         world.seconds(30);
         Set<String> ids = new HashSet<>();
         for (int i = 0; i < to.ids.length; i++) {
@@ -168,8 +168,8 @@ class PipeGridTest {
     @Test
     void aFilterHoldsNineIdsAtMost() {
         List<String> ten = List.of("0", "1", "2", "3", "4", "5", "6", "7", "8", "9");
-        assertThatThrownBy(() -> new Filter(ten, false)).isInstanceOf(DomainException.class);
-        assertThatThrownBy(() -> new Filter(List.of(" "), false)).isInstanceOf(DomainException.class);
+        assertThatThrownBy(() -> Filter.of(ten, false)).isInstanceOf(DomainException.class);
+        assertThatThrownBy(() -> Filter.of(List.of(" "), false)).isInstanceOf(DomainException.class);
     }
 
     @Test
@@ -187,7 +187,7 @@ class PipeGridTest {
                         Face.UP,
                         push(),
                         Face.DOWN,
-                        new PipeFace(FaceMode.PUSH, new Filter(List.of("iron"), false))));
+                        PipeFace.of(FaceMode.PUSH, Filter.of(List.of("iron"), false))));
 
         seconds(2);
         assertThat(named.count("iron")).isEqualTo(16);
@@ -199,8 +199,8 @@ class PipeGridTest {
     @Test
     void targetsTakeTurnsAlsoWhenSeveralItemsAreNamed() {
         chest(at(0), 1_000).with(0, "iron", 800).with(1, "gold", 800);
-        Filter iron = new Filter(List.of("iron"), false);
-        Filter gold = new Filter(List.of("gold"), false);
+        Filter iron = Filter.of(List.of("iron"), false);
+        Filter gold = Filter.of(List.of("gold"), false);
         Chest ironA = chest(at(1).next(Face.UP), 1_000);
         Chest ironB = chest(at(1).next(Face.DOWN), 1_000);
         Chest goldA = chest(at(1).next(Face.NORTH), 1_000);
@@ -213,13 +213,13 @@ class PipeGridTest {
                         Face.WEST,
                         pull(),
                         Face.UP,
-                        new PipeFace(FaceMode.PUSH, iron),
+                        PipeFace.of(FaceMode.PUSH, iron),
                         Face.DOWN,
-                        new PipeFace(FaceMode.PUSH, iron),
+                        PipeFace.of(FaceMode.PUSH, iron),
                         Face.NORTH,
-                        new PipeFace(FaceMode.PUSH, gold),
+                        PipeFace.of(FaceMode.PUSH, gold),
                         Face.SOUTH,
-                        new PipeFace(FaceMode.PUSH, gold)));
+                        PipeFace.of(FaceMode.PUSH, gold)));
 
         seconds(8);
 
@@ -295,7 +295,7 @@ class PipeGridTest {
                 at(3),
                 RATE,
                 Access.NOBODY,
-                Map.of(Face.EAST, new PipeFace(FaceMode.PUSH, new Filter(List.of("iron"), false))));
+                Map.of(Face.EAST, PipeFace.of(FaceMode.PUSH, Filter.of(List.of("iron"), false))));
 
         int most = 0;
         for (int i = 0; i < 20 * 20; i++) {
@@ -381,7 +381,7 @@ class PipeGridTest {
 
     @Test
     void aClosedFaceJoinsNothing() {
-        grid.add(at(0), RATE, Access.NOBODY, Map.of(Face.EAST, new PipeFace(FaceMode.CLOSED, ALL)));
+        grid.add(at(0), RATE, Access.NOBODY, Map.of(Face.EAST, PipeFace.of(FaceMode.CLOSED, ALL)));
         grid.add(at(1), RATE, Access.NOBODY, Map.of());
         seconds(1);
         assertThat(grid.lineAt(at(0))).isNotSameAs(grid.lineAt(at(1)));
@@ -437,9 +437,9 @@ class PipeGridTest {
                         FaceMode mode = world.chests.containsKey(pos.next(face))
                                 ? FaceMode.values()[random.nextInt(4)]
                                 : FaceMode.CONNECT;
-                        faces.put(face, new PipeFace(mode, ALL));
+                        faces.put(face, PipeFace.of(mode, ALL));
                     }
-                    world.grid.add(pos, new PipeType(1 + random.nextInt(20), 1), Access.NOBODY, faces);
+                    world.grid.add(pos, PipeType.of(1 + random.nextInt(20), 1), Access.NOBODY, faces);
                     pipes.add(pos);
                 }
                 assertThat(world.grid.step(random.nextInt(1, 2_000), world::find))
@@ -502,15 +502,15 @@ class PipeGridTest {
     }
 
     private static PipeFace pull() {
-        return new PipeFace(FaceMode.PULL, ALL);
+        return PipeFace.of(FaceMode.PULL, ALL);
     }
 
     private static PipeFace push() {
-        return new PipeFace(FaceMode.PUSH, ALL);
+        return PipeFace.of(FaceMode.PUSH, ALL);
     }
 
     private static PipeFace connect() {
-        return new PipeFace(FaceMode.CONNECT, ALL);
+        return PipeFace.of(FaceMode.CONNECT, ALL);
     }
 
     private static BlockPos at(int x) {

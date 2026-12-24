@@ -8,10 +8,10 @@ import net.ofatech.technicalcore.domain.guard.DomainException;
 /** Keeps its charge when it is broken. */
 public final class Battery implements Device {
 
-    private final BatteryType type;
+    private final StoreType type;
     private long energy;
 
-    public Battery(BatteryType type, long energy) {
+    public Battery(StoreType type, long energy) {
         if (energy < 0) {
             throw new DomainException("A battery cannot hold " + energy + " joules");
         }

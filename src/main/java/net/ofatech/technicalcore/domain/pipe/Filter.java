@@ -2,23 +2,39 @@ package net.ofatech.technicalcore.domain.pipe;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import net.ofatech.technicalcore.domain.guard.Guard;
 
-/**
- * What may pass a face. Without ids everything passes.
- *
- * @param allBut whether everything but the ids passes, instead of only the ids
- */
-public record Filter(List<String> ids, boolean allBut) {
-
+/** What may pass a face. Without ids everything passes. */
+public final class Filter {
     public static final int MAX_IDS = 9;
 
     public static final Filter NONE = new Filter(List.of(), false);
 
-    public Filter {
+    private final List<String> ids;
+    private final boolean allBut;
+
+    private Filter(List<String> ids, boolean allBut) {
         ids = List.copyOf(ids);
         Guard.inRange(ids.size(), 0, MAX_IDS, "number of ids");
         ids.forEach(id -> Guard.notBlank(id, "id"));
+        this.ids = ids;
+        this.allBut = allBut;
+    }
+
+    /**
+     * @param allBut whether everything but the ids passes, instead of only the ids
+     */
+    public static Filter of(List<String> ids, boolean allBut) {
+        return new Filter(ids, allBut);
+    }
+
+    public List<String> ids() {
+        return ids;
+    }
+
+    public boolean allBut() {
+        return allBut;
     }
 
     public boolean accepts(String id) {
@@ -42,5 +58,20 @@ public record Filter(List<String> ids, boolean allBut) {
     /** @return whether it asks for certain ids, so its face comes before the others */
     boolean names() {
         return !ids.isEmpty() && !allBut;
+    }
+
+    @Override
+    public boolean equals(Object other) {
+        return other instanceof Filter type && type.ids.equals(ids) && type.allBut == allBut;
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(ids, allBut);
+    }
+
+    @Override
+    public String toString() {
+        return "Filter" + List.of(ids, allBut);
     }
 }

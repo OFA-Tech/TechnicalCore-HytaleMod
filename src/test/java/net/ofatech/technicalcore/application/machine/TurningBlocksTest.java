@@ -10,19 +10,20 @@ import net.ofatech.technicalcore.application.addon.AddonLists;
 import net.ofatech.technicalcore.application.event.DomainEventBus;
 import net.ofatech.technicalcore.application.machine.PlacedBlocksTest.Host;
 import net.ofatech.technicalcore.application.machine.PlacedBlocksTest.TextItems;
-import net.ofatech.technicalcore.domain.energy.Cable;
+import net.ofatech.technicalcore.domain.energy.PowerKind;
 import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.line.Face;
-import net.ofatech.technicalcore.domain.machine.BatteryType;
 import net.ofatech.technicalcore.domain.machine.BlockKind;
+import net.ofatech.technicalcore.domain.machine.LineType;
 import net.ofatech.technicalcore.domain.machine.MachineType;
 import net.ofatech.technicalcore.domain.machine.Problem;
 import net.ofatech.technicalcore.domain.machine.Readout;
+import net.ofatech.technicalcore.domain.machine.SourceType;
+import net.ofatech.technicalcore.domain.machine.StoreType;
 import net.ofatech.technicalcore.domain.machine.Turning;
 import net.ofatech.technicalcore.domain.model.PlayerId;
 import net.ofatech.technicalcore.domain.rotation.ConverterType;
 import net.ofatech.technicalcore.domain.rotation.Engine;
-import net.ofatech.technicalcore.domain.rotation.EngineType;
 import net.ofatech.technicalcore.domain.rotation.LineSpeed;
 import net.ofatech.technicalcore.domain.rotation.Motor;
 import net.ofatech.technicalcore.domain.save.SavedData;
@@ -43,24 +44,25 @@ class TurningBlocksTest {
     private PlacedBlocks<String> blocks = fresh();
 
     TurningBlocksTest() {
-        lists.engines().add("test", ENGINE, 0, () -> new EngineType(1_000, 1_000, 60));
-        lists.converters().add("test", CONVERTER, 0, () -> new ConverterType(1_000, 1_000, 120));
-        lists.cables().add("test", "test:cable", 0, () -> new Cable(1_000, 10_000));
-        lists.batteries().add("test", "test:battery", 0, () -> new BatteryType(1_000_000, 2_000));
+        lists.sources()
+                .add("test", ENGINE, 0, () -> SourceType.turning(1_000, 60).capacity(1_000));
+        lists.converters().add("test", CONVERTER, 0, () -> ConverterType.of(1_000, 1_000, 120));
+        lists.lines().add("test", "test:cable", 0, () -> LineType.of(PowerKind.ELECTRICITY, 1_000, 10_000));
+        lists.stores().add("test", "test:battery", 0, () -> StoreType.of(PowerKind.ELECTRICITY, 1_000_000, 2_000));
         lists.machines()
                 .add(
                         "test",
                         "test:furnace",
                         0,
-                        () -> new MachineType("Furnace", List.of(new MachineType.Tier(1_000, 500, Map.of())), 1));
+                        () -> MachineType.of("Furnace", List.of(MachineType.Tier.of(1_000, 500, Map.of())), 1));
     }
 
     @Test
     void anEngineDrivesAFurnaceThroughAConverter() {
-        load(0, BlockKind.ENGINE, ENGINE, null, Face.EAST).fuel = 1;
+        load(0, BlockKind.SOURCE, ENGINE, null, Face.EAST).fuel = 1;
         load(1, BlockKind.SHAFT, "test:shaft", null, Face.EAST);
         load(2, BlockKind.CONVERTER, CONVERTER, null, Face.WEST);
-        load(3, BlockKind.CABLE, "test:cable", null, Face.UP);
+        load(3, BlockKind.LINE, "test:cable", null, Face.UP);
         Host furnace = load(4, BlockKind.MACHINE, "test:furnace", null, Face.UP);
         furnace.inputs.add("ore");
 
@@ -72,7 +74,7 @@ class TurningBlocksTest {
     /** A pipe fills the slot without telling the engine. */
     @Test
     void anEngineThatStoodStillStartsWhenFuelAppearsInItsSlot() {
-        Host engine = load(0, BlockKind.ENGINE, ENGINE, null, Face.EAST);
+        Host engine = load(0, BlockKind.SOURCE, ENGINE, null, Face.EAST);
         load(1, BlockKind.SHAFT, "test:shaft", null, Face.EAST);
         run(60_000);
         assertThat(speed(1)).isZero();
@@ -127,8 +129,8 @@ class TurningBlocksTest {
         SavedData saved = blocks.unload(at(2));
 
         blocks = fresh();
-        load(0, BlockKind.BATTERY, "test:battery", chargedBattery(), Face.UP);
-        load(1, BlockKind.CABLE, "test:cable", null, Face.UP);
+        load(0, BlockKind.STORE, "test:battery", chargedBattery(), Face.UP);
+        load(1, BlockKind.LINE, "test:cable", null, Face.UP);
         load(2, BlockKind.CONVERTER, CONVERTER, saved, Face.EAST);
         load(3, BlockKind.SHAFT, "test:shaft", null, Face.EAST);
         run(3_000);
@@ -139,8 +141,8 @@ class TurningBlocksTest {
 
     @Test
     void enginesInARowThatFaceTheSameWayAddUp() {
-        load(0, BlockKind.ENGINE, ENGINE, null, Face.EAST).fuel = 1;
-        load(1, BlockKind.ENGINE, ENGINE, null, Face.EAST).fuel = 1;
+        load(0, BlockKind.SOURCE, ENGINE, null, Face.EAST).fuel = 1;
+        load(1, BlockKind.SOURCE, ENGINE, null, Face.EAST).fuel = 1;
         run(1_100);
 
         assertThat(blocks.readout(at(0)).orElseThrow().turning().force()).isEqualTo(2_000);
@@ -148,7 +150,7 @@ class TurningBlocksTest {
 
     @Test
     void theFacingOfAnEngineDecidesTheDirection() {
-        load(0, BlockKind.ENGINE, ENGINE, null, Face.WEST).fuel = 1;
+        load(0, BlockKind.SOURCE, ENGINE, null, Face.WEST).fuel = 1;
         load(1, BlockKind.SHAFT, "test:shaft", null, Face.EAST);
         run(1_100);
 
@@ -157,7 +159,7 @@ class TurningBlocksTest {
 
     @Test
     void aBrokenEngineKeepsItsBurnTimeAndLosesItsEnergyOnce() {
-        load(0, BlockKind.ENGINE, ENGINE, null, Face.EAST).fuel = 1;
+        load(0, BlockKind.SOURCE, ENGINE, null, Face.EAST).fuel = 1;
         run(500);
 
         var removed = blocks.remove(at(0)).orElseThrow();
@@ -169,20 +171,20 @@ class TurningBlocksTest {
 
     @Test
     void anEngineItemKeepsItsBurnTimeAndGetsAnOwner() {
-        load(0, BlockKind.ENGINE, ENGINE, null, Face.EAST).fuel = 1;
+        load(0, BlockKind.SOURCE, ENGINE, null, Face.EAST).fuel = 1;
         run(500);
         SavedData item = blocks.remove(at(0)).orElseThrow().item().orElseThrow();
 
-        load(0, BlockKind.ENGINE, ENGINE, null, Face.EAST);
+        load(0, BlockKind.SOURCE, ENGINE, null, Face.EAST);
         blocks.own(at(0), PLAYER);
-        SavedData next = blocks.replace(at(0), BlockKind.ENGINE, ENGINE, item);
+        SavedData next = blocks.replace(at(0), BlockKind.SOURCE, ENGINE, item);
 
         assertThat(next.values()).containsEntry("BurnMillis", 3_500L).containsEntry("Owner", PLAYER.toString());
     }
 
     @Test
     void removingAShaftStopsWhatWasBehindIt() {
-        load(0, BlockKind.ENGINE, ENGINE, null, Face.EAST).fuel = 1;
+        load(0, BlockKind.SOURCE, ENGINE, null, Face.EAST).fuel = 1;
         load(1, BlockKind.SHAFT, "test:shaft", null, Face.EAST);
         load(2, BlockKind.SHAFT, "test:shaft", null, Face.EAST);
         run(1_100);
@@ -199,7 +201,7 @@ class TurningBlocksTest {
     void aTurningBlockWithoutItsAddonStaysOffAndKeepsItsData() {
         SavedData saved = new SavedData(1, Map.of("Anything", 1));
 
-        load(0, BlockKind.ENGINE, "gone:engine", saved, Face.EAST);
+        load(0, BlockKind.SOURCE, "gone:engine", saved, Face.EAST);
         load(1, BlockKind.CONVERTER, "gone:converter", saved, Face.EAST);
         run(100);
 
@@ -209,8 +211,8 @@ class TurningBlocksTest {
 
     @Test
     void aCableOnTheShaftSideOfAConverterGivesItNothing() {
-        load(0, BlockKind.BATTERY, "test:battery", chargedBattery(), Face.UP);
-        load(1, BlockKind.CABLE, "test:cable", null, Face.UP);
+        load(0, BlockKind.STORE, "test:battery", chargedBattery(), Face.UP);
+        load(1, BlockKind.LINE, "test:cable", null, Face.UP);
         load(2, BlockKind.CONVERTER, CONVERTER, null, Face.WEST);
         blocks.setMode(at(2), Readout.Mode.TO_SHAFT);
 
@@ -225,7 +227,7 @@ class TurningBlocksTest {
     @Test
     void onlyBlocksThatConnectToCablesHaveFacesToClose() {
         load(0, BlockKind.SHAFT, "test:shaft", null, Face.EAST);
-        load(1, BlockKind.ENGINE, ENGINE, null, Face.EAST);
+        load(1, BlockKind.SOURCE, ENGINE, null, Face.EAST);
         load(2, BlockKind.CONVERTER, CONVERTER, null, Face.WEST);
 
         assertThat(blocks.setFace(at(0), Face.EAST, false)).isFalse();
@@ -235,7 +237,7 @@ class TurningBlocksTest {
 
     @Test
     void aTurningPartShowsItsSpeedAndTheForceOfItsLine() {
-        load(0, BlockKind.ENGINE, ENGINE, null, Face.EAST).fuel = 1;
+        load(0, BlockKind.SOURCE, ENGINE, null, Face.EAST).fuel = 1;
         load(1, BlockKind.SHAFT, "test:shaft", null, Face.EAST);
         load(2, BlockKind.CONVERTER, CONVERTER, null, Face.WEST);
         run(1_100);
@@ -258,7 +260,7 @@ class TurningBlocksTest {
 
     @Test
     void aBlockThatDoesNotTurnHasNoTurning() {
-        load(0, BlockKind.CABLE, "test:cable", null, Face.UP);
+        load(0, BlockKind.LINE, "test:cable", null, Face.UP);
         run(50);
 
         assertThat(blocks.readout(at(0)).orElseThrow().turning()).isNull();
@@ -267,7 +269,7 @@ class TurningBlocksTest {
     @Test
     void anOverloadedLineIsListedOnceAndSaysWhatItNeeds() {
         load(0, BlockKind.CONVERTER, CONVERTER, null, Face.EAST);
-        load(1, BlockKind.ENGINE, ENGINE, null, Face.EAST).fuel = 1;
+        load(1, BlockKind.SOURCE, ENGINE, null, Face.EAST).fuel = 1;
         load(2, BlockKind.CONVERTER, CONVERTER, null, Face.WEST);
         run(1_100);
 
@@ -279,8 +281,8 @@ class TurningBlocksTest {
     @Test
     void enginesOfTheSameForceAgainstEachOtherAreNamed() {
         load(0, BlockKind.SHAFT, "test:shaft", null, Face.EAST);
-        load(1, BlockKind.ENGINE, ENGINE, null, Face.EAST).fuel = 1;
-        load(2, BlockKind.ENGINE, ENGINE, null, Face.WEST).fuel = 1;
+        load(1, BlockKind.SOURCE, ENGINE, null, Face.EAST).fuel = 1;
+        load(2, BlockKind.SOURCE, ENGINE, null, Face.WEST).fuel = 1;
         run(1_100);
 
         assertThat(state(0)).isEqualTo(Readout.State.TIED);
@@ -294,9 +296,9 @@ class TurningBlocksTest {
 
     @Test
     void anEngineOnTheWeakerSideSaysSo() {
-        load(0, BlockKind.ENGINE, ENGINE, null, Face.EAST).fuel = 1;
-        load(1, BlockKind.ENGINE, ENGINE, null, Face.EAST).fuel = 1;
-        load(2, BlockKind.ENGINE, ENGINE, null, Face.WEST).fuel = 1;
+        load(0, BlockKind.SOURCE, ENGINE, null, Face.EAST).fuel = 1;
+        load(1, BlockKind.SOURCE, ENGINE, null, Face.EAST).fuel = 1;
+        load(2, BlockKind.SOURCE, ENGINE, null, Face.WEST).fuel = 1;
         run(1_100);
 
         assertThat(state(2)).isEqualTo(Readout.State.TURNS_AGAINST);
@@ -305,9 +307,9 @@ class TurningBlocksTest {
 
     @Test
     void anEngineOnTheWeakerSideSaysSoAlsoWhenTheStrongSideHasNoFuel() {
-        load(0, BlockKind.ENGINE, ENGINE, null, Face.EAST);
-        load(1, BlockKind.ENGINE, ENGINE, null, Face.EAST);
-        load(2, BlockKind.ENGINE, ENGINE, null, Face.WEST).fuel = 1;
+        load(0, BlockKind.SOURCE, ENGINE, null, Face.EAST);
+        load(1, BlockKind.SOURCE, ENGINE, null, Face.EAST);
+        load(2, BlockKind.SOURCE, ENGINE, null, Face.WEST).fuel = 1;
         run(1_100);
 
         assertThat(state(0)).isEqualTo(Readout.State.NO_FUEL);
@@ -316,9 +318,14 @@ class TurningBlocksTest {
 
     @Test
     void anEngineTooSlowForItsLineSaysSo() {
-        lists.engines().add("test", "test:fast", 0, () -> new EngineType(4_000, 1_000, 120));
-        load(0, BlockKind.ENGINE, "test:fast", null, Face.EAST).fuel = 1;
-        load(1, BlockKind.ENGINE, ENGINE, null, Face.EAST).fuel = 1;
+        lists.sources()
+                .add(
+                        "test",
+                        "test:fast",
+                        0,
+                        () -> SourceType.turning(1_000, 120).capacity(4_000));
+        load(0, BlockKind.SOURCE, "test:fast", null, Face.EAST).fuel = 1;
+        load(1, BlockKind.SOURCE, ENGINE, null, Face.EAST).fuel = 1;
         run(8_000);
 
         assertThat(state(1)).isEqualTo(Readout.State.TOO_SLOW);
@@ -412,16 +419,16 @@ class TurningBlocksTest {
 
     /** @param watts the electricity there is for a load of 2,000 W */
     private Host weakBatteryAndLoad(int watts) {
-        lists.batteries().add("test", "test:weak", 0, () -> new BatteryType(1_000_000, watts));
+        lists.stores().add("test", "test:weak", 0, () -> StoreType.of(PowerKind.ELECTRICITY, 1_000_000, watts));
         SavedData charged = new SavedData(1, Map.of("Type", "test:weak", "Private", false, "Energy", 1_000_000L));
-        load(0, BlockKind.BATTERY, "test:weak", charged, Face.UP);
-        load(1, BlockKind.CABLE, "test:cable", null, Face.UP);
+        load(0, BlockKind.STORE, "test:weak", charged, Face.UP);
+        load(1, BlockKind.LINE, "test:cable", null, Face.UP);
         Host converter = load(2, BlockKind.CONVERTER, CONVERTER, null, Face.EAST);
         blocks.setMode(at(2), Readout.Mode.TO_SHAFT);
         load(3, BlockKind.SHAFT, "test:shaft", null, Face.EAST);
         load(4, BlockKind.CONVERTER, CONVERTER, null, Face.WEST);
-        load(5, BlockKind.CABLE, "test:cable", null, Face.UP);
-        load(6, BlockKind.BATTERY, "test:battery", null, Face.UP);
+        load(5, BlockKind.LINE, "test:cable", null, Face.UP);
+        load(6, BlockKind.STORE, "test:battery", null, Face.UP);
         return converter;
     }
 
@@ -448,8 +455,8 @@ class TurningBlocksTest {
     }
 
     private void batteryAndConverter() {
-        load(0, BlockKind.BATTERY, "test:battery", chargedBattery(), Face.UP);
-        load(1, BlockKind.CABLE, "test:cable", null, Face.UP);
+        load(0, BlockKind.STORE, "test:battery", chargedBattery(), Face.UP);
+        load(1, BlockKind.LINE, "test:cable", null, Face.UP);
         load(2, BlockKind.CONVERTER, CONVERTER, null, Face.EAST);
         load(3, BlockKind.SHAFT, "test:shaft", null, Face.EAST);
     }

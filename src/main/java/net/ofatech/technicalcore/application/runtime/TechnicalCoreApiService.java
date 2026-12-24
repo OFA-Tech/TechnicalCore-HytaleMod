@@ -6,18 +6,17 @@ import net.ofatech.technicalcore.api.BlocksApi;
 import net.ofatech.technicalcore.api.TechnicalCoreApi;
 import net.ofatech.technicalcore.api.TechnicalCoreEvents;
 import net.ofatech.technicalcore.application.addon.AddonLists;
-import net.ofatech.technicalcore.domain.energy.Cable;
 import net.ofatech.technicalcore.domain.event.Subscription;
 import net.ofatech.technicalcore.domain.liquid.TankType;
-import net.ofatech.technicalcore.domain.machine.BatteryType;
 import net.ofatech.technicalcore.domain.machine.FuelType;
-import net.ofatech.technicalcore.domain.machine.GeneratorType;
+import net.ofatech.technicalcore.domain.machine.LineType;
 import net.ofatech.technicalcore.domain.machine.MachineType;
+import net.ofatech.technicalcore.domain.machine.SourceType;
+import net.ofatech.technicalcore.domain.machine.StoreType;
 import net.ofatech.technicalcore.domain.machine.UpgradeType;
 import net.ofatech.technicalcore.domain.pipe.PipeGuard;
 import net.ofatech.technicalcore.domain.pipe.PipeType;
 import net.ofatech.technicalcore.domain.rotation.ConverterType;
-import net.ofatech.technicalcore.domain.rotation.EngineType;
 
 @AutoService(TechnicalCoreApi.class)
 public final class TechnicalCoreApiService implements TechnicalCoreApi {
@@ -48,18 +47,18 @@ public final class TechnicalCoreApiService implements TechnicalCoreApi {
     }
 
     @Override
-    public AddonList<GeneratorType> generators() {
-        return lists.generators();
+    public AddonList<SourceType> sources() {
+        return lists.sources();
     }
 
     @Override
-    public AddonList<BatteryType> batteries() {
-        return lists.batteries();
+    public AddonList<StoreType> stores() {
+        return lists.stores();
     }
 
     @Override
-    public AddonList<Cable> cables() {
-        return lists.cables();
+    public AddonList<LineType> lines() {
+        return lists.lines();
     }
 
     @Override
@@ -70,11 +69,6 @@ public final class TechnicalCoreApiService implements TechnicalCoreApi {
     @Override
     public AddonList<UpgradeType> upgrades() {
         return lists.upgrades();
-    }
-
-    @Override
-    public AddonList<EngineType> engines() {
-        return lists.engines();
     }
 
     @Override

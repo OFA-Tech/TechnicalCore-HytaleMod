@@ -2,42 +2,104 @@ package net.ofatech.technicalcore.domain.machine;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import net.ofatech.technicalcore.domain.energy.Cable;
 import net.ofatech.technicalcore.domain.guard.DomainException;
 import net.ofatech.technicalcore.domain.guard.Guard;
 
-/**
- * A machine that turns items into other items with electricity.
- *
- * @param bench id of the Hytale bench whose recipes it makes, for example {@code Furnace}
- * @param tiers what each tier can do, the first one free
- * @param upgradeSlots how many upgrades fit in it
- */
-public record MachineType(String bench, List<Tier> tiers, int upgradeSlots) {
+/** A machine that turns items into other items with electricity. */
+public final class MachineType {
+    private final String bench;
+    private final List<Tier> tiers;
+    private final int upgradeSlots;
 
-    /**
-     * @param capacity joules its own buffer holds
-     * @param watts power it works with
-     * @param price how many of which item the step up to this tier costs, by item id
-     */
-    public record Tier(long capacity, long watts, Map<String, Integer> price) {
+    public static final class Tier {
+        private final long capacity;
+        private final long watts;
+        private final Map<String, Integer> price;
 
-        public Tier {
+        private Tier(long capacity, long watts, Map<String, Integer> price) {
             Guard.inRange(capacity, 1, Cable.MAX, "capacity");
             Guard.inRange(watts, 1, Cable.MAX, "watts");
             price = Map.copyOf(price);
             price.forEach((item, count) -> Guard.inRange(count, 1, Integer.MAX_VALUE, "price of " + item));
+            this.capacity = capacity;
+            this.watts = watts;
+            this.price = price;
+        }
+
+        /**
+         * @param capacity joules its own buffer holds
+         * @param watts power it works with
+         * @param price how many of which item the step up to this tier costs, by item id
+         */
+        public static Tier of(long capacity, long watts, Map<String, Integer> price) {
+            return new Tier(capacity, watts, price);
+        }
+
+        public long capacity() {
+            return capacity;
+        }
+
+        public long watts() {
+            return watts;
+        }
+
+        public Map<String, Integer> price() {
+            return price;
+        }
+
+        @Override
+        public boolean equals(Object other) {
+            return other instanceof Tier type
+                    && type.capacity == capacity
+                    && type.watts == watts
+                    && type.price.equals(price);
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(capacity, watts, price);
+        }
+
+        @Override
+        public String toString() {
+            return "Tier" + List.of(capacity, watts, price);
         }
     }
 
-    public MachineType {
+    private MachineType(String bench, List<Tier> tiers, int upgradeSlots) {
         Guard.notBlank(bench, "bench");
         tiers = List.copyOf(tiers);
         if (tiers.isEmpty() || !tiers.getFirst().price().isEmpty()) {
             throw new DomainException("A machine needs a first tier, and that one has no price");
         }
         Guard.inRange(upgradeSlots, 0, 100, "upgradeSlots");
+        this.bench = bench;
+        this.tiers = tiers;
+        this.upgradeSlots = upgradeSlots;
+    }
+
+    /**
+     * @param bench id of the Hytale bench whose recipes it makes, for example {@code Furnace}
+     * @param tiers what each tier can do, the first one free
+     * @param upgradeSlots how many upgrades fit in it
+     */
+    public static MachineType of(String bench, List<Tier> tiers, int upgradeSlots) {
+        return new MachineType(bench, tiers, upgradeSlots);
+    }
+
+    public String bench() {
+        return bench;
+    }
+
+    public List<Tier> tiers() {
+        return tiers;
+    }
+
+    public int upgradeSlots() {
+        return upgradeSlots;
     }
 
     /** @param number from 1. A saved tier the machine no longer has counts as the highest one. */
@@ -48,5 +110,23 @@ public record MachineType(String bench, List<Tier> tiers, int upgradeSlots) {
     /** @return the tier after this one, or empty if it is the highest */
     public Optional<Tier> next(int number) {
         return number < tiers.size() ? Optional.of(tiers.get(number)) : Optional.empty();
+    }
+
+    @Override
+    public boolean equals(Object other) {
+        return other instanceof MachineType type
+                && type.bench.equals(bench)
+                && type.tiers.equals(tiers)
+                && type.upgradeSlots == upgradeSlots;
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(bench, tiers, upgradeSlots);
+    }
+
+    @Override
+    public String toString() {
+        return "MachineType" + List.of(bench, tiers, upgradeSlots);
     }
 }

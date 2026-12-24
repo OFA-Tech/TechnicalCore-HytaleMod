@@ -1,18 +1,17 @@
 package net.ofatech.technicalcore.api;
 
 import java.util.Optional;
-import net.ofatech.technicalcore.domain.energy.Cable;
 import net.ofatech.technicalcore.domain.event.Subscription;
 import net.ofatech.technicalcore.domain.liquid.TankType;
-import net.ofatech.technicalcore.domain.machine.BatteryType;
 import net.ofatech.technicalcore.domain.machine.FuelType;
-import net.ofatech.technicalcore.domain.machine.GeneratorType;
+import net.ofatech.technicalcore.domain.machine.LineType;
 import net.ofatech.technicalcore.domain.machine.MachineType;
+import net.ofatech.technicalcore.domain.machine.SourceType;
+import net.ofatech.technicalcore.domain.machine.StoreType;
 import net.ofatech.technicalcore.domain.machine.UpgradeType;
 import net.ofatech.technicalcore.domain.pipe.PipeGuard;
 import net.ofatech.technicalcore.domain.pipe.PipeType;
 import net.ofatech.technicalcore.domain.rotation.ConverterType;
-import net.ofatech.technicalcore.domain.rotation.EngineType;
 
 /**
  * Entry point for other mods. Available once this mod finished {@code setup()}; declare this mod
@@ -52,23 +51,20 @@ public interface TechnicalCoreApi {
     /** @return the machines that turn items into other items with electricity */
     AddonList<MachineType> machines();
 
-    /** @return the blocks that burn fuel for electricity */
-    AddonList<GeneratorType> generators();
+    /** @return the blocks that make power: generators for cables and engines for shafts */
+    AddonList<SourceType> sources();
 
-    /** @return the blocks that store electricity */
-    AddonList<BatteryType> batteries();
+    /** @return the blocks that store power, such as batteries */
+    AddonList<StoreType> stores();
 
-    /** @return the cable tiers */
-    AddonList<Cable> cables();
+    /** @return the blocks that carry power, such as cables */
+    AddonList<LineType> lines();
 
     /** @return fuels on top of what Hytale already counts as fuel; an entry here wins over Hytale's burn time */
     AddonList<FuelType> fuels();
 
     /** @return the items that improve a machine */
     AddonList<UpgradeType> upgrades();
-
-    /** @return the blocks that burn fuel to turn a shaft */
-    AddonList<EngineType> engines();
 
     /** @return the blocks that turn rotation into electricity and back */
     AddonList<ConverterType> converters();

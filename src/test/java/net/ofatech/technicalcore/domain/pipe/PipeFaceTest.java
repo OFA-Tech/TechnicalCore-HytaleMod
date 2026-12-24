@@ -10,12 +10,12 @@ class PipeFaceTest {
 
     @Test
     void theModesFollowEachOtherAndKeepTheFilter() {
-        Filter ore = new Filter(List.of("ore"), true);
-        PipeFace face = new PipeFace(FaceMode.CONNECT, ore);
+        Filter ore = Filter.of(List.of("ore"), true);
+        PipeFace face = PipeFace.of(FaceMode.CONNECT, ore);
 
         for (FaceMode mode : List.of(FaceMode.PULL, FaceMode.PUSH, FaceMode.CLOSED, FaceMode.CONNECT)) {
             face = face.next();
-            assertThat(face).isEqualTo(new PipeFace(mode, ore));
+            assertThat(face).isEqualTo(PipeFace.of(mode, ore));
         }
     }
 
@@ -25,16 +25,16 @@ class PipeFaceTest {
         assertThat(one.ids()).containsExactly("ore");
         assertThat(one.with("ore")).isEqualTo(one);
 
-        Filter full = new Filter(
+        Filter full = Filter.of(
                 IntStream.range(0, Filter.MAX_IDS).mapToObj(i -> "id" + i).toList(), true);
         assertThat(full.with("ore")).isEqualTo(full);
     }
 
     @Test
     void anIdIsTakenOutAndTheSwitchStays() {
-        Filter filter = new Filter(List.of("ore", "coal"), true);
+        Filter filter = Filter.of(List.of("ore", "coal"), true);
 
-        assertThat(filter.without("ore")).isEqualTo(new Filter(List.of("coal"), true));
+        assertThat(filter.without("ore")).isEqualTo(Filter.of(List.of("coal"), true));
         assertThat(filter.without("bar")).isEqualTo(filter);
     }
 }

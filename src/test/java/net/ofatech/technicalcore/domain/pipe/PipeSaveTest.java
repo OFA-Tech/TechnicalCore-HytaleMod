@@ -23,9 +23,9 @@ class PipeSaveTest {
                 "test:pipe",
                 PRIVATE,
                 new PipeSave(Map.of(
-                        Face.UP, new PipeFace(FaceMode.PULL, new Filter(List.of("ore", "coal"), true)),
-                        Face.DOWN, new PipeFace(FaceMode.PUSH, new Filter(List.of("bar"), false)),
-                        Face.EAST, new PipeFace(FaceMode.CLOSED, Filter.NONE))));
+                        Face.UP, PipeFace.of(FaceMode.PULL, Filter.of(List.of("ore", "coal"), true)),
+                        Face.DOWN, PipeFace.of(FaceMode.PUSH, Filter.of(List.of("bar"), false)),
+                        Face.EAST, PipeFace.of(FaceMode.CLOSED, Filter.NONE))));
 
         assertThat(PipeSave.FORMAT.read(PipeSave.FORMAT.write(pipe)).value().value())
                 .isEqualTo(pipe);
@@ -41,7 +41,7 @@ class PipeSaveTest {
 
     @Test
     void aFilterOnAConnectingFaceIsKept() {
-        PipeFace face = new PipeFace(FaceMode.CONNECT, new Filter(List.of("ore"), false));
+        PipeFace face = PipeFace.of(FaceMode.CONNECT, Filter.of(List.of("ore"), false));
 
         assertThat(PipeSave.NEW.with(Face.UP, face).face(Face.UP)).isEqualTo(face);
     }

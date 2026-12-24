@@ -1,0 +1,99 @@
+package net.ofatech.technicalcore.domain.machine;
+
+import net.ofatech.technicalcore.domain.energy.Cable;
+import net.ofatech.technicalcore.domain.energy.PowerKind;
+import net.ofatech.technicalcore.domain.guard.DomainException;
+import net.ofatech.technicalcore.domain.guard.Guard;
+import net.ofatech.technicalcore.domain.line.Face;
+import net.ofatech.technicalcore.domain.rotation.Engine;
+import net.ofatech.technicalcore.domain.rotation.FuelEngine;
+
+/** A block that burns fuel for power: electricity, or rotation for a shaft. */
+public final class SourceType {
+
+    /** Force and top speed are 0 unless it turns a shaft. */
+    private record Values(String kind, long capacity, long watts, long force, int topSpeed) {}
+
+    private final Values values;
+
+    private SourceType(Values values) {
+        Guard.notBlank(values.kind, "kind");
+        Guard.inRange(values.watts, 1, Cable.MAX, "watts");
+        Guard.inRange(values.capacity, 1, values.force > 0 ? Engine.MAX_FORCE : Cable.MAX, "capacity");
+        if (values.capacity * 1_000 < values.watts) {
+            throw new DomainException("A buffer of " + values.capacity + " J is too small for " + values.watts + " W");
+        }
+        this.values = values;
+    }
+
+    /**
+     * @param kind id of the kind of power; for {@link PowerKind#ROTATION} use {@link #turning}
+     * @param watts the most power it makes
+     */
+    public static SourceType of(String kind, long watts) {
+        if (PowerKind.ROTATION.equals(kind)) {
+            throw new DomainException("A source that turns a shaft needs a force and a top speed");
+        }
+        return new SourceType(new Values(kind, Math.max(1_000, watts), watts, 0, 0));
+    }
+
+    /**
+     * @param force joules per turn it gives
+     * @param topSpeed turns per minute; above this it gives nothing
+     */
+    public static SourceType turning(long force, int topSpeed) {
+        long watts = FuelEngine.watts(new Engine(1, force, topSpeed));
+        long capacity = Math.min(Engine.MAX_FORCE, Math.max(1_000, watts));
+        return new SourceType(new Values(PowerKind.ROTATION, capacity, watts, force, topSpeed));
+    }
+
+    /**
+     * @param joules what its buffer holds instead of one second of its power. One that turns a shaft starts when the
+     *     buffer is full.
+     */
+    public SourceType capacity(long joules) {
+        return new SourceType(new Values(values.kind, joules, values.watts, values.force, values.topSpeed));
+    }
+
+    public String kind() {
+        return values.kind;
+    }
+
+    public long capacity() {
+        return values.capacity;
+    }
+
+    public long watts() {
+        return values.watts;
+    }
+
+    /** @return joules per turn, or 0 if it does not turn a shaft */
+    public long force() {
+        return values.force;
+    }
+
+    /** @return turns per minute, or 0 if it does not turn a shaft */
+    public int topSpeed() {
+        return values.topSpeed;
+    }
+
+    /** @param facing engines of one line that face the same way help each other */
+    public Engine engine(Face facing) {
+        return new Engine(facing.sign(), values.force, values.topSpeed);
+    }
+
+    @Override
+    public boolean equals(Object other) {
+        return other instanceof SourceType type && type.values.equals(values);
+    }
+
+    @Override
+    public int hashCode() {
+        return values.hashCode();
+    }
+
+    @Override
+    public String toString() {
+        return "SourceType" + values;
+    }
+}

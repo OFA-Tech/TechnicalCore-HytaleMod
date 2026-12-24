@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Set;
 import net.ofatech.technicalcore.domain.energy.Cable;
 import net.ofatech.technicalcore.domain.energy.PowerGrid;
+import net.ofatech.technicalcore.domain.energy.PowerKind;
 import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.line.Face;
 import org.junit.jupiter.api.Test;
@@ -15,7 +16,7 @@ import org.junit.jupiter.api.Test;
 class DevicesOnGridTest {
 
     private static final Set<Face> ALL = EnumSet.allOf(Face.class);
-    private static final BatteryType BATTERY = new BatteryType(1_000_000, 2_000);
+    private static final StoreType BATTERY = StoreType.of(PowerKind.ELECTRICITY, 1_000_000, 2_000);
 
     private final PowerGrid grid = new PowerGrid();
 
@@ -61,7 +62,7 @@ class DevicesOnGridTest {
 
     @Test
     void aBatteryAboveItsLimitOnlyGives() {
-        Battery battery = new Battery(new BatteryType(100, 2_000), 500);
+        Battery battery = new Battery(StoreType.of(PowerKind.ELECTRICITY, 100, 2_000), 500);
         grid.lines().add(new BlockPos(0, 0, 0), new Cable(1_000, 10_000), ALL, 1_000);
         grid.attach(new BlockPos(1, 0, 0), battery, ALL);
 

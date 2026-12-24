@@ -16,6 +16,6 @@
 - A tank for one liquid, not tested in the game yet: pipes move liquids between tanks, and its page fills and
   empties water buckets. Its item keeps the liquid when it is broken.
 - Private machines: only the owner or an admin can use, change or break them.
-- API for other mods: add machines, generators, batteries, cables, fuels, upgrades, engines, converters, pipes and tanks,
+- API for other mods: add machines, sources, stores and lines of power, fuels, upgrades, converters, pipes and tanks,
   read and change placed blocks, and hear events. `exampleaddon/` shows a complete addon machine.
 - ControlCore 0.22.2 or newer is required.

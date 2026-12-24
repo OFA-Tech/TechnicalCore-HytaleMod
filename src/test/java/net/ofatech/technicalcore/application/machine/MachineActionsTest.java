@@ -14,13 +14,14 @@ import net.ofatech.technicalcore.application.machine.MachineActions.Purse;
 import net.ofatech.technicalcore.application.machine.MachineActions.Visitor;
 import net.ofatech.technicalcore.application.machine.PlacedBlocksTest.Host;
 import net.ofatech.technicalcore.application.machine.PlacedBlocksTest.TextItems;
+import net.ofatech.technicalcore.domain.energy.PowerKind;
 import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.line.Face;
-import net.ofatech.technicalcore.domain.machine.BatteryType;
 import net.ofatech.technicalcore.domain.machine.BlockKind;
-import net.ofatech.technicalcore.domain.machine.GeneratorType;
 import net.ofatech.technicalcore.domain.machine.MachineType;
 import net.ofatech.technicalcore.domain.machine.Readout;
+import net.ofatech.technicalcore.domain.machine.SourceType;
+import net.ofatech.technicalcore.domain.machine.StoreType;
 import net.ofatech.technicalcore.domain.machine.UpgradeType;
 import net.ofatech.technicalcore.domain.model.PlayerId;
 import net.ofatech.technicalcore.domain.pipe.Cargo;
@@ -42,7 +43,7 @@ class MachineActionsTest {
     private static final PlayerId OWNER = PlayerId.of(new UUID(1, 1));
     private static final Visitor NEAR_OWNER = new Visitor(OWNER, false, 2, 5);
     private static final Visitor STRANGER = new Visitor(PlayerId.of(new UUID(2, 2)), false, 2, 5);
-    private static final PipeFace PULL = new PipeFace(FaceMode.PULL, Filter.NONE);
+    private static final PipeFace PULL = PipeFace.of(FaceMode.PULL, Filter.NONE);
     private static final Visitor ADMIN = new Visitor(PlayerId.of(new UUID(3, 3)), true, 2, 5);
 
     private final RecordingLog log = new RecordingLog();
@@ -59,16 +60,21 @@ class MachineActionsTest {
                         "test",
                         "test:furnace",
                         0,
-                        () -> new MachineType(
+                        () -> MachineType.of(
                                 "Furnace",
                                 List.of(
-                                        new MachineType.Tier(1_000, 500, Map.of()),
-                                        new MachineType.Tier(2_000, 1_000, Map.of("copper", 1, "iron", 1)),
-                                        new MachineType.Tier(3_000, 2_000, Map.of("copper", 1))),
+                                        MachineType.Tier.of(1_000, 500, Map.of()),
+                                        MachineType.Tier.of(2_000, 1_000, Map.of("copper", 1, "iron", 1)),
+                                        MachineType.Tier.of(3_000, 2_000, Map.of("copper", 1))),
                                 1));
-        lists.generators().add("test", "test:generator", 0, () -> new GeneratorType(1_000, 1_000));
-        lists.batteries().add("test", "test:battery", 0, () -> new BatteryType(9_000, 2_000));
-        lists.upgrades().add("test", "test:speed", 0, () -> new UpgradeType("speed", 100));
+        lists.sources()
+                .add(
+                        "test",
+                        "test:generator",
+                        0,
+                        () -> SourceType.of(PowerKind.ELECTRICITY, 1_000).capacity(1_000));
+        lists.stores().add("test", "test:battery", 0, () -> StoreType.of(PowerKind.ELECTRICITY, 9_000, 2_000));
+        lists.upgrades().add("test", "test:speed", 0, () -> UpgradeType.of("speed", 100));
         blocks.load(POS, BlockKind.MACHINE, "test:furnace", null, Face.UP, host);
         blocks.own(POS, OWNER);
         furnace = new MachineActions<>(blocks, POS);
@@ -121,7 +127,7 @@ class MachineActionsTest {
     @Test
     void onlyAConverterCanBeSwitched() {
         BlockPos pos = new BlockPos(5, 0, 0);
-        lists.converters().add("test", "test:converter", 0, () -> new ConverterType(1_000, 1_000, 120));
+        lists.converters().add("test", "test:converter", 0, () -> ConverterType.of(1_000, 1_000, 120));
         blocks.load(pos, BlockKind.CONVERTER, "test:converter", null, Face.EAST, new Host());
         blocks.own(pos, OWNER);
         MachineActions<String> converter = new MachineActions<>(blocks, pos);
@@ -175,7 +181,7 @@ class MachineActionsTest {
                         .error()
                         .code())
                 .isEqualTo("Machine.NotAllowedThere");
-        assertThat(pipe.setPipeFace(NEAR_OWNER, Face.WEST, new PipeFace(FaceMode.PUSH, Filter.NONE), face -> true)
+        assertThat(pipe.setPipeFace(NEAR_OWNER, Face.WEST, PipeFace.of(FaceMode.PUSH, Filter.NONE), face -> true)
                         .isSuccess())
                 .isTrue();
         assertThat(pipe.setPipeFace(NEAR_OWNER, Face.EAST, PULL, face -> true).isSuccess())
@@ -216,7 +222,7 @@ class MachineActionsTest {
         MachineActions<String> pipe = pipe();
 
         for (FaceMode mode : List.of(FaceMode.CLOSED, FaceMode.CONNECT)) {
-            assertThat(pipe.setPipeFace(NEAR_OWNER, Face.WEST, new PipeFace(mode, Filter.NONE), face -> false)
+            assertThat(pipe.setPipeFace(NEAR_OWNER, Face.WEST, PipeFace.of(mode, Filter.NONE), face -> false)
                             .isSuccess())
                     .as(mode.name())
                     .isTrue();
@@ -236,7 +242,7 @@ class MachineActionsTest {
 
     private MachineActions<String> pipe() {
         BlockPos pos = new BlockPos(7, 0, 0);
-        lists.pipes().add("test", "test:pipe", 0, () -> new PipeType(8, 1_000));
+        lists.pipes().add("test", "test:pipe", 0, () -> PipeType.of(8, 1_000));
         blocks.load(pos, BlockKind.PIPE, "test:pipe", null, Face.UP, pipeHost);
         blocks.own(pos, OWNER);
         return new MachineActions<>(blocks, pos);
@@ -347,7 +353,7 @@ class MachineActionsTest {
     void generatorsBatteriesAndBlocksThatAreOffHaveAReadoutToo() {
         Host fuelled = new Host();
         BlockPos generator = new BlockPos(5, 0, 0);
-        blocks.load(generator, BlockKind.GENERATOR, "test:generator", null, Face.UP, fuelled);
+        blocks.load(generator, BlockKind.SOURCE, "test:generator", null, Face.UP, fuelled);
         blocks.step(50);
         assertThat(blocks.readout(generator).orElseThrow().state()).isEqualTo(Readout.State.NO_FUEL);
         fuelled.fuel = 1;
@@ -359,7 +365,7 @@ class MachineActionsTest {
         assertThat(blocks.readout(generator).orElseThrow().state()).isEqualTo(Readout.State.FULL);
 
         BlockPos battery = new BlockPos(6, 5, 0);
-        blocks.load(battery, BlockKind.BATTERY, "test:battery", null, Face.UP, new Host());
+        blocks.load(battery, BlockKind.STORE, "test:battery", null, Face.UP, new Host());
         assertThat(blocks.readout(battery).orElseThrow().capacity()).isEqualTo(9_000);
         assertThat(blocks.readout(battery).orElseThrow().state()).isEqualTo(Readout.State.READY);
 
@@ -367,7 +373,7 @@ class MachineActionsTest {
         blocks.load(gone, BlockKind.MACHINE, "gone:machine", null, Face.UP, new Host());
         assertThat(blocks.readout(gone).orElseThrow().state()).isEqualTo(Readout.State.TYPE_MISSING);
         BlockPos newer = new BlockPos(8, 5, 0);
-        blocks.load(newer, BlockKind.BATTERY, "test:battery", new SavedData(99, Map.of()), Face.UP, new Host());
+        blocks.load(newer, BlockKind.STORE, "test:battery", new SavedData(99, Map.of()), Face.UP, new Host());
         assertThat(blocks.readout(newer).orElseThrow().state()).isEqualTo(Readout.State.UNREADABLE);
 
         assertThat(blocks.readout(new BlockPos(99, 0, 0))).isEmpty();

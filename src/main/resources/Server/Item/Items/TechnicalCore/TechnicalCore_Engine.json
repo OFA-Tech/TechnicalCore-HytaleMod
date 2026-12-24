@@ -51,7 +51,7 @@
     "BlockEntity": {
       "Components": {
         "TechnicalCoreBlock": {
-          "Kind": "Engine",
+          "Kind": "Source",
           "Type": "technicalcore:engine",
           "Inputs": 1
         },

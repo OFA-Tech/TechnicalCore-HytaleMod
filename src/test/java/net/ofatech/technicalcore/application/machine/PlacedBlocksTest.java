@@ -6,16 +6,15 @@ import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
 import net.ofatech.technicalcore.application.addon.AddonLists;
 import net.ofatech.technicalcore.application.event.DomainEventBus;
-import net.ofatech.technicalcore.domain.energy.Cable;
 import net.ofatech.technicalcore.domain.energy.CableData;
 import net.ofatech.technicalcore.domain.energy.Device;
+import net.ofatech.technicalcore.domain.energy.PowerKind;
 import net.ofatech.technicalcore.domain.event.DomainEvent;
 import net.ofatech.technicalcore.domain.event.JobFinished;
 import net.ofatech.technicalcore.domain.event.JobStarted;
@@ -27,16 +26,17 @@ import net.ofatech.technicalcore.domain.line.Face;
 import net.ofatech.technicalcore.domain.liquid.TankData;
 import net.ofatech.technicalcore.domain.liquid.TankType;
 import net.ofatech.technicalcore.domain.machine.Access;
-import net.ofatech.technicalcore.domain.machine.BatteryType;
 import net.ofatech.technicalcore.domain.machine.BlockAddress;
 import net.ofatech.technicalcore.domain.machine.BlockKind;
-import net.ofatech.technicalcore.domain.machine.GeneratorType;
+import net.ofatech.technicalcore.domain.machine.LineType;
 import net.ofatech.technicalcore.domain.machine.MachineBlock;
 import net.ofatech.technicalcore.domain.machine.MachineType;
 import net.ofatech.technicalcore.domain.machine.Problem;
 import net.ofatech.technicalcore.domain.machine.Readout;
 import net.ofatech.technicalcore.domain.machine.Recipe;
 import net.ofatech.technicalcore.domain.machine.Slots;
+import net.ofatech.technicalcore.domain.machine.SourceType;
+import net.ofatech.technicalcore.domain.machine.StoreType;
 import net.ofatech.technicalcore.domain.machine.UpgradeType;
 import net.ofatech.technicalcore.domain.model.PlayerId;
 import net.ofatech.technicalcore.domain.pipe.Container;
@@ -45,7 +45,6 @@ import net.ofatech.technicalcore.domain.pipe.PipeType;
 import net.ofatech.technicalcore.domain.rotation.ConverterData;
 import net.ofatech.technicalcore.domain.rotation.ConverterSave;
 import net.ofatech.technicalcore.domain.rotation.ConverterType;
-import net.ofatech.technicalcore.domain.rotation.EngineType;
 import net.ofatech.technicalcore.domain.save.SavedData;
 import net.ofatech.technicalcore.fakes.FakeClashes;
 import net.ofatech.technicalcore.fakes.RecordingLog;
@@ -68,24 +67,34 @@ class PlacedBlocksTest {
 
     PlacedBlocksTest() {
         bus.subscribe(DomainEvent.class, events::add);
-        lists.cables().add("test", CABLE, 0, () -> new Cable(1_000, 10_000));
-        lists.batteries().add("test", BATTERY, 0, () -> new BatteryType(1_000_000, 2_000));
-        lists.generators().add("test", GENERATOR, 0, () -> new GeneratorType(1_000, 1_000));
+        lists.lines().add("test", CABLE, 0, () -> LineType.of(PowerKind.ELECTRICITY, 1_000, 10_000));
+        lists.stores().add("test", BATTERY, 0, () -> StoreType.of(PowerKind.ELECTRICITY, 1_000_000, 2_000));
+        lists.sources()
+                .add(
+                        "test",
+                        GENERATOR,
+                        0,
+                        () -> SourceType.of(PowerKind.ELECTRICITY, 1_000).capacity(1_000));
         lists.machines()
                 .add(
                         "test",
                         FURNACE,
                         0,
-                        () -> new MachineType("Furnace", List.of(new MachineType.Tier(1_000, 500, Map.of())), 1));
-        lists.engines().add("test", "test:engine", 0, () -> new EngineType(1_000, 1_000, 60));
-        lists.converters().add("test", "test:converter", 0, () -> new ConverterType(1_000, 1_000, 120));
-        lists.upgrades().add("test", "test:speed", 0, () -> new UpgradeType("speed", 100));
+                        () -> MachineType.of("Furnace", List.of(MachineType.Tier.of(1_000, 500, Map.of())), 1));
+        lists.sources()
+                .add(
+                        "test",
+                        "test:engine",
+                        0,
+                        () -> SourceType.turning(1_000, 60).capacity(1_000));
+        lists.converters().add("test", "test:converter", 0, () -> ConverterType.of(1_000, 1_000, 120));
+        lists.upgrades().add("test", "test:speed", 0, () -> UpgradeType.of("speed", 100));
     }
 
     @Test
     void aGeneratorPowersAFurnaceThatSmeltsItsOre() {
-        Host generator = load(0, BlockKind.GENERATOR, GENERATOR, null);
-        load(1, BlockKind.CABLE, CABLE, null);
+        Host generator = load(0, BlockKind.SOURCE, GENERATOR, null);
+        load(1, BlockKind.LINE, CABLE, null);
         Host furnace = load(2, BlockKind.MACHINE, FURNACE, null);
         generator.fuel = 1;
         furnace.inputs.add("ore");
@@ -111,7 +120,7 @@ class PlacedBlocksTest {
 
     @Test
     void aGeneratorThatRanOutStartsWhenFuelAppearsInItsSlot() {
-        Host generator = load(0, BlockKind.GENERATOR, GENERATOR, null);
+        Host generator = load(0, BlockKind.SOURCE, GENERATOR, null);
         run(60_000);
         assertThat(blocks.readout(at(0)).orElseThrow().energy()).isZero();
 
@@ -160,7 +169,7 @@ class PlacedBlocksTest {
 
     @Test
     void aBlockThatDidNotChangeIsNotSavedAgain() {
-        Host battery = load(0, BlockKind.BATTERY, BATTERY, null);
+        Host battery = load(0, BlockKind.STORE, BATTERY, null);
 
         run(5_000);
         assertThat(battery.saves).isEqualTo(1);
@@ -171,7 +180,7 @@ class PlacedBlocksTest {
     @Test
     void unloadingAndLoadingAgainKeepsAJobAndTheEnergy() {
         Host furnace = load(0, BlockKind.MACHINE, FURNACE, furnaceWith(1_000, List.of()));
-        load(1, BlockKind.CABLE, CABLE, cable(300));
+        load(1, BlockKind.LINE, CABLE, cable(300));
         furnace.inputs.add("ore");
         run(500);
 
@@ -179,7 +188,7 @@ class PlacedBlocksTest {
         SavedData cable = blocks.unload(at(1));
         blocks = fresh();
         Host again = load(0, BlockKind.MACHINE, FURNACE, machine);
-        load(1, BlockKind.CABLE, CABLE, cable);
+        load(1, BlockKind.LINE, CABLE, cable);
         run(500);
 
         assertThat(again.outputs).containsExactly("bar");
@@ -202,7 +211,7 @@ class PlacedBlocksTest {
     @Test
     void aBatteryItemKeepsItsChargeButNotItsOwner() {
         SavedData item = chargedBattery(5_000);
-        load(0, BlockKind.BATTERY, BATTERY, item);
+        load(0, BlockKind.STORE, BATTERY, item);
         blocks.own(at(0), PLAYER);
 
         assertThat(blocks.access(at(0)).owner()).isEqualTo(PLAYER);
@@ -211,13 +220,13 @@ class PlacedBlocksTest {
 
     @Test
     void aCableThatChangesShapeKeepsItsEnergyAndDropsNothing() {
-        load(0, BlockKind.CABLE, CABLE, cable(300));
-        load(1, BlockKind.CABLE, CABLE, cable(100));
+        load(0, BlockKind.LINE, CABLE, cable(300));
+        load(1, BlockKind.LINE, CABLE, cable(100));
         run(50);
 
-        SavedData next = blocks.replace(at(0), BlockKind.CABLE, CABLE, null);
+        SavedData next = blocks.replace(at(0), BlockKind.LINE, CABLE, null);
         assertThat(blocks.remove(at(0))).isEmpty();
-        load(0, BlockKind.CABLE, CABLE, next);
+        load(0, BlockKind.LINE, CABLE, next);
         run(50);
 
         assertThat(blocks.grid().lines().total()).isEqualTo(400);
@@ -226,12 +235,12 @@ class PlacedBlocksTest {
 
     @Test
     void placingAChargedBatteryKeepsItsChargeAndThePlacerAndDropsNothing() {
-        load(0, BlockKind.BATTERY, BATTERY, null);
+        load(0, BlockKind.STORE, BATTERY, null);
         blocks.own(at(0), PLAYER);
 
-        SavedData next = blocks.replace(at(0), BlockKind.BATTERY, BATTERY, chargedBattery(5_000));
+        SavedData next = blocks.replace(at(0), BlockKind.STORE, BATTERY, chargedBattery(5_000));
         assertThat(blocks.remove(at(0))).isEmpty();
-        load(0, BlockKind.BATTERY, BATTERY, next);
+        load(0, BlockKind.STORE, BATTERY, next);
 
         assertThat(blocks.access(at(0)).owner()).isEqualTo(PLAYER);
         assertThat(blocks.remove(at(0)).orElseThrow().item()).contains(chargedBattery(5_000));
@@ -239,9 +248,9 @@ class PlacedBlocksTest {
 
     @Test
     void aChargedBatteryThatIsReplacedByAnotherOneStillDropsItsCharge() {
-        load(0, BlockKind.BATTERY, BATTERY, chargedBattery(3_000));
+        load(0, BlockKind.STORE, BATTERY, chargedBattery(3_000));
 
-        assertThat(blocks.replace(at(0), BlockKind.BATTERY, BATTERY, chargedBattery(5_000)))
+        assertThat(blocks.replace(at(0), BlockKind.STORE, BATTERY, chargedBattery(5_000)))
                 .isEqualTo(chargedBattery(5_000));
         assertThat(blocks.remove(at(0)).orElseThrow().item()).contains(chargedBattery(3_000));
     }
@@ -250,12 +259,12 @@ class PlacedBlocksTest {
     void placingAGeneratorWithFuelLeftKeepsTheBurnTimeAndThePlacer() {
         SavedData item = new SavedData(
                 1, Map.of("Type", GENERATOR, "Private", false, "BurnMillis", 700L, "Energy", 0L, "Millijoules", 0L));
-        load(0, BlockKind.GENERATOR, GENERATOR, null);
+        load(0, BlockKind.SOURCE, GENERATOR, null);
         blocks.own(at(0), PLAYER);
 
-        SavedData next = blocks.replace(at(0), BlockKind.GENERATOR, GENERATOR, item);
+        SavedData next = blocks.replace(at(0), BlockKind.SOURCE, GENERATOR, item);
         assertThat(blocks.remove(at(0))).isEmpty();
-        load(0, BlockKind.GENERATOR, GENERATOR, next);
+        load(0, BlockKind.SOURCE, GENERATOR, next);
 
         assertThat(blocks.access(at(0)).owner()).isEqualTo(PLAYER);
         assertThat(blocks.remove(at(0)).orElseThrow().item()).contains(item);
@@ -263,21 +272,21 @@ class PlacedBlocksTest {
 
     @Test
     void anotherKindOfBlockDoesNotTakeTheContents() {
-        load(0, BlockKind.BATTERY, BATTERY, chargedBattery(5_000));
+        load(0, BlockKind.STORE, BATTERY, chargedBattery(5_000));
 
-        assertThat(blocks.replace(at(0), BlockKind.CABLE, CABLE, null)).isNull();
+        assertThat(blocks.replace(at(0), BlockKind.LINE, CABLE, null)).isNull();
         assertThat(blocks.remove(at(0)).orElseThrow().item()).contains(chargedBattery(5_000));
     }
 
     /** Hytale takes the old block out before it adds the new one. */
     @Test
     void aBatteryPlacedOverACableTakesItsPlaceAndTheCableLeavesItsEnergyToTheLine() {
-        load(0, BlockKind.CABLE, CABLE, cable(300));
-        load(1, BlockKind.CABLE, CABLE, cable(100));
+        load(0, BlockKind.LINE, CABLE, cable(300));
+        load(1, BlockKind.LINE, CABLE, cable(100));
 
-        SavedData next = blocks.replace(at(0), BlockKind.BATTERY, BATTERY, null);
+        SavedData next = blocks.replace(at(0), BlockKind.STORE, BATTERY, null);
         var removed = blocks.remove(at(0)).orElseThrow();
-        load(0, BlockKind.BATTERY, BATTERY, next);
+        load(0, BlockKind.STORE, BATTERY, next);
 
         assertThat(removed.energyLost()).isZero();
         assertThat(blocks.grid().lines().total()).isEqualTo(400);
@@ -287,7 +296,7 @@ class PlacedBlocksTest {
 
     @Test
     void aMachineWithAClosedFaceGetsNoPowerUntilItIsOpenedAgain() {
-        load(0, BlockKind.CABLE, CABLE, cable(300));
+        load(0, BlockKind.LINE, CABLE, cable(300));
         load(1, BlockKind.MACHINE, FURNACE, null);
 
         assertThat(blocks.setFace(at(1), Face.WEST, false)).isTrue();
@@ -307,7 +316,7 @@ class PlacedBlocksTest {
         assertThat(furnace.saves).isEqualTo(1);
         SavedData saved = blocks.unload(at(1));
         load(1, BlockKind.MACHINE, FURNACE, saved);
-        load(0, BlockKind.CABLE, CABLE, cable(300));
+        load(0, BlockKind.LINE, CABLE, cable(300));
         run(50);
 
         assertThat(blocks.closed(at(1))).containsExactly(Face.WEST);
@@ -316,8 +325,8 @@ class PlacedBlocksTest {
 
     @Test
     void closingAFaceOfACableCutsTheLineAndLosesNoEnergy() {
-        load(0, BlockKind.CABLE, CABLE, cable(300));
-        load(1, BlockKind.CABLE, CABLE, cable(100));
+        load(0, BlockKind.LINE, CABLE, cable(300));
+        load(1, BlockKind.LINE, CABLE, cable(100));
         run(50);
         assertThat(blocks.grid().lines().all()).hasSize(1);
 
@@ -332,7 +341,7 @@ class PlacedBlocksTest {
     @Test
     void aFaceOfABlockThatIsOffOrGoneCannotBeChanged() {
         SavedData newer = new SavedData(99, Map.of("Secret", 1));
-        Host off = load(0, BlockKind.BATTERY, BATTERY, newer);
+        Host off = load(0, BlockKind.STORE, BATTERY, newer);
 
         assertThat(blocks.setFace(at(0), Face.UP, false)).isFalse();
         assertThat(blocks.setFace(at(9), Face.UP, false)).isFalse();
@@ -344,7 +353,7 @@ class PlacedBlocksTest {
     void aStoredCableCarriesItsShareAndItsClosedFaces() {
         SavedData old = CableData.FORMAT.write(new CableData(300, Set.of(Face.UP)));
 
-        SavedData carried = PlacedBlocks.carry(BlockKind.CABLE, old, cable(50));
+        SavedData carried = PlacedBlocks.carry(BlockKind.LINE, old, cable(50));
 
         assertThat(CableData.FORMAT.read(carried).value().value()).isEqualTo(new CableData(350, Set.of(Face.UP)));
     }
@@ -352,34 +361,33 @@ class PlacedBlocksTest {
     @Test
     void aBlockFromANewerVersionStaysOffAndIsKeptUntouched() {
         SavedData newer = new SavedData(99, Map.of("Secret", 1));
-        for (Map.Entry<BlockKind, String> entry : Map.of(
-                        BlockKind.CABLE,
-                        CABLE,
-                        BlockKind.BATTERY,
-                        BATTERY,
-                        BlockKind.GENERATOR,
-                        GENERATOR,
-                        BlockKind.MACHINE,
-                        FURNACE,
-                        BlockKind.ENGINE,
-                        "test:engine",
-                        BlockKind.CONVERTER,
-                        "test:converter")
-                .entrySet()) {
-            BlockKind kind = entry.getKey();
-            Host host = load(0, kind, entry.getValue(), newer);
+        Map<String, BlockKind> kinds = Map.of(
+                CABLE,
+                BlockKind.LINE,
+                BATTERY,
+                BlockKind.STORE,
+                GENERATOR,
+                BlockKind.SOURCE,
+                "test:engine",
+                BlockKind.SOURCE,
+                FURNACE,
+                BlockKind.MACHINE,
+                "test:converter",
+                BlockKind.CONVERTER);
+        kinds.forEach((type, kind) -> {
+            Host host = load(0, kind, type, newer);
             run(5_000);
 
-            assertThat(host.saves).as("%s", kind).isZero();
+            assertThat(host.saves).as(type).isZero();
             assertThat(blocks.remove(at(0)).orElseThrow().item()).contains(newer);
-        }
+        });
         assertThat(log.contains("stays off and keeps its data")).isTrue();
     }
 
     @Test
     void aBlockWhoseAddonIsGoneKeepsItsData() {
         SavedData charged = chargedBattery(5_000);
-        load(0, BlockKind.BATTERY, "gone:battery", charged);
+        load(0, BlockKind.STORE, "gone:battery", charged);
         load(5, BlockKind.MACHINE, "gone:machine", furnaceWith(700, List.of("speed")));
 
         run(5_000);
@@ -392,53 +400,74 @@ class PlacedBlocksTest {
 
     @Test
     void aBlockWhoseEntryIsTakenOutWhileItRunsIsOffAndGoesOnWhenItIsBack() {
-        Map<BlockKind, SavedData> saved = new EnumMap<>(BlockKind.class);
-        saved.put(BlockKind.CABLE, cable(300));
-        saved.put(BlockKind.BATTERY, block("late:battery", Map.of("Energy", 5_000L)));
         Map<String, Object> burning = Map.of("BurnMillis", 700L, "Energy", 1_000L, "Millijoules", 0L);
-        saved.put(BlockKind.GENERATOR, block("late:generator", burning));
-        saved.put(BlockKind.ENGINE, block("late:engine", burning));
-        saved.put(
-                BlockKind.CONVERTER,
-                ConverterSave.FORMAT.write(new MachineBlock<>(
-                        "late:converter", Access.NOBODY, new ConverterSave(true, new ConverterData(400, 3)))));
-        saved.put(
-                BlockKind.TANK,
-                TankData.FORMAT.write(
-                        new MachineBlock<>("late:tank", Access.NOBODY, new TankData("controlcore:water", 1_500))));
-        saved.put(
-                BlockKind.PIPE,
-                PipeSave.FORMAT.write(new MachineBlock<>("late:pipe", new Access(PLAYER, true), PipeSave.NEW)));
+        List<Late> saved = List.of(
+                new Late(BlockKind.LINE, "late:cable", cable(300)),
+                new Late(BlockKind.STORE, "late:battery", block("late:battery", Map.of("Energy", 5_000L))),
+                new Late(BlockKind.SOURCE, "late:generator", block("late:generator", burning)),
+                new Late(BlockKind.SOURCE, "late:engine", block("late:engine", burning)),
+                new Late(
+                        BlockKind.CONVERTER,
+                        "late:converter",
+                        ConverterSave.FORMAT.write(new MachineBlock<>(
+                                "late:converter", Access.NOBODY, new ConverterSave(true, new ConverterData(400, 3))))),
+                new Late(
+                        BlockKind.TANK,
+                        "late:tank",
+                        TankData.FORMAT.write(new MachineBlock<>(
+                                "late:tank", Access.NOBODY, new TankData("controlcore:water", 1_500)))),
+                new Late(
+                        BlockKind.PIPE,
+                        "late:pipe",
+                        PipeSave.FORMAT.write(
+                                new MachineBlock<>("late:pipe", new Access(PLAYER, true), PipeSave.NEW))));
         List<Subscription> entries = addLate();
-        int x = 0;
-        for (Map.Entry<BlockKind, SavedData> one : saved.entrySet()) {
-            load(x, one.getKey(), late(one.getKey()), one.getValue());
-            x += 10;
+        for (int i = 0; i < saved.size(); i++) {
+            load(10 * i, saved.get(i).kind(), saved.get(i).type(), saved.get(i).saved());
         }
         run(50);
 
         entries.forEach(Subscription::close);
         run(6_000);
 
-        x = 0;
-        for (BlockKind kind : saved.keySet()) {
-            assertThat(blocks.readout(at(x)).orElseThrow().state())
-                    .as("%s", kind)
+        for (int i = 0; i < saved.size(); i++) {
+            assertThat(blocks.readout(at(10 * i)).orElseThrow().state())
+                    .as(saved.get(i).type())
                     .isEqualTo(Readout.State.TYPE_MISSING);
-            x += 10;
         }
 
         addLate();
         run(50);
 
-        x = 0;
-        for (Map.Entry<BlockKind, SavedData> one : saved.entrySet()) {
-            assertThat(blocks.readout(at(x)).orElseThrow().state())
-                    .as("%s", one.getKey())
+        for (int i = 0; i < saved.size(); i++) {
+            assertThat(blocks.readout(at(10 * i)).orElseThrow().state())
+                    .as(saved.get(i).type())
                     .isNotEqualTo(Readout.State.TYPE_MISSING);
-            assertThat(blocks.unload(at(x))).as("%s", one.getKey()).isEqualTo(one.getValue());
-            x += 10;
+            assertThat(blocks.unload(at(10 * i)))
+                    .as(saved.get(i).type())
+                    .isEqualTo(saved.get(i).saved());
         }
+    }
+
+    /** There are no lines for it yet, so it must not end up on a cable. */
+    @Test
+    void aBlockOfAnUnknownKindOfPowerStaysOffAndKeepsItsData() {
+        lists.lines().add("mana", "mana:line", 0, () -> LineType.of("mana:mana", 1_000, 10_000));
+        lists.stores().add("mana", "mana:store", 0, () -> StoreType.of("mana:mana", 1_000_000, 2_000));
+        lists.sources().add("mana", "mana:source", 0, () -> SourceType.of("mana:mana", 1_000));
+        SavedData store = block("mana:store", Map.of("Energy", 5_000L));
+        SavedData source = block("mana:source", Map.of("BurnMillis", 700L, "Energy", 1_000L, "Millijoules", 0L));
+        load(0, BlockKind.LINE, "mana:line", cable(300));
+        load(1, BlockKind.STORE, "mana:store", store);
+        load(2, BlockKind.LINE, CABLE, null);
+        load(3, BlockKind.SOURCE, "mana:source", source);
+
+        run(5_000);
+
+        assertThat(blocks.readout(at(2)).orElseThrow().energy()).isZero();
+        assertThat(blocks.unload(at(0))).isEqualTo(cable(300));
+        assertThat(blocks.unload(at(1))).isEqualTo(store);
+        assertThat(blocks.unload(at(3))).isEqualTo(source);
     }
 
     @Test
@@ -462,11 +491,11 @@ class PlacedBlocksTest {
     @Test
     void aLineKeepsItsEnergyWhenTheEntryOfItsCablesIsReplaced() {
         for (int x = 0; x < 5; x++) {
-            load(x, BlockKind.CABLE, CABLE, cable(101 + x));
+            load(x, BlockKind.LINE, CABLE, cable(101 + x));
         }
         run(50);
 
-        lists.cables().add("test", CABLE, 0, () -> new Cable(2_000, 10_000));
+        lists.lines().add("test", CABLE, 0, () -> LineType.of(PowerKind.ELECTRICITY, 2_000, 10_000));
         run(50);
 
         Readout line = blocks.readout(at(2)).orElseThrow();
@@ -507,8 +536,13 @@ class PlacedBlocksTest {
 
     @Test
     void aBlockIsSavedAsItIsNowWhenItsEntryIsTakenOut() {
-        var entry = lists.generators().add("late", "late:generator", 0, () -> new GeneratorType(1_000, 1_000));
-        Host generator = load(0, BlockKind.GENERATOR, "late:generator", null);
+        var entry = lists.sources()
+                .add(
+                        "late",
+                        "late:generator",
+                        0,
+                        () -> SourceType.of(PowerKind.ELECTRICITY, 1_000).capacity(1_000));
+        Host generator = load(0, BlockKind.SOURCE, "late:generator", null);
         generator.fuel = 1;
         run(500);
 
@@ -546,9 +580,9 @@ class PlacedBlocksTest {
 
     @Test
     void healthyBlocksAreNoProblem() {
-        load(0, BlockKind.CABLE, CABLE, cable(300));
+        load(0, BlockKind.LINE, CABLE, cable(300));
         load(1, BlockKind.MACHINE, FURNACE, null);
-        load(2, BlockKind.GENERATOR, GENERATOR, null);
+        load(2, BlockKind.SOURCE, GENERATOR, null);
         run(100);
 
         assertThat(blocks.problems()).isEmpty();
@@ -557,7 +591,7 @@ class PlacedBlocksTest {
     @Test
     void aStoppedMachineAndAMissingAddonAreListedWithTheirReason() {
         load(0, BlockKind.MACHINE, FURNACE, null).failing = true;
-        load(5, BlockKind.BATTERY, "gone:battery", null);
+        load(5, BlockKind.STORE, "gone:battery", null);
         run(50);
 
         assertThat(blocks.problems())
@@ -586,8 +620,8 @@ class PlacedBlocksTest {
 
     @Test
     void aPausedLineIsListedOnceAndRunsAgainAfterResume() {
-        load(1, BlockKind.CABLE, CABLE, cable(300));
-        load(2, BlockKind.CABLE, CABLE, cable(300));
+        load(1, BlockKind.LINE, CABLE, cable(300));
+        load(2, BlockKind.LINE, CABLE, cable(300));
         boolean[] failing = {true};
         blocks.grid()
                 .attach(
@@ -618,9 +652,9 @@ class PlacedBlocksTest {
 
     @Test
     void aLineAtItsLimitNamesItsWeakestCable() {
-        lists.cables().add("test", "test:thin", 0, () -> new Cable(1_000, 100));
-        load(1, BlockKind.CABLE, CABLE, cable(300));
-        load(2, BlockKind.CABLE, "test:thin", cable(300));
+        lists.lines().add("test", "test:thin", 0, () -> LineType.of(PowerKind.ELECTRICITY, 1_000, 100));
+        load(1, BlockKind.LINE, CABLE, cable(300));
+        load(2, BlockKind.LINE, "test:thin", cable(300));
         load(3, BlockKind.MACHINE, FURNACE, null);
         run(50);
 
@@ -661,8 +695,8 @@ class PlacedBlocksTest {
 
     @Test
     void aPausedLineIsAnnouncedAndLoggedOnce() {
-        load(1, BlockKind.CABLE, CABLE, cable(300));
-        load(2, BlockKind.CABLE, CABLE, cable(300));
+        load(1, BlockKind.LINE, CABLE, cable(300));
+        load(2, BlockKind.LINE, CABLE, cable(300));
         blocks.grid()
                 .attach(
                         at(3),
@@ -702,13 +736,13 @@ class PlacedBlocksTest {
             blocks = fresh();
             Map<Integer, SavedData> away = new HashMap<>();
             for (int x = 0; x < 6; x++) {
-                load(x, BlockKind.CABLE, CABLE, cable(random.nextInt(1_000)));
+                load(x, BlockKind.LINE, CABLE, cable(random.nextInt(1_000)));
             }
-            load(6, BlockKind.BATTERY, BATTERY, chargedBattery(10_000));
+            load(6, BlockKind.STORE, BATTERY, chargedBattery(10_000));
             long expected = energy(away);
             for (int i = 1; i <= 200; i++) {
                 int x = random.nextInt(7);
-                BlockKind kind = x == 6 ? BlockKind.BATTERY : BlockKind.CABLE;
+                BlockKind kind = x == 6 ? BlockKind.STORE : BlockKind.LINE;
                 String type = x == 6 ? BATTERY : CABLE;
                 if (away.containsKey(x)) {
                     load(x, kind, type, away.remove(x));
@@ -732,7 +766,7 @@ class PlacedBlocksTest {
         if (!away.containsKey(6)) {
             SavedData battery = blocks.unload(at(6));
             sum += (Long) battery.values().get("Energy");
-            load(6, BlockKind.BATTERY, BATTERY, battery);
+            load(6, BlockKind.STORE, BATTERY, battery);
         }
         return sum;
     }
@@ -766,23 +800,33 @@ class PlacedBlocksTest {
     }
 
     private static MachineType furnace(long watts) {
-        return new MachineType("Furnace", List.of(new MachineType.Tier(1_000, watts, Map.of())), 1);
+        return MachineType.of("Furnace", List.of(MachineType.Tier.of(1_000, watts, Map.of())), 1);
     }
 
-    private static String late(BlockKind kind) {
-        return "late:" + kind.name().toLowerCase(Locale.ROOT);
-    }
+    private record Late(BlockKind kind, String type, SavedData saved) {}
 
     /** One entry for every kind of block that has one, apart from machines. */
     private List<Subscription> addLate() {
         return List.of(
-                lists.cables().add("late", "late:cable", 0, () -> new Cable(1_000, 10_000)),
-                lists.batteries().add("late", "late:battery", 0, () -> new BatteryType(1_000_000, 2_000)),
-                lists.generators().add("late", "late:generator", 0, () -> new GeneratorType(1_000, 1_000)),
-                lists.engines().add("late", "late:engine", 0, () -> new EngineType(1_000, 1_000, 60)),
-                lists.converters().add("late", "late:converter", 0, () -> new ConverterType(1_000, 1_000, 120)),
-                lists.tanks().add("late", "late:tank", 0, () -> new TankType(16_000)),
-                lists.pipes().add("late", "late:pipe", 0, () -> new PipeType(8, 1_000)));
+                lists.lines().add("late", "late:cable", 0, () -> LineType.of(PowerKind.ELECTRICITY, 1_000, 10_000)),
+                lists.stores()
+                        .add("late", "late:battery", 0, () -> StoreType.of(PowerKind.ELECTRICITY, 1_000_000, 2_000)),
+                lists.sources()
+                        .add(
+                                "late",
+                                "late:generator",
+                                0,
+                                () -> SourceType.of(PowerKind.ELECTRICITY, 1_000)
+                                        .capacity(1_000)),
+                lists.sources()
+                        .add(
+                                "late",
+                                "late:engine",
+                                0,
+                                () -> SourceType.turning(1_000, 60).capacity(1_000)),
+                lists.converters().add("late", "late:converter", 0, () -> ConverterType.of(1_000, 1_000, 120)),
+                lists.tanks().add("late", "late:tank", 0, () -> TankType.of(16_000)),
+                lists.pipes().add("late", "late:pipe", 0, () -> PipeType.of(8, 1_000)));
     }
 
     private static SavedData block(String type, Map<String, Object> values) {

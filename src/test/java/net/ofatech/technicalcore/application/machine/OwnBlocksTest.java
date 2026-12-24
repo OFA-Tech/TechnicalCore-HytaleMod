@@ -5,18 +5,18 @@ import static org.assertj.core.api.Assertions.assertThat;
 import net.ofatech.controlcore.domain.model.settings.SettingDefinition;
 import net.ofatech.controlcore.domain.model.settings.SettingType;
 import net.ofatech.technicalcore.application.addon.AddonLists;
-import net.ofatech.technicalcore.domain.energy.Cable;
+import net.ofatech.technicalcore.domain.energy.PowerKind;
 import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.liquid.TankType;
-import net.ofatech.technicalcore.domain.machine.BatteryType;
 import net.ofatech.technicalcore.domain.machine.BlockAddress;
-import net.ofatech.technicalcore.domain.machine.GeneratorType;
+import net.ofatech.technicalcore.domain.machine.LineType;
 import net.ofatech.technicalcore.domain.machine.MachineType;
+import net.ofatech.technicalcore.domain.machine.SourceType;
+import net.ofatech.technicalcore.domain.machine.StoreType;
 import net.ofatech.technicalcore.domain.machine.UpgradeType;
 import net.ofatech.technicalcore.domain.pipe.PipeType;
 import net.ofatech.technicalcore.domain.pipe.PipeUse;
 import net.ofatech.technicalcore.domain.rotation.ConverterType;
-import net.ofatech.technicalcore.domain.rotation.EngineType;
 import net.ofatech.technicalcore.fakes.FakeClashes;
 import net.ofatech.technicalcore.fakes.FakeSettings;
 import net.ofatech.technicalcore.fakes.RecordingLog;
@@ -46,20 +46,22 @@ class OwnBlocksTest {
 
         new OwnBlocks(lists, settings.api).setup(null);
 
-        assertThat(lists.generators().find("technicalcore:generator")).contains(new GeneratorType(2_500, 2_500));
-        assertThat(lists.cables().find("technicalcore:cable")).contains(new Cable(7, 8));
-        assertThat(lists.batteries().find("technicalcore:battery")).contains(new BatteryType(9, 10));
+        assertThat(lists.sources().find("technicalcore:generator"))
+                .contains(SourceType.of(PowerKind.ELECTRICITY, 2_500).capacity(2_500));
+        assertThat(lists.lines().find("technicalcore:cable")).contains(LineType.of(PowerKind.ELECTRICITY, 7, 8));
+        assertThat(lists.stores().find("technicalcore:battery")).contains(StoreType.of(PowerKind.ELECTRICITY, 9, 10));
         MachineType furnace =
                 lists.machines().find("technicalcore:electric_furnace").orElseThrow();
         assertThat(furnace.tier(1).watts()).isEqualTo(3_000);
         assertThat(furnace.tier(2).watts()).isEqualTo(6_000);
         assertThat(furnace.tier(2).capacity()).isEqualTo(6_000);
         assertThat(lists.upgrades().find("technicalcore:speed"))
-                .contains(new UpgradeType("TechnicalCore_Upgrade_Speed", 75));
-        assertThat(lists.engines().find("technicalcore:engine")).contains(new EngineType(6_000, 3_000, 120));
-        assertThat(lists.converters().find("technicalcore:converter")).contains(new ConverterType(1_000, 11, 12));
-        assertThat(lists.pipes().find("technicalcore:pipe")).contains(new PipeType(13, 14));
-        assertThat(lists.tanks().find("technicalcore:tank")).contains(new TankType(15));
+                .contains(UpgradeType.of("TechnicalCore_Upgrade_Speed", 75));
+        assertThat(lists.sources().find("technicalcore:engine"))
+                .contains(SourceType.turning(3_000, 120).capacity(6_000));
+        assertThat(lists.converters().find("technicalcore:converter")).contains(ConverterType.of(1_000, 11, 12));
+        assertThat(lists.pipes().find("technicalcore:pipe")).contains(PipeType.of(13, 14));
+        assertThat(lists.tanks().find("technicalcore:tank")).contains(TankType.of(15));
     }
 
     /** What is in the buffer is lost when the block breaks. */
@@ -67,8 +69,9 @@ class OwnBlocksTest {
     void aConverterLosesAtMostAThousandJoulesUnlessAnAdminMakesItStronger() {
         new OwnBlocks(lists, settings.api).setup(null);
 
-        assertThat(lists.converters().find("technicalcore:converter")).contains(new ConverterType(1_000, 1_000, 120));
-        assertThat(lists.engines().find("technicalcore:engine")).contains(new EngineType(1_000, 1_000, 60));
+        assertThat(lists.converters().find("technicalcore:converter")).contains(ConverterType.of(1_000, 1_000, 120));
+        assertThat(lists.sources().find("technicalcore:engine"))
+                .contains(SourceType.turning(1_000, 60).capacity(1_000));
     }
 
     @Test
@@ -84,9 +87,10 @@ class OwnBlocksTest {
             new OwnBlocks(fresh, settings.api).setup(null);
 
             assertThat(log.contains("Skipped")).as("highest: " + highest).isFalse();
-            assertThat(fresh.generators().all()).hasSize(1);
+            assertThat(fresh.sources().all()).hasSize(2);
+            assertThat(fresh.lines().all()).hasSize(1);
+            assertThat(fresh.stores().all()).hasSize(1);
             assertThat(fresh.machines().all()).hasSize(1);
-            assertThat(fresh.engines().all()).hasSize(1);
             assertThat(fresh.converters().all()).hasSize(1);
             assertThat(fresh.pipes().all()).hasSize(1);
             assertThat(fresh.tanks().all()).hasSize(1);

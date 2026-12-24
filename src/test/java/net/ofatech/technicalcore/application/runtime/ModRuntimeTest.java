@@ -8,14 +8,15 @@ import java.util.List;
 import java.util.Map;
 import net.ofatech.technicalcore.api.TechnicalCoreApi;
 import net.ofatech.technicalcore.application.addon.PipeRules;
-import net.ofatech.technicalcore.domain.energy.Cable;
+import net.ofatech.technicalcore.domain.energy.PowerKind;
 import net.ofatech.technicalcore.domain.event.PlayerJoined;
 import net.ofatech.technicalcore.domain.line.BlockPos;
-import net.ofatech.technicalcore.domain.machine.BatteryType;
 import net.ofatech.technicalcore.domain.machine.BlockAddress;
 import net.ofatech.technicalcore.domain.machine.FuelType;
-import net.ofatech.technicalcore.domain.machine.GeneratorType;
+import net.ofatech.technicalcore.domain.machine.LineType;
 import net.ofatech.technicalcore.domain.machine.MachineType;
+import net.ofatech.technicalcore.domain.machine.SourceType;
+import net.ofatech.technicalcore.domain.machine.StoreType;
 import net.ofatech.technicalcore.domain.machine.UpgradeType;
 import net.ofatech.technicalcore.domain.model.PlayerInfo;
 import net.ofatech.technicalcore.domain.pipe.PipeUse;
@@ -91,17 +92,22 @@ class ModRuntimeTest {
                         "mymod",
                         "mymod:saw",
                         0,
-                        () -> new MachineType("Saw", List.of(new MachineType.Tier(1_000, 500, Map.of())), 0));
-        api.generators().add("mymod", "mymod:wheel", 0, () -> new GeneratorType(1_000, 100));
-        api.batteries().add("mymod", "mymod:cell", 0, () -> new BatteryType(1_000, 100));
-        api.cables().add("mymod", "mymod:gold", 0, () -> new Cable(2_000, 50_000));
-        api.fuels().add("mymod", "mymod:oil", 0, () -> new FuelType("Oil_Bucket", 60_000));
-        api.upgrades().add("mymod", "mymod:speed", 0, () -> new UpgradeType("Upgrade_Speed", 50));
+                        () -> MachineType.of("Saw", List.of(MachineType.Tier.of(1_000, 500, Map.of())), 0));
+        api.sources()
+                .add(
+                        "mymod",
+                        "mymod:wheel",
+                        0,
+                        () -> SourceType.of(PowerKind.ELECTRICITY, 100).capacity(1_000));
+        api.stores().add("mymod", "mymod:cell", 0, () -> StoreType.of(PowerKind.ELECTRICITY, 1_000, 100));
+        api.lines().add("mymod", "mymod:gold", 0, () -> LineType.of(PowerKind.ELECTRICITY, 2_000, 50_000));
+        api.fuels().add("mymod", "mymod:oil", 0, () -> FuelType.of("Oil_Bucket", 60_000));
+        api.upgrades().add("mymod", "mymod:speed", 0, () -> UpgradeType.of("Upgrade_Speed", 50));
 
         assertThat(api.machines().find("mymod:saw")).isPresent();
-        assertThat(api.generators().find("mymod:wheel")).isPresent();
-        assertThat(api.batteries().find("mymod:cell")).isPresent();
-        assertThat(api.cables().find("mymod:gold")).isPresent();
+        assertThat(api.sources().find("mymod:wheel")).isPresent();
+        assertThat(api.stores().find("mymod:cell")).isPresent();
+        assertThat(api.lines().find("mymod:gold")).isPresent();
         assertThat(api.fuels().find("mymod:oil")).isPresent();
         assertThat(api.upgrades().find("mymod:speed")).isPresent();
     }
@@ -111,9 +117,11 @@ class ModRuntimeTest {
         runtime.setup();
         TechnicalCoreApi api = TechnicalCoreApi.get();
 
-        assertThat(api.generators().find("technicalcore:generator")).contains(new GeneratorType(1_000, 1_000));
-        assertThat(api.cables().find("technicalcore:cable")).contains(new Cable(1_000, 10_000));
-        assertThat(api.batteries().find("technicalcore:battery")).contains(new BatteryType(1_000_000, 2_000));
+        assertThat(api.sources().find("technicalcore:generator"))
+                .contains(SourceType.of(PowerKind.ELECTRICITY, 1_000).capacity(1_000));
+        assertThat(api.lines().find("technicalcore:cable")).contains(LineType.of(PowerKind.ELECTRICITY, 1_000, 10_000));
+        assertThat(api.stores().find("technicalcore:battery"))
+                .contains(StoreType.of(PowerKind.ELECTRICITY, 1_000_000, 2_000));
         MachineType furnace =
                 api.machines().find("technicalcore:electric_furnace").orElseThrow();
         assertThat(furnace.bench()).isEqualTo("Furnace");

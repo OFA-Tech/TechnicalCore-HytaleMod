@@ -55,8 +55,8 @@ class TankBlocksTest {
     private final Pocket pocket = new Pocket();
 
     TankBlocksTest() {
-        lists.tanks().add("test", TANK, 0, () -> new TankType(16_000));
-        lists.pipes().add("test", "test:pipe", 0, () -> new PipeType(8, 1_000));
+        lists.tanks().add("test", TANK, 0, () -> TankType.of(16_000));
+        lists.pipes().add("test", "test:pipe", 0, () -> PipeType.of(8, 1_000));
     }
 
     @Test
@@ -77,11 +77,11 @@ class TankBlocksTest {
     void aFilterCanNameTheLiquid() {
         load(0, water(5_000));
         load(2, null);
-        pipe(new Filter(List.of(WATER), true));
+        pipe(Filter.of(List.of(WATER), true));
         run(20_000);
         assertThat(litres(2)).isZero();
 
-        blocks.setPipeFace(at(1), Face.WEST, new PipeFace(FaceMode.PULL, new Filter(List.of(WATER), false)));
+        blocks.setPipeFace(at(1), Face.WEST, PipeFace.of(FaceMode.PULL, Filter.of(List.of(WATER), false)));
         run(20_000);
         assertThat(litres(2)).isEqualTo(5_000);
     }
@@ -96,8 +96,8 @@ class TankBlocksTest {
         run(20_000);
         assertThat(litres(0)).isEqualTo(5_000);
 
-        blocks.setPipeFace(at(1), Face.WEST, new PipeFace(FaceMode.PUSH, Filter.NONE));
-        blocks.setPipeFace(at(1), Face.EAST, new PipeFace(FaceMode.PULL, Filter.NONE));
+        blocks.setPipeFace(at(1), Face.WEST, PipeFace.of(FaceMode.PUSH, Filter.NONE));
+        blocks.setPipeFace(at(1), Face.EAST, PipeFace.of(FaceMode.PULL, Filter.NONE));
         run(20_000);
         assertThat(blocks.problems()).isEmpty();
         assertThat(chest.moves).isZero();
@@ -112,8 +112,8 @@ class TankBlocksTest {
         back.own.put(Face.WEST, at(2));
         back.own.put(Face.UP, at(0));
         blocks.load(at(3), BlockKind.PIPE, "test:pipe", null, Face.UP, back);
-        blocks.setPipeFace(at(3), Face.WEST, new PipeFace(FaceMode.PULL, Filter.NONE));
-        blocks.setPipeFace(at(3), Face.UP, new PipeFace(FaceMode.PUSH, Filter.NONE));
+        blocks.setPipeFace(at(3), Face.WEST, PipeFace.of(FaceMode.PULL, Filter.NONE));
+        blocks.setPipeFace(at(3), Face.UP, PipeFace.of(FaceMode.PUSH, Filter.NONE));
 
         int returns = 0;
         for (int i = 0; i < 1_000; i++) {
@@ -261,8 +261,8 @@ class TankBlocksTest {
         host.own.put(Face.WEST, at(0));
         host.own.put(Face.EAST, at(2));
         blocks.load(at(1), BlockKind.PIPE, "test:pipe", null, Face.UP, host);
-        blocks.setPipeFace(at(1), Face.WEST, new PipeFace(FaceMode.PULL, pull));
-        blocks.setPipeFace(at(1), Face.EAST, new PipeFace(FaceMode.PUSH, Filter.NONE));
+        blocks.setPipeFace(at(1), Face.WEST, PipeFace.of(FaceMode.PULL, pull));
+        blocks.setPipeFace(at(1), Face.EAST, PipeFace.of(FaceMode.PUSH, Filter.NONE));
         return host;
     }
 

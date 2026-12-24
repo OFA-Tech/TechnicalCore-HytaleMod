@@ -11,17 +11,17 @@ import net.ofatech.controlcore.domain.model.text.Text;
 import net.ofatech.technicalcore.application.addon.AddonLists;
 import net.ofatech.technicalcore.application.component.FeatureModule;
 import net.ofatech.technicalcore.application.component.ModuleContext;
-import net.ofatech.technicalcore.domain.energy.Cable;
+import net.ofatech.technicalcore.domain.energy.PowerKind;
 import net.ofatech.technicalcore.domain.event.Subscription;
 import net.ofatech.technicalcore.domain.liquid.TankType;
-import net.ofatech.technicalcore.domain.machine.BatteryType;
-import net.ofatech.technicalcore.domain.machine.GeneratorType;
+import net.ofatech.technicalcore.domain.machine.LineType;
 import net.ofatech.technicalcore.domain.machine.MachineType;
+import net.ofatech.technicalcore.domain.machine.SourceType;
+import net.ofatech.technicalcore.domain.machine.StoreType;
 import net.ofatech.technicalcore.domain.machine.UpgradeType;
 import net.ofatech.technicalcore.domain.pipe.PipeType;
 import net.ofatech.technicalcore.domain.rotation.ConverterType;
 import net.ofatech.technicalcore.domain.rotation.Engine;
-import net.ofatech.technicalcore.domain.rotation.EngineType;
 import net.ofatech.technicalcore.domain.rotation.LineSpeed;
 
 /** The blocks we ship. They use the same lists as any addon. The storage crate has no rules, so it needs no entry. */
@@ -81,17 +81,19 @@ public final class OwnBlocks implements FeatureModule {
         lists.pipeRules().pullFromChests(chests::get);
         int speedPercent = number("speed-percent", 50, 1_000, "Speed upgrade: extra speed (%)");
 
-        added.add(lists.generators()
-                .add(MOD, MOD + ":generator", 0, () -> new GeneratorType(buffer(generatorWatts), generatorWatts)));
-        added.add(lists.cables().add(MOD, MOD + ":cable", 0, () -> new Cable(cableJoules, cableWatts)));
-        added.add(lists.batteries().add(MOD, MOD + ":battery", 0, () -> new BatteryType(batteryJoules, batteryWatts)));
+        added.add(lists.sources()
+                .add(MOD, MOD + ":generator", 0, () -> SourceType.of(PowerKind.ELECTRICITY, generatorWatts)));
+        added.add(lists.lines()
+                .add(MOD, MOD + ":cable", 0, () -> LineType.of(PowerKind.ELECTRICITY, cableJoules, cableWatts)));
+        added.add(lists.stores()
+                .add(MOD, MOD + ":battery", 0, () -> StoreType.of(PowerKind.ELECTRICITY, batteryJoules, batteryWatts)));
         added.add(lists.machines().add(MOD, MOD + ":electric_furnace", 0, () -> furnace(furnaceWatts)));
-        added.add(lists.engines().add(MOD, MOD + ":engine", 0, () -> engine(engineForce, engineSpeed)));
+        added.add(lists.sources().add(MOD, MOD + ":engine", 0, () -> SourceType.turning(engineForce, engineSpeed)));
         added.add(lists.converters().add(MOD, MOD + ":converter", 0, () -> converter(converterForce, converterSpeed)));
-        added.add(lists.pipes().add(MOD, MOD + ":pipe", 0, () -> new PipeType(pipeItems, pipeLitres)));
-        added.add(lists.tanks().add(MOD, MOD + ":tank", 0, () -> new TankType(tankLitres)));
+        added.add(lists.pipes().add(MOD, MOD + ":pipe", 0, () -> PipeType.of(pipeItems, pipeLitres)));
+        added.add(lists.tanks().add(MOD, MOD + ":tank", 0, () -> TankType.of(tankLitres)));
         added.add(lists.upgrades()
-                .add(MOD, MOD + ":speed", 0, () -> new UpgradeType("TechnicalCore_Upgrade_Speed", speedPercent)));
+                .add(MOD, MOD + ":speed", 0, () -> UpgradeType.of("TechnicalCore_Upgrade_Speed", speedPercent)));
     }
 
     private int number(String key, int byDefault, int most, String name) {
@@ -118,13 +120,9 @@ public final class OwnBlocks implements FeatureModule {
         added.clear();
     }
 
-    private static EngineType engine(int force, int topSpeed) {
-        return new EngineType(turningBuffer(force, topSpeed), force, topSpeed);
-    }
-
     private static ConverterType converter(int force, int topSpeed) {
         // Half a second of its power, because its buffer is lost when it breaks.
-        return new ConverterType(turningBuffer(force, topSpeed / 2), force, topSpeed);
+        return ConverterType.of(turningBuffer(force, topSpeed / 2), force, topSpeed);
     }
 
     private static long turningBuffer(int force, int topSpeed) {
@@ -132,11 +130,11 @@ public final class OwnBlocks implements FeatureModule {
     }
 
     private static MachineType furnace(long watts) {
-        return new MachineType(
+        return MachineType.of(
                 "Furnace",
                 List.of(
-                        new MachineType.Tier(buffer(watts), watts, Map.of()),
-                        new MachineType.Tier(
+                        MachineType.Tier.of(buffer(watts), watts, Map.of()),
+                        MachineType.Tier.of(
                                 buffer(2 * watts),
                                 2 * watts,
                                 Map.of("Ingredient_Bar_Copper", 5, "Ingredient_Bar_Iron", 5))),

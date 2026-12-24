@@ -44,7 +44,7 @@
     "BlockEntity": {
       "Components": {
         "TechnicalCoreBlock": {
-          "Kind": "Battery",
+          "Kind": "Store",
           "Type": "technicalcore:battery"
         }
       }

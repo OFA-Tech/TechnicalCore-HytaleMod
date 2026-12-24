@@ -28,11 +28,11 @@ public final class ExampleAddon extends JavaPlugin {
 
     /** Makes everything Hytale's own tannery makes. The second tier is twice as fast and costs copper. */
     private static MachineType tannery() {
-        return new MachineType(
+        return MachineType.of(
                 "Tannery",
                 List.of(
-                        new MachineType.Tier(1_000, 250, Map.of()),
-                        new MachineType.Tier(1_000, 500, Map.of("Ingredient_Bar_Copper", 5))),
+                        MachineType.Tier.of(1_000, 250, Map.of()),
+                        MachineType.Tier.of(1_000, 500, Map.of("Ingredient_Bar_Copper", 5))),
                 1);
     }
 
