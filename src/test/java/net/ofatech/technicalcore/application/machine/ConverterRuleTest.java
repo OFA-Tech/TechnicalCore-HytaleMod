@@ -15,6 +15,7 @@ import net.ofatech.technicalcore.domain.line.Face;
 import net.ofatech.technicalcore.domain.machine.BlockKind;
 import net.ofatech.technicalcore.domain.machine.LineType;
 import net.ofatech.technicalcore.domain.machine.Readout;
+import net.ofatech.technicalcore.domain.machine.SourceType;
 import net.ofatech.technicalcore.domain.machine.StoreType;
 import net.ofatech.technicalcore.domain.rotation.ConverterType;
 import net.ofatech.technicalcore.domain.rule.Share;
@@ -90,6 +91,19 @@ class ConverterRuleTest {
         assertThatThrownBy(() -> type.kept(1_001)).isInstanceOf(DomainException.class);
         assertThatThrownBy(() -> type.kept(0)).isInstanceOf(DomainException.class);
         assertThat(type.kept()).isEqualTo(900);
+    }
+
+    @Test
+    void theOrderOfTheBuilderCallsDoesNotMatter() {
+        ConverterType converter =
+                ConverterType.of(1_000, 1_000, 120).rule(view -> share).kept(500);
+        SourceType source =
+                SourceType.of(PowerKind.ELECTRICITY, 200).rule(view -> share).capacity(5_000);
+
+        assertThat(converter.rule()).isPresent();
+        assertThat(converter.kept()).isEqualTo(500);
+        assertThat(source.rule()).isPresent();
+        assertThat(source.capacity()).isEqualTo(5_000);
     }
 
     private void converter(int kept) {

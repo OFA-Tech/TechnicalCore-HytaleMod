@@ -83,6 +83,20 @@ api.sources().add("mymod", "mymod:panel", 0, () -> SourceType.of(PowerKind.ELECT
 - **We cannot stop code that never returns.** An endless loop or a wait freezes the whole world. Never wait for a file,
   a website or another thread in a rule.
 
+## A converter with your own code
+
+```java
+api.converters().add("mymod", "mymod:converter", 0, () -> ConverterType.of(1_000, 1_000, 120)
+        .kept(800)
+        .rule(view -> view.around().openSky() ? Share.FULL : Share.of(500)));
+```
+
+- `kept` says how many thousandths of the energy are left after converting, 1 to 1,000. Without it a converter keeps
+  900. More than 1,000 is refused, so no converter can make energy.
+- The rule is optional and can only slow the converter down. It never handles energy: we take, multiply and give.
+- It is asked at most once a second. Everything else is as for a source: the thread, the time limit, and what happens
+  when your code fails. A converter that is stopped takes in nothing and keeps what it holds.
+
 ## Reading and changing placed blocks
 
 ```java
