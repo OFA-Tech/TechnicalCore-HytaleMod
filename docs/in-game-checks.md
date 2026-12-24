@@ -32,3 +32,40 @@ Each row is a guess from the 0.8.3 source. "Steps" are the numbered checks in `t
 | 6 | Battery and generator items keep their data in a chest, when dropped and after a restart | 8 | Batteries drop empty and the screen warns before breaking |
 | 7 | Our machine makes the same things as Hytale's furnace | 9 | Correct how recipes are read |
 | 8 | 1,000 cables and 100 machines cost at most 1 ms per tick on average. A worst tick above 5 ms needs an explanation | 10 | Run the lines less often |
+
+## Who can remove a private machine
+
+Read in the 0.8.3 source, not run. The rule: only the owner or an admin breaks a private machine. The code that connects this rule to Hytale's events is not written yet.
+
+**Our code can refuse these:**
+
+| Way | Where it is refused |
+|---|---|
+| A player breaks it by hand or with a tool, also several blocks at once | `BreakBlockEvent`, sent for each block |
+| A player picks it up by harvesting | `BreakBlockEvent` |
+| An explosion, also one that nobody caused | `DamageBlockEvent`. It can be cancelled and is sent before the block breaks. The later `EnvironmentBreakBlockEvent` cannot be cancelled |
+| Our own tools and moving machines | `BlockChanges` asks the same rule |
+
+**Our code cannot refuse these:**
+
+| Way | Why it should not happen to our blocks | If it happens anyway |
+|---|---|---|
+| The block under or beside it is removed (`BlockPhysicsUtil`) | Our blocks ask for no support | Contents drop |
+| A fluid washes it away (`FluidTicker`) | Our blocks must not be of a kind that fluids break | Contents drop |
+| Fire burns it (`FireFluidTicker`) | Our blocks must not be flammable | Contents drop |
+| Admin and map tools: block commands, builder tools, trigger volumes, prefabs, portals | They are for admins and map makers | Contents drop |
+| Another mod calls `BlockOperations.setBlock` | Nothing prevents it | Contents drop |
+
+"Contents drop" means the same as a normal break. It is meant to come from the system that notices the block's data being removed, so it does not depend on an event. A stranger could then pick the items up.
+
+**Carrying:** `CarryBlockInteraction` takes the block's data before it asks whether the block may be broken. If we refused then, the block would stay empty and the player would hold the contents. Only blocks whose item file uses `CarryBlock` can be carried, so none of our machines may use it, and the API text must tell addon authors the same.
+
+To check in the game, with a stranger and a private machine that has items, an upgrade and a running job:
+
+1. Break it by hand and with a tool. It stays, the message says why, and nothing drops.
+2. Set off an explosion beside it. It stays with everything inside.
+3. Remove the block under it, pour water and lava on it and light a fire beside it. It stays.
+4. Remove it with a block command as an admin. Everything drops once.
+5. Repeat 1 as the owner and as an admin. It breaks and everything drops once.
+
+If 1 or 2 is wrong, correct the event handler. If 3 is wrong, correct the block's own settings. If 4 is wrong, drop the contents from `BlockReplaceEvent` instead.

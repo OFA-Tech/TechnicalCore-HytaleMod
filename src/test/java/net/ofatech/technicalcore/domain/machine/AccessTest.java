@@ -41,6 +41,35 @@ class AccessTest {
     }
 
     @Test
+    void aStrangerCannotBreakAPrivateMachineAndIsToldWhy() {
+        assertThat(PRIVATE.breakBlock(OWNER, false).isSuccess()).isTrue();
+        assertThat(PRIVATE.breakBlock(OTHER, true).isSuccess()).isTrue();
+        assertThat(PRIVATE.breakBlock(OTHER, false).error().code()).isEqualTo("Machine.PrivateBreak");
+        assertThat(PRIVATE.breakBlock(OTHER, false).error().description()).contains("private", "owner");
+    }
+
+    @Test
+    void breakingAnOpenMachineIsLeftToTheNormalRules() {
+        assertThat(OPEN.breakBlock(OTHER, false).isSuccess()).isTrue();
+        assertThat(Access.NOBODY.breakBlock(OTHER, false).isSuccess()).isTrue();
+    }
+
+    @Test
+    void aPrivateMachineWithoutAnOwnerIsBrokenByAdminsOnly() {
+        Access orphan = new Access(null, true);
+
+        assertThat(code(orphan.breakBlock(OTHER, false))).isEqualTo("Machine.PrivateBreak");
+        assertThat(orphan.breakBlock(OTHER, true).isSuccess()).isTrue();
+    }
+
+    @Test
+    void somethingThatIsNoPlayerCannotBreakAPrivateMachine() {
+        assertThat(code(PRIVATE.breakBlock(null, false))).isEqualTo("Machine.PrivateBreak");
+        assertThat(code(new Access(null, true).breakBlock(null, false))).isEqualTo("Machine.PrivateBreak");
+        assertThat(OPEN.breakBlock(null, false).isSuccess()).isTrue();
+    }
+
+    @Test
     void aClickCountsOnlyOnTheSameMachineWithinReach() {
         Object opened = new Object();
 

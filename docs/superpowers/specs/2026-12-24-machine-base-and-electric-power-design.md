@@ -77,6 +77,7 @@ The time left is saved with the job, so a restart continues where it was. Machin
 
 - A battery is the exception: its item keeps the charge.
 - A generator that still has fuel burning is the other one, see section 5.
+- **Who may break it:** a private machine is broken only by its owner or an admin. Others are refused with a message that says why. One without an owner is broken by an admin only. A machine that is not private keeps the normal rules (claims and protection mods). The server checks this when the block breaks, and tools and moving machines go through the same check. Ways that cannot be refused are listed in `docs/in-game-checks.md`.
 - Breaking happens once. A second break of the same machine gives nothing, so two players cannot both get the drops.
 
 ### Save versions

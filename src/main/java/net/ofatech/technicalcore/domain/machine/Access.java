@@ -29,6 +29,18 @@ public record Access(PlayerId owner, boolean closed) {
     }
 
     /**
+     * Breaking it, by hand, with a tool or by a moving machine. Claims and protection mods are asked as well.
+     *
+     * @param player who breaks it, or null if it is no player
+     */
+    public Result<Void> breakBlock(PlayerId player, boolean admin) {
+        return !closed || admin || (player != null && player.equals(owner))
+                ? Result.success()
+                : Result.failure(Error.forbidden(
+                        "Machine.PrivateBreak", "This machine is private. Only its owner or an admin can break it"));
+    }
+
+    /**
      * Checked again on every click, because the screen may be older than the world.
      *
      * @param opened the machine the screen was opened for
