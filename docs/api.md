@@ -7,7 +7,7 @@ API survives Hytale updates.
 
 | Type | Purpose |
 |---|---|
-| `TechnicalCoreApi` | entry point: `get()`, `find()`, `apiVersion()`, `events()`, `blocks()` and the lists `machines()`, `generators()`, `batteries()`, `cables()`, `fuels()`, `upgrades()`, `engines()`, `converters()`, `pipes()`, `tanks()` |
+| `TechnicalCoreApi` | entry point: `get()`, `find()`, `apiVersion()`, `events()`, `blocks()`, `guardPipes()` and the lists `machines()`, `generators()`, `batteries()`, `cables()`, `fuels()`, `upgrades()`, `engines()`, `converters()`, `pipes()`, `tanks()` |
 | `TechnicalCoreEvents` | `subscribe(eventType, listener)` returning a closable `Subscription` |
 | `AddonList<T>` | a list other mods add entries to; a broken entry is skipped and named in the log |
 | `BlocksApi` | read a placed block, or change it for a player |
@@ -76,6 +76,26 @@ api.blocks().setFace(player.id(), at, Face.UP, false).thenAccept(done -> done.on
 - Refusals come back as an `Error` with a code such as `Machine.NotOwner`, `Machine.TooFar` or
   `Machine.Gone`. After `Machine.NoAnswer` the change may still happen, so read the block before you retry.
 - Only loaded blocks of the world itself are found, not blocks on something that moves.
+
+## Protection mods: what pipes may touch
+
+A pipe works while its owner is away, so no player event tells you what it does. Add a guard in your `setup()`:
+
+```java
+Subscription guard = api.guardPipes("myclaims", use -> claims.mayUse(use.owner(), use.block()));
+```
+
+- It is asked about both ends of every move, our own blocks included, and when a player sets a side to pull or push.
+  One refusal is enough.
+- It runs on the thread of the block's world, and several worlds may ask at once. Answer fast and never wait.
+- `use.owner()` is null if nobody knows whose pipe it is.
+- On something that moves, `use.block()` holds the position on that thing, not in the world.
+- An error in your guard counts as a refusal and is logged once with your mod's name.
+- Close the subscription in your `shutdown()`.
+
+Without a guard we ask only once, when the side is set, by sending Hytale's `UseBlockEvent.Pre` for that player. A claim
+made later, or a chest placed later beside that side, is then not protected. Admins can turn off "Pipes: may take items
+out of chests" in the settings, which works at once.
 
 ## Using it from another mod
 
