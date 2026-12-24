@@ -464,6 +464,11 @@ class PlacedBlocksTest {
 
         run(5_000);
 
+        for (int x : new int[] {0, 1, 3}) {
+            assertThat(blocks.readout(at(x)).orElseThrow().state())
+                    .as("block %s", x)
+                    .isEqualTo(Readout.State.TYPE_MISSING);
+        }
         assertThat(blocks.readout(at(2)).orElseThrow().energy()).isZero();
         assertThat(blocks.unload(at(0))).isEqualTo(cable(300));
         assertThat(blocks.unload(at(1))).isEqualTo(store);

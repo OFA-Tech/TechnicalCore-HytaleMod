@@ -65,6 +65,9 @@ class EntriesTest {
         assertThat(generator.capacity()).isEqualTo(3_000);
         assertThat(generator.capacity(9_000).capacity()).isEqualTo(9_000);
         assertThat(generator.capacity()).as("the first one stays as it was").isEqualTo(3_000);
+        assertThat(SourceType.of(PowerKind.ELECTRICITY, 20).capacity())
+                .as("never below 1,000 J")
+                .isEqualTo(1_000);
     }
 
     @Test
@@ -96,6 +99,6 @@ class EntriesTest {
         assertThat(LineType.of(PowerKind.ELECTRICITY, 1, 2))
                 .isEqualTo(LineType.of(PowerKind.ELECTRICITY, 1, 2))
                 .isNotEqualTo(LineType.of(PowerKind.ELECTRICITY, 1, 3));
-        assertThat(SourceType.turning(5, 6)).isEqualTo(SourceType.turning(5, 6));
+        assertThat(SourceType.turning(5, 6)).isEqualTo(SourceType.turning(5, 6)).isNotEqualTo(SourceType.turning(5, 7));
     }
 }
