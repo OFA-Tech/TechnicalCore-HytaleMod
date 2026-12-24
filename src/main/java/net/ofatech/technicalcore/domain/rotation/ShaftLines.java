@@ -35,6 +35,10 @@ public final class ShaftLines {
         private boolean forceChanged;
         /** When the next change of force counts. */
         private long nextRead = Long.MIN_VALUE;
+
+        private List<BlockPos> engines = List.of();
+        private List<BlockPos> loads = List.of();
+        private Throwable pausedBy;
     }
 
     /** Engines such as wind change all the time, so a line reads them only this often. */
@@ -136,7 +140,9 @@ public final class ShaftLines {
                 state.nextRead = now + MILLIS_BETWEEN_READS;
             }
             if (state.speed == null) {
-                state.speed = choose(line, state.gearing);
+                state.engines = sorted(line, engines);
+                state.loads = sorted(line, loads);
+                state.speed = choose(state);
                 state.forceChanged = false;
             }
         });
@@ -147,6 +153,40 @@ public final class ShaftLines {
         return lines.lineAt(pos);
     }
 
+    public List<Line> all() {
+        return List.copyOf(known.keySet());
+    }
+
+    /** @return the error that paused the line, or null */
+    public Throwable pausedBy(Line line) {
+        return known.get(line).pausedBy;
+    }
+
+    public void resume(Line line) {
+        known.get(line).pausedBy = null;
+    }
+
+    void pause(Line line, Throwable cause) {
+        known.get(line).pausedBy = cause;
+    }
+
+    /** @return the line's engines at the last update, in position order */
+    List<BlockPos> engines(Line line) {
+        return known.get(line).engines;
+    }
+
+    /** @return the line's loads at the last update, in position order */
+    List<BlockPos> loads(Line line) {
+        return known.get(line).loads;
+    }
+
+    /** @return whether the engine here turns the way its line does and is fast enough for it */
+    public boolean helps(BlockPos pos) {
+        Engine engine = engines.get(pos).engine;
+        long speed = speedOf(pos) * engine.direction();
+        return speed > 0 && speed <= engine.topSpeed() * LineSpeed.ONE_RPM;
+    }
+
     /** @return how the line turned at the last update */
     public LineSpeed speed(Line line) {
         return known.get(line).speed;
@@ -155,25 +195,27 @@ public final class ShaftLines {
     /** @return how fast the part here turns, in units of {@link LineSpeed#ONE_RPM}; negative is the other way */
     public long speedOf(BlockPos pos) {
         Known state = known.get(lines.lineAt(pos));
-        if (state == null || state.speed == null || state.speed.speed() == 0) {
+        if (state == null || state.speed == null || state.speed.speed() == 0 || state.pausedBy != null) {
             return 0;
         }
         Turn turn = state.gearing.turns().get(pos);
         return (state.speed.speed() << turn.doublings()) * turn.sign() * state.speed.direction();
     }
 
-    private LineSpeed choose(Line line, Gearing gearing) {
+    private static List<BlockPos> sorted(Line line, Map<BlockPos, ?> of) {
+        return line.members().stream().filter(of::containsKey).sorted().toList();
+    }
+
+    private LineSpeed choose(Known state) {
+        Gearing gearing = state.gearing;
         if (gearing.problem() != null) {
             return gearing.problem();
         }
         Map<BlockPos, Turn> turns = gearing.turns();
-        List<Pull> pulls = line.members().stream()
-                .filter(engines::containsKey)
-                .sorted()
+        List<Pull> pulls = state.engines.stream()
                 .map(pos -> pull(pos, engines.get(pos), turns.get(pos)))
                 .toList();
-        long load = line.members().stream()
-                .filter(loads::containsKey)
+        long load = state.loads.stream()
                 .mapToLong(pos -> loads.get(pos) << turns.get(pos).doublings())
                 .sum();
         BlockPos fastest = gearing.fastest();
@@ -194,6 +236,7 @@ public final class ShaftLines {
         Known state = known.get(lines.lineAt(pos));
         if (state != null) {
             state.speed = null;
+            state.pausedBy = null;
         }
     }
 

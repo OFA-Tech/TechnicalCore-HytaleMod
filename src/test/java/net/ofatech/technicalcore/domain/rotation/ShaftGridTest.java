@@ -1,0 +1,246 @@
+package net.ofatech.technicalcore.domain.rotation;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Random;
+import net.ofatech.technicalcore.domain.energy.Device;
+import net.ofatech.technicalcore.domain.line.BlockPos;
+import net.ofatech.technicalcore.domain.line.Line;
+import net.ofatech.technicalcore.domain.rotation.LineSpeed.State;
+import net.ofatech.technicalcore.domain.rotation.Part.Axis;
+import org.junit.jupiter.api.Test;
+
+class ShaftGridTest {
+
+    private final ShaftGrid grid = new ShaftGrid();
+
+    @Test
+    void aMachineGetsForceTimesTurns() {
+        TestMotor motor = motor(at(0, 0), 1, 1_000, 60, 1_000_000);
+        TestMachine machine = machine(at(1, 0), 600, 1_000_000);
+
+        steps(1, 50);
+        steps(20, 50);
+
+        // One turn per second at 600 joules per turn.
+        assertThat(machine.got).isEqualTo(600);
+        assertThat(motor.buffer).isEqualTo(1_000_000 - 600);
+    }
+
+    @Test
+    void whatIsLeftAfterDividingComesWithLaterSteps() {
+        motor(at(0, 0), 1, 7, 1, 1_000_000);
+        TestMachine machine = machine(at(1, 0), 7, 1_000_000);
+
+        steps(1, 50);
+        steps(60 * 20, 50);
+
+        assertThat(machine.got).isEqualTo(7);
+    }
+
+    @Test
+    void anIdleMachineUsesNothing() {
+        TestMotor motor = motor(at(0, 0), 1, 1_000, 60, 5_000);
+        machine(at(1, 0), 600, 0);
+
+        steps(100, 50);
+
+        assertThat(motor.buffer).isEqualTo(5_000);
+    }
+
+    @Test
+    void enginesShareByForceAndTheWeakerSideGivesNothing() {
+        TestMotor strong = motor(at(0, 0), 1, 300, 60, 1_000_000);
+        TestMotor small = motor(at(1, 0), 1, 100, 60, 1_000_000);
+        TestMotor against = motor(at(2, 0), -1, 50, 60, 1_000_000);
+        machine(at(3, 0), 400, 1_000_000);
+
+        steps(1, 50);
+        steps(20, 50);
+
+        assertThat(1_000_000 - strong.buffer).isEqualTo(300);
+        assertThat(1_000_000 - small.buffer).isEqualTo(100);
+        assertThat(against.buffer).isEqualTo(1_000_000);
+    }
+
+    @Test
+    void anEngineTooSlowForTheLineGivesNothing() {
+        TestMotor fast = motor(at(0, 0), 1, 100, 200, 1_000_000);
+        TestMotor slow = motor(at(1, 0), 1, 100, 60, 1_000_000);
+        TestMachine machine = machine(at(2, 0), 60, 1_000_000);
+
+        steps(21, 50);
+
+        assertThat(machine.got).isEqualTo(200);
+        assertThat(1_000_000 - fast.buffer).isEqualTo(200);
+        assertThat(slow.buffer).isEqualTo(1_000_000);
+    }
+
+    @Test
+    void anErrorPausesOnlyThatLineAndAChangeTriesAgain() {
+        motor(at(0, 0), 1, 100, 60, 1_000_000);
+        grid.add(at(1, 0), Part.shaft(Axis.X));
+        grid.addMachine(at(1, 0), 50, new Device() {
+            @Override
+            public long demand() {
+                throw new IllegalStateException("broken addon");
+            }
+        });
+        motor(at(0, 5), 1, 100, 60, 1_000_000);
+        TestMachine healthy = machine(at(1, 5), 50, 1_000_000);
+
+        List<Line> paused = steps(41, 50);
+
+        assertThat(paused).containsExactly(grid.lines().lineAt(at(0, 0)));
+        assertThat(grid.lines().pausedBy(paused.get(0))).hasMessage("broken addon");
+        assertThat(grid.lines().speedOf(at(0, 0))).isZero();
+        assertThat(healthy.got).isEqualTo(100);
+
+        grid.remove(at(1, 0));
+        steps(1, 50);
+        assertThat(grid.lines().pausedBy(grid.lines().lineAt(at(0, 0)))).isNull();
+    }
+
+    @Test
+    void aPartCutOffFromTheEngineGetsNothing() {
+        motor(at(0, 0), 1, 100, 60, 1_000_000);
+        grid.add(at(1, 0), Part.shaft(Axis.X));
+        TestMachine machine = machine(at(2, 0), 50, 1_000_000);
+        steps(10, 50);
+        assertThat(machine.got).isPositive();
+
+        grid.remove(at(1, 0));
+        machine.got = 0;
+        steps(10, 50);
+
+        assertThat(machine.got).isZero();
+        assertThat(grid.lines().speed(grid.lines().lineAt(at(2, 0))).state()).isEqualTo(State.NO_FORCE);
+    }
+
+    @Test
+    void machinesNeverGetMoreThanEnginesGave() {
+        for (long seed = 1; seed <= 200; seed++) {
+            Random random = new Random(seed);
+            ShaftGrid world = new ShaftGrid();
+            List<TestMotor> motors = new ArrayList<>();
+            List<TestMachine> machines = new ArrayList<>();
+            List<BlockPos> placed = new ArrayList<>();
+            long now = 0;
+            for (int step = 0; step < 150; step++) {
+                BlockPos pos = new BlockPos(random.nextInt(4), random.nextInt(3), random.nextInt(2));
+                if (placed.remove(pos)) {
+                    world.remove(pos);
+                } else {
+                    placed.add(pos);
+                    world.add(pos, randomPart(random));
+                    int kind = random.nextInt(3);
+                    if (kind == 0) {
+                        TestMotor motor = new TestMotor(1 + random.nextInt(500), random.nextInt(2_000));
+                        motors.add(motor);
+                        int direction = random.nextInt(4) == 0 ? -1 : 1;
+                        world.addMotor(pos, new Engine(direction, motor.force, 1 + random.nextInt(200)), motor);
+                    } else if (kind == 1) {
+                        TestMachine machine = new TestMachine(random.nextInt(2_000));
+                        machines.add(machine);
+                        world.addMachine(pos, 1 + random.nextInt(300), machine);
+                    }
+                }
+                int millis = 1 + random.nextInt(2_000);
+                now += millis;
+                assertThat(world.step(millis, now)).as("paused, seed %s", seed).isEmpty();
+                long given = motors.stream().mapToLong(motor -> motor.given).sum();
+                long got = machines.stream().mapToLong(machine -> machine.got).sum();
+                assertThat(got).as("energy, seed %s, step %s", seed, step).isEqualTo(given);
+                assertThat(motors).as("seed %s", seed).allMatch(motor -> motor.buffer >= 0);
+                assertThat(machines).as("seed %s", seed).allMatch(machine -> machine.wanted >= 0);
+            }
+        }
+    }
+
+    private static Part randomPart(Random random) {
+        Axis axis = Axis.values()[random.nextInt(3)];
+        return switch (random.nextInt(4)) {
+            case 0 -> Part.gearbox();
+            case 1 -> Part.gear(axis, random.nextBoolean());
+            default -> Part.shaft(axis);
+        };
+    }
+
+    private long now;
+
+    private List<Line> steps(int count, int millis) {
+        List<Line> paused = new ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            now += millis;
+            paused.addAll(grid.step(millis, now));
+        }
+        return paused;
+    }
+
+    private TestMotor motor(BlockPos pos, int direction, long force, int topSpeed, long buffer) {
+        TestMotor motor = new TestMotor(force, buffer);
+        grid.add(pos, Part.shaft(Axis.X));
+        grid.addMotor(pos, new Engine(direction, force, topSpeed), motor);
+        return motor;
+    }
+
+    private TestMachine machine(BlockPos pos, long force, long wanted) {
+        TestMachine machine = new TestMachine(wanted);
+        grid.add(pos, Part.shaft(Axis.X));
+        grid.addMachine(pos, force, machine);
+        return machine;
+    }
+
+    private static BlockPos at(int x, int y) {
+        return new BlockPos(x, y, 0);
+    }
+
+    private static final class TestMotor implements Motor {
+        private final long force;
+        private long buffer;
+        private long given;
+
+        private TestMotor(long force, long buffer) {
+            this.force = force;
+            this.buffer = buffer;
+        }
+
+        @Override
+        public long force() {
+            return buffer > 0 ? force : 0;
+        }
+
+        @Override
+        public long offer() {
+            return buffer;
+        }
+
+        @Override
+        public void take(long joules) {
+            buffer -= joules;
+            given += joules;
+        }
+    }
+
+    private static final class TestMachine implements Device {
+        private long wanted;
+        private long got;
+
+        private TestMachine(long wanted) {
+            this.wanted = wanted;
+        }
+
+        @Override
+        public long demand() {
+            return wanted;
+        }
+
+        @Override
+        public void receive(long joules) {
+            wanted -= joules;
+            got += joules;
+        }
+    }
+}

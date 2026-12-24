@@ -4,7 +4,7 @@ import java.math.BigInteger;
 import net.ofatech.technicalcore.domain.guard.DomainException;
 
 /** Splits whole joules without losing any. */
-final class Shares {
+public final class Shares {
 
     private Shares() {}
 
@@ -12,7 +12,7 @@ final class Shares {
      * Splits {@code total} in proportion to the weights. What is left after dividing goes one joule at a time in
      * order, so the parts always add up to the total. A weight of zero gets nothing.
      */
-    static long[] split(long total, long[] weights) {
+    public static long[] split(long total, long[] weights) {
         long sum = 0;
         for (long weight : weights) {
             sum = Math.addExact(sum, weight);
