@@ -30,7 +30,7 @@ Each row is a guess from the 0.8.3 source. "Steps" are the numbered checks in `t
 | 4 | A slot filter keeps every item out of an output slot | 6 | Move refused items back to the player |
 | 5 | Our code sees that a protection mod cancelled the `PlaceBlockEvent` it sent | 7 | Machines may not change blocks where this cannot be seen |
 | 6 | Battery and generator items keep their data in a chest, when dropped and after a restart | 8 | Batteries drop empty and the screen warns before breaking |
-| 7 | Our machine makes the same things as Hytale's furnace | 9 | Correct how recipes are read |
+| 7 | Our machine makes the same things as Hytale's furnace. Also try a recipe that takes any item of a kind, and put a non-fuel item such as stone into the generator: it must not burn | 9 | Correct `HytaleBlockHost`, which reads recipes and fuel |
 | 8 | 1,000 cables and 100 machines cost at most 1 ms per tick on average. A worst tick above 5 ms needs an explanation | 10 | Run the lines less often |
 
 ## Who can remove a private machine
