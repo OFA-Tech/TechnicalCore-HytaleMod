@@ -12,6 +12,7 @@ import net.ofatech.technicalcore.domain.machine.FuelType;
 import net.ofatech.technicalcore.domain.machine.GeneratorType;
 import net.ofatech.technicalcore.domain.machine.MachineType;
 import net.ofatech.technicalcore.domain.machine.UpgradeType;
+import net.ofatech.technicalcore.domain.pipe.PipeType;
 import net.ofatech.technicalcore.domain.rotation.ConverterType;
 import net.ofatech.technicalcore.domain.rotation.EngineType;
 
@@ -76,5 +77,10 @@ public final class TechnicalCoreApiService implements TechnicalCoreApi {
     @Override
     public AddonList<ConverterType> converters() {
         return lists.converters();
+    }
+
+    @Override
+    public AddonList<PipeType> pipes() {
+        return lists.pipes();
     }
 }

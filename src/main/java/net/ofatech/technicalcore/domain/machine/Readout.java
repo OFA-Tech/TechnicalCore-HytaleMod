@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import net.ofatech.technicalcore.domain.line.Face;
+import net.ofatech.technicalcore.domain.pipe.PipeFace;
 
 /**
  * What can be shown about one block. Screens, commands and later goggles all use this.
@@ -19,6 +20,7 @@ import net.ofatech.technicalcore.domain.line.Face;
  * @param upgrades item ids of the upgrades inside
  * @param mode which way a converter works, or null if it is none
  * @param turning how it turns, or null if it is not on a shaft
+ * @param pipe the faces of a pipe that differ from {@link PipeFace#CONNECT}, empty for every other block
  */
 public record Readout(
         BlockKind kind,
@@ -36,7 +38,8 @@ public record Readout(
         List<String> upgrades,
         int upgradeSlots,
         Mode mode,
-        Turning turning) {
+        Turning turning,
+        Map<Face, PipeFace> pipe) {
 
     /** Which way a converter works. */
     public enum Mode {
@@ -107,23 +110,27 @@ public record Readout(
             long capacity,
             long watts) {
         return new Readout(
-                kind, type, access, closed, state, energy, capacity, watts, 0, 0, 0, Map.of(), List.of(), 0, null,
-                null);
+                kind, type, access, closed, state, energy, capacity, watts, 0, 0, 0, Map.of(), List.of(), 0, null, null,
+                Map.of());
     }
 
     public Readout withState(State other) {
-        return with(other, mode, turning);
+        return with(other, mode, turning, pipe);
     }
 
     public Readout withMode(Mode other) {
-        return with(state, other, turning);
+        return with(state, other, turning, pipe);
     }
 
     public Readout withTurning(State other, Turning turns) {
-        return with(other, mode, turns);
+        return with(other, mode, turns, pipe);
     }
 
-    private Readout with(State other, Mode works, Turning turns) {
+    public Readout withPipe(Map<Face, PipeFace> faces) {
+        return with(state, mode, turning, faces);
+    }
+
+    private Readout with(State other, Mode works, Turning turns, Map<Face, PipeFace> faces) {
         return new Readout(
                 kind,
                 type,
@@ -140,6 +147,7 @@ public record Readout(
                 upgrades,
                 upgradeSlots,
                 works,
-                turns);
+                turns,
+                faces);
     }
 }

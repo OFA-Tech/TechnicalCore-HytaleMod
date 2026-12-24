@@ -7,7 +7,7 @@ API survives Hytale updates.
 
 | Type | Purpose |
 |---|---|
-| `TechnicalCoreApi` | entry point: `get()`, `find()`, `apiVersion()`, `events()`, `blocks()` and the lists `machines()`, `generators()`, `batteries()`, `cables()`, `fuels()`, `upgrades()`, `engines()`, `converters()` |
+| `TechnicalCoreApi` | entry point: `get()`, `find()`, `apiVersion()`, `events()`, `blocks()` and the lists `machines()`, `generators()`, `batteries()`, `cables()`, `fuels()`, `upgrades()`, `engines()`, `converters()`, `pipes()` |
 | `TechnicalCoreEvents` | `subscribe(eventType, listener)` returning a closable `Subscription` |
 | `AddonList<T>` | a list other mods add entries to; a broken entry is skipped and named in the log |
 | `BlocksApi` | read a placed block, or change it for a player |
@@ -44,7 +44,8 @@ Build it with `./gradlew -p exampleaddon build`. An addon machine needs three th
      it, so a stranger could take the contents of a private machine.
 3. **Texts** for its name and description in every language you support.
 
-Generators, batteries, cables, engines and converters work the same way with their own list and `Kind`. Fuels
+Generators, batteries, cables, engines, converters and pipes work the same way with their own list and `Kind`. A
+pipe opens the page `TechnicalCore_Pipe` instead. Fuels
 and upgrades need only an entry that names an item. If your mod is removed, its blocks stay, switched off, with everything in
 them.
 
@@ -62,6 +63,9 @@ api.blocks().setFace(player.id(), at, Face.UP, false).thenAccept(done -> done.on
 - A change acts for a player and passes the same checks as a click on the screen: in the same world, within
   7 blocks, the owner or an admin, and paid with what the player carries.
 - `setMode` names the direction you want, so calling it twice is safe.
+- `setPipeFace` replaces the whole setting of one face: its mode and its filter. To pull or push, the player must
+  also be allowed to use the block beside that face, or the answer is `Machine.NotAllowedThere`.
+- `readout.pipe()` holds only the faces that differ from `PipeFace.CONNECT`.
 - `readout.turning()` is null for a block that is not on a shaft, and for one that was just placed.
 - Refusals come back as an `Error` with a code such as `Machine.NotOwner`, `Machine.TooFar` or
   `Machine.Gone`. After `Machine.NoAnswer` the change may still happen, so read the block before you retry.

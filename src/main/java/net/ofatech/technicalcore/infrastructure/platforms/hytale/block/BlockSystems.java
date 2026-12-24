@@ -121,7 +121,12 @@ final class BlockSystems {
                             block.type(),
                             block.saved(),
                             facing(blocks.getRotation(at.x, at.y, at.z)),
-                            new HytaleBlockHost(block, ref, lists, items));
+                            new HytaleBlockHost(
+                                    block,
+                                    ref,
+                                    face -> BlockContainer.find(chunkGrid, pos.next(face), type),
+                                    lists,
+                                    items));
             world.add(ref, new Live(grid, pos, section, blockType));
             PlayerId player = reason == AddReason.SPAWN ? grid.placedBy(pos) : null;
             if (player != null) {

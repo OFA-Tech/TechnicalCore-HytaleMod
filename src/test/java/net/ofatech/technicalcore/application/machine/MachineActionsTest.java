@@ -23,6 +23,10 @@ import net.ofatech.technicalcore.domain.machine.MachineType;
 import net.ofatech.technicalcore.domain.machine.Readout;
 import net.ofatech.technicalcore.domain.machine.UpgradeType;
 import net.ofatech.technicalcore.domain.model.PlayerId;
+import net.ofatech.technicalcore.domain.pipe.FaceMode;
+import net.ofatech.technicalcore.domain.pipe.Filter;
+import net.ofatech.technicalcore.domain.pipe.PipeFace;
+import net.ofatech.technicalcore.domain.pipe.PipeType;
 import net.ofatech.technicalcore.domain.result.Result;
 import net.ofatech.technicalcore.domain.rotation.ConverterType;
 import net.ofatech.technicalcore.domain.save.SavedData;
@@ -36,6 +40,7 @@ class MachineActionsTest {
     private static final PlayerId OWNER = PlayerId.of(new UUID(1, 1));
     private static final Visitor NEAR_OWNER = new Visitor(OWNER, false, 2, 5);
     private static final Visitor STRANGER = new Visitor(PlayerId.of(new UUID(2, 2)), false, 2, 5);
+    private static final PipeFace PULL = new PipeFace(FaceMode.PULL, Filter.NONE);
     private static final Visitor ADMIN = new Visitor(PlayerId.of(new UUID(3, 3)), true, 2, 5);
 
     private final RecordingLog log = new RecordingLog();
@@ -128,6 +133,62 @@ class MachineActionsTest {
 
         assertThat(furnace.setMode(NEAR_OWNER, Readout.Mode.TO_SHAFT).error().code())
                 .isEqualTo("Machine.NoMode");
+    }
+
+    @Test
+    void aPipeFaceIsSetOnlyByWhoMayChangeThePipeAndUseTheBlockBesideIt() {
+        MachineActions<String> pipe = pipe();
+        List<Face> asked = new ArrayList<>();
+
+        assertThat(pipe.setPipeFace(STRANGER, Face.WEST, PULL, asked::add)
+                        .error()
+                        .code())
+                .isEqualTo("Machine.NotOwner");
+        assertThat(pipe.setPipeFace(new Visitor(OWNER, false, 5.1, 5), Face.WEST, PULL, asked::add)
+                        .error()
+                        .code())
+                .isEqualTo("Machine.TooFar");
+        assertThat(asked).isEmpty();
+
+        assertThat(pipe.setPipeFace(NEAR_OWNER, Face.WEST, PULL, face -> false)
+                        .error()
+                        .code())
+                .isEqualTo("Machine.NotAllowedThere");
+        assertThat(pipe.view(NEAR_OWNER).value().pipe()).isEmpty();
+
+        assertThat(pipe.setPipeFace(NEAR_OWNER, Face.WEST, PULL, asked::add).isSuccess())
+                .isTrue();
+        assertThat(asked).containsExactly(Face.WEST);
+        assertThat(pipe.view(NEAR_OWNER).value().pipe()).isEqualTo(Map.of(Face.WEST, PULL));
+    }
+
+    @Test
+    void aPipeFaceThatTouchesNoBlockIsSetWithoutAsking() {
+        MachineActions<String> pipe = pipe();
+
+        for (FaceMode mode : List.of(FaceMode.CLOSED, FaceMode.CONNECT)) {
+            assertThat(pipe.setPipeFace(NEAR_OWNER, Face.WEST, new PipeFace(mode, Filter.NONE), face -> false)
+                            .isSuccess())
+                    .as(mode.name())
+                    .isTrue();
+        }
+    }
+
+    @Test
+    void onlyAPipeHasPipeFaces() {
+        assertThat(furnace.setPipeFace(NEAR_OWNER, Face.WEST, PULL, face -> true)
+                        .error()
+                        .code())
+                .isEqualTo("Machine.NoPipe");
+        assertThat(furnace.view(NEAR_OWNER).value().pipe()).isEmpty();
+    }
+
+    private MachineActions<String> pipe() {
+        BlockPos pos = new BlockPos(7, 0, 0);
+        lists.pipes().add("test", "test:pipe", 0, () -> new PipeType(8));
+        blocks.load(pos, BlockKind.PIPE, "test:pipe", null, Face.UP, new Host());
+        blocks.own(pos, OWNER);
+        return new MachineActions<>(blocks, pos);
     }
 
     @Test

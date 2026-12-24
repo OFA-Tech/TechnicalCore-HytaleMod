@@ -1,0 +1,110 @@
+package net.ofatech.technicalcore.application.machine;
+
+import java.util.function.Predicate;
+import net.ofatech.technicalcore.domain.pipe.Container;
+
+/**
+ * The slots of a block as a pipe sees them.
+ *
+ * @param <S> an item stack
+ */
+public final class PipeSlots<S> implements Container {
+
+    /** The game's item container. An empty slot is null. */
+    public interface Box<S> {
+
+        /** @return equal for every view of the same container */
+        Object identity();
+
+        S get(int slot);
+
+        /**
+         * Moves in one step, or changes nothing if a slot refuses. Asked only for a target that is empty or holds the
+         * same item, with room for {@code count}.
+         */
+        void move(int slot, int count, Box<S> into, int target);
+    }
+
+    private final ItemStacks<S> items;
+    private final Box<S> box;
+    private final int inputs;
+    private final int firstOutput;
+    private final int size;
+    private final Predicate<S> accepts;
+
+    private PipeSlots(ItemStacks<S> items, Box<S> box, int inputs, int firstOutput, int size, Predicate<S> accepts) {
+        this.items = items;
+        this.box = box;
+        this.inputs = inputs;
+        this.firstOutput = firstOutput;
+        this.size = size;
+        this.accepts = accepts;
+    }
+
+    /** Takes and gives in every slot. */
+    public static <S> PipeSlots<S> chest(ItemStacks<S> items, Box<S> box, int size) {
+        return new PipeSlots<>(items, box, size, 0, size, stack -> true);
+    }
+
+    /**
+     * Takes into the input slots, which come first, and gives from the others.
+     *
+     * @param accepts what may go into the input slots
+     */
+    public static <S> PipeSlots<S> machine(
+            ItemStacks<S> items, Box<S> box, int inputs, int size, Predicate<S> accepts) {
+        return new PipeSlots<>(items, box, inputs, inputs, size, accepts);
+    }
+
+    @Override
+    public Object identity() {
+        return box.identity();
+    }
+
+    @Override
+    public int slots() {
+        return size - firstOutput;
+    }
+
+    @Override
+    public String offered(int slot) {
+        S stack = box.get(firstOutput + slot);
+        return stack == null ? null : items.id(stack);
+    }
+
+    @Override
+    public long move(int slot, long most, Container into) {
+        @SuppressWarnings("unchecked") // the game has one kind of item stack
+        PipeSlots<S> to = (PipeSlots<S>) into;
+        int from = firstOutput + slot;
+        S stack = box.get(from);
+        if (stack == null || !to.accepts.test(stack)) {
+            return 0;
+        }
+        long left = most - fill(from, most, to, false);
+        return most - left + fill(from, left, to, true);
+    }
+
+    /** Counts by looking at the slot again, because the game may refuse a move. */
+    private long fill(int from, long most, PipeSlots<S> to, boolean empty) {
+        long left = most;
+        for (int target = 0; target < to.inputs && left > 0; target++) {
+            S stack = box.get(from);
+            if (stack == null) {
+                break;
+            }
+            S there = to.box.get(target);
+            if (empty != (there == null) || (there != null && !items.same(stack, there))) {
+                continue;
+            }
+            int room = items.maxCount(stack) - (there == null ? 0 : items.count(there));
+            int count = (int) Math.min(left, Math.min(room, items.count(stack)));
+            if (count > 0) {
+                box.move(from, count, to.box, target);
+                S rest = box.get(from);
+                left -= items.count(stack) - (rest == null ? 0 : items.count(rest));
+            }
+        }
+        return most - left;
+    }
+}

@@ -15,13 +15,17 @@ import com.hypixel.hytale.server.core.universe.world.storage.ChunkStore;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Function;
 import java.util.stream.Stream;
 import net.ofatech.technicalcore.application.addon.AddonLists;
 import net.ofatech.technicalcore.application.machine.BlockHost;
 import net.ofatech.technicalcore.application.machine.ItemSlots;
+import net.ofatech.technicalcore.application.machine.PipeSlots;
+import net.ofatech.technicalcore.domain.line.Face;
 import net.ofatech.technicalcore.domain.machine.FuelType;
 import net.ofatech.technicalcore.domain.machine.MachineType;
 import net.ofatech.technicalcore.domain.machine.Recipe;
+import net.ofatech.technicalcore.domain.pipe.Container;
 import net.ofatech.technicalcore.domain.save.SavedData;
 
 /** One of our blocks in the world. Use it only while the block is there, on the world thread. */
@@ -31,12 +35,19 @@ final class HytaleBlockHost implements BlockHost<ItemStack> {
 
     private final OwnBlock block;
     private final Ref<ChunkStore> ref;
+    private final Function<Face, BlockContainer> neighbours;
     private final AddonLists lists;
     private final HytaleItems items;
 
-    HytaleBlockHost(OwnBlock block, Ref<ChunkStore> ref, AddonLists lists, HytaleItems items) {
+    HytaleBlockHost(
+            OwnBlock block,
+            Ref<ChunkStore> ref,
+            Function<Face, BlockContainer> neighbours,
+            AddonLists lists,
+            HytaleItems items) {
         this.block = block;
         this.ref = ref;
+        this.neighbours = neighbours;
         this.lists = lists;
         this.items = items;
     }
@@ -61,8 +72,7 @@ final class HytaleBlockHost implements BlockHost<ItemStack> {
     @Override
     public Recipe<ItemStack> nextRecipe(MachineType type) {
         ItemSlots<ItemStack> slots = slots();
-        return CraftingPlugin.getBenchRecipes(BenchType.Processing, type.bench()).stream()
-                .filter(recipe -> !recipe.isRestrictedByBenchTierLevel(type.bench(), 1))
+        return recipes(type)
                 .sorted(Comparator.comparingInt((CraftingRecipe recipe) -> -recipe.getInput().length)
                         .thenComparing(CraftingRecipe::getId))
                 .map(recipe -> fill(recipe, slots, type.tier(1).watts()))
@@ -83,6 +93,38 @@ final class HytaleBlockHost implements BlockHost<ItemStack> {
             }
         }
         return 0;
+    }
+
+    @Override
+    public Container beside(Face face) {
+        BlockContainer found = neighbours.apply(face);
+        if (found == null) {
+            return null;
+        }
+        var box = new PipeBox(found.block(), found.items());
+        int size = found.items().getCapacity();
+        OwnBlock own = found.own();
+        return own == null
+                ? PipeSlots.chest(items, box, size)
+                : PipeSlots.machine(items, box, Math.min(own.inputs(), size), size, stack -> uses(own, stack));
+    }
+
+    /** @return whether the block has a use for the item, so a pipe never clogs its input slots */
+    private boolean uses(OwnBlock own, ItemStack stack) {
+        return switch (own.kind()) {
+            case GENERATOR, ENGINE -> burnMillis(stack) > 0;
+            case MACHINE ->
+                lists.machines().find(own.type()).stream()
+                        .flatMap(HytaleBlockHost::recipes)
+                        .flatMap(recipe -> Stream.of(recipe.getInput()))
+                        .anyMatch(material -> need(material).matches().test(stack));
+            default -> false;
+        };
+    }
+
+    private static Stream<CraftingRecipe> recipes(MachineType type) {
+        return CraftingPlugin.getBenchRecipes(BenchType.Processing, type.bench()).stream()
+                .filter(recipe -> !recipe.isRestrictedByBenchTierLevel(type.bench(), 1));
     }
 
     private long burnMillis(ItemStack stack) {
@@ -127,6 +169,22 @@ final class HytaleBlockHost implements BlockHost<ItemStack> {
             throw new IllegalStateException(block.type() + " has no ItemContainerBlock in its asset file");
         }
         return container.getItemContainer();
+    }
+
+    /** @param identity the block, because Hytale calls two containers with the same items equal */
+    private record PipeBox(Ref<ChunkStore> identity, ItemContainer container) implements PipeSlots.Box<ItemStack> {
+
+        @Override
+        public ItemStack get(int slot) {
+            return new Contents(container).get(slot);
+        }
+
+        /** With the filters on, so a slot that is locked for players is locked for pipes too. */
+        @Override
+        public void move(int slot, int count, PipeSlots.Box<ItemStack> into, int target) {
+            container.moveItemStackFromSlotToSlot(
+                    (short) slot, count, ((PipeBox) into).container, (short) target, true);
+        }
     }
 
     /** The filters are for players, so our own changes skip them. */

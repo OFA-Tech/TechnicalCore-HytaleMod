@@ -1,0 +1,23 @@
+$C = "../../Common.ui";
+
+Group {
+  LayoutMode: Left;
+  Anchor: (Height: 52);
+
+  $C.@SmallSecondaryTextButton #Mode { @Text = ""; }
+  $C.@SmallSecondaryTextButton #AddHeld { @Text = %technicalcore.ui.addHeld; }
+  $C.@SmallSecondaryTextButton #AllBut { @Text = ""; }
+
+  ItemGrid #Filter {
+    Anchor: (Width: 414, Height: 48);
+    SlotsPerRow: 9;
+    AreItemsDraggable: false;
+    InfoDisplay: Tooltip;
+    Style: ItemGridStyle(
+      SlotSize: 44,
+      SlotIconSize: 36,
+      SlotSpacing: 2,
+      SlotBackground: "../../Common/BlockSelectorSlotBackground.png"
+    );
+  }
+}

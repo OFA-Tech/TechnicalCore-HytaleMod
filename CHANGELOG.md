@@ -10,7 +10,9 @@
   upgrade, with a machine screen, settings and `/tc-lines` for admins.
 - Rotating power, not tested in the game yet: a shaft, small and large gear, gearbox, engine, and a converter between
   rotating and electric power. Shafts and gears turn at the real speed of their line.
+- Pipes for items, not tested in the game yet: each side of a pipe joins other pipes, pulls, pushes or is closed, with
+  a filter of up to 9 items. They work with Hytale's chests and our machines.
 - Private machines: only the owner or an admin can use, change or break them.
-- API for other mods: add machines, generators, batteries, cables, fuels, upgrades, engines and converters, read and
+- API for other mods: add machines, generators, batteries, cables, fuels, upgrades, engines, converters and pipes, read and
   change placed blocks, and hear events. `exampleaddon/` shows a complete addon machine.
 - ControlCore 0.22.2 or newer is required.

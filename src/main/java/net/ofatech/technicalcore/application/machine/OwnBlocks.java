@@ -17,6 +17,7 @@ import net.ofatech.technicalcore.domain.machine.BatteryType;
 import net.ofatech.technicalcore.domain.machine.GeneratorType;
 import net.ofatech.technicalcore.domain.machine.MachineType;
 import net.ofatech.technicalcore.domain.machine.UpgradeType;
+import net.ofatech.technicalcore.domain.pipe.PipeType;
 import net.ofatech.technicalcore.domain.rotation.ConverterType;
 import net.ofatech.technicalcore.domain.rotation.Engine;
 import net.ofatech.technicalcore.domain.rotation.EngineType;
@@ -63,6 +64,7 @@ public final class OwnBlocks implements FeatureModule {
                 "converter-force", 1_000, (int) Engine.MAX_FORCE, "Converter: force (J per turn)", CONVERTER_TEXT);
         int converterSpeed = number(
                 "converter-speed", 120, LineSpeed.MAX_RPM, "Converter: top speed (turns per minute)", CONVERTER_TEXT);
+        int pipeItems = number("pipe-items", 8, MOST, "Pipe: items per second for each pulling side");
         int speedPercent = number("speed-percent", 50, 1_000, "Speed upgrade: extra speed (%)");
 
         added.add(lists.generators()
@@ -72,6 +74,7 @@ public final class OwnBlocks implements FeatureModule {
         added.add(lists.machines().add(MOD, MOD + ":electric_furnace", 0, () -> furnace(furnaceWatts)));
         added.add(lists.engines().add(MOD, MOD + ":engine", 0, () -> engine(engineForce, engineSpeed)));
         added.add(lists.converters().add(MOD, MOD + ":converter", 0, () -> converter(converterForce, converterSpeed)));
+        added.add(lists.pipes().add(MOD, MOD + ":pipe", 0, () -> new PipeType(pipeItems)));
         added.add(lists.upgrades()
                 .add(MOD, MOD + ":speed", 0, () -> new UpgradeType("TechnicalCore_Upgrade_Speed", speedPercent)));
     }

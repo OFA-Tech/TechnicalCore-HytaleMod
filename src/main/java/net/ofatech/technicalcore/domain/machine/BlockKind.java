@@ -11,5 +11,6 @@ public enum BlockKind {
     LARGE_GEAR,
     GEARBOX,
     ENGINE,
-    CONVERTER
+    CONVERTER,
+    PIPE
 }

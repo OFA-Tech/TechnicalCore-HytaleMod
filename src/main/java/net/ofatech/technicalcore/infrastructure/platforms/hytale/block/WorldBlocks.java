@@ -24,14 +24,20 @@ final class WorldBlocks implements Resource<ChunkStore> {
 
     /** Our blocks on one grid: the world itself, or something that moves. */
     static final class Grid {
+        private final ChunkGrid chunks;
         private final PlacedBlocks<ItemStack> blocks;
         private final Map<BlockPos, PlayerId> placing = new HashMap<>();
 
         private final ShaftVisuals visuals;
 
-        private Grid(PlacedBlocks<ItemStack> blocks, ShaftVisuals visuals) {
+        private Grid(ChunkGrid chunks, PlacedBlocks<ItemStack> blocks, ShaftVisuals visuals) {
+            this.chunks = chunks;
             this.blocks = blocks;
             this.visuals = visuals;
+        }
+
+        ChunkGrid chunks() {
+            return chunks;
         }
 
         PlacedBlocks<ItemStack> blocks() {
@@ -85,6 +91,7 @@ final class WorldBlocks implements Resource<ChunkStore> {
         return grids.computeIfAbsent(
                 grid,
                 key -> new Grid(
+                        key,
                         new PlacedBlocks<>(key.getWorld().getName(), lists, items, events, log),
                         ShaftVisuals.of(key, log)));
     }

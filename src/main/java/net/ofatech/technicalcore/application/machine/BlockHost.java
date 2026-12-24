@@ -1,8 +1,10 @@
 package net.ofatech.technicalcore.application.machine;
 
+import net.ofatech.technicalcore.domain.line.Face;
 import net.ofatech.technicalcore.domain.machine.MachineType;
 import net.ofatech.technicalcore.domain.machine.Recipe;
 import net.ofatech.technicalcore.domain.machine.Slots;
+import net.ofatech.technicalcore.domain.pipe.Container;
 import net.ofatech.technicalcore.domain.save.SavedData;
 
 /**
@@ -31,4 +33,11 @@ public interface BlockHost<S> {
      * @return how long it burns in milliseconds, or 0 if there is none
      */
     long useFuel();
+
+    /**
+     * Only asked of a pipe.
+     *
+     * @return the container beside this face, or null if there is none a pipe can use now
+     */
+    Container beside(Face face);
 }

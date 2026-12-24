@@ -3,12 +3,16 @@ package net.ofatech.technicalcore.application.machine;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.line.Face;
 import net.ofatech.technicalcore.domain.machine.Access;
+import net.ofatech.technicalcore.domain.machine.BlockKind;
 import net.ofatech.technicalcore.domain.machine.Readout;
 import net.ofatech.technicalcore.domain.model.PlayerId;
+import net.ofatech.technicalcore.domain.pipe.FaceMode;
+import net.ofatech.technicalcore.domain.pipe.PipeFace;
 import net.ofatech.technicalcore.domain.result.Error;
 import net.ofatech.technicalcore.domain.result.Result;
 
@@ -75,6 +79,24 @@ public final class MachineActions<S> {
                 () -> blocks.setMode(pos, mode)
                         ? Result.success()
                         : Result.failure(Error.conflict("Machine.NoMode", "This block cannot be switched")));
+    }
+
+    /**
+     * @param mayUse whether the player may use the block beside this face; asked only if the pipe would pull from it or
+     *     push into it
+     */
+    public Result<Void> setPipeFace(Visitor visitor, Face face, PipeFace setting, Predicate<Face> mayUse) {
+        return change(visitor, () -> {
+            if (blocks.readout(pos).orElseThrow().kind() != BlockKind.PIPE) {
+                return Result.failure(Error.conflict("Machine.NoPipe", "This block is not a pipe"));
+            }
+            boolean touches = setting.mode() == FaceMode.PULL || setting.mode() == FaceMode.PUSH;
+            if (touches && !mayUse.test(face)) {
+                return Result.failure(
+                        Error.forbidden("Machine.NotAllowedThere", "You may not use the block beside this face"));
+            }
+            return blocks.setPipeFace(pos, face, setting) ? Result.success() : off();
+        });
     }
 
     /** @param item id of an upgrade item the player carries */

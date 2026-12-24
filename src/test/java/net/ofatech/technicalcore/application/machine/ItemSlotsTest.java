@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test;
 
 class ItemSlotsTest {
 
-    private record Stack(String id, int count) {}
+    record Stack(String id, int count) {}
 
     /** Two input slots, then two output slots. */
     private final Stack[] stored = new Stack[4];
@@ -116,7 +116,7 @@ class ItemSlotsTest {
     }
 
     /** Every item stacks up to ten. */
-    private static final class Items implements ItemStacks<Stack> {
+    static final class Items implements ItemStacks<Stack> {
 
         @Override
         public String id(Stack stack) {

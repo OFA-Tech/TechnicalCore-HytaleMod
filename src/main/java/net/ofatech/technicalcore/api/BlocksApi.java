@@ -5,10 +5,11 @@ import net.ofatech.technicalcore.domain.line.Face;
 import net.ofatech.technicalcore.domain.machine.BlockAddress;
 import net.ofatech.technicalcore.domain.machine.Readout;
 import net.ofatech.technicalcore.domain.model.PlayerId;
+import net.ofatech.technicalcore.domain.pipe.PipeFace;
 import net.ofatech.technicalcore.domain.result.Result;
 
 /**
- * The placed machines, generators, batteries, cables and turning blocks. Only loaded blocks of a world itself are found, not blocks on
+ * The placed machines, generators, batteries, cables, pipes and turning blocks. Only loaded blocks of a world itself are found, not blocks on
  * something that moves.
  *
  * <p>Call it from any thread, and never wait for an answer on a world's thread: that world gives the answer. What you
@@ -31,6 +32,11 @@ public interface BlocksApi {
 
     /** Switches a converter. */
     CompletableFuture<Result<Void>> setMode(PlayerId player, BlockAddress at, Readout.Mode mode);
+
+    /**
+     * Sets what one face of a pipe does. To pull or push, the player must also be allowed to use the block beside it.
+     */
+    CompletableFuture<Result<Void>> setPipeFace(PlayerId player, BlockAddress at, Face face, PipeFace setting);
 
     /** @param item id of an upgrade item the player carries */
     CompletableFuture<Result<Void>> addUpgrade(PlayerId player, BlockAddress at, String item);

@@ -1,0 +1,144 @@
+package net.ofatech.technicalcore.application.machine;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Set;
+import net.ofatech.technicalcore.application.machine.ItemSlotsTest.Items;
+import net.ofatech.technicalcore.application.machine.ItemSlotsTest.Stack;
+import org.junit.jupiter.api.Test;
+
+class PipeSlotsTest {
+
+    private final Items items = new Items();
+
+    @Test
+    void fillsMatchingStacksBeforeEmptySlots() {
+        Box from = new Box(stack("ore", 5));
+        Box to = new Box(null, stack("coal", 1), stack("ore", 8));
+
+        assertThat(chest(from).move(0, 5, chest(to))).isEqualTo(5);
+
+        assertThat(from.slots).containsExactly((Stack) null);
+        assertThat(to.slots).containsExactly(stack("ore", 3), stack("coal", 1), stack("ore", 10));
+    }
+
+    @Test
+    void movesNoMoreThanAskedAndKeepsWhatDoesNotFit() {
+        Box from = new Box(stack("ore", 5));
+        Box to = new Box(stack("ore", 9), stack("coal", 1));
+
+        assertThat(chest(from).move(0, 3, chest(to))).isEqualTo(1);
+        assertThat(from.slots).containsExactly(stack("ore", 4));
+
+        assertThat(chest(from).move(0, 3, chest(to))).isZero();
+        assertThat(from.slots).containsExactly(stack("ore", 4));
+        assertThat(to.slots).containsExactly(stack("ore", 10), stack("coal", 1));
+
+        Box empty = new Box((Stack) null);
+        assertThat(chest(from).move(0, 3, chest(empty))).isEqualTo(3);
+        assertThat(empty.slots).containsExactly(stack("ore", 3));
+    }
+
+    @Test
+    void aMachineGivesOnlyItsResultsAndTakesOnlyIntoItsInputs() {
+        Box box = new Box(stack("ore", 1), null, null, stack("bar", 2));
+        PipeSlots<Stack> machine =
+                PipeSlots.machine(items, box, 2, 4, stack -> items.id(stack).equals("ore"));
+
+        assertThat(machine.slots()).isEqualTo(2);
+        assertThat(machine.offered(0)).isNull();
+        assertThat(machine.offered(1)).isEqualTo("bar");
+
+        Box chest = new Box(stack("coal", 4), stack("ore", 4), null);
+        assertThat(chest(chest).move(0, 4, machine)).isZero();
+        assertThat(chest(chest).move(1, 4, machine)).isEqualTo(4);
+        assertThat(machine.move(1, 8, chest(chest))).isEqualTo(2);
+
+        assertThat(box.slots).containsExactly(stack("ore", 5), null, null, null);
+        assertThat(chest.slots).containsExactly(stack("coal", 4), stack("bar", 2), null);
+    }
+
+    @Test
+    void aSlotThatRefusesIsSkipped() {
+        Box from = new Box(stack("ore", 5));
+        Box to = new Box(null, null);
+        to.locked.add(0);
+
+        assertThat(chest(from).move(0, 5, chest(to))).isEqualTo(5);
+        assertThat(to.slots).containsExactly(null, stack("ore", 5));
+
+        to.locked.add(1);
+        assertThat(chest(to).move(1, 5, chest(from))).isZero();
+        assertThat(to.slots).containsExactly(null, stack("ore", 5));
+    }
+
+    @Test
+    void anEmptySlotGivesNothing() {
+        assertThat(chest(new Box((Stack) null)).move(0, 5, chest(new Box((Stack) null))))
+                .isZero();
+    }
+
+    @Test
+    void twoViewsOfTheSameBoxAreTheSameContainer() {
+        Box box = new Box(stack("ore", 5));
+
+        assertThat(chest(box).identity()).isEqualTo(chest(box).identity());
+        assertThat(chest(box).identity())
+                .isNotEqualTo(chest(new Box(stack("ore", 5))).identity());
+    }
+
+    private PipeSlots<Stack> chest(Box box) {
+        return PipeSlots.chest(items, box, box.slots.length);
+    }
+
+    private static Stack stack(String id, int count) {
+        return new Stack(id, count);
+    }
+
+    /** Behaves like Hytale's slot to slot move: it swaps when the target holds something else. */
+    private final class Box implements PipeSlots.Box<Stack> {
+        private final Stack[] slots;
+        private final Set<Integer> locked = new HashSet<>();
+
+        private Box(Stack... slots) {
+            this.slots = slots;
+        }
+
+        @Override
+        public Object identity() {
+            return this;
+        }
+
+        @Override
+        public Stack get(int slot) {
+            return slots[slot];
+        }
+
+        @Override
+        public void move(int slot, int count, PipeSlots.Box<Stack> into, int target) {
+            Box to = (Box) into;
+            if (locked.contains(slot) || to.locked.contains(target)) {
+                return;
+            }
+            Stack stack = slots[slot];
+            Stack there = to.slots[target];
+            if (there != null && !items.same(stack, there)) {
+                slots[slot] = there;
+                to.slots[target] = stack;
+                return;
+            }
+            int before = there == null ? 0 : items.count(there);
+            int moved = Math.min(count, items.maxCount(stack) - before);
+            int rest = items.count(stack) - moved;
+            to.slots[target] = items.withCount(stack, before + moved);
+            slots[slot] = rest == 0 ? null : items.withCount(stack, rest);
+        }
+
+        @Override
+        public String toString() {
+            return Arrays.toString(slots);
+        }
+    }
+}

@@ -1,0 +1,276 @@
+package net.ofatech.technicalcore.infrastructure.platforms.hytale.block;
+
+import com.hypixel.hytale.codec.Codec;
+import com.hypixel.hytale.codec.KeyedCodec;
+import com.hypixel.hytale.codec.builder.BuilderCodec;
+import com.hypixel.hytale.component.Ref;
+import com.hypixel.hytale.component.Store;
+import com.hypixel.hytale.protocol.packets.interface_.CustomPageLifetime;
+import com.hypixel.hytale.protocol.packets.interface_.CustomUIEventBindingType;
+import com.hypixel.hytale.server.core.Message;
+import com.hypixel.hytale.server.core.entity.entities.Player;
+import com.hypixel.hytale.server.core.entity.entities.player.pages.InteractiveCustomUIPage;
+import com.hypixel.hytale.server.core.inventory.InventoryComponent;
+import com.hypixel.hytale.server.core.inventory.ItemStack;
+import com.hypixel.hytale.server.core.ui.ItemGridSlot;
+import com.hypixel.hytale.server.core.ui.builder.EventData;
+import com.hypixel.hytale.server.core.ui.builder.UICommandBuilder;
+import com.hypixel.hytale.server.core.ui.builder.UIEventBuilder;
+import com.hypixel.hytale.server.core.universe.PlayerRef;
+import com.hypixel.hytale.server.core.universe.world.storage.ChunkGrid;
+import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
+import java.util.function.Predicate;
+import net.ofatech.technicalcore.application.machine.MachineActions;
+import net.ofatech.technicalcore.application.machine.MachineActions.Visitor;
+import net.ofatech.technicalcore.domain.line.BlockPos;
+import net.ofatech.technicalcore.domain.line.Face;
+import net.ofatech.technicalcore.domain.machine.Readout;
+import net.ofatech.technicalcore.domain.model.PlayerId;
+import net.ofatech.technicalcore.domain.pipe.FaceMode;
+import net.ofatech.technicalcore.domain.pipe.Filter;
+import net.ofatech.technicalcore.domain.pipe.PipeFace;
+import net.ofatech.technicalcore.domain.ports.system.Log;
+import net.ofatech.technicalcore.domain.result.Error;
+import net.ofatech.technicalcore.domain.result.Result;
+import net.ofatech.technicalcore.infrastructure.platforms.hytale.mapping.Messages;
+
+/** The screen of a pipe: what each face does and what may pass it. {@link MachineActions} checks every click. */
+final class PipePage extends InteractiveCustomUIPage<PipePage.Event> implements WorldBlocks.Viewer {
+
+    /** The block asset files name the page with this. */
+    static final String ID = "TechnicalCore_Pipe";
+
+    private static final String LAYOUT = "Pages/TechnicalCore/Pipe.ui";
+    private static final String ROW_LAYOUT = "Pages/TechnicalCore/PipeRow.ui";
+
+    private final MachineActions<ItemStack> actions;
+    private final ChunkGrid grid;
+    private final BlockPos pos;
+    private final Predicate<PlayerId> admins;
+    private final Log log;
+    /** What the player sees now. */
+    private Readout shown;
+
+    PipePage(
+            PlayerRef player,
+            MachineActions<ItemStack> actions,
+            ChunkGrid grid,
+            BlockPos pos,
+            Predicate<PlayerId> admins,
+            Log log) {
+        super(player, CustomPageLifetime.CanDismiss, Event.CODEC);
+        this.actions = actions;
+        this.grid = grid;
+        this.pos = pos;
+        this.admins = admins;
+        this.log = log;
+    }
+
+    /** @return whether the player may see the pipe now */
+    Result<Readout> view(Ref<EntityStore> ref, Store<EntityStore> store) {
+        return actions.view(visitor(ref, store));
+    }
+
+    @Override
+    public void build(
+            Ref<EntityStore> ref, UICommandBuilder commands, UIEventBuilder events, Store<EntityStore> store) {
+        commands.append(LAYOUT);
+        events.addEventBinding(
+                CustomUIEventBindingType.Activating, "#Private", EventData.of("Action", "Private"), false);
+        view(ref, store).onSuccess(readout -> draw(commands, events, readout));
+    }
+
+    @Override
+    public BlockPos pos() {
+        return pos;
+    }
+
+    @Override
+    public void close() {
+        super.close();
+    }
+
+    @Override
+    public boolean refresh() {
+        Ref<EntityStore> ref = playerRef.getReference();
+        if (ref == null || !ref.isValid()) {
+            return false;
+        }
+        Store<EntityStore> store = ref.getStore();
+        Player player = store.getComponent(ref, Player.getComponentType());
+        return player != null && player.getPageManager().getCustomPage() == this && show(ref, store, null);
+    }
+
+    @Override
+    public void handleDataEvent(Ref<EntityStore> ref, Store<EntityStore> store, Event event) {
+        try {
+            Result<Void> done = act(event, ref, store);
+            show(ref, store, done.isFailure() ? Messages.error(done.error()) : Message.raw(""));
+        } catch (RuntimeException e) {
+            log.error("The screen of the pipe at " + pos + " failed", e);
+            close();
+        }
+    }
+
+    private Result<Void> act(Event event, Ref<EntityStore> ref, Store<EntityStore> store) {
+        if (event.action == null || shown == null) {
+            return Result.success();
+        }
+        Visitor visitor = visitor(ref, store);
+        if (event.action.equals("Private")) {
+            return actions.setPrivate(visitor, !shown.access().closed());
+        }
+        for (Face face : Face.values()) {
+            if (face.name().equals(event.face)) {
+                return changed(shown.pipe().getOrDefault(face, PipeFace.CONNECT), event, ref, store)
+                        .flatMap(setting -> actions.setPipeFace(
+                                visitor,
+                                face,
+                                setting,
+                                asked -> UseQuestion.mayUse(grid, pos.next(asked), ref, store)));
+            }
+        }
+        return Result.success();
+    }
+
+    private static Result<PipeFace> changed(
+            PipeFace seen, Event event, Ref<EntityStore> ref, Store<EntityStore> store) {
+        Filter filter = seen.filter();
+        return switch (event.action) {
+            case "Mode" -> Result.success(seen.next());
+            case "AllBut" -> Result.success(new PipeFace(seen.mode(), new Filter(filter.ids(), !filter.allBut())));
+            case "Remove" -> {
+                boolean known = event.slot != null
+                        && event.slot >= 0
+                        && event.slot < filter.ids().size();
+                yield Result.success(
+                        known
+                                ? new PipeFace(
+                                        seen.mode(), filter.without(filter.ids().get(event.slot)))
+                                : seen);
+            }
+            case "AddHeld" -> {
+                ItemStack held = InventoryComponent.getItemInHand(store, ref);
+                if (ItemStack.isEmpty(held)) {
+                    yield Result.failure(Error.conflict("Machine.EmptyHand", "You hold no item"));
+                }
+                String id = held.getItemId();
+                Filter more = filter.with(id);
+                yield more.ids().contains(id)
+                        ? Result.success(new PipeFace(seen.mode(), more))
+                        : Result.failure(Error.conflict("Machine.FilterFull", "This filter is full"));
+            }
+            default -> Result.success(seen);
+        };
+    }
+
+    /**
+     * @param info the answer to a click, or null to leave the last one on the screen
+     * @return whether the page is still open
+     */
+    private boolean show(Ref<EntityStore> ref, Store<EntityStore> store, Message info) {
+        Result<Readout> now = view(ref, store);
+        if (now.isFailure()) {
+            playerRef.sendMessage(Messages.error(now.error()));
+            close();
+            return false;
+        }
+        UICommandBuilder commands = new UICommandBuilder();
+        UIEventBuilder events = new UIEventBuilder();
+        boolean changed = !now.value().equals(shown);
+        if (changed) {
+            draw(commands, events, now.value());
+        }
+        if (info != null) {
+            commands.set("#Info.TextSpans", info);
+        }
+        if (info != null || changed) {
+            sendUpdate(commands, events, false);
+        }
+        return true;
+    }
+
+    private void draw(UICommandBuilder commands, UIEventBuilder events, Readout now) {
+        shown = now;
+        commands.set("#State.TextSpans", Message.translation("technicalcore.state." + now.state()));
+        commands.set(
+                "#Private.TextSpans",
+                Message.translation(
+                        now.access().closed() ? "technicalcore.ui.makePublic" : "technicalcore.ui.makePrivate"));
+        commands.clear("#Faces");
+        for (Face face : Face.values()) {
+            commands.append("#Faces", ROW_LAYOUT);
+            drawFace(
+                    commands,
+                    events,
+                    "#Faces[" + face.ordinal() + "]",
+                    face,
+                    now.pipe().getOrDefault(face, PipeFace.CONNECT));
+        }
+    }
+
+    private static void drawFace(
+            UICommandBuilder commands, UIEventBuilder events, String row, Face face, PipeFace setting) {
+        Filter filter = setting.filter();
+        boolean filters = setting.mode() == FaceMode.PULL || setting.mode() == FaceMode.PUSH;
+        commands.set(
+                row + " #Mode.TextSpans",
+                Message.translation(text(setting.mode()))
+                        .param("face", Message.translation("technicalcore.ui.face." + face)));
+        click(events, CustomUIEventBindingType.Activating, row + " #Mode", "Mode", face);
+        commands.set(row + " #AddHeld.Visible", filters);
+        click(events, CustomUIEventBindingType.Activating, row + " #AddHeld", "AddHeld", face);
+        // Without items the switch would change nothing.
+        commands.set(row + " #AllBut.Visible", filters && !filter.ids().isEmpty());
+        commands.set(
+                row + " #AllBut.TextSpans",
+                Message.translation(filter.allBut() ? "technicalcore.ui.allBut" : "technicalcore.ui.onlyThese"));
+        click(events, CustomUIEventBindingType.Activating, row + " #AllBut", "AllBut", face);
+        commands.set(row + " #Filter.Visible", filters && !filter.ids().isEmpty());
+        commands.set(
+                row + " #Filter.Slots",
+                filter.ids().stream()
+                        .map(id -> {
+                            ItemGridSlot slot = new ItemGridSlot(new ItemStack(id, 1));
+                            slot.setActivatable(true);
+                            return slot;
+                        })
+                        .toArray(ItemGridSlot[]::new));
+        click(events, CustomUIEventBindingType.SlotDoubleClicking, row + " #Filter", "Remove", face);
+    }
+
+    private static String text(FaceMode mode) {
+        return switch (mode) {
+            case CONNECT -> "technicalcore.ui.pipeConnects";
+            case PULL -> "technicalcore.ui.pipePulls";
+            case PUSH -> "technicalcore.ui.pipePushes";
+            case CLOSED -> "technicalcore.ui.pipeClosed";
+        };
+    }
+
+    private static void click(
+            UIEventBuilder events, CustomUIEventBindingType type, String element, String action, Face face) {
+        events.addEventBinding(type, element, EventData.of("Action", action).append("Face", face.name()), false);
+    }
+
+    private Visitor visitor(Ref<EntityStore> ref, Store<EntityStore> store) {
+        return MachinePage.visitor(playerRef, ref, store, pos, admins);
+    }
+
+    /** What the client sends. Every value can be missing or wrong. */
+    static final class Event {
+
+        static final BuilderCodec<Event> CODEC = BuilderCodec.builder(Event.class, Event::new)
+                .append(new KeyedCodec<>("Action", Codec.STRING), (e, v) -> e.action = v, e -> e.action)
+                .add()
+                .append(new KeyedCodec<>("Face", Codec.STRING), (e, v) -> e.face = v, e -> e.face)
+                .add()
+                .append(new KeyedCodec<>("SlotIndex", Codec.INTEGER), (e, v) -> e.slot = v, e -> e.slot)
+                .add()
+                .build();
+
+        private String action;
+        private String face;
+        private Integer slot;
+    }
+}

@@ -75,6 +75,8 @@ public final class HytaleBlocks {
                 MachinePage.class,
                 MachinePage.ID,
                 (player, block) -> open(player, block, type, worldBlocks, items, admins));
+        OpenCustomUIInteraction.registerBlockEntityCustomPage(
+                plugin, PipePage.class, PipePage.ID, (player, block) -> openPipe(player, block, worldBlocks));
 
         var guard = new GuardSystems.Guard(worldBlocks, permissions, adminPermission);
         var entities = plugin.getEntityStoreRegistry();
@@ -125,7 +127,26 @@ public final class HytaleBlocks {
                 container == null ? null : container.getItemContainer(),
                 store.getComponent(block, type).inputs());
         var page = new MachinePage(player, subject, lists, items, admins, log);
-        Result<Readout> allowed = page.view(entity, entity.getStore());
+        return watched(page, page.view(entity, entity.getStore()), player, world);
+    }
+
+    /** @return the page, or null if there is no pipe or the player may not see it */
+    private PipePage openPipe(
+            PlayerRef player, Ref<ChunkStore> block, ResourceType<ChunkStore, WorldBlocks> worldBlocks) {
+        WorldBlocks world = block.getStore().getResource(worldBlocks);
+        WorldBlocks.Live place = world.find(block);
+        Ref<EntityStore> entity = player.getReference();
+        if (place == null || entity == null) {
+            return null;
+        }
+        WorldBlocks.Grid grid = place.grid();
+        var page = new PipePage(
+                player, new MachineActions<>(grid.blocks(), place.pos()), grid.chunks(), place.pos(), admins, log);
+        return watched(page, page.view(entity, entity.getStore()), player, world);
+    }
+
+    private static <P extends WorldBlocks.Viewer> P watched(
+            P page, Result<Readout> allowed, PlayerRef player, WorldBlocks world) {
         if (allowed.isFailure()) {
             player.sendMessage(Messages.error(allowed.error()));
             return null;

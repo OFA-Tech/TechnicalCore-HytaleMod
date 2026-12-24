@@ -51,6 +51,11 @@ import net.ofatech.technicalcore.domain.machine.Readout;
 import net.ofatech.technicalcore.domain.machine.Turning;
 import net.ofatech.technicalcore.domain.machine.UpgradeType;
 import net.ofatech.technicalcore.domain.model.PlayerId;
+import net.ofatech.technicalcore.domain.pipe.Container;
+import net.ofatech.technicalcore.domain.pipe.PipeFace;
+import net.ofatech.technicalcore.domain.pipe.PipeGrid;
+import net.ofatech.technicalcore.domain.pipe.PipeSave;
+import net.ofatech.technicalcore.domain.pipe.PipeType;
 import net.ofatech.technicalcore.domain.ports.event.EventPublisher;
 import net.ofatech.technicalcore.domain.ports.system.Log;
 import net.ofatech.technicalcore.domain.result.Error;
@@ -428,6 +433,39 @@ public final class PlacedBlocks<S> {
         }
     }
 
+    private static final class PipeBody<S> implements Body<S> {
+        private final String type;
+        private final PipeType entry;
+        private PipeSave save;
+
+        private PipeBody(String type, PipeType entry, PipeSave save) {
+            this.type = type;
+            this.entry = entry;
+            this.save = save;
+        }
+
+        @Override
+        public Readout readout(Access access, Set<Face> closed) {
+            return Readout.simple(BlockKind.PIPE, type, access, closed, Readout.State.READY, 0, 0, 0)
+                    .withPipe(save.faces());
+        }
+
+        @Override
+        public SavedData data(Access access, Set<Face> closed) {
+            return PipeSave.FORMAT.write(new MachineBlock<>(type, access, closed, save));
+        }
+
+        @Override
+        public Removed<S> breakUp(BlockPos pos) {
+            return new Removed<>(List.of(), Optional.empty(), 0);
+        }
+
+        @Override
+        public boolean empty() {
+            return true;
+        }
+    }
+
     /** Its {@code entry} is null if the addon is gone. */
     private final class MachineBody implements Body<S> {
         private final BlockPos pos;
@@ -493,7 +531,8 @@ public final class PlacedBlocks<S> {
                     data.upgrades().stream().map(items::id).toList(),
                     entry == null ? 0 : entry.upgradeSlots(),
                     null,
-                    null);
+                    null,
+                    Map.of());
         }
 
         private Readout.State shown() {
@@ -544,6 +583,7 @@ public final class PlacedBlocks<S> {
     private final SaveFormat<MachineBlock<MachineData<S>>> machineFormat;
     private final PowerGrid grid = new PowerGrid();
     private final ShaftGrid shafts = new ShaftGrid();
+    private final PipeGrid pipes = new PipeGrid();
     private final Map<BlockPos, Block<S>> blocks = new LinkedHashMap<>();
     /** The blocks that do something by themselves. Cables and batteries only take part in their line. */
     private final Map<BlockPos, Block<S>> working = new LinkedHashMap<>();
@@ -597,6 +637,7 @@ public final class PlacedBlocks<S> {
             case GEARBOX -> part(kind, type, Part.gearbox(), host);
             case ENGINE -> engine(pos, type, saved, facing, host);
             case CONVERTER -> converter(pos, type, saved, facing, host);
+            case PIPE -> pipe(pos, type, saved, host);
         };
         blocks.put(pos, block);
         attach(pos, block);
@@ -613,6 +654,9 @@ public final class PlacedBlocks<S> {
             shafts.add(pos, block.body.part());
             block.body.drive(shafts, pos);
         }
+        if (block.body instanceof PipeBody<S> pipe) {
+            pipes.add(pos, pipe.entry.itemsPerSecond(), block.access, pipe.save.faces());
+        }
     }
 
     private void detach(BlockPos pos, Block<S> block) {
@@ -622,6 +666,49 @@ public final class PlacedBlocks<S> {
         if (block.body.part() != null) {
             shafts.remove(pos);
         }
+        if (block.body instanceof PipeBody<S>) {
+            pipes.remove(pos);
+        }
+    }
+
+    /** What a pipe may use beside it. A private block of ours serves only pipes of its owner. */
+    private Container beside(BlockPos pos, Face face) {
+        Block<S> pipe = blocks.get(pos);
+        Block<S> there = blocks.get(pos.next(face));
+        if (there != null) {
+            PlayerId owner = pipe.access.owner();
+            boolean allowed = !there.access.closed() || (owner != null && owner.equals(there.access.owner()));
+            if (!allowed || there.body instanceof Off<S> || there.closed.contains(face.opposite())) {
+                return null;
+            }
+        }
+        return pipe.host.beside(face);
+    }
+
+    /** @return whether there is a working pipe here */
+    boolean setPipeFace(BlockPos pos, Face face, PipeFace setting) {
+        Block<S> block = blocks.get(pos);
+        if (block == null || !(block.body instanceof PipeBody<S> pipe)) {
+            return false;
+        }
+        detach(pos, block);
+        pipe.save = pipe.save.with(face, setting);
+        attach(pos, block);
+        save(pos, block);
+        return true;
+    }
+
+    /** A private pipe joins other pipes than an open one. */
+    private void setAccess(BlockPos pos, Block<S> block, Access access) {
+        boolean pipe = block.body instanceof PipeBody<S>;
+        if (pipe) {
+            detach(pos, block);
+        }
+        block.access = access;
+        if (pipe) {
+            attach(pos, block);
+        }
+        save(pos, block);
     }
 
     private static Set<Face> cableFaces(Block<?> block) {
@@ -656,8 +743,7 @@ public final class PlacedBlocks<S> {
     public void own(BlockPos pos, PlayerId player) {
         Block<S> block = blocks.get(pos);
         if (block != null) {
-            block.access = new Access(player, false);
-            save(pos, block);
+            setAccess(pos, block, new Access(player, false));
         }
     }
 
@@ -745,6 +831,11 @@ public final class PlacedBlocks<S> {
             shafts.lines().resume(turning);
             resumed = true;
         }
+        Line piped = pipes.lineAt(pos);
+        if (piped != null && pipes.pausedBy(piped) != null) {
+            pipes.resume(piped);
+            resumed = true;
+        }
         return resumed;
     }
 
@@ -779,6 +870,13 @@ public final class PlacedBlocks<S> {
             String detail = named ? places(speed.at()) : reason(shafts.lines().pausedBy(line));
             problems.add(new Problem(pos, blocks.get(pos).type, state, detail));
         }
+        for (Line line : pipes.all()) {
+            Throwable error = pipes.pausedBy(line);
+            if (error != null) {
+                BlockPos pos = Collections.min(line.members());
+                problems.add(new Problem(pos, blocks.get(pos).type, Readout.State.FAILED, reason(error)));
+            }
+        }
         return problems;
     }
 
@@ -805,8 +903,7 @@ public final class PlacedBlocks<S> {
         if (block == null || block.body instanceof Off<S>) {
             return false;
         }
-        block.access = new Access(block.access.owner(), closed);
-        save(pos, block);
+        setAccess(pos, block, new Access(block.access.owner(), closed));
         return true;
     }
 
@@ -1012,6 +1109,9 @@ public final class PlacedBlocks<S> {
         for (Line line : shafts.step(millis, clock)) {
             paused(line, shafts.lines().pausedBy(line));
         }
+        for (Line line : pipes.step(millis, this::beside)) {
+            paused(line, pipes.pausedBy(line));
+        }
         sinceSave += millis;
         if (sinceSave >= SAVE_MILLIS) {
             saveAll();
@@ -1132,6 +1232,15 @@ public final class PlacedBlocks<S> {
                 ? new Off<>(BlockKind.CONVERTER, type, saved, why(entry))
                 : new ConverterBody<>(type, entry.get(), facing, data.get().data());
         return new Block<>(BlockKind.CONVERTER, type, host, body, accessOf(data), closedOf(data), saved);
+    }
+
+    private Block<S> pipe(BlockPos pos, String type, SavedData saved, BlockHost<S> host) {
+        Optional<MachineBlock<PipeSave>> data = read(pos, type, PipeSave.FORMAT, saved, PipeSave.NEW);
+        Optional<PipeType> entry = lists.pipes().find(type);
+        Body<S> body = missing(pos, type, entry) || data.isEmpty()
+                ? new Off<>(BlockKind.PIPE, type, saved, why(entry))
+                : new PipeBody<>(type, entry.get(), data.get().data());
+        return new Block<>(BlockKind.PIPE, type, host, body, accessOf(data), closedOf(data), saved);
     }
 
     /** A machine without its addon still gives back what is inside it, so it is not simply off. */

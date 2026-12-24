@@ -1,0 +1,290 @@
+package net.ofatech.technicalcore.application.machine;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import net.ofatech.technicalcore.application.addon.AddonLists;
+import net.ofatech.technicalcore.application.event.DomainEventBus;
+import net.ofatech.technicalcore.application.machine.PlacedBlocksTest.Host;
+import net.ofatech.technicalcore.application.machine.PlacedBlocksTest.TextItems;
+import net.ofatech.technicalcore.domain.event.DomainEvent;
+import net.ofatech.technicalcore.domain.event.LinePaused;
+import net.ofatech.technicalcore.domain.line.BlockPos;
+import net.ofatech.technicalcore.domain.line.Face;
+import net.ofatech.technicalcore.domain.machine.BatteryType;
+import net.ofatech.technicalcore.domain.machine.BlockKind;
+import net.ofatech.technicalcore.domain.machine.Problem;
+import net.ofatech.technicalcore.domain.machine.Readout;
+import net.ofatech.technicalcore.domain.model.PlayerId;
+import net.ofatech.technicalcore.domain.pipe.Container;
+import net.ofatech.technicalcore.domain.pipe.FaceMode;
+import net.ofatech.technicalcore.domain.pipe.Filter;
+import net.ofatech.technicalcore.domain.pipe.PipeFace;
+import net.ofatech.technicalcore.domain.pipe.PipeType;
+import net.ofatech.technicalcore.domain.save.SavedData;
+import net.ofatech.technicalcore.fakes.FakeClashes;
+import net.ofatech.technicalcore.fakes.RecordingLog;
+import org.junit.jupiter.api.Test;
+
+/** Pipes at x = 1 and 2. What they pull from is at 0, and what they push into is at 3. */
+class PipeBlocksTest {
+
+    private static final String PIPE = "test:pipe";
+    private static final String BATTERY = "test:battery";
+    private static final PlayerId OWNER = PlayerId.of(new UUID(1, 2));
+    private static final PlayerId STRANGER = PlayerId.of(new UUID(3, 4));
+    private static final PipeFace PULL = new PipeFace(FaceMode.PULL, Filter.NONE);
+    private static final PipeFace PUSH = new PipeFace(FaceMode.PUSH, Filter.NONE);
+
+    private final RecordingLog log = new RecordingLog();
+    private final AddonLists lists = new AddonLists(new FakeClashes(), log);
+    private final DomainEventBus bus = new DomainEventBus(log);
+    private final List<DomainEvent> events = new ArrayList<>();
+    private final Chest source = new Chest();
+    private final Chest target = new Chest();
+    private PlacedBlocks<String> blocks = fresh();
+
+    PipeBlocksTest() {
+        bus.subscribe(DomainEvent.class, events::add);
+        lists.pipes().add("test", PIPE, 0, () -> new PipeType(8));
+        lists.batteries().add("test", BATTERY, 0, () -> new BatteryType(1_000, 100));
+        source.items.addAll(List.of("ore", "ore", "ore"));
+    }
+
+    @Test
+    void aNewPipeLeavesChestsAlone() {
+        pipes();
+        run(10_000);
+
+        assertThat(source.items).hasSize(3);
+        assertThat(target.items).isEmpty();
+    }
+
+    @Test
+    void movesFromThePullingToThePushingFace() {
+        pipes();
+        connectChests();
+        run(3_000);
+
+        assertThat(source.items).isEmpty();
+        assertThat(target.items).containsExactly("ore", "ore", "ore");
+    }
+
+    @Test
+    void aSettingIsSavedAtOnceAndWorksAfterLoadingAgain() {
+        Host first = pipes();
+        connectChests();
+        assertThat(first.saves).isEqualTo(1);
+
+        SavedData one = blocks.unload(at(1));
+        SavedData two = blocks.unload(at(2));
+        blocks = fresh();
+        load(1, one).beside.put(Face.WEST, source);
+        load(2, two).beside.put(Face.EAST, target);
+        run(3_000);
+
+        assertThat(target.items).hasSize(3);
+    }
+
+    @Test
+    void aPipeThatChangesShapeKeepsItsSettingsAndDropsNothing() {
+        pipes();
+        connectChests();
+
+        SavedData next = blocks.replace(at(1), BlockKind.PIPE, PIPE, null);
+        assertThat(blocks.remove(at(1))).isEmpty();
+        load(1, next).beside.put(Face.WEST, source);
+        run(3_000);
+
+        assertThat(target.items).hasSize(3);
+    }
+
+    @Test
+    void aBrokenPipeDropsAPlainItemAndCutsTheLine() {
+        pipes();
+        connectChests();
+
+        var removed = blocks.remove(at(2)).orElseThrow();
+        run(3_000);
+
+        assertThat(removed.item()).isEmpty();
+        assertThat(removed.drops()).isEmpty();
+        assertThat(source.items).hasSize(3);
+    }
+
+    @Test
+    void aPrivateMachineServesOnlyPipesOfItsOwnerAlsoWhenItBecomesPrivateLater() {
+        machineAtTheSource();
+        pipes();
+        connectChests();
+        blocks.own(at(0), OWNER);
+        blocks.own(at(1), STRANGER);
+        blocks.own(at(2), STRANGER);
+
+        blocks.setPrivate(at(0), true);
+        run(20_000);
+        assertThat(source.items).hasSize(3);
+
+        blocks.setPrivate(at(0), false);
+        run(20_000);
+        assertThat(source.items).isEmpty();
+    }
+
+    @Test
+    void thePipesOfTheOwnerServeAPrivateMachine() {
+        machineAtTheSource();
+        pipes();
+        connectChests();
+        blocks.own(at(0), OWNER);
+        blocks.own(at(1), OWNER);
+        blocks.setPrivate(at(0), true);
+        run(3_000);
+
+        assertThat(source.items).isEmpty();
+    }
+
+    @Test
+    void aClosedFaceOfAMachineStopsPipes() {
+        machineAtTheSource();
+        pipes();
+        connectChests();
+        blocks.setFace(at(0), Face.EAST, false);
+        run(20_000);
+        assertThat(source.items).hasSize(3);
+
+        blocks.setFace(at(0), Face.EAST, true);
+        run(20_000);
+        assertThat(source.items).isEmpty();
+    }
+
+    @Test
+    void aMachineThatIsOffIsLeftAlone() {
+        blocks.load(at(0), BlockKind.BATTERY, BATTERY, new SavedData(99, Map.of()), Face.UP, new Host());
+        pipes();
+        connectChests();
+        run(20_000);
+
+        assertThat(source.items).hasSize(3);
+    }
+
+    @Test
+    void aPipeMadePrivateLeavesAnOpenOne() {
+        pipes();
+        connectChests();
+        blocks.own(at(1), OWNER);
+        blocks.own(at(2), OWNER);
+
+        blocks.setPrivate(at(1), true);
+        run(20_000);
+        assertThat(source.items).hasSize(3);
+
+        blocks.setPrivate(at(2), true);
+        run(20_000);
+        assertThat(source.items).isEmpty();
+    }
+
+    @Test
+    void anErrorPausesTheLineAndIsListedUntilItIsResumed() {
+        pipes();
+        connectChests();
+        source.failing = true;
+        run(3_000);
+
+        assertThat(blocks.problems()).containsExactly(new Problem(at(1), PIPE, Readout.State.FAILED, "broken chest"));
+        assertThat(events).hasSize(1).first().isInstanceOf(LinePaused.class);
+
+        source.failing = false;
+        assertThat(blocks.resume(at(2))).isTrue();
+        run(3_000);
+        assertThat(blocks.problems()).isEmpty();
+        assertThat(target.items).hasSize(3);
+    }
+
+    @Test
+    void aPipeFromANewerVersionStaysOffAndIsKeptUntouched() {
+        SavedData newer = new SavedData(99, Map.of("Secret", 1));
+        load(1, newer);
+
+        assertThat(blocks.setPipeFace(at(1), Face.WEST, PULL)).isFalse();
+        run(5_000);
+        assertThat(blocks.unload(at(1))).isEqualTo(newer);
+    }
+
+    @Test
+    void onlyAPipeHasPipeFaces() {
+        machineAtTheSource();
+
+        assertThat(blocks.setPipeFace(at(0), Face.WEST, PULL)).isFalse();
+        assertThat(blocks.setPipeFace(at(9), Face.WEST, PULL)).isFalse();
+    }
+
+    private void machineAtTheSource() {
+        blocks.load(at(0), BlockKind.BATTERY, BATTERY, null, Face.UP, new Host());
+    }
+
+    /** @return the host of the first pipe */
+    private Host pipes() {
+        Host first = load(1, null);
+        first.beside.put(Face.WEST, source);
+        load(2, null).beside.put(Face.EAST, target);
+        return first;
+    }
+
+    private void connectChests() {
+        assertThat(blocks.setPipeFace(at(1), Face.WEST, PULL)).isTrue();
+        assertThat(blocks.setPipeFace(at(2), Face.EAST, PUSH)).isTrue();
+    }
+
+    private Host load(int x, SavedData saved) {
+        Host host = new Host();
+        blocks.load(at(x), BlockKind.PIPE, PIPE, saved, Face.UP, host);
+        return host;
+    }
+
+    private PlacedBlocks<String> fresh() {
+        return new PlacedBlocks<>("world", lists, new TextItems(), bus, log);
+    }
+
+    private void run(int millis) {
+        for (int i = 0; i < millis; i += 50) {
+            blocks.step(50);
+        }
+    }
+
+    private static BlockPos at(int x) {
+        return new BlockPos(x, 0, 0);
+    }
+
+    /** One item in each slot. */
+    private static final class Chest implements Container {
+        private final List<String> items = new ArrayList<>();
+        private boolean failing;
+
+        @Override
+        public Object identity() {
+            return this;
+        }
+
+        @Override
+        public int slots() {
+            if (failing) {
+                throw new IllegalStateException("broken chest");
+            }
+            return items.size();
+        }
+
+        @Override
+        public String offered(int slot) {
+            return slot < items.size() ? items.get(slot) : null;
+        }
+
+        @Override
+        public long move(int slot, long most, Container into) {
+            ((Chest) into).items.add(items.remove(slot));
+            return 1;
+        }
+    }
+}

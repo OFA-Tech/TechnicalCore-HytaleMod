@@ -1,5 +1,6 @@
 package net.ofatech.technicalcore.domain.pipe;
 
+import java.util.ArrayList;
 import java.util.List;
 import net.ofatech.technicalcore.domain.guard.Guard;
 
@@ -22,6 +23,20 @@ public record Filter(List<String> ids, boolean allBut) {
 
     public boolean accepts(String id) {
         return ids.isEmpty() || ids.contains(id) != allBut;
+    }
+
+    /** @return a filter that also has this id, or this one if it has it already or is full */
+    public Filter with(String id) {
+        if (ids.contains(id) || ids.size() == MAX_IDS) {
+            return this;
+        }
+        List<String> more = new ArrayList<>(ids);
+        more.add(id);
+        return new Filter(more, allBut);
+    }
+
+    public Filter without(String id) {
+        return new Filter(ids.stream().filter(other -> !other.equals(id)).toList(), allBut);
     }
 
     /** @return whether it asks for certain ids, so its face comes before the others */

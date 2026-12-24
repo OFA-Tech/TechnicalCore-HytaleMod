@@ -19,6 +19,7 @@ import net.ofatech.technicalcore.domain.line.Face;
 import net.ofatech.technicalcore.domain.machine.BlockAddress;
 import net.ofatech.technicalcore.domain.machine.Readout;
 import net.ofatech.technicalcore.domain.model.PlayerId;
+import net.ofatech.technicalcore.domain.pipe.PipeFace;
 import net.ofatech.technicalcore.domain.result.Error;
 import net.ofatech.technicalcore.domain.result.Result;
 
@@ -51,6 +52,19 @@ record BlockCalls(Supplier<Overview> worlds, HytaleItems items, Predicate<Player
     @Override
     public CompletableFuture<Result<Void>> setMode(PlayerId player, BlockAddress at, Readout.Mode mode) {
         return change(player, at, (actions, visitor, purse) -> actions.setMode(visitor, mode));
+    }
+
+    @Override
+    public CompletableFuture<Result<Void>> setPipeFace(PlayerId player, BlockAddress at, Face face, PipeFace setting) {
+        return change(player, at, (actions, visitor, purse) -> {
+            // The same grid as in ask().
+            var grid = purse.store().getExternalData().getWorld().getChunkStore();
+            return actions.setPipeFace(
+                    visitor,
+                    face,
+                    setting,
+                    asked -> UseQuestion.mayUse(grid, at.pos().next(asked), purse.player(), purse.store()));
+        });
     }
 
     @Override

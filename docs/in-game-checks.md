@@ -44,6 +44,9 @@ Each row is a guess from the 0.8.3 source. "Steps" are the numbered checks in `t
 | 18 | `BlocksApi` reaches the right block: the world's own chunk store is its main grid | Call `read` and `setFace` from a small addon, once next to the block and once from another world (refused as too far) | Correct `BlockCalls` |
 | 19 | Turning blocks play their animation at the speed of their line, and the other way round through a second block state, `Backwards`. Changing the state keeps the block's data and its speed. Only `ShaftVisuals` depends on it | Place an engine, shafts and two gears side by side. The gears turn against each other, the small one twice as fast as the large one. Turn the engine round: everything turns the other way. Let the fuel run out: everything stands still. Restart the server while it turns. The log has no "no longer animated" | Leave the blocks standing still. The page still shows speed and direction, and the machines do not depend on it |
 | 20 | The turning blocks use our own models and animations in `Common/Blocks/TechnicalCore`, written by a script and never opened in Blockbench or in the game. A shaft or gear can be placed along 3 axes (`Pipe`), an engine or converter in 6 directions (`DoublePipe`), and its top is its front | Place each of the six blocks in every direction. Look for errors that name `Blocks/TechnicalCore` in the log, for holes or flickering on the gears, and for a turn that is not smooth. The shaft of a converter comes out of the side that connects to shafts, and cables bend towards its other five sides | Correct the model or animation file. If the direction is wrong, change `VariantRotation` or `BlockSystems.facing` |
+| 21 | A pipe moves items between Hytale's chests and our machines, one step per move, with the slot filters on. A slot locked for players is locked for pipes, a machine takes only what it can use, and only its result slots are emptied. A chest whose loot was never rolled is left alone. Only `BlockContainer` and `HytaleBlockHost.beside` depend on it | Chest, pipe that pulls, pipe that pushes, second chest: count the items before and after, also with a double chest and with a full target. Put a furnace between two pipes. Break a pipe and leave the area while items move, then count again. The log has no error that names a pipe | Correct `BlockContainer.find` for the chest, or the slot question in `PipeSlots` |
+| 22 | Hytale accepts `Pipe.ui`, `PipeRow.ui` and our own shape rules `TechnicalCore_Pipe`. A pipe looks joined only to pipes, not to cables. A line with three or more arms has no shape of its own and looks straight or bent. A double-click on a filter slot reaches us although its items cannot be dragged | Lay pipes beside cables. Open a pipe, switch each side through its four settings, add the held item, switch the filter, and take the item out again | Correct the file the log names. If the double-click does not arrive, put a button for each item in the row |
+| 23 | Before a side is set to pull or push, `UseQuestion` sends `UseBlockEvent.Pre` for the block beside it, as Hytale does before a player opens it, and refuses if a mod cancels it. Hytale's own code listens only to `Post`, which we do not send, so nothing opens. A mod that counts or reacts to `Pre` sees a use that does not follow | With a protection mod: as a stranger, set a pipe at the edge of a claim to pull from a chest inside it (refused), then do the same as the owner of the claim (accepted). No chest opens | Drop the event and use only what protection mods tell us through the API |
 
 ## Who can remove a private machine
 
@@ -83,3 +86,13 @@ To check in the game, with a stranger and a private machine that has items, an u
 5. Repeat 1 as the owner and as an admin. It breaks and everything drops once.
 
 If 1 or 2 is wrong, correct the event handler. If 3 is wrong, correct the block's own settings. If 4 is wrong, drop the contents from `BlockReplaceEvent` instead.
+
+## Pipes and protected land: what stays open
+
+The right to use the neighbour is asked when a player sets the side, not on every move. So these are not refused:
+
+- A claim made after the side was set. The pipe goes on until someone changes or breaks it.
+- A player who loses their rights in a claim after they set the side.
+- A protection mod that does not listen to `UseBlockEvent.Pre`.
+
+An empty place beside the pipe is asked about too, so a side cannot be set in someone's claim to wait for a chest.

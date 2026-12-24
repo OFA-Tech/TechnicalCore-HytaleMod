@@ -3,6 +3,7 @@ package net.ofatech.technicalcore.application.machine;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -32,6 +33,7 @@ import net.ofatech.technicalcore.domain.machine.Recipe;
 import net.ofatech.technicalcore.domain.machine.Slots;
 import net.ofatech.technicalcore.domain.machine.UpgradeType;
 import net.ofatech.technicalcore.domain.model.PlayerId;
+import net.ofatech.technicalcore.domain.pipe.Container;
 import net.ofatech.technicalcore.domain.rotation.ConverterType;
 import net.ofatech.technicalcore.domain.rotation.EngineType;
 import net.ofatech.technicalcore.domain.save.SavedData;
@@ -650,6 +652,12 @@ class PlacedBlocksTest {
         int saves;
         SavedData saved;
         boolean failing;
+        final Map<Face, Container> beside = new EnumMap<>(Face.class);
+
+        @Override
+        public Container beside(Face face) {
+            return beside.get(face);
+        }
 
         @Override
         public void save(SavedData data) {

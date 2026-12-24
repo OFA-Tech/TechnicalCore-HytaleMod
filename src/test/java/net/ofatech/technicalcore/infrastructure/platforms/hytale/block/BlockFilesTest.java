@@ -53,6 +53,7 @@ class BlockFilesTest {
                         "TechnicalCore_Gear_Small",
                         "TechnicalCore_Gearbox",
                         "TechnicalCore_Generator",
+                        "TechnicalCore_Pipe",
                         "TechnicalCore_Shaft",
                         "TechnicalCore_Storage_Crate",
                         "TechnicalCore_Upgrade_Speed");
@@ -66,7 +67,8 @@ class BlockFilesTest {
                 BlockKind.BATTERY, lists.batteries(),
                 BlockKind.CABLE, lists.cables(),
                 BlockKind.ENGINE, lists.engines(),
-                BlockKind.CONVERTER, lists.converters());
+                BlockKind.CONVERTER, lists.converters(),
+                BlockKind.PIPE, lists.pipes());
         Map<String, OwnBlock> own = own();
 
         assertThat(own.values()).extracting(OwnBlock::kind).containsExactlyInAnyOrder(BlockKind.values());
@@ -112,7 +114,7 @@ class BlockFilesTest {
             assertThat(use.getString("Type").getValue()).as(id).isEqualTo("OpenCustomUI");
             assertThat(use.getDocument("Page").getString("Id").getValue())
                     .as(id)
-                    .isEqualTo(MachinePage.ID);
+                    .isEqualTo(block.kind() == BlockKind.PIPE ? PipePage.ID : MachinePage.ID);
         });
     }
 
@@ -193,6 +195,16 @@ class BlockFilesTest {
                 .forEach(shape -> assertThat(
                                 shape.asDocument().getDocument("FaceTags").keySet())
                         .containsExactlyInAnyOrder("Down", "North", "South", "East", "West"));
+    }
+
+    /** Hytale joins shapes by the name of the tag, so a shared one would join pipes to cables and to its own pipes. */
+    @Test
+    void pipesLookJoinedOnlyToPipes() throws IOException {
+        BsonDocument rules = blockType("TechnicalCore_Pipe").getDocument("ConnectedBlockRuleSet");
+        String shapes = Files.readString(SERVER.resolve(
+                "Item/ConnectedBlockRuleSets/" + rules.getString("RuleSetId").getValue() + ".json"));
+
+        assertThat(shapes).contains("TechnicalCorePipe").doesNotContain("PipeConnection");
     }
 
     private static BsonDocument turns(BsonDocument blockType) throws IOException {

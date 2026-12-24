@@ -12,4 +12,10 @@ public record PipeFace(FaceMode mode, Filter filter) {
         Guard.notNull(mode, "mode");
         Guard.notNull(filter, "filter");
     }
+
+    /** @return the same face in the mode after this one; after the last comes the first */
+    public PipeFace next() {
+        FaceMode[] modes = FaceMode.values();
+        return new PipeFace(modes[(mode.ordinal() + 1) % modes.length], filter);
+    }
 }

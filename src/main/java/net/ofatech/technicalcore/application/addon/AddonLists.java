@@ -9,6 +9,7 @@ import net.ofatech.technicalcore.domain.machine.FuelType;
 import net.ofatech.technicalcore.domain.machine.GeneratorType;
 import net.ofatech.technicalcore.domain.machine.MachineType;
 import net.ofatech.technicalcore.domain.machine.UpgradeType;
+import net.ofatech.technicalcore.domain.pipe.PipeType;
 import net.ofatech.technicalcore.domain.ports.system.Log;
 import net.ofatech.technicalcore.domain.rotation.ConverterType;
 import net.ofatech.technicalcore.domain.rotation.EngineType;
@@ -26,6 +27,7 @@ public final class AddonLists {
     private final AddonList<UpgradeType> upgrades;
     private final AddonList<EngineType> engines;
     private final AddonList<ConverterType> converters;
+    private final AddonList<PipeType> pipes;
 
     public AddonLists(ClashesApi clashes, Log log) {
         this.clashes = clashes;
@@ -38,6 +40,7 @@ public final class AddonLists {
         upgrades = list("upgrades", "Machine upgrades", "upgrade");
         engines = list("engines", "Engines", "engine");
         converters = list("converters", "Converters", "converter");
+        pipes = list("pipes", "Pipes", "pipe");
     }
 
     private <T> AddonList<T> list(String key, String name, String kind) {
@@ -75,5 +78,9 @@ public final class AddonLists {
 
     public AddonList<ConverterType> converters() {
         return converters;
+    }
+
+    public AddonList<PipeType> pipes() {
+        return pipes;
     }
 }
