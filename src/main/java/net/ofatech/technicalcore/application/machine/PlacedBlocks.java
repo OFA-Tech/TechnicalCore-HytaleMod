@@ -1,0 +1,498 @@
+package net.ofatech.technicalcore.application.machine;
+
+import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import net.ofatech.technicalcore.application.addon.AddonLists;
+import net.ofatech.technicalcore.domain.energy.Cable;
+import net.ofatech.technicalcore.domain.energy.CableData;
+import net.ofatech.technicalcore.domain.energy.Device;
+import net.ofatech.technicalcore.domain.energy.EnergyLines;
+import net.ofatech.technicalcore.domain.energy.PowerGrid;
+import net.ofatech.technicalcore.domain.energy.Step;
+import net.ofatech.technicalcore.domain.guard.DomainException;
+import net.ofatech.technicalcore.domain.line.BlockPos;
+import net.ofatech.technicalcore.domain.line.Face;
+import net.ofatech.technicalcore.domain.machine.Access;
+import net.ofatech.technicalcore.domain.machine.Battery;
+import net.ofatech.technicalcore.domain.machine.BatteryType;
+import net.ofatech.technicalcore.domain.machine.Generator;
+import net.ofatech.technicalcore.domain.machine.GeneratorData;
+import net.ofatech.technicalcore.domain.machine.GeneratorType;
+import net.ofatech.technicalcore.domain.machine.Machine;
+import net.ofatech.technicalcore.domain.machine.MachineBlock;
+import net.ofatech.technicalcore.domain.machine.MachineData;
+import net.ofatech.technicalcore.domain.machine.MachineFormats;
+import net.ofatech.technicalcore.domain.machine.MachineItems;
+import net.ofatech.technicalcore.domain.machine.MachineState;
+import net.ofatech.technicalcore.domain.machine.MachineType;
+import net.ofatech.technicalcore.domain.machine.UpgradeType;
+import net.ofatech.technicalcore.domain.model.PlayerId;
+import net.ofatech.technicalcore.domain.ports.system.Log;
+import net.ofatech.technicalcore.domain.save.Loaded;
+import net.ofatech.technicalcore.domain.save.SaveFormat;
+import net.ofatech.technicalcore.domain.save.SavedData;
+
+/**
+ * Our blocks in the loaded areas of one block grid. It decides what they do, what they save and what they leave behind.
+ * Not thread safe: use it on the world thread.
+ *
+ * @param <S> an item stack
+ */
+public final class PlacedBlocks<S> {
+
+    /** Energy that moved since the last save can shift after a crash. Moved items are saved at once. */
+    private static final int SAVE_MILLIS = 5_000;
+
+    public enum Kind {
+        CABLE,
+        BATTERY,
+        GENERATOR,
+        MACHINE
+    }
+
+    /**
+     * What a broken block leaves behind. The items in its slots are not included, because Hytale drops those.
+     *
+     * @param item what the item of the block itself keeps; empty for a plain item
+     * @param energyLost joules nobody gets
+     */
+    public record Removed<S>(List<S> drops, Optional<SavedData> item, long energyLost) {}
+
+    private static final class Block<S> {
+        private final Kind kind;
+        private final String type;
+        private final BlockHost<S> host;
+        private final Body<S> body;
+        private Access access;
+        private SavedData lastSaved;
+        private boolean stopped;
+
+        private Block(Kind kind, String type, BlockHost<S> host, Body<S> body, Access access, SavedData lastSaved) {
+            this.kind = kind;
+            this.type = type;
+            this.host = host;
+            this.body = body;
+            this.access = access;
+            this.lastSaved = lastSaved;
+        }
+    }
+
+    /** What differs between the kinds of blocks. */
+    private interface Body<S> {
+
+        /** @return what to save, or null if there is nothing yet */
+        SavedData data(Access access);
+
+        Removed<S> breakUp(BlockPos pos);
+
+        /** @return what takes part in a line, or null */
+        default Device device() {
+            return null;
+        }
+
+        /** @return whether items moved between the slots and the block, which must be saved together */
+        default boolean step(Step step) {
+            return false;
+        }
+    }
+
+    /** A block that cannot be understood, or whose addon is gone. It does nothing and keeps what it saved. */
+    private record Off<S>(SavedData untouched) implements Body<S> {
+
+        @Override
+        public SavedData data(Access access) {
+            return untouched;
+        }
+
+        @Override
+        public Removed<S> breakUp(BlockPos pos) {
+            return new Removed<>(List.of(), Optional.ofNullable(untouched), 0);
+        }
+    }
+
+    private record CableBody<S>(EnergyLines lines, BlockPos pos, Set<Face> closed) implements Body<S> {
+
+        @Override
+        public SavedData data(Access access) {
+            return CableData.FORMAT.write(new CableData(lines.share(pos), closed));
+        }
+
+        @Override
+        public Removed<S> breakUp(BlockPos at) {
+            return new Removed<>(List.of(), Optional.empty(), lines.breakCable(at));
+        }
+    }
+
+    private record BatteryBody<S>(String type, Battery device) implements Body<S> {
+
+        @Override
+        public SavedData data(Access access) {
+            return MachineFormats.BATTERY.write(new MachineBlock<>(type, access, device.energy()));
+        }
+
+        @Override
+        public Removed<S> breakUp(BlockPos pos) {
+            return new Removed<>(List.of(), MachineItems.battery(type, device.breakUp()), 0);
+        }
+    }
+
+    private record GeneratorBody<S>(String type, BlockHost<S> host, Generator device) implements Body<S> {
+
+        @Override
+        public boolean step(Step step) {
+            boolean[] tookFuel = {false};
+            device.step(step.millis(), () -> {
+                long burn = host.useFuel();
+                tookFuel[0] |= burn > 0;
+                return burn;
+            });
+            return tookFuel[0];
+        }
+
+        @Override
+        public SavedData data(Access access) {
+            return MachineFormats.GENERATOR.write(new MachineBlock<>(type, access, device.data()));
+        }
+
+        @Override
+        public Removed<S> breakUp(BlockPos pos) {
+            Generator.Broken broken = device.breakUp();
+            return new Removed<>(List.of(), MachineItems.generator(type, broken), broken.energyLost());
+        }
+    }
+
+    /** Its {@code entry} is null if the addon is gone. */
+    private final class MachineBody implements Body<S> {
+        private final String type;
+        private final BlockHost<S> host;
+        private final MachineType entry;
+        private final Machine<S> machine;
+
+        private MachineBody(String type, BlockHost<S> host, MachineType entry, Machine<S> machine) {
+            this.type = type;
+            this.host = host;
+            this.entry = entry;
+            this.machine = machine;
+        }
+
+        @Override
+        public Device device() {
+            return machine;
+        }
+
+        @Override
+        public boolean step(Step step) {
+            long joules = entry == null ? 0 : step.joules(watts());
+            if (joules == 0) {
+                return false;
+            }
+            boolean working = machine.data().job() != null;
+            MachineState state = machine.step(working ? null : host.nextRecipe(entry), host.slots(), joules);
+            return state == MachineState.FINISHED || working != (machine.data().job() != null);
+        }
+
+        private long watts() {
+            long percent = 100;
+            for (S upgrade : machine.data().upgrades()) {
+                String item = items.id(upgrade);
+                percent += lists.upgrades().all().values().stream()
+                        .filter(known -> known.item().equals(item))
+                        .mapToInt(UpgradeType::speedPercent)
+                        .findFirst()
+                        .orElse(0);
+            }
+            return entry.tier(machine.data().tier()).watts() * percent / 100;
+        }
+
+        @Override
+        public SavedData data(Access access) {
+            return machineFormat.write(new MachineBlock<>(type, access, machine.data()));
+        }
+
+        @Override
+        public Removed<S> breakUp(BlockPos pos) {
+            Machine.Broken<S> broken = machine.breakUp();
+            return new Removed<>(broken.drops(), Optional.empty(), broken.energyLost());
+        }
+    }
+
+    private final AddonLists lists;
+    private final ItemStacks<S> items;
+    private final Log log;
+    private final SaveFormat<MachineBlock<MachineData<S>>> machineFormat;
+    private final PowerGrid grid = new PowerGrid();
+    private final Map<BlockPos, Block<S>> blocks = new LinkedHashMap<>();
+    /** The blocks that do something by themselves. Cables and batteries only take part in their line. */
+    private final Map<BlockPos, Block<S>> working = new LinkedHashMap<>();
+
+    private Step last;
+    private int sinceSave;
+
+    public PlacedBlocks(AddonLists lists, ItemStacks<S> items, Log log) {
+        this.lists = lists;
+        this.items = items;
+        this.log = log;
+        machineFormat = MachineFormats.machine(items::write, items::read);
+    }
+
+    public PowerGrid grid() {
+        return grid;
+    }
+
+    /**
+     * Adds a block that was placed or loaded.
+     *
+     * @param type id of its entry in the addon lists
+     * @param saved what it saved, or null for a new block
+     */
+    public void load(BlockPos pos, Kind kind, String type, SavedData saved, BlockHost<S> host) {
+        if (blocks.containsKey(pos)) {
+            throw new DomainException("There is already a block at " + pos);
+        }
+        Block<S> block = switch (kind) {
+            case CABLE -> cable(pos, type, saved, host);
+            case BATTERY -> battery(pos, type, saved, host);
+            case GENERATOR -> generator(pos, type, saved, host);
+            case MACHINE -> machine(pos, type, saved, host);
+        };
+        blocks.put(pos, block);
+        if (block.body.device() != null) {
+            grid.attach(pos, block.body.device(), EnumSet.allOf(Face.class));
+        }
+        if (kind == Kind.GENERATOR || kind == Kind.MACHINE) {
+            working.put(pos, block);
+        }
+    }
+
+    /** Makes a player the owner of a block that was just placed. */
+    public void own(BlockPos pos, PlayerId player) {
+        Block<S> block = blocks.get(pos);
+        if (block != null) {
+            block.access = new Access(player, false);
+            save(pos, block);
+        }
+    }
+
+    /** @return who may use, change and break the block. A block that is not ours is open to everyone. */
+    public Access access(BlockPos pos) {
+        Block<S> block = blocks.get(pos);
+        return block == null ? Access.NOBODY : block.access;
+    }
+
+    /**
+     * Takes a block out because its area leaves memory.
+     *
+     * @return what it has to save, or null if there is no block or nothing to save
+     */
+    public SavedData unload(BlockPos pos) {
+        Block<S> block = blocks.remove(pos);
+        if (block == null) {
+            return null;
+        }
+        working.remove(pos);
+        SavedData data = dataOf(pos, block);
+        if (block.body instanceof CableBody<S>) {
+            grid.lines().unload(pos);
+        } else {
+            grid.detach(pos);
+        }
+        return data;
+    }
+
+    /** Takes out a block that was broken. Empty if it was already gone, so nothing drops twice. */
+    public Optional<Removed<S>> remove(BlockPos pos) {
+        Block<S> block = blocks.remove(pos);
+        if (block == null) {
+            return Optional.empty();
+        }
+        working.remove(pos);
+        if (block.body.device() != null) {
+            grid.detach(pos);
+        }
+        return Optional.of(block.body.breakUp(pos));
+    }
+
+    /**
+     * Hands the data of a block to the one that takes its place, for example a cable that changes shape. A block that
+     * cannot hand it over stays, and leaves its contents behind when it is removed.
+     *
+     * @param next what the new block already holds, or null
+     * @return what the new block has to hold, or null
+     */
+    public SavedData replace(BlockPos pos, Kind kind, String type, SavedData next) {
+        Block<S> old = blocks.get(pos);
+        if (old == null || old.kind != kind || !old.type.equals(type) || (kind != Kind.CABLE && next != null)) {
+            return next;
+        }
+        return carry(kind, unload(pos), next);
+    }
+
+    /** The same for a block that is only stored data, because its area is not ticking. */
+    public static SavedData carry(Kind kind, SavedData old, SavedData next) {
+        if (old == null || (next != null && kind != Kind.CABLE)) {
+            return next;
+        }
+        if (next == null) {
+            return old;
+        }
+        Loaded<CableData> from = CableData.FORMAT.read(old);
+        Loaded<CableData> into = CableData.FORMAT.read(next);
+        if (from.value().isFailure() || into.value().isFailure()) {
+            return from.value().isFailure() ? old : next;
+        }
+        CableData cable = from.value().value();
+        long share = Math.addExact(cable.share(), into.value().value().share());
+        return CableData.FORMAT.write(new CableData(share, cable.closed()));
+    }
+
+    /** Runs every block and line for one step. A block that fails is stopped alone; the others go on. */
+    public void step(int millis) {
+        last = last == null ? Step.first(millis) : last.next(millis);
+        for (Map.Entry<BlockPos, Block<S>> entry : List.copyOf(working.entrySet())) {
+            Block<S> block = entry.getValue();
+            if (block.stopped) {
+                continue;
+            }
+            try {
+                if (block.body.step(last)) {
+                    save(entry.getKey(), block);
+                }
+            } catch (RuntimeException | LinkageError e) {
+                block.stopped = true;
+                log.error("Stopped " + block.type + " at " + entry.getKey(), e);
+                save(entry.getKey(), block);
+            }
+        }
+        grid.step(millis);
+        sinceSave += millis;
+        if (sinceSave >= SAVE_MILLIS) {
+            saveAll();
+        }
+    }
+
+    /** Hands every changed block its data. Also needed right before the server stops. */
+    public void saveAll() {
+        sinceSave = 0;
+        new ArrayList<>(blocks.entrySet()).forEach(entry -> save(entry.getKey(), entry.getValue()));
+    }
+
+    /** Hands one block its data, for example right before its area leaves memory. */
+    public void save(BlockPos pos) {
+        Block<S> block = blocks.get(pos);
+        if (block != null) {
+            save(pos, block);
+        }
+    }
+
+    private void save(BlockPos pos, Block<S> block) {
+        SavedData data = dataOf(pos, block);
+        if (!Objects.equals(data, block.lastSaved)) {
+            block.host.save(data);
+            block.lastSaved = data;
+        }
+    }
+
+    /** Keeps the last good data if the block cannot be written, so one bad item does not cost the rest. */
+    private SavedData dataOf(BlockPos pos, Block<S> block) {
+        try {
+            return block.body.data(block.access);
+        } catch (RuntimeException | LinkageError e) {
+            log.error("Could not save " + block.type + " at " + pos, e);
+            return block.lastSaved;
+        }
+    }
+
+    private Block<S> cable(BlockPos pos, String type, SavedData saved, BlockHost<S> host) {
+        Optional<Cable> entry = lists.cables().find(type);
+        Optional<CableData> data = saved == null
+                ? Optional.of(new CableData(0, Set.of()))
+                : understand(pos, type, CableData.FORMAT, saved);
+        Body<S> body = new Off<>(saved);
+        if (!missing(pos, type, entry) && data.isPresent()) {
+            Set<Face> open = EnumSet.allOf(Face.class);
+            open.removeAll(data.get().closed());
+            grid.lines().add(pos, entry.get(), open, data.get().share());
+            body = new CableBody<>(grid.lines(), pos, data.get().closed());
+        }
+        return new Block<>(Kind.CABLE, type, host, body, Access.NOBODY, saved);
+    }
+
+    private Block<S> battery(BlockPos pos, String type, SavedData saved, BlockHost<S> host) {
+        Optional<MachineBlock<Long>> data = read(pos, type, MachineFormats.BATTERY, saved, 0L);
+        Optional<BatteryType> entry = lists.batteries().find(type);
+        Body<S> body = missing(pos, type, entry) || data.isEmpty()
+                ? new Off<>(saved)
+                : new BatteryBody<>(type, new Battery(entry.get(), data.get().data()));
+        return new Block<>(Kind.BATTERY, type, host, body, accessOf(data), saved);
+    }
+
+    private Block<S> generator(BlockPos pos, String type, SavedData saved, BlockHost<S> host) {
+        Optional<MachineBlock<GeneratorData>> data =
+                read(pos, type, MachineFormats.GENERATOR, saved, new GeneratorData(0, 0, 0));
+        Optional<GeneratorType> entry = lists.generators().find(type);
+        Body<S> body = missing(pos, type, entry) || data.isEmpty()
+                ? new Off<>(saved)
+                : new GeneratorBody<>(
+                        type,
+                        host,
+                        new Generator(
+                                entry.get().capacity(),
+                                entry.get().watts(),
+                                data.get().data()));
+        return new Block<>(Kind.GENERATOR, type, host, body, accessOf(data), saved);
+    }
+
+    /** A machine without its addon still gives back what is inside it, so it is not simply off. */
+    private Block<S> machine(BlockPos pos, String type, SavedData saved, BlockHost<S> host) {
+        Optional<MachineBlock<MachineData<S>>> data =
+                read(pos, type, machineFormat, saved, new MachineData<>(1, List.of(), List.of(), 0, null));
+        Optional<MachineType> entry = lists.machines().find(type);
+        boolean missing = missing(pos, type, entry);
+        Body<S> body = new Off<>(saved);
+        if (data.isPresent()) {
+            MachineData<S> inside = data.get().data();
+            body = new MachineBody(
+                    type,
+                    host,
+                    entry.orElse(null),
+                    missing
+                            ? Machine.withoutType(inside)
+                            : new Machine<>(entry.get().tier(inside.tier()).capacity(), inside));
+        }
+        return new Block<>(Kind.MACHINE, type, host, body, accessOf(data), saved);
+    }
+
+    private static Access accessOf(Optional<? extends MachineBlock<?>> data) {
+        return data.isPresent() ? data.get().access() : Access.NOBODY;
+    }
+
+    private <D> Optional<MachineBlock<D>> read(
+            BlockPos pos, String type, SaveFormat<MachineBlock<D>> format, SavedData saved, D fresh) {
+        return saved == null
+                ? Optional.of(new MachineBlock<>(type, Access.NOBODY, fresh))
+                : understand(pos, type, format, saved);
+    }
+
+    private <T> Optional<T> understand(BlockPos pos, String type, SaveFormat<T> format, SavedData saved) {
+        Loaded<T> loaded = format.read(saved);
+        if (loaded.value().isFailure()) {
+            log.warn(type + " at " + pos + " stays off and keeps its data: "
+                    + loaded.value().error().description());
+            return Optional.empty();
+        }
+        return Optional.of(loaded.value().value());
+    }
+
+    private boolean missing(BlockPos pos, String type, Optional<?> entry) {
+        if (entry.isEmpty()) {
+            log.warn(type + " at " + pos + " stays off: no installed mod adds it");
+        }
+        return entry.isEmpty();
+    }
+}

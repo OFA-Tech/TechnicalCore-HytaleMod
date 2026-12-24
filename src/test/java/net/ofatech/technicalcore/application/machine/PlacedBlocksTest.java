@@ -1,0 +1,392 @@
+package net.ofatech.technicalcore.application.machine;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Random;
+import java.util.Set;
+import java.util.UUID;
+import net.ofatech.technicalcore.application.addon.AddonLists;
+import net.ofatech.technicalcore.application.machine.PlacedBlocks.Kind;
+import net.ofatech.technicalcore.domain.energy.Cable;
+import net.ofatech.technicalcore.domain.energy.CableData;
+import net.ofatech.technicalcore.domain.line.BlockPos;
+import net.ofatech.technicalcore.domain.line.Face;
+import net.ofatech.technicalcore.domain.machine.BatteryType;
+import net.ofatech.technicalcore.domain.machine.GeneratorType;
+import net.ofatech.technicalcore.domain.machine.MachineType;
+import net.ofatech.technicalcore.domain.machine.Recipe;
+import net.ofatech.technicalcore.domain.machine.Slots;
+import net.ofatech.technicalcore.domain.machine.UpgradeType;
+import net.ofatech.technicalcore.domain.model.PlayerId;
+import net.ofatech.technicalcore.domain.save.SavedData;
+import net.ofatech.technicalcore.fakes.FakeClashes;
+import net.ofatech.technicalcore.fakes.RecordingLog;
+import org.junit.jupiter.api.Test;
+
+class PlacedBlocksTest {
+
+    private static final String CABLE = "test:cable";
+    private static final String BATTERY = "test:battery";
+    private static final String GENERATOR = "test:generator";
+    private static final String FURNACE = "test:furnace";
+    private static final PlayerId PLAYER = PlayerId.of(new UUID(1, 2));
+
+    private final RecordingLog log = new RecordingLog();
+    private final AddonLists lists = new AddonLists(new FakeClashes(), log);
+    private PlacedBlocks<String> blocks = fresh();
+
+    PlacedBlocksTest() {
+        lists.cables().add("test", CABLE, 0, () -> new Cable(1_000, 10_000));
+        lists.batteries().add("test", BATTERY, 0, () -> new BatteryType(1_000_000, 2_000));
+        lists.generators().add("test", GENERATOR, 0, () -> new GeneratorType(1_000, 1_000));
+        lists.machines()
+                .add(
+                        "test",
+                        FURNACE,
+                        0,
+                        () -> new MachineType("Furnace", List.of(new MachineType.Tier(1_000, 500, Map.of())), 1));
+        lists.upgrades().add("test", "test:speed", 0, () -> new UpgradeType("speed", 100));
+    }
+
+    @Test
+    void aGeneratorPowersAFurnaceThatSmeltsItsOre() {
+        Host generator = load(0, Kind.GENERATOR, GENERATOR, null);
+        load(1, Kind.CABLE, CABLE, null);
+        Host furnace = load(2, Kind.MACHINE, FURNACE, null);
+        generator.fuel = 1;
+        furnace.inputs.add("ore");
+
+        run(4_000);
+
+        assertThat(furnace.outputs).containsExactly("bar");
+        assertThat(furnace.inputs).isEmpty();
+        assertThat(generator.fuel).isZero();
+    }
+
+    @Test
+    void aSpeedUpgradeMakesTheFurnaceFaster() {
+        assertThat(millisToSmelt(List.of())).isEqualTo(1_000);
+        assertThat(millisToSmelt(List.of("speed"))).isEqualTo(500);
+    }
+
+    @Test
+    void movedItemsAreSavedAtOnceButEnergyEveryFiveSeconds() {
+        Host furnace = load(0, Kind.MACHINE, FURNACE, furnaceWith(1_000, List.of()));
+        furnace.inputs.add("ore");
+
+        run(50);
+        assertThat(furnace.saves).isEqualTo(1);
+        run(500);
+        assertThat(furnace.saves).isEqualTo(1);
+        run(450);
+        assertThat(furnace.outputs).containsExactly("bar");
+        assertThat(furnace.saves).isEqualTo(2);
+    }
+
+    @Test
+    void aBlockThatDidNotChangeIsNotSavedAgain() {
+        Host battery = load(0, Kind.BATTERY, BATTERY, null);
+
+        run(5_000);
+        assertThat(battery.saves).isEqualTo(1);
+        run(20_000);
+        assertThat(battery.saves).isEqualTo(1);
+    }
+
+    @Test
+    void unloadingAndLoadingAgainKeepsAJobAndTheEnergy() {
+        Host furnace = load(0, Kind.MACHINE, FURNACE, furnaceWith(1_000, List.of()));
+        load(1, Kind.CABLE, CABLE, cable(300));
+        furnace.inputs.add("ore");
+        run(500);
+
+        SavedData machine = blocks.unload(at(0));
+        SavedData cable = blocks.unload(at(1));
+        blocks = fresh();
+        Host again = load(0, Kind.MACHINE, FURNACE, machine);
+        load(1, Kind.CABLE, CABLE, cable);
+        run(500);
+
+        assertThat(again.outputs).containsExactly("bar");
+    }
+
+    @Test
+    void breakingDropsWhatIsInsideOnlyOnce() {
+        Host furnace = load(0, Kind.MACHINE, FURNACE, furnaceWith(1_000, List.of("speed")));
+        furnace.inputs.add("ore");
+        run(50);
+
+        var removed = blocks.remove(at(0)).orElseThrow();
+
+        assertThat(removed.drops()).containsExactlyInAnyOrder("speed", "ore");
+        assertThat(removed.item()).isEmpty();
+        assertThat(removed.energyLost()).isEqualTo(950);
+        assertThat(blocks.remove(at(0))).isEmpty();
+    }
+
+    @Test
+    void aBatteryItemKeepsItsChargeButNotItsOwner() {
+        SavedData item = chargedBattery(5_000);
+        load(0, Kind.BATTERY, BATTERY, item);
+        blocks.own(at(0), PLAYER);
+
+        assertThat(blocks.access(at(0)).owner()).isEqualTo(PLAYER);
+        assertThat(blocks.remove(at(0)).orElseThrow().item()).contains(item);
+    }
+
+    @Test
+    void aCableThatChangesShapeKeepsItsEnergyAndDropsNothing() {
+        load(0, Kind.CABLE, CABLE, cable(300));
+        load(1, Kind.CABLE, CABLE, cable(100));
+        run(50);
+
+        SavedData next = blocks.replace(at(0), Kind.CABLE, CABLE, null);
+        assertThat(blocks.remove(at(0))).isEmpty();
+        load(0, Kind.CABLE, CABLE, next);
+        run(50);
+
+        assertThat(blocks.grid().lines().total()).isEqualTo(400);
+        assertThat(blocks.grid().lines().all()).hasSize(1);
+    }
+
+    @Test
+    void placingAChargedBatteryOverItsOwnEmptyBlockKeepsTheCharge() {
+        load(0, Kind.BATTERY, BATTERY, null);
+
+        assertThat(blocks.replace(at(0), Kind.BATTERY, BATTERY, chargedBattery(5_000)))
+                .isEqualTo(chargedBattery(5_000));
+    }
+
+    @Test
+    void anotherKindOfBlockDoesNotTakeTheContents() {
+        load(0, Kind.BATTERY, BATTERY, chargedBattery(5_000));
+
+        assertThat(blocks.replace(at(0), Kind.CABLE, CABLE, null)).isNull();
+        assertThat(blocks.remove(at(0)).orElseThrow().item()).contains(chargedBattery(5_000));
+    }
+
+    @Test
+    void aStoredCableCarriesItsShareAndItsClosedFaces() {
+        SavedData old = CableData.FORMAT.write(new CableData(300, Set.of(Face.UP)));
+
+        SavedData carried = PlacedBlocks.carry(Kind.CABLE, old, cable(50));
+
+        assertThat(CableData.FORMAT.read(carried).value().value()).isEqualTo(new CableData(350, Set.of(Face.UP)));
+    }
+
+    @Test
+    void aBlockFromANewerVersionStaysOffAndIsKeptUntouched() {
+        SavedData newer = new SavedData(99, Map.of("Secret", 1));
+        for (Kind kind : Kind.values()) {
+            String type = Map.of(
+                            Kind.CABLE, CABLE, Kind.BATTERY, BATTERY, Kind.GENERATOR, GENERATOR, Kind.MACHINE, FURNACE)
+                    .get(kind);
+            Host host = load(0, kind, type, newer);
+            run(5_000);
+
+            assertThat(host.saves).as("%s", kind).isZero();
+            assertThat(blocks.remove(at(0)).orElseThrow().item()).contains(newer);
+        }
+        assertThat(log.contains("stays off and keeps its data")).isTrue();
+    }
+
+    @Test
+    void aBlockWhoseAddonIsGoneKeepsItsData() {
+        SavedData charged = chargedBattery(5_000);
+        load(0, Kind.BATTERY, "gone:battery", charged);
+        load(5, Kind.MACHINE, "gone:machine", furnaceWith(700, List.of("speed")));
+
+        run(5_000);
+
+        assertThat(blocks.unload(at(0))).isEqualTo(charged);
+        assertThat(blocks.remove(at(5)).orElseThrow().drops()).containsExactly("speed");
+        assertThat(log.contains("gone:battery at " + at(0) + " stays off: no installed mod adds it"))
+                .isTrue();
+    }
+
+    @Test
+    void aMachineThatFailsStopsAloneAndIsNamed() {
+        Host broken = load(0, Kind.MACHINE, FURNACE, furnaceWith(1_000, List.of()));
+        broken.failing = true;
+        Host fine = load(5, Kind.MACHINE, FURNACE, furnaceWith(1_000, List.of()));
+        fine.inputs.add("ore");
+
+        run(1_000);
+
+        assertThat(fine.outputs).containsExactly("bar");
+        assertThat(log.lines.stream().filter(line -> line.contains("Stopped " + FURNACE)))
+                .hasSize(1);
+    }
+
+    @Test
+    void randomUnloadingAndReplacingNeverCreatesOrLosesEnergy() {
+        for (long seed = 1; seed <= 200; seed++) {
+            Random random = new Random(seed);
+            blocks = fresh();
+            Map<Integer, SavedData> away = new HashMap<>();
+            for (int x = 0; x < 6; x++) {
+                load(x, Kind.CABLE, CABLE, cable(random.nextInt(1_000)));
+            }
+            load(6, Kind.BATTERY, BATTERY, chargedBattery(10_000));
+            long expected = energy(away);
+            for (int i = 1; i <= 200; i++) {
+                int x = random.nextInt(7);
+                Kind kind = x == 6 ? Kind.BATTERY : Kind.CABLE;
+                String type = x == 6 ? BATTERY : CABLE;
+                if (away.containsKey(x)) {
+                    load(x, kind, type, away.remove(x));
+                } else if (random.nextBoolean()) {
+                    away.put(x, blocks.unload(at(x)));
+                } else {
+                    load(x, kind, type, blocks.replace(at(x), kind, type, null));
+                }
+                blocks.step(1 + random.nextInt(100));
+                assertThat(energy(away)).as("seed %s, step %s", seed, i).isEqualTo(expected);
+            }
+        }
+    }
+
+    /** Everything in the cables, plus the battery, wherever they are. */
+    private long energy(Map<Integer, SavedData> away) {
+        long sum = blocks.grid().lines().total();
+        for (Map.Entry<Integer, SavedData> entry : away.entrySet()) {
+            sum += (Long) entry.getValue().values().get("Energy");
+        }
+        if (!away.containsKey(6)) {
+            SavedData battery = blocks.unload(at(6));
+            sum += (Long) battery.values().get("Energy");
+            load(6, Kind.BATTERY, BATTERY, battery);
+        }
+        return sum;
+    }
+
+    private int millisToSmelt(List<String> upgrades) {
+        blocks = fresh();
+        Host furnace = load(0, Kind.MACHINE, FURNACE, furnaceWith(1_000, upgrades));
+        furnace.inputs.add("ore");
+        int millis = 0;
+        while (furnace.outputs.isEmpty() && millis < 10_000) {
+            run(50);
+            millis += 50;
+        }
+        return millis;
+    }
+
+    private PlacedBlocks<String> fresh() {
+        return new PlacedBlocks<>(lists, new TextItems(), log);
+    }
+
+    private Host load(int x, Kind kind, String type, SavedData saved) {
+        Host host = new Host();
+        blocks.load(at(x), kind, type, saved, host);
+        return host;
+    }
+
+    private void run(int millis) {
+        for (int i = 0; i < millis; i += 50) {
+            blocks.step(50);
+        }
+    }
+
+    private static BlockPos at(int x) {
+        return new BlockPos(x, 0, 0);
+    }
+
+    private static SavedData cable(long share) {
+        return CableData.FORMAT.write(new CableData(share, Set.of()));
+    }
+
+    private static SavedData chargedBattery(long joules) {
+        return new SavedData(1, Map.of("Type", BATTERY, "Private", false, "Energy", joules));
+    }
+
+    private static SavedData furnaceWith(long joules, List<String> upgrades) {
+        return new SavedData(
+                1,
+                Map.of(
+                        "Type",
+                        FURNACE,
+                        "Private",
+                        false,
+                        "Tier",
+                        1,
+                        "Upgrades",
+                        upgrades,
+                        "PaidForTier",
+                        List.of(),
+                        "Energy",
+                        joules));
+    }
+
+    private static final class TextItems implements ItemStacks<String> {
+        @Override
+        public String id(String stack) {
+            return stack;
+        }
+
+        @Override
+        public Object write(String stack) {
+            return stack;
+        }
+
+        @Override
+        public String read(Object saved) {
+            return (String) saved;
+        }
+    }
+
+    /** Smelts one ore into one bar in a second at 500 W. One fuel burns for four seconds. */
+    private static final class Host implements BlockHost<String>, Slots<String> {
+        private final List<String> inputs = new ArrayList<>();
+        private final List<String> outputs = new ArrayList<>();
+        private int fuel;
+        private int saves;
+        private boolean failing;
+
+        @Override
+        public void save(SavedData data) {
+            saves++;
+        }
+
+        @Override
+        public Slots<String> slots() {
+            return this;
+        }
+
+        @Override
+        public Recipe<String> nextRecipe(MachineType type) {
+            if (failing) {
+                throw new IllegalStateException("broken addon");
+            }
+            return inputs.contains("ore") ? new Recipe<>(List.of("ore"), List.of("bar"), 500) : null;
+        }
+
+        @Override
+        public long useFuel() {
+            if (fuel == 0) {
+                return 0;
+            }
+            fuel--;
+            return 4_000;
+        }
+
+        @Override
+        public boolean take(List<String> ingredients) {
+            return inputs.removeAll(ingredients);
+        }
+
+        @Override
+        public boolean fits(List<String> results) {
+            return true;
+        }
+
+        @Override
+        public boolean add(List<String> results) {
+            return outputs.addAll(results);
+        }
+    }
+}
