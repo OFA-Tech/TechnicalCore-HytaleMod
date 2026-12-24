@@ -34,7 +34,9 @@ Each row is a guess from the 0.8.3 source. "Steps" are the numbered checks in `t
 | 8 | 1,000 cables and 100 machines cost at most 1 ms per tick on average. A worst tick above 5 ms needs an explanation | 10 | Run the lines less often |
 | 9 | The player in `PlaceBlockEvent` becomes the owner: the block appears in the same tick, at the place the event names. Also with a charged battery item | | Find the owner another way. Until then nobody owns the block, so only an admin can make it private |
 | 10 | An area with our blocks unloads after being put to sleep first, and its blocks keep their data when it comes back | 2 | Correct `BlockSystems.Unloading` |
-| 11 | A broken block of ours drops exactly one item of itself. Hytale must drop none, so its asset file sets no drop | 8 | Correct the asset file, or stop dropping the item in `BlockSystems.Presence` |
+| 11 | A broken block of ours drops exactly one item of itself. Hytale must drop none, so its asset file names Hytale's own `Empty` drop list. Without a list Hytale drops the block's item | 8 | Correct the asset file, or stop dropping the item in `BlockSystems.Presence` |
+| 12 | When another block takes the place of one of ours, for example a battery over a cable, Hytale removes the old one first. `BlockEntity.setBlockEntity` removes and then adds, and a command buffer keeps that order. Hytale refuses a second live block at one position itself (`addBlockReference` throws) | Place a battery over a cable, then break it. The cable and the battery each drop once, and the log has no "There is already a block at" | Let `PlacedBlocks` take the old block out when the new one arrives, and remove a block only if it is still the same one |
+| 13 | Hytale loads our block files in `Server/Item/Items/TechnicalCore`, which use its own textures, models and icons for now | Look for errors that name `TechnicalCore_` in the log. Craft all six items at the Workbench, place the five blocks and read their names | Correct the file the log names |
 
 ## Who can remove a private machine
 

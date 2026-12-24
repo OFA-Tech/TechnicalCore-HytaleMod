@@ -198,6 +198,22 @@ class PlacedBlocksTest {
         assertThat(blocks.remove(at(0)).orElseThrow().item()).contains(chargedBattery(5_000));
     }
 
+    /** Hytale takes the old block out before it adds the new one. */
+    @Test
+    void aBatteryPlacedOverACableTakesItsPlaceAndTheCableLeavesItsEnergyToTheLine() {
+        load(0, Kind.CABLE, CABLE, cable(300));
+        load(1, Kind.CABLE, CABLE, cable(100));
+
+        SavedData next = blocks.replace(at(0), Kind.BATTERY, BATTERY, null);
+        var removed = blocks.remove(at(0)).orElseThrow();
+        load(0, Kind.BATTERY, BATTERY, next);
+
+        assertThat(removed.energyLost()).isZero();
+        assertThat(blocks.grid().lines().total()).isEqualTo(400);
+        assertThat(blocks.remove(at(0)).orElseThrow().item()).isEmpty();
+        assertThat(blocks.grid().lines().total()).isEqualTo(400);
+    }
+
     @Test
     void aStoredCableCarriesItsShareAndItsClosedFaces() {
         SavedData old = CableData.FORMAT.write(new CableData(300, Set.of(Face.UP)));
