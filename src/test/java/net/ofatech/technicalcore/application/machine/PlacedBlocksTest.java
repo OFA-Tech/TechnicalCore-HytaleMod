@@ -506,6 +506,19 @@ class PlacedBlocksTest {
     }
 
     @Test
+    void aBlockIsSavedAsItIsNowWhenItsEntryIsTakenOut() {
+        var entry = lists.generators().add("late", "late:generator", 0, () -> new GeneratorType(1_000, 1_000));
+        Host generator = load(0, BlockKind.GENERATOR, "late:generator", null);
+        generator.fuel = 1;
+        run(500);
+
+        entry.close();
+        run(50);
+
+        assertThat(generator.saved.values()).containsEntry("Energy", 500L);
+    }
+
+    @Test
     void aBlockThatCannotBeWrittenIsNotThrownAwayWhenItsEntryChanges() {
         load(0, BlockKind.MACHINE, FURNACE, furnaceWith(700, List.of("speed")));
         items.unwritable = true;
