@@ -437,6 +437,34 @@ class PlacedBlocksTest {
         assertThat(energyAt(3)).isEqualTo(warmer);
     }
 
+    @Test
+    void theNextShortFuelIsTakenAsSoonAsTheLastOneIsBurnt() {
+        rodBurner(view -> Optional.of(Fuel.item("rod", 1_000)));
+        Host burner = load(0, BlockKind.SOURCE, "test:burner", null);
+        burner.inputs.addAll(List.of("rod", "rod", "rod"));
+
+        run(6_500);
+
+        assertThat(burner.inputs).isEmpty();
+        assertThat(energyAt(0)).isEqualTo(3_000);
+    }
+
+    @Test
+    void aBrokenHeatSourceWarmsItsPipeNoFurther() {
+        heaterParts();
+        Host firebox = load(0, BlockKind.SOURCE, "test:firebox", null);
+        firebox.fuel = 100;
+        run(30_000);
+        load(1, BlockKind.LINE, "test:heatpipe", null);
+        run(100);
+
+        blocks.remove(at(0));
+        long warm = energyAt(1);
+        run(2_000);
+
+        assertThat(energyAt(1)).isLessThanOrEqualTo(warm);
+    }
+
     private void rodBurner(Function<BlockView, Optional<Fuel>> next) {
         lists.sources()
                 .add(
