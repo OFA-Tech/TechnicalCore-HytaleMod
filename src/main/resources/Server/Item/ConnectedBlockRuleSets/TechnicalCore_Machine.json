@@ -1,0 +1,17 @@
+{
+  "Shapes": {
+    "Machine": {
+      "Type": "Templated",
+      "FaceTags": {
+        "Up": ["PipeConnection"],
+        "Down": ["PipeConnection"],
+        "North": ["PipeConnection"],
+        "South": ["PipeConnection"],
+        "East": ["PipeConnection"],
+        "West": ["PipeConnection"]
+      },
+      "TemplateId": "Machine"
+    }
+  },
+  "Patterns": []
+}

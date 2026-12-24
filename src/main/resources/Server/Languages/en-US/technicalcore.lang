@@ -1,0 +1,12 @@
+items.TechnicalCore_Generator.name = Generator
+items.TechnicalCore_Generator.description = Burns fuel and turns it into electric power.
+items.TechnicalCore_Battery.name = Battery
+items.TechnicalCore_Battery.description = Stores electric power. It keeps its charge when you pick it up.
+items.TechnicalCore_Electric_Furnace.name = Electric Furnace
+items.TechnicalCore_Electric_Furnace.description = Smelts like a furnace, but runs on electric power.
+items.TechnicalCore_Cable.name = Cable
+items.TechnicalCore_Cable.description = Carries electric power between machines.
+items.TechnicalCore_Storage_Crate.name = Storage Crate
+items.TechnicalCore_Storage_Crate.description = Holds many items.
+items.TechnicalCore_Upgrade_Speed.name = Speed Upgrade
+items.TechnicalCore_Upgrade_Speed.description = Makes a machine work faster. It also uses more power.

@@ -1,0 +1,12 @@
+items.TechnicalCore_Generator.name = Generador
+items.TechnicalCore_Generator.description = Quema combustible y lo convierte en energía eléctrica.
+items.TechnicalCore_Battery.name = Batería
+items.TechnicalCore_Battery.description = Almacena energía eléctrica. Conserva la carga al recogerla.
+items.TechnicalCore_Electric_Furnace.name = Horno eléctrico
+items.TechnicalCore_Electric_Furnace.description = Funde como un horno, pero usa energía eléctrica.
+items.TechnicalCore_Cable.name = Cable
+items.TechnicalCore_Cable.description = Lleva energía eléctrica entre las máquinas.
+items.TechnicalCore_Storage_Crate.name = Cajón de almacenamiento
+items.TechnicalCore_Storage_Crate.description = Guarda muchos objetos.
+items.TechnicalCore_Upgrade_Speed.name = Mejora de velocidad
+items.TechnicalCore_Upgrade_Speed.description = Hace que la máquina trabaje más rápido. También gasta más energía.

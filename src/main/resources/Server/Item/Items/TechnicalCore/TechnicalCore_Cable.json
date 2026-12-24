@@ -1,0 +1,84 @@
+{
+  "TranslationProperties": {
+    "Name": "technicalcore.items.TechnicalCore_Cable.name",
+    "Description": "technicalcore.items.TechnicalCore_Cable.description"
+  },
+  "MaxStack": 50,
+  "Icon": "Icons/ItemsGenerated/Metal_Bronze_Pipe_Long.png",
+  "Categories": [
+    "Blocks.Metal"
+  ],
+  "PlayerAnimationsId": "Item",
+  "BlockType": {
+    "Material": "Solid",
+    "DrawType": "Model",
+    "Opacity": "Transparent",
+    "CustomModel": "Blocks/Structures/Tubes/Long.blockymodel",
+    "CustomModelTexture": [
+      {
+        "Texture": "Blocks/Structures/Tubes/Corner_Textures/Metal_Bronze.png",
+        "Weight": 1
+      }
+    ],
+    "HitboxType": "Beam",
+    "VariantRotation": "Pipe",
+    "IgnoreSupportWhenPlaced": true,
+    "Gathering": {
+      "Breaking": {
+        "GatherType": "Rocks",
+        "DropList": "Empty"
+      }
+    },
+    "BlockParticleSetId": "Metal",
+    "BlockSoundSetId": "Metal",
+    "PhysicalMaterialId": "Metal",
+    "BlockEntity": {
+      "Components": {
+        "TechnicalCoreBlock": {
+          "Kind": "Cable",
+          "Type": "technicalcore:cable"
+        }
+      }
+    },
+    "State": {
+      "Definitions": {
+        "Corner": {
+          "CustomModel": "Blocks/Structures/Tubes/Corner.blockymodel",
+          "HitboxType": "Branch_Corner",
+          "VariantRotation": "UpDownNESW"
+        }
+      }
+    },
+    "ConnectedBlockRuleSet": {
+      "Type": "Patterned",
+      "RuleSetId": "SimplePipe",
+      "TemplatedShapes": {
+        "Straight": {
+          "State": "default"
+        },
+        "Corner": {
+          "State": "Corner"
+        }
+      }
+    }
+  },
+  "Recipe": {
+    "Input": [
+      {
+        "ItemId": "Ingredient_Bar_Copper",
+        "Quantity": 1
+      }
+    ],
+    "OutputQuantity": 4,
+    "BenchRequirement": [
+      {
+        "Type": "Crafting",
+        "Id": "Workbench",
+        "Categories": [
+          "Workbench_Crafting"
+        ]
+      }
+    ],
+    "TimeSeconds": 3
+  }
+}
