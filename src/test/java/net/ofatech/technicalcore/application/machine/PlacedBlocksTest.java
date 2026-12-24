@@ -465,6 +465,23 @@ class PlacedBlocksTest {
         assertThat(energyAt(1)).isLessThanOrEqualTo(warm);
     }
 
+    @Test
+    void aBrokenHeaterWarmsItsPipeNoFurther() {
+        heaterParts();
+        load(0, BlockKind.STORE, BATTERY, chargedBattery(50_000));
+        load(1, BlockKind.LINE, CABLE, null);
+        load(2, BlockKind.CONVERTER, "test:heater", null);
+        run(5_000);
+        load(3, BlockKind.LINE, "test:heatpipe", null);
+        run(50);
+
+        blocks.remove(at(2));
+        long warm = energyAt(3);
+        run(2_000);
+
+        assertThat(energyAt(3)).isLessThanOrEqualTo(warm);
+    }
+
     private void rodBurner(Function<BlockView, Optional<Fuel>> next) {
         lists.sources()
                 .add(
