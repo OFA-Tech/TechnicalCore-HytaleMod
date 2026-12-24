@@ -2,7 +2,7 @@
 
 Throwaway plugin for the ten checks in section 10 of `docs/superpowers/specs/2026-12-24-machine-base-and-electric-power-design.md`. It is a separate Gradle build. The main build does not know it, so it never reaches the shipped jar. Delete this folder once the answers are in the design.
 
-**Nothing here has been run in Hytale yet.** "Expected" is what the 0.8.3 source suggests, not a result.
+**Do not start it before all four mods are built** (owner's rule, 2026-12-24). Checks 1 and 2 were run before that rule; `docs/in-game-checks.md` has the results. For the others, "Expected" is what the 0.8.3 source suggests, not a result.
 
 ## Start
 
@@ -39,7 +39,7 @@ Use a new test world. A player needs operator rights. Console commands are the s
 | 9 Same recipes as the furnace | yes, to use the furnace | the list only |
 | 10 Cost per tick | | yes |
 
-The console-only checks assume that an empty server keeps ticking its world. That is not verified. If areas never unload, repeat checks 1 and 2 with a player who stands far away.
+An empty server keeps ticking its world and unloads areas (seen on 2026-12-24).
 
 ## Checks
 
@@ -47,7 +47,7 @@ The console-only checks assume that an empty server keeps ticking its world. Tha
 
 1. `/tcprobe unloadmode true`
 2. `/block set X Y Z TCProbe_Battery`
-3. `/tcprobe write X Y Z 1234 5678`
+3. Wait until the chat says the block has been set, then `/tcprobe write X Y Z 1234 5678`
 4. Stay away for two minutes, then `/tcprobe read X Y Z`.
 5. `/stop`, start again, `/tcprobe read X Y Z`.
 

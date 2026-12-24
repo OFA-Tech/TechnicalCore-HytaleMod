@@ -221,9 +221,9 @@ Findings that shaped the design:
 - Restart in the middle of a job: it continues with the time that was left.
 - Line: cut, join, unload and restart, with the total compared before and after.
 
-## 10. What must be proven in game first
+## 10. What must be proven in game
 
-One throwaway plugin can answer all of these. It runs only after the lead says yes.
+**Changed on 2026-12-24 by the owner:** nothing runs in Hytale until all four mods are built, and nothing waits for these answers. 1 and 2 were answered before that rule: block data survives, and a value written during unloading is saved only if we cancel that unload once. Results, open guesses and fallbacks are in `docs/in-game-checks.md`.
 
 1. Our own component on a block survives a restart, and an area unloading and loading.
 2. A value written during unloading, and during server shutdown, is really saved.
@@ -249,7 +249,7 @@ If 3 fails, cables get one fixed shape at first. If 8 fails, batteries drop empt
 | 5 | Generator and electric furnace, then cable, battery and storage crate | **0.23.0**, because they are entries in those lists |
 | 6 | Machine screen, admin page, commands, settings, API documentation and one example addon machine | **0.23.0**. The screens and settings alone would work on 0.22.2 |
 
-- Step 3 starts after the tests of step 2, because their answers can change it.
+- Step 3 no longer waits for the tests of step 2. Each guess about Hytale sits behind one small class.
 - The manifest lists only ControlCore. It asks for 0.23.0 from step 4 on.
 - Shared materials come later. The first blocks use only Hytale's items, fuels and recipes.
 - Each step ends with a strict build and a commit. No step starts before approval.
