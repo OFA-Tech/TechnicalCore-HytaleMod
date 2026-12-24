@@ -1,0 +1,127 @@
+$C = "../../Common.ui";
+
+@TextStyle = (...$C.@DefaultLabelStyle, FontSize: 14, VerticalAlignment: Center);
+@HeadStyle = (...$C.@DefaultLabelStyle, FontSize: 14, RenderBold: true, VerticalAlignment: Center);
+
+@SlotStyle = ItemGridStyle(
+  SlotSize: 56,
+  SlotIconSize: 48,
+  SlotSpacing: 2,
+  SlotBackground: "../../Common/BlockSelectorSlotBackground.png"
+);
+
+$C.@PageOverlay {
+  LayoutMode: Middle;
+
+  $C.@DecoratedContainer {
+    Anchor: (Width: 620);
+
+    #Title {
+      Label #Name {
+        Style: $C.@TitleStyle;
+      }
+    }
+
+    #Content {
+      LayoutMode: Top;
+      Padding: (Full: 16);
+
+      Label #State {
+        Style: @HeadStyle;
+        Anchor: (Height: 24);
+      }
+
+      Label #Energy {
+        Style: @TextStyle;
+        Anchor: (Height: 22);
+      }
+
+      $C.@ProgressBar #EnergyBar {
+        @Anchor = (Bottom: 8);
+      }
+
+      Label #Power {
+        Style: @TextStyle;
+        Anchor: (Height: 22);
+      }
+
+      $C.@ProgressBar #JobBar {
+        @Anchor = (Bottom: 8);
+      }
+
+      Label #Info {
+        Style: (...$C.@DefaultLabelStyle, FontSize: 13, TextColor: #ff8080, Wrap: true);
+        Anchor: (Height: 22, Bottom: 4);
+      }
+
+      Group #Items {
+        LayoutMode: Top;
+
+        Label {
+          Text: %technicalcore.ui.items;
+          Style: @HeadStyle;
+          Anchor: (Height: 24);
+        }
+
+        ItemGrid #BlockGrid {
+          Anchor: (Height: 60, Bottom: 8);
+          SlotsPerRow: 9;
+          InventorySectionId: -1081;
+          AreItemsDraggable: true;
+          RenderItemQualityBackground: true;
+          InfoDisplay: Tooltip;
+          Style: @SlotStyle;
+        }
+
+        Label {
+          Text: %technicalcore.ui.yourItems;
+          Style: @HeadStyle;
+          Anchor: (Height: 24);
+        }
+
+        ItemGrid #BagGrid {
+          Anchor: (Height: 292, Bottom: 8);
+          SlotsPerRow: 9;
+          InventorySectionId: -1082;
+          AreItemsDraggable: true;
+          RenderItemQualityBackground: true;
+          InfoDisplay: Tooltip;
+          Style: @SlotStyle;
+        }
+      }
+
+      Group #Upgrades {
+        LayoutMode: Left;
+        Anchor: (Height: 40);
+      }
+
+      Group {
+        LayoutMode: Left;
+        Anchor: (Height: 40);
+
+        $C.@SmallSecondaryTextButton #FaceNORTH { @Text = ""; }
+        $C.@SmallSecondaryTextButton #FaceSOUTH { @Text = ""; }
+        $C.@SmallSecondaryTextButton #FaceEAST { @Text = ""; }
+      }
+
+      Group {
+        LayoutMode: Left;
+        Anchor: (Height: 40);
+
+        $C.@SmallSecondaryTextButton #FaceWEST { @Text = ""; }
+        $C.@SmallSecondaryTextButton #FaceUP { @Text = ""; }
+        $C.@SmallSecondaryTextButton #FaceDOWN { @Text = ""; }
+      }
+
+      Group {
+        LayoutMode: Left;
+        Anchor: (Height: 40);
+
+        $C.@SmallSecondaryTextButton #Private { @Text = ""; }
+        $C.@SmallSecondaryTextButton #Tier { @Text = ""; }
+      }
+    }
+  }
+}
+
+$C.@BackButton {}

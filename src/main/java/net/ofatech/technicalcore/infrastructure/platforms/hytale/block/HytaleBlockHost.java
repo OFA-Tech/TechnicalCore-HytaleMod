@@ -130,7 +130,7 @@ final class HytaleBlockHost implements BlockHost<ItemStack> {
     }
 
     /** The filters are for players, so our own changes skip them. */
-    private record Contents(ItemContainer container) implements ItemSlots.Store<ItemStack> {
+    record Contents(ItemContainer container) implements ItemSlots.Store<ItemStack> {
 
         @Override
         public ItemStack get(int slot) {

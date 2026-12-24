@@ -13,6 +13,19 @@
     "Material": "Solid",
     "DrawType": "Cube",
     "HitboxType": "Full",
+    "InteractionHint": "server.interactionHints.openDoor",
+    "Interactions": {
+      "Use": {
+        "Interactions": [
+          {
+            "Type": "OpenCustomUI",
+            "Page": {
+              "Id": "TechnicalCore_Machine"
+            }
+          }
+        ]
+      }
+    },
     "Textures": [
       {
         "All": "BlockTextures/Metal_Bronze.png",

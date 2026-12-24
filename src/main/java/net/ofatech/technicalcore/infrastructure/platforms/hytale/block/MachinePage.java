@@ -1,0 +1,410 @@
+package net.ofatech.technicalcore.infrastructure.platforms.hytale.block;
+
+import com.hypixel.hytale.codec.Codec;
+import com.hypixel.hytale.codec.KeyedCodec;
+import com.hypixel.hytale.codec.builder.BuilderCodec;
+import com.hypixel.hytale.component.Ref;
+import com.hypixel.hytale.component.Store;
+import com.hypixel.hytale.protocol.packets.interface_.CustomPageLifetime;
+import com.hypixel.hytale.protocol.packets.interface_.CustomUIEventBindingType;
+import com.hypixel.hytale.server.core.Message;
+import com.hypixel.hytale.server.core.asset.type.item.config.Item;
+import com.hypixel.hytale.server.core.entity.entities.Player;
+import com.hypixel.hytale.server.core.entity.entities.player.pages.InteractiveCustomUIPage;
+import com.hypixel.hytale.server.core.inventory.ItemStack;
+import com.hypixel.hytale.server.core.inventory.container.ItemContainer;
+import com.hypixel.hytale.server.core.modules.entity.component.TransformComponent;
+import com.hypixel.hytale.server.core.ui.ItemGridSlot;
+import com.hypixel.hytale.server.core.ui.builder.EventData;
+import com.hypixel.hytale.server.core.ui.builder.UICommandBuilder;
+import com.hypixel.hytale.server.core.ui.builder.UIEventBuilder;
+import com.hypixel.hytale.server.core.universe.PlayerRef;
+import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Predicate;
+import net.ofatech.technicalcore.application.addon.AddonLists;
+import net.ofatech.technicalcore.application.machine.MachineActions;
+import net.ofatech.technicalcore.application.machine.MachineActions.Visitor;
+import net.ofatech.technicalcore.application.machine.Readout;
+import net.ofatech.technicalcore.application.machine.SlotMove;
+import net.ofatech.technicalcore.application.machine.SlotMove.Side;
+import net.ofatech.technicalcore.domain.line.BlockPos;
+import net.ofatech.technicalcore.domain.line.Face;
+import net.ofatech.technicalcore.domain.machine.UpgradeType;
+import net.ofatech.technicalcore.domain.model.PlayerId;
+import net.ofatech.technicalcore.domain.ports.system.Log;
+import net.ofatech.technicalcore.domain.result.Result;
+import net.ofatech.technicalcore.infrastructure.platforms.hytale.mapping.Messages;
+
+/** The screen of a machine, generator or battery. It only shows and asks; {@link MachineActions} checks every click. */
+final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> implements WorldBlocks.Viewer {
+
+    /** The block asset files name the page with this. */
+    static final String ID = "TechnicalCore_Machine";
+
+    private static final String LAYOUT = "Pages/TechnicalCore/Machine.ui";
+    private static final String UPGRADE_LAYOUT = "Pages/TechnicalCore/Upgrade.ui";
+    private static final String BLOCK_GRID = "#BlockGrid";
+    private static final String BAG_GRID = "#BagGrid";
+    // Must match InventorySectionId in the layout: this is how a drop says which grid the item came from.
+    private static final int BLOCK_SECTION = -1081;
+    private static final int BAG_SECTION = -1082;
+    /** The same distance at which Hytale closes the window of a container. */
+    private static final double REACH = 7;
+
+    /**
+     * What the page works on.
+     *
+     * @param container the items of the block, or null if it holds none
+     * @param inputs how many slots of the container are inputs
+     */
+    record Subject(MachineActions<ItemStack> actions, BlockPos pos, Item item, ItemContainer container, int inputs) {}
+
+    /** What the player sees now, to send only changes. */
+    private record Shown(Readout readout, List<ItemStack> block, List<ItemStack> bag) {}
+
+    private final Subject subject;
+    private final AddonLists lists;
+    private final HytaleItems items;
+    private final Predicate<PlayerId> admins;
+    private final Log log;
+    private Shown shown;
+
+    MachinePage(
+            PlayerRef player,
+            Subject subject,
+            AddonLists lists,
+            HytaleItems items,
+            Predicate<PlayerId> admins,
+            Log log) {
+        super(player, CustomPageLifetime.CanDismiss, Event.CODEC);
+        this.subject = subject;
+        this.lists = lists;
+        this.items = items;
+        this.admins = admins;
+        this.log = log;
+    }
+
+    /** @return whether the player may see the block now */
+    Result<Readout> view(Ref<EntityStore> ref, Store<EntityStore> store) {
+        return subject.actions().view(visitor(ref, store));
+    }
+
+    @Override
+    public void build(
+            Ref<EntityStore> ref, UICommandBuilder commands, UIEventBuilder events, Store<EntityStore> store) {
+        commands.append(LAYOUT);
+        commands.set("#Name.TextSpans", subject.item().getTranslationMessage());
+        for (Face face : Face.values()) {
+            click(events, "#Face" + face, "Face", face.name());
+        }
+        click(events, "#Private", "Private", "");
+        click(events, "#Tier", "Tier", "");
+        for (String grid : List.of(BLOCK_GRID, BAG_GRID)) {
+            events.addEventBinding(
+                    CustomUIEventBindingType.Dropped,
+                    grid,
+                    EventData.of("Action", "Drop").append("Value", grid),
+                    false);
+            events.addEventBinding(
+                    CustomUIEventBindingType.SlotDoubleClicking,
+                    grid,
+                    EventData.of("Action", "Quick").append("Value", grid),
+                    false);
+        }
+        shown = null;
+        view(ref, store).onSuccess(readout -> draw(commands, events, readout, purse(ref, store)));
+    }
+
+    @Override
+    public boolean refresh() {
+        Ref<EntityStore> ref = playerRef.getReference();
+        if (ref == null || !ref.isValid()) {
+            return false;
+        }
+        Store<EntityStore> store = ref.getStore();
+        Player player = store.getComponent(ref, Player.getComponentType());
+        if (player == null || player.getPageManager().getCustomPage() != this) {
+            return false;
+        }
+        return show(ref, store, null);
+    }
+
+    @Override
+    public void handleDataEvent(Ref<EntityStore> ref, Store<EntityStore> store, Event event) {
+        try {
+            Result<Void> done = act(event, visitor(ref, store), purse(ref, store));
+            // Everything is sent again, because after a refused drag the client may show the item in the wrong slot.
+            shown = null;
+            show(ref, store, done.isFailure() ? Messages.error(done.error()) : Message.raw(""));
+        } catch (RuntimeException e) {
+            log.error("The screen of the block at " + subject.pos() + " failed", e);
+            close();
+        }
+    }
+
+    private Result<Void> act(Event event, Visitor visitor, HytalePurse purse) {
+        MachineActions<ItemStack> actions = subject.actions();
+        if (event.action == null || shown == null) {
+            return Result.success();
+        }
+        Readout seen = shown.readout();
+        return switch (event.action) {
+            case "Face" -> {
+                for (Face face : Face.values()) {
+                    if (face.name().equals(event.value)) {
+                        yield actions.setFace(visitor, face, seen.closed().contains(face));
+                    }
+                }
+                yield Result.success();
+            }
+            case "Private" -> actions.setPrivate(visitor, !seen.access().closed());
+            case "Tier" -> actions.raiseTier(visitor, seen.tier(), purse);
+            case "AddUpgrade" -> actions.addUpgrade(visitor, carriedUpgrade(purse), purse);
+            case "RemoveUpgrade" -> actions.removeUpgrade(visitor, number(event.value), purse);
+            case "Drop", "Quick" -> actions.view(visitor).flatMap(ok -> move(event, purse));
+            default -> Result.success();
+        };
+    }
+
+    private Result<Void> move(Event event, HytalePurse purse) {
+        SlotMove move = slotMove(event);
+        return move == null || subject.container() == null
+                ? Result.success()
+                : MachineSlots.move(move, subject.container(), subject.inputs(), purse.bag());
+    }
+
+    /** @return null if the event does not name both slots, such as an item from another screen */
+    private static SlotMove slotMove(Event event) {
+        if (event.slot == null) {
+            return null;
+        }
+        Side side = BLOCK_GRID.equals(event.value) ? Side.BLOCK : Side.BAG;
+        if (event.action.equals("Quick")) {
+            return new SlotMove(side, event.slot, side == Side.BLOCK ? Side.BAG : Side.BLOCK, SlotMove.ANYWHERE);
+        }
+        Integer section = event.dragSection != null ? event.dragSection : event.sourceSection;
+        Integer from = event.dragSlot != null ? event.dragSlot : event.sourceSlot;
+        if (section == null || from == null || (section != BLOCK_SECTION && section != BAG_SECTION)) {
+            return null;
+        }
+        // A drop must name its slot; -1 would mean any slot.
+        return new SlotMove(section == BLOCK_SECTION ? Side.BLOCK : Side.BAG, from, side, Math.max(0, event.slot));
+    }
+
+    /** @return the first upgrade the player carries, or any upgrade so that the refusal says an item is missing */
+    private String carriedUpgrade(HytalePurse purse) {
+        List<String> known =
+                lists.upgrades().all().values().stream().map(UpgradeType::item).toList();
+        return stacks(purse.bag()).stream()
+                .filter(stack -> stack != null && known.contains(stack.getItemId()))
+                .map(ItemStack::getItemId)
+                .findFirst()
+                .orElseGet(() -> known.isEmpty() ? "" : known.getFirst());
+    }
+
+    /**
+     * @param info the answer to a click, or null to leave the last one on the screen
+     * @return whether the page is still open
+     */
+    private boolean show(Ref<EntityStore> ref, Store<EntityStore> store, Message info) {
+        Result<Readout> now = view(ref, store);
+        if (now.isFailure()) {
+            playerRef.sendMessage(Messages.error(now.error()));
+            close();
+            return false;
+        }
+        UICommandBuilder commands = new UICommandBuilder();
+        UIEventBuilder events = new UIEventBuilder();
+        boolean changed = draw(commands, events, now.value(), purse(ref, store));
+        if (info != null) {
+            commands.set("#Info.TextSpans", info);
+        }
+        if (info != null || changed) {
+            sendUpdate(commands, events, false);
+        }
+        return true;
+    }
+
+    /** @return whether anything is different from what the player sees */
+    private boolean draw(UICommandBuilder commands, UIEventBuilder events, Readout now, HytalePurse purse) {
+        List<ItemStack> block = subject.container() == null ? List.of() : stacks(subject.container());
+        Shown next = new Shown(now, block, subject.container() == null ? List.of() : stacks(purse.bag()));
+        Shown before = shown;
+        if (next.equals(before)) {
+            return false;
+        }
+        shown = next;
+        if (before == null || !before.readout().equals(now)) {
+            drawReadout(commands, now);
+        }
+        if (before == null || !before.readout().upgrades().equals(now.upgrades())) {
+            drawUpgrades(commands, events, now);
+        }
+        commands.set("#Items.Visible", subject.container() != null);
+        // A grid is sent only when its items changed, because that may end a drag.
+        if (before == null || !before.block().equals(next.block())) {
+            commands.set(BLOCK_GRID + ".Slots", grid(next.block()));
+        }
+        if (before == null || !before.bag().equals(next.bag())) {
+            commands.set(BAG_GRID + ".Slots", grid(next.bag()));
+        }
+        return true;
+    }
+
+    private static void drawReadout(UICommandBuilder commands, Readout now) {
+        commands.set("#State.TextSpans", Message.translation("technicalcore.state." + now.state()));
+        commands.set(
+                "#Energy.TextSpans",
+                Message.translation("technicalcore.ui.energy")
+                        .param("energy", now.energy())
+                        .param("capacity", now.capacity()));
+        commands.set("#EnergyBar.Value", share(now.energy(), now.capacity()));
+        commands.set(
+                "#Power.TextSpans",
+                Message.translation("technicalcore.ui.power").param("watts", now.watts()));
+        commands.set("#JobBar.Visible", now.jobJoules() > 0);
+        commands.set("#JobBar.Value", share(now.paidJoules(), now.jobJoules()));
+        for (Face face : Face.values()) {
+            String text = now.closed().contains(face) ? "technicalcore.ui.closed" : "technicalcore.ui.open";
+            commands.set(
+                    "#Face" + face + ".TextSpans",
+                    Message.translation(text).param("face", Message.translation("technicalcore.ui.face." + face)));
+        }
+        commands.set(
+                "#Private.TextSpans",
+                Message.translation(
+                        now.access().closed() ? "technicalcore.ui.makePublic" : "technicalcore.ui.makePrivate"));
+        commands.set("#Tier.Visible", now.tier() > 0);
+        commands.set("#Tier.Disabled", now.nextPrice().isEmpty());
+        commands.set("#Tier.TextSpans", tier(now));
+    }
+
+    private static Message tier(Readout now) {
+        if (now.nextPrice().isEmpty()) {
+            return Message.translation("technicalcore.ui.tier").param("tier", now.tier());
+        }
+        Message price = Message.raw("");
+        String between = "";
+        for (var part : now.nextPrice().entrySet()) {
+            price.insert(between + part.getValue() + " ").insert(name(part.getKey()));
+            between = ", ";
+        }
+        return Message.translation("technicalcore.ui.raiseTier")
+                .param("tier", now.tier() + 1)
+                .param("price", price);
+    }
+
+    private static void drawUpgrades(UICommandBuilder commands, UIEventBuilder events, Readout now) {
+        commands.clear("#Upgrades");
+        for (int i = 0; i < now.upgradeSlots(); i++) {
+            String button = "#Upgrades[" + i + "]";
+            commands.append("#Upgrades", UPGRADE_LAYOUT);
+            if (i < now.upgrades().size()) {
+                commands.set(
+                        button + ".TextSpans",
+                        Message.translation("technicalcore.ui.removeUpgrade")
+                                .param("item", name(now.upgrades().get(i))));
+                click(events, button, "RemoveUpgrade", Integer.toString(i));
+            } else {
+                commands.set(button + ".TextSpans", Message.translation("technicalcore.ui.addUpgrade"));
+                click(events, button, "AddUpgrade", "");
+            }
+        }
+    }
+
+    private static void click(UIEventBuilder events, String button, String action, String value) {
+        events.addEventBinding(
+                CustomUIEventBindingType.Activating,
+                button,
+                EventData.of("Action", action).append("Value", value),
+                false);
+    }
+
+    private static Message name(String itemId) {
+        Item item = Item.getAssetMap().getAsset(itemId);
+        return item == null ? Message.raw(itemId) : item.getTranslationMessage();
+    }
+
+    private static float share(long part, long whole) {
+        return whole <= 0 ? 0 : (float) ((double) part / whole);
+    }
+
+    private static int number(String text) {
+        try {
+            return Integer.parseInt(text);
+        } catch (NumberFormatException e) {
+            return -1;
+        }
+    }
+
+    /** An empty slot is null. */
+    private static List<ItemStack> stacks(ItemContainer container) {
+        List<ItemStack> stacks = new ArrayList<>();
+        for (short slot = 0; slot < container.getCapacity(); slot++) {
+            ItemStack stack = container.getItemStack(slot);
+            stacks.add(ItemStack.isEmpty(stack) ? null : stack);
+        }
+        return stacks;
+    }
+
+    private static ItemGridSlot[] grid(List<ItemStack> stacks) {
+        return stacks.stream()
+                .map(stack -> {
+                    ItemGridSlot slot = stack == null ? new ItemGridSlot() : new ItemGridSlot(stack);
+                    slot.setActivatable(true);
+                    return slot;
+                })
+                .toArray(ItemGridSlot[]::new);
+    }
+
+    private HytalePurse purse(Ref<EntityStore> ref, Store<EntityStore> store) {
+        return new HytalePurse(store, ref, items);
+    }
+
+    private Visitor visitor(Ref<EntityStore> ref, Store<EntityStore> store) {
+        PlayerId player = PlayerId.of(playerRef.getUuid());
+        var transform = store.getComponent(ref, TransformComponent.getComponentType());
+        BlockPos pos = subject.pos();
+        double distance = transform == null
+                ? Double.MAX_VALUE
+                : Math.sqrt(transform.getPosition().distanceSquared(pos.x() + 0.5, pos.y() + 0.5, pos.z() + 0.5));
+        return new Visitor(player, admins.test(player), distance, REACH);
+    }
+
+    /** What the client sends. Every value can be missing or wrong. */
+    static final class Event {
+
+        static final BuilderCodec<Event> CODEC = BuilderCodec.builder(Event.class, Event::new)
+                .append(new KeyedCodec<>("Action", Codec.STRING), (e, v) -> e.action = v, e -> e.action)
+                .add()
+                .append(new KeyedCodec<>("Value", Codec.STRING), (e, v) -> e.value = v, e -> e.value)
+                .add()
+                .append(new KeyedCodec<>("SlotIndex", Codec.INTEGER), (e, v) -> e.slot = v, e -> e.slot)
+                .add()
+                .append(
+                        new KeyedCodec<>("SourceInventorySectionId", Codec.INTEGER),
+                        (e, v) -> e.sourceSection = v,
+                        e -> e.sourceSection)
+                .add()
+                .append(new KeyedCodec<>("SourceSlotId", Codec.INTEGER), (e, v) -> e.sourceSlot = v, e -> e.sourceSlot)
+                .add()
+                .append(
+                        new KeyedCodec<>("DragSourceInventorySectionId", Codec.INTEGER),
+                        (e, v) -> e.dragSection = v,
+                        e -> e.dragSection)
+                .add()
+                .append(new KeyedCodec<>("DragSourceSlotId", Codec.INTEGER), (e, v) -> e.dragSlot = v, e -> e.dragSlot)
+                .add()
+                .build();
+
+        private String action;
+        private String value;
+        private Integer slot;
+        private Integer sourceSection;
+        private Integer sourceSlot;
+        private Integer dragSection;
+        private Integer dragSlot;
+    }
+}

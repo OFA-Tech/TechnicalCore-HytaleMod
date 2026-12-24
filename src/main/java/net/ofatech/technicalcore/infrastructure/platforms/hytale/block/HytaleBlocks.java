@@ -1,13 +1,28 @@
 package net.ofatech.technicalcore.infrastructure.platforms.hytale.block;
 
+import com.hypixel.hytale.component.ComponentType;
+import com.hypixel.hytale.component.Ref;
+import com.hypixel.hytale.component.ResourceType;
+import com.hypixel.hytale.component.Store;
 import com.hypixel.hytale.server.core.event.events.ShutdownEvent;
+import com.hypixel.hytale.server.core.modules.block.components.ItemContainerBlock;
+import com.hypixel.hytale.server.core.modules.interaction.interaction.config.server.OpenCustomUIInteraction;
 import com.hypixel.hytale.server.core.plugin.JavaPlugin;
+import com.hypixel.hytale.server.core.universe.PlayerRef;
 import com.hypixel.hytale.server.core.universe.Universe;
+import com.hypixel.hytale.server.core.universe.world.storage.ChunkStore;
+import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Predicate;
 import net.ofatech.technicalcore.application.addon.AddonLists;
+import net.ofatech.technicalcore.application.machine.MachineActions;
+import net.ofatech.technicalcore.application.machine.Readout;
+import net.ofatech.technicalcore.domain.model.PlayerId;
 import net.ofatech.technicalcore.domain.ports.game.Permissions;
 import net.ofatech.technicalcore.domain.ports.system.Log;
+import net.ofatech.technicalcore.domain.result.Result;
+import net.ofatech.technicalcore.infrastructure.platforms.hytale.mapping.Messages;
 
 /** Registers our block data and everything that works on it. */
 public final class HytaleBlocks {
@@ -40,7 +55,15 @@ public final class HytaleBlocks {
         blocks.registerSystem(new BlockSystems.Unloading(worldBlocks));
         blocks.registerSystem(new BlockSystems.Ticking(worldBlocks));
 
-        var guard = new GuardSystems.Guard(worldBlocks, permissions, plugin.getBasePermission() + ".admin");
+        String adminPermission = plugin.getBasePermission() + ".admin";
+        OpenCustomUIInteraction.registerBlockEntityCustomPage(
+                plugin,
+                MachinePage.class,
+                MachinePage.ID,
+                (player, block) ->
+                        open(player, block, type, worldBlocks, items, id -> permissions.has(id, adminPermission)));
+
+        var guard = new GuardSystems.Guard(worldBlocks, permissions, adminPermission);
         var entities = plugin.getEntityStoreRegistry();
         entities.registerSystem(new GuardSystems.Breaking(guard));
         entities.registerSystem(new GuardSystems.Damaging(guard));
@@ -64,5 +87,37 @@ public final class HytaleBlocks {
                 }
             }
         });
+    }
+
+    /** @return the page, or null if there is nothing to show or the player may not see it */
+    private MachinePage open(
+            PlayerRef player,
+            Ref<ChunkStore> block,
+            ComponentType<ChunkStore, OwnBlock> type,
+            ResourceType<ChunkStore, WorldBlocks> worldBlocks,
+            HytaleItems items,
+            Predicate<PlayerId> admins) {
+        Store<ChunkStore> store = block.getStore();
+        WorldBlocks world = store.getResource(worldBlocks);
+        WorldBlocks.Live place = world.find(block);
+        Ref<EntityStore> entity = player.getReference();
+        if (place == null || place.blockType() == null || place.blockType().getItem() == null || entity == null) {
+            return null;
+        }
+        var container = store.getComponent(block, ItemContainerBlock.getComponentType());
+        var subject = new MachinePage.Subject(
+                new MachineActions<>(place.grid().blocks(), place.pos()),
+                place.pos(),
+                place.blockType().getItem(),
+                container == null ? null : container.getItemContainer(),
+                store.getComponent(block, type).inputs());
+        var page = new MachinePage(player, subject, lists, items, admins, log);
+        Result<Readout> allowed = page.view(entity, entity.getStore());
+        if (allowed.isFailure()) {
+            player.sendMessage(Messages.error(allowed.error()));
+            return null;
+        }
+        world.watch(page);
+        return page;
     }
 }

@@ -26,7 +26,7 @@ Each row is a guess from the 0.8.3 source. "Steps" are the numbered checks in `t
 |---|---|---|---|
 | 1 | A cable that changes shape keeps its share through `BlockReplaceEvent`, also across the border of two areas | 3 | Cables get one fixed shape at first |
 | 2 | Hytale's connected-block rules can join a cable to a machine | 4 | Cables get one fixed shape at first |
-| 3 | A custom screen can show real item slots | 5 | Use a Hytale container window plus our own page |
+| 3 | A custom screen can show real item slots, and a drop names both slots. Only `MachineSlots` and the two grids of `MachinePage` depend on it | 5. Then in the furnace: drag an item in, drag a result out, double-click both ways, and drag an item onto a full output slot, which must change nothing | Open the block's items with Hytale's `ContainerBlockWindow` and keep the rest of our page |
 | 4 | A slot filter keeps every item out of an output slot | 6 | Move refused items back to the player |
 | 5 | Our code sees that a protection mod cancelled the `PlaceBlockEvent` it sent | 7 | Machines may not change blocks where this cannot be seen |
 | 6 | Battery and generator items keep their data in a chest, when dropped and after a restart | 8 | Batteries drop empty and the screen warns before breaking |
@@ -37,6 +37,8 @@ Each row is a guess from the 0.8.3 source. "Steps" are the numbered checks in `t
 | 11 | A broken block of ours drops exactly one item of itself. Hytale must drop none, so its asset file names Hytale's own `Empty` drop list. Without a list Hytale drops the block's item | 8 | Correct the asset file, or stop dropping the item in `BlockSystems.Presence` |
 | 12 | When another block takes the place of one of ours, for example a battery over a cable, Hytale removes the old one first. `BlockEntity.setBlockEntity` removes and then adds, and a command buffer keeps that order. Hytale refuses a second live block at one position itself (`addBlockReference` throws) | Place a battery over a cable, then break it. The cable and the battery each drop once, and the log has no "There is already a block at" | Let `PlacedBlocks` take the old block out when the new one arrives, and remove a block only if it is still the same one |
 | 13 | Hytale loads our block files in `Server/Item/Items/TechnicalCore`, which use its own textures, models and icons for now | Look for errors that name `TechnicalCore_` in the log. Craft all six items at the Workbench, place the five blocks and read their names | Correct the file the log names |
+| 14 | Pressing use on a generator, battery or furnace opens our page (`OpenCustomUI` in the asset file, `TechnicalCore_Machine` in the code), and Hytale accepts `Machine.ui` and `Upgrade.ui` | Open all three and press every button. Then walk 8 blocks away with the page open: it closes and says why. Let another player open a private one: refused | Correct the file the log names |
+| 15 | The page follows the machine once a second. Hytale ignores a click until the client has answered the last update, so a click can be lost now and then | Click quickly while the furnace works, and drag an item while it finishes a job | Refresh less often, or only the numbers |
 
 ## Who can remove a private machine
 

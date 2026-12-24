@@ -77,6 +77,26 @@ class BlockFilesTest {
     }
 
     @Test
+    void everyBlockOfOursExceptTheCableOpensOurPage() {
+        own().forEach((id, block) -> {
+            BsonDocument interactions = blockType(id).getDocument("Interactions", new BsonDocument());
+            if (block.kind() == Kind.CABLE) {
+                assertThat(interactions).as(id).isEmpty();
+                return;
+            }
+            BsonDocument use = interactions
+                    .getDocument("Use")
+                    .getArray("Interactions")
+                    .get(0)
+                    .asDocument();
+            assertThat(use.getString("Type").getValue()).as(id).isEqualTo("OpenCustomUI");
+            assertThat(use.getDocument("Page").getString("Id").getValue())
+                    .as(id)
+                    .isEqualTo(MachinePage.ID);
+        });
+    }
+
+    @Test
     void containersHaveRoomForTheirInputs() {
         assertThat(capacity("TechnicalCore_Generator"))
                 .isEqualTo(own().get("TechnicalCore_Generator").inputs());

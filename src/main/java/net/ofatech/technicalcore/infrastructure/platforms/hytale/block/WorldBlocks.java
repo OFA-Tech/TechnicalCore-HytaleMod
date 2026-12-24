@@ -6,8 +6,10 @@ import com.hypixel.hytale.server.core.asset.type.blocktype.config.BlockType;
 import com.hypixel.hytale.server.core.inventory.ItemStack;
 import com.hypixel.hytale.server.core.universe.world.storage.ChunkGrid;
 import com.hypixel.hytale.server.core.universe.world.storage.ChunkStore;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
+import java.util.List;
 import java.util.Map;
 import net.ofatech.technicalcore.application.addon.AddonLists;
 import net.ofatech.technicalcore.application.machine.PlacedBlocks;
@@ -42,6 +44,13 @@ final class WorldBlocks implements Resource<ChunkStore> {
         }
     }
 
+    /** An open screen that shows one of our blocks. */
+    interface Viewer {
+
+        /** Shows what changed. @return false once the screen is closed */
+        boolean refresh();
+    }
+
     /** A block that is loaded. Its section can be gone before the block is, so everything is kept here. */
     record Live(Grid grid, BlockPos pos, Ref<ChunkStore> section, BlockType blockType) {}
 
@@ -50,7 +59,9 @@ final class WorldBlocks implements Resource<ChunkStore> {
     private final Log log;
     private final Map<ChunkGrid, Grid> grids = new IdentityHashMap<>();
     private final Map<Ref<ChunkStore>, Live> live = new IdentityHashMap<>();
+    private final List<Viewer> viewers = new ArrayList<>();
     private double millis;
+    private double sinceRefresh;
 
     WorldBlocks(AddonLists lists, HytaleItems items, Log log) {
         this.lists = lists;
@@ -80,7 +91,24 @@ final class WorldBlocks implements Resource<ChunkStore> {
         return live.values().stream().anyMatch(place -> place.section().equals(section));
     }
 
+    void watch(Viewer viewer) {
+        viewers.add(viewer);
+    }
+
+    /** @return true once every second, because Hytale ignores clicks until the client has answered an update */
+    private boolean refreshDue(float seconds) {
+        sinceRefresh += seconds;
+        if (sinceRefresh < 1) {
+            return false;
+        }
+        sinceRefresh = 0;
+        return true;
+    }
+
     void tick(float seconds) {
+        if (refreshDue(seconds)) {
+            viewers.removeIf(viewer -> !viewer.refresh());
+        }
         millis += seconds * 1_000.0;
         int whole = (int) millis;
         millis -= whole;
