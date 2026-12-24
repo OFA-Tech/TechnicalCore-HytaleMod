@@ -7,14 +7,18 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import net.ofatech.technicalcore.api.TechnicalCoreApi;
+import net.ofatech.technicalcore.application.addon.PipeRules;
 import net.ofatech.technicalcore.domain.energy.Cable;
 import net.ofatech.technicalcore.domain.event.PlayerJoined;
+import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.machine.BatteryType;
+import net.ofatech.technicalcore.domain.machine.BlockAddress;
 import net.ofatech.technicalcore.domain.machine.FuelType;
 import net.ofatech.technicalcore.domain.machine.GeneratorType;
 import net.ofatech.technicalcore.domain.machine.MachineType;
 import net.ofatech.technicalcore.domain.machine.UpgradeType;
 import net.ofatech.technicalcore.domain.model.PlayerInfo;
+import net.ofatech.technicalcore.domain.pipe.PipeUse;
 import net.ofatech.technicalcore.domain.result.ErrorType;
 import net.ofatech.technicalcore.fakes.FakePlatform;
 import net.ofatech.technicalcore.fakes.TestModPlatforms;
@@ -124,6 +128,19 @@ class ModRuntimeTest {
         runtime.setup();
 
         assertThat(TechnicalCoreApi.get().blocks()).isSameAs(platform.blocks);
+    }
+
+    @Test
+    void protectionModsAnswerForPipesThroughTheApi() {
+        runtime.setup();
+        PipeUse use = new PipeUse(null, new BlockAddress("world", new BlockPos(1, 2, 3)));
+        PipeRules rules = platform.lists.pipeRules();
+
+        var guard = TechnicalCoreApi.get().guardPipes("claims", asked -> !asked.equals(use));
+        assertThat(rules.allows(use, true, false)).isFalse();
+
+        guard.close();
+        assertThat(rules.allows(use, true, false)).isTrue();
     }
 
     @Test

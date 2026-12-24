@@ -6,12 +6,15 @@ import net.ofatech.controlcore.domain.model.settings.SettingDefinition;
 import net.ofatech.controlcore.domain.model.settings.SettingType;
 import net.ofatech.technicalcore.application.addon.AddonLists;
 import net.ofatech.technicalcore.domain.energy.Cable;
+import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.liquid.TankType;
 import net.ofatech.technicalcore.domain.machine.BatteryType;
+import net.ofatech.technicalcore.domain.machine.BlockAddress;
 import net.ofatech.technicalcore.domain.machine.GeneratorType;
 import net.ofatech.technicalcore.domain.machine.MachineType;
 import net.ofatech.technicalcore.domain.machine.UpgradeType;
 import net.ofatech.technicalcore.domain.pipe.PipeType;
+import net.ofatech.technicalcore.domain.pipe.PipeUse;
 import net.ofatech.technicalcore.domain.rotation.ConverterType;
 import net.ofatech.technicalcore.domain.rotation.EngineType;
 import net.ofatech.technicalcore.fakes.FakeClashes;
@@ -71,7 +74,7 @@ class OwnBlocksTest {
     @Test
     void everyValueASettingAllowsMakesAWorkingBlock() {
         new OwnBlocks(lists, settings.api).setup(null);
-        assertThat(settings.registered).hasSize(14);
+        assertThat(settings.registered).hasSize(15);
 
         for (boolean highest : new boolean[] {false, true}) {
             settings.registered.forEach((id, definition) -> settings.values.put(id, limit(definition, highest)));
@@ -90,8 +93,19 @@ class OwnBlocksTest {
         }
     }
 
-    private static int limit(SettingDefinition<?> definition, boolean highest) {
-        SettingType.IntegerType type = (SettingType.IntegerType) definition.type();
-        return highest ? type.max() : type.min();
+    private static Object limit(SettingDefinition<?> definition, boolean highest) {
+        return definition.type() instanceof SettingType.IntegerType type
+                ? (Object) (highest ? type.max() : type.min())
+                : (Object) highest;
+    }
+
+    @Test
+    void theSwitchForChestsIsOnAndWorksWithoutARestart() {
+        PipeUse chest = new PipeUse(null, new BlockAddress("world", new BlockPos(0, 0, 0)));
+        new OwnBlocks(lists, settings.api).setup(null);
+        assertThat(lists.pipeRules().allows(chest, false, true)).isTrue();
+
+        settings.values.put("technicalcore:pipe-pulls-from-chests", false);
+        assertThat(lists.pipeRules().allows(chest, false, true)).isFalse();
     }
 }

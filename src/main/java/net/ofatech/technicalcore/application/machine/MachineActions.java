@@ -95,7 +95,7 @@ public final class MachineActions<S> {
                 return Result.failure(Error.conflict("Machine.NoPipe", "This block is not a pipe"));
             }
             boolean touches = setting.mode() == FaceMode.PULL || setting.mode() == FaceMode.PUSH;
-            if (touches && !mayUse.test(face)) {
+            if (touches && !(blocks.mayTouch(pos, face, setting.mode()) && mayUse.test(face))) {
                 return Result.failure(
                         Error.forbidden("Machine.NotAllowedThere", "You may not use the block beside this face"));
             }

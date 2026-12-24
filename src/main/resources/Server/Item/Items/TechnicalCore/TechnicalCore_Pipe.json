@@ -58,6 +58,10 @@
           "CustomModel": "Blocks/Structures/Tubes/Corner.blockymodel",
           "HitboxType": "Branch_Corner",
           "VariantRotation": "UpDownNESW"
+        },
+        "Junction": {
+          "CustomModel": "Blocks/Structures/Tubes/Prototype_Tubes/Prototype_Fullsided.blockymodel",
+          "HitboxType": "Full"
         }
       }
     },
@@ -70,6 +74,9 @@
         },
         "Corner": {
           "State": "Corner"
+        },
+        "Junction": {
+          "State": "Junction"
         }
       }
     }

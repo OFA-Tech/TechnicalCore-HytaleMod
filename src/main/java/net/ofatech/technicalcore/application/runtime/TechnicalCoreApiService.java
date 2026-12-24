@@ -7,12 +7,14 @@ import net.ofatech.technicalcore.api.TechnicalCoreApi;
 import net.ofatech.technicalcore.api.TechnicalCoreEvents;
 import net.ofatech.technicalcore.application.addon.AddonLists;
 import net.ofatech.technicalcore.domain.energy.Cable;
+import net.ofatech.technicalcore.domain.event.Subscription;
 import net.ofatech.technicalcore.domain.liquid.TankType;
 import net.ofatech.technicalcore.domain.machine.BatteryType;
 import net.ofatech.technicalcore.domain.machine.FuelType;
 import net.ofatech.technicalcore.domain.machine.GeneratorType;
 import net.ofatech.technicalcore.domain.machine.MachineType;
 import net.ofatech.technicalcore.domain.machine.UpgradeType;
+import net.ofatech.technicalcore.domain.pipe.PipeGuard;
 import net.ofatech.technicalcore.domain.pipe.PipeType;
 import net.ofatech.technicalcore.domain.rotation.ConverterType;
 import net.ofatech.technicalcore.domain.rotation.EngineType;
@@ -88,5 +90,10 @@ public final class TechnicalCoreApiService implements TechnicalCoreApi {
     @Override
     public AddonList<TankType> tanks() {
         return lists.tanks();
+    }
+
+    @Override
+    public Subscription guardPipes(String modId, PipeGuard guard) {
+        return lists.pipeRules().guard(modId, guard);
     }
 }

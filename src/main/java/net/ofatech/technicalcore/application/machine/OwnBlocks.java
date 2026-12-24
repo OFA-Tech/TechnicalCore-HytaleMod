@@ -35,6 +35,7 @@ public final class OwnBlocks implements FeatureModule {
 
     private final AddonLists lists;
     private final SettingsApi settings;
+    private static final Text CATEGORY_TEXT = Text.key("technicalcore.settings.category", "Machines and electricity");
     private static final Text RESTART_TEXT = Text.key(
             "technicalcore.settings.restart",
             "Works after the next restart. Energy already stored above a lower limit is kept.");
@@ -68,6 +69,16 @@ public final class OwnBlocks implements FeatureModule {
         int pipeItems = number("pipe-items", 8, MOST, "Pipe: items per second for each pulling side");
         int pipeLitres = number("pipe-litres", 1_000, MOST, "Pipe: litres per second for each pulling side");
         int tankLitres = number("tank-litres", 16_000, MOST, "Tank: liquid it holds (L)");
+        var chests = settings.register(SettingDefinition.server(MOD, "pipe-pulls-from-chests", SettingType.bool(), true)
+                        .named(Text.key(
+                                "technicalcore.settings.pipe_pulls_from_chests", "Pipes: may take items out of chests"))
+                        .describedAs(
+                                Text.key(
+                                        "technicalcore.settings.pipe_chests_help",
+                                        "Works at once. Chests have no owner, so a pipe at the edge of protected land can empty one inside it. Turn this off if your protection mod does not answer for pipes."))
+                        .inCategory(CATEGORY_TEXT))
+                .value();
+        lists.pipeRules().pullFromChests(chests::get);
         int speedPercent = number("speed-percent", 50, 1_000, "Speed upgrade: extra speed (%)");
 
         added.add(lists.generators()
@@ -91,7 +102,7 @@ public final class OwnBlocks implements FeatureModule {
         return settings.register(SettingDefinition.server(MOD, key, SettingType.integer(1, most), byDefault)
                         .named(Text.key("technicalcore.settings." + key.replace('-', '_'), name))
                         .describedAs(description)
-                        .inCategory(Text.key("technicalcore.settings.category", "Machines and electricity")))
+                        .inCategory(CATEGORY_TEXT))
                 .value()
                 .get();
     }

@@ -209,6 +209,38 @@ class BlockFilesTest {
         assertThat(shapes).contains("TechnicalCorePipe").doesNotContain("PipeConnection");
     }
 
+    /** Hytale takes the first pattern that matches, so this one must be first and match nothing else. */
+    @Test
+    void aPipeWithThreeOrMoreArmsLooksLikeAJunction() throws IOException {
+        BsonDocument rules = BsonDocument.parse(
+                Files.readString(SERVER.resolve("Item/ConnectedBlockRuleSets/TechnicalCore_Pipe.json")));
+        BsonDocument first = rules.getArray("Patterns").get(0).asDocument();
+        List<Set<String>> triples = first.getDocument("Rule").getArray("Rules").stream()
+                .map(rule -> rule.asDocument().getDocument("FaceTags").keySet())
+                .toList();
+        List<String> faces = List.of("Up", "Down", "North", "South", "East", "West");
+
+        assertThat(first.getDocument("Rule").getString("Type").getValue()).isEqualTo("Or");
+        assertThat(first.getDocument("Rule").getArray("Rules"))
+                .allMatch(rule ->
+                        rule.asDocument().getString("MatchType").getValue().equals("All"));
+        assertThat(first.getDocument("Output").getString("ShapeId").getValue()).isEqualTo("Junction");
+        assertThat(rules.getDocument("Shapes")
+                        .getDocument("Junction")
+                        .getDocument("FaceTags")
+                        .keySet())
+                .containsExactlyInAnyOrderElementsOf(faces);
+        for (int bits = 0; bits < 64; bits++) {
+            int arms = bits;
+            Set<String> joined = faces.stream()
+                    .filter(face -> (arms >> faces.indexOf(face) & 1) == 1)
+                    .collect(Collectors.toSet());
+            assertThat(triples.stream().anyMatch(joined::containsAll))
+                    .as(joined.toString())
+                    .isEqualTo(joined.size() >= 3);
+        }
+    }
+
     private static BsonDocument turns(BsonDocument blockType) throws IOException {
         Path file = COMMON.resolve(blockType.getString("CustomModelAnimation").getValue());
         BsonDocument animation = BsonDocument.parse(Files.readString(file));

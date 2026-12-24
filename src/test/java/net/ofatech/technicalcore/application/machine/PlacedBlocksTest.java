@@ -697,12 +697,17 @@ class PlacedBlocksTest {
         final Map<Face, Container> beside = new EnumMap<>(Face.class);
         /** Where the containers beside it are, if they are our own blocks. */
         final Map<Face, BlockPos> own = new EnumMap<>(Face.class);
+        /** Where every container is that is not ours. */
+        static final BlockPos CHEST = new BlockPos(9, 9, 9);
 
         @Override
         public Neighbour beside(Face face) {
             Container container = beside.get(face);
             BlockPos ours = own.get(face);
-            return container == null && ours == null ? null : new Neighbour(container, ours);
+            if (container == null && ours == null) {
+                return null;
+            }
+            return new Neighbour(container, ours == null ? CHEST : ours, ours != null);
         }
 
         @Override

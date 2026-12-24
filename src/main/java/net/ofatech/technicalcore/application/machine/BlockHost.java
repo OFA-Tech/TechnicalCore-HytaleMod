@@ -19,9 +19,9 @@ public interface BlockHost<S> {
      * What is beside a pipe.
      *
      * @param container its items, or null if it is ours and holds none
-     * @param own where our own block is, which is not the next cell if it is larger than one, or null if it is not ours
+     * @param pos where the block is, which is not the next cell if it is larger than one
      */
-    record Neighbour(Container container, BlockPos own) {}
+    record Neighbour(Container container, BlockPos pos, boolean ours) {}
 
     /** Puts the data into the block, so the game saves it together with the items in its slots. */
     void save(SavedData data);

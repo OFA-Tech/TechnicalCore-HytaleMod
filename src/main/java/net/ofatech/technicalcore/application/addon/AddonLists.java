@@ -15,7 +15,7 @@ import net.ofatech.technicalcore.domain.ports.system.Log;
 import net.ofatech.technicalcore.domain.rotation.ConverterType;
 import net.ofatech.technicalcore.domain.rotation.EngineType;
 
-/** Every list other mods can add to. */
+/** Everything other mods can add to. */
 public final class AddonLists {
 
     private final ClashesApi clashes;
@@ -30,6 +30,7 @@ public final class AddonLists {
     private final AddonList<ConverterType> converters;
     private final AddonList<PipeType> pipes;
     private final AddonList<TankType> tanks;
+    private final PipeRules pipeRules;
 
     public AddonLists(ClashesApi clashes, Log log) {
         this.clashes = clashes;
@@ -44,6 +45,7 @@ public final class AddonLists {
         converters = list("converters", "Converters", "converter");
         pipes = list("pipes", "Pipes", "pipe");
         tanks = list("tanks", "Tanks", "tank");
+        pipeRules = new PipeRules(log);
     }
 
     private <T> AddonList<T> list(String key, String name, String kind) {
@@ -89,5 +91,9 @@ public final class AddonLists {
 
     public AddonList<TankType> tanks() {
         return tanks;
+    }
+
+    public PipeRules pipeRules() {
+        return pipeRules;
     }
 }

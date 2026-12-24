@@ -101,16 +101,17 @@ final class HytaleBlockHost implements BlockHost<ItemStack> {
             return null;
         }
         if (found.items() == null) {
-            return new Neighbour(null, found.pos());
+            return new Neighbour(null, found.pos(), true);
         }
         var box = new PipeBox(found.block(), found.items());
         int size = found.items().getCapacity();
         OwnBlock own = found.own();
         return own == null
-                ? new Neighbour(PipeSlots.chest(items, box, size), null)
+                ? new Neighbour(PipeSlots.chest(items, box, size), found.pos(), false)
                 : new Neighbour(
                         PipeSlots.machine(items, box, Math.min(own.inputs(), size), size, stack -> uses(own, stack)),
-                        found.pos());
+                        found.pos(),
+                        true);
     }
 
     /** @return whether the block has a use for the item, so a pipe never clogs its input slots */

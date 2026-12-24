@@ -23,6 +23,8 @@ import net.ofatech.technicalcore.domain.machine.MachineType;
 import net.ofatech.technicalcore.domain.machine.Readout;
 import net.ofatech.technicalcore.domain.machine.UpgradeType;
 import net.ofatech.technicalcore.domain.model.PlayerId;
+import net.ofatech.technicalcore.domain.pipe.Cargo;
+import net.ofatech.technicalcore.domain.pipe.Container;
 import net.ofatech.technicalcore.domain.pipe.FaceMode;
 import net.ofatech.technicalcore.domain.pipe.Filter;
 import net.ofatech.technicalcore.domain.pipe.PipeFace;
@@ -162,6 +164,53 @@ class MachineActionsTest {
         assertThat(pipe.view(NEAR_OWNER).value().pipe()).isEqualTo(Map.of(Face.WEST, PULL));
     }
 
+    /** Otherwise the player sees a side that pulls, and nothing ever moves. */
+    @Test
+    void aPipeFaceTheRulesRefuseIsNotSet() {
+        MachineActions<String> pipe = pipe();
+        pipeHost.beside.put(Face.WEST, new NoItems());
+        lists.pipeRules().pullFromChests(() -> false);
+
+        assertThat(pipe.setPipeFace(NEAR_OWNER, Face.WEST, PULL, face -> true)
+                        .error()
+                        .code())
+                .isEqualTo("Machine.NotAllowedThere");
+        assertThat(pipe.setPipeFace(NEAR_OWNER, Face.WEST, new PipeFace(FaceMode.PUSH, Filter.NONE), face -> true)
+                        .isSuccess())
+                .isTrue();
+        assertThat(pipe.setPipeFace(NEAR_OWNER, Face.EAST, PULL, face -> true).isSuccess())
+                .as("nothing is there yet")
+                .isTrue();
+    }
+
+    private static final class NoItems implements Container {
+
+        @Override
+        public Object identity() {
+            return this;
+        }
+
+        @Override
+        public Cargo cargo() {
+            return Cargo.ITEMS;
+        }
+
+        @Override
+        public int slots() {
+            return 0;
+        }
+
+        @Override
+        public String offered(int slot) {
+            return null;
+        }
+
+        @Override
+        public long move(int slot, long most, Container into) {
+            return 0;
+        }
+    }
+
     @Test
     void aPipeFaceThatTouchesNoBlockIsSetWithoutAsking() {
         MachineActions<String> pipe = pipe();
@@ -183,10 +232,12 @@ class MachineActionsTest {
         assertThat(furnace.view(NEAR_OWNER).value().pipe()).isEmpty();
     }
 
+    private final Host pipeHost = new Host();
+
     private MachineActions<String> pipe() {
         BlockPos pos = new BlockPos(7, 0, 0);
         lists.pipes().add("test", "test:pipe", 0, () -> new PipeType(8, 1_000));
-        blocks.load(pos, BlockKind.PIPE, "test:pipe", null, Face.UP, new Host());
+        blocks.load(pos, BlockKind.PIPE, "test:pipe", null, Face.UP, pipeHost);
         blocks.own(pos, OWNER);
         return new MachineActions<>(blocks, pos);
     }

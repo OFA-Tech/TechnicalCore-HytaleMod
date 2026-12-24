@@ -15,9 +15,51 @@
                 "North": ["TechnicalCorePipe"]
             },
             "TemplateId": "Corner"
+        },
+        "Junction": {
+            "Type": "Templated",
+            "FaceTags": {
+                "Up": ["TechnicalCorePipe"],
+                "Down": ["TechnicalCorePipe"],
+                "North": ["TechnicalCorePipe"],
+                "South": ["TechnicalCorePipe"],
+                "East": ["TechnicalCorePipe"],
+                "West": ["TechnicalCorePipe"]
+            },
+            "TemplateId": "Junction"
         }
     },
     "Patterns": [
+        {
+            "Rule": {
+                "Type": "Or",
+                "Rules": [
+                    { "Type": "FaceTag", "MatchType": "All", "FaceTags": { "Up": ["TechnicalCorePipe"], "Down": ["TechnicalCorePipe"], "North": ["TechnicalCorePipe"] } },
+                    { "Type": "FaceTag", "MatchType": "All", "FaceTags": { "Up": ["TechnicalCorePipe"], "Down": ["TechnicalCorePipe"], "South": ["TechnicalCorePipe"] } },
+                    { "Type": "FaceTag", "MatchType": "All", "FaceTags": { "Up": ["TechnicalCorePipe"], "Down": ["TechnicalCorePipe"], "East": ["TechnicalCorePipe"] } },
+                    { "Type": "FaceTag", "MatchType": "All", "FaceTags": { "Up": ["TechnicalCorePipe"], "Down": ["TechnicalCorePipe"], "West": ["TechnicalCorePipe"] } },
+                    { "Type": "FaceTag", "MatchType": "All", "FaceTags": { "Up": ["TechnicalCorePipe"], "North": ["TechnicalCorePipe"], "South": ["TechnicalCorePipe"] } },
+                    { "Type": "FaceTag", "MatchType": "All", "FaceTags": { "Up": ["TechnicalCorePipe"], "North": ["TechnicalCorePipe"], "East": ["TechnicalCorePipe"] } },
+                    { "Type": "FaceTag", "MatchType": "All", "FaceTags": { "Up": ["TechnicalCorePipe"], "North": ["TechnicalCorePipe"], "West": ["TechnicalCorePipe"] } },
+                    { "Type": "FaceTag", "MatchType": "All", "FaceTags": { "Up": ["TechnicalCorePipe"], "South": ["TechnicalCorePipe"], "East": ["TechnicalCorePipe"] } },
+                    { "Type": "FaceTag", "MatchType": "All", "FaceTags": { "Up": ["TechnicalCorePipe"], "South": ["TechnicalCorePipe"], "West": ["TechnicalCorePipe"] } },
+                    { "Type": "FaceTag", "MatchType": "All", "FaceTags": { "Up": ["TechnicalCorePipe"], "East": ["TechnicalCorePipe"], "West": ["TechnicalCorePipe"] } },
+                    { "Type": "FaceTag", "MatchType": "All", "FaceTags": { "Down": ["TechnicalCorePipe"], "North": ["TechnicalCorePipe"], "South": ["TechnicalCorePipe"] } },
+                    { "Type": "FaceTag", "MatchType": "All", "FaceTags": { "Down": ["TechnicalCorePipe"], "North": ["TechnicalCorePipe"], "East": ["TechnicalCorePipe"] } },
+                    { "Type": "FaceTag", "MatchType": "All", "FaceTags": { "Down": ["TechnicalCorePipe"], "North": ["TechnicalCorePipe"], "West": ["TechnicalCorePipe"] } },
+                    { "Type": "FaceTag", "MatchType": "All", "FaceTags": { "Down": ["TechnicalCorePipe"], "South": ["TechnicalCorePipe"], "East": ["TechnicalCorePipe"] } },
+                    { "Type": "FaceTag", "MatchType": "All", "FaceTags": { "Down": ["TechnicalCorePipe"], "South": ["TechnicalCorePipe"], "West": ["TechnicalCorePipe"] } },
+                    { "Type": "FaceTag", "MatchType": "All", "FaceTags": { "Down": ["TechnicalCorePipe"], "East": ["TechnicalCorePipe"], "West": ["TechnicalCorePipe"] } },
+                    { "Type": "FaceTag", "MatchType": "All", "FaceTags": { "North": ["TechnicalCorePipe"], "South": ["TechnicalCorePipe"], "East": ["TechnicalCorePipe"] } },
+                    { "Type": "FaceTag", "MatchType": "All", "FaceTags": { "North": ["TechnicalCorePipe"], "South": ["TechnicalCorePipe"], "West": ["TechnicalCorePipe"] } },
+                    { "Type": "FaceTag", "MatchType": "All", "FaceTags": { "North": ["TechnicalCorePipe"], "East": ["TechnicalCorePipe"], "West": ["TechnicalCorePipe"] } },
+                    { "Type": "FaceTag", "MatchType": "All", "FaceTags": { "South": ["TechnicalCorePipe"], "East": ["TechnicalCorePipe"], "West": ["TechnicalCorePipe"] } }
+                ]
+            },
+            "Output": {
+                "ShapeId": "Junction"
+            }
+        },
         {
             "Rule": {
                 "Type": "And",

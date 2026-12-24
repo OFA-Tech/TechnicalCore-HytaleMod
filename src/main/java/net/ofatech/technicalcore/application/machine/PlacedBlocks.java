@@ -57,10 +57,12 @@ import net.ofatech.technicalcore.domain.machine.Turning;
 import net.ofatech.technicalcore.domain.machine.UpgradeType;
 import net.ofatech.technicalcore.domain.model.PlayerId;
 import net.ofatech.technicalcore.domain.pipe.Container;
+import net.ofatech.technicalcore.domain.pipe.FaceMode;
 import net.ofatech.technicalcore.domain.pipe.PipeFace;
 import net.ofatech.technicalcore.domain.pipe.PipeGrid;
 import net.ofatech.technicalcore.domain.pipe.PipeSave;
 import net.ofatech.technicalcore.domain.pipe.PipeType;
+import net.ofatech.technicalcore.domain.pipe.PipeUse;
 import net.ofatech.technicalcore.domain.ports.event.EventPublisher;
 import net.ofatech.technicalcore.domain.ports.system.Log;
 import net.ofatech.technicalcore.domain.result.Error;
@@ -707,10 +709,15 @@ public final class PlacedBlocks<S> {
     private Container beside(BlockPos pos, Face face) {
         Block<S> pipe = blocks.get(pos);
         BlockHost.Neighbour found = pipe.host.beside(face);
-        if (found == null || found.own() == null) {
-            return found == null ? null : found.container();
+        if (found == null
+                || !allows(
+                        pipe, found, ((PipeBody<S>) pipe.body).save.face(face).mode())) {
+            return null;
         }
-        Block<S> there = blocks.get(found.own());
+        if (!found.ours()) {
+            return found.container();
+        }
+        Block<S> there = blocks.get(found.pos());
         if (there == null || there.body instanceof Off<S> || there.closed.contains(face.opposite())) {
             return null;
         }
@@ -720,6 +727,18 @@ public final class PlacedBlocks<S> {
             return null;
         }
         return there.body instanceof TankBody<S> tank ? tank.tank() : found.container();
+    }
+
+    private boolean allows(Block<S> pipe, BlockHost.Neighbour found, FaceMode mode) {
+        PipeUse use = new PipeUse(pipe.access.owner(), new BlockAddress(world, found.pos()));
+        return lists.pipeRules().allows(use, found.ours(), mode == FaceMode.PULL);
+    }
+
+    /** @return false if the admin or a protection mod keeps this pipe away from the block that is there now */
+    boolean mayTouch(BlockPos pos, Face face, FaceMode mode) {
+        Block<S> pipe = blocks.get(pos);
+        BlockHost.Neighbour found = pipe.host.beside(face);
+        return found == null || allows(pipe, found, mode);
     }
 
     /** @return whether there is a working pipe here */

@@ -12,9 +12,11 @@ import net.ofatech.technicalcore.application.machine.PlacedBlocksTest.Host;
 import net.ofatech.technicalcore.application.machine.PlacedBlocksTest.TextItems;
 import net.ofatech.technicalcore.domain.event.DomainEvent;
 import net.ofatech.technicalcore.domain.event.LinePaused;
+import net.ofatech.technicalcore.domain.event.Subscription;
 import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.line.Face;
 import net.ofatech.technicalcore.domain.machine.BatteryType;
+import net.ofatech.technicalcore.domain.machine.BlockAddress;
 import net.ofatech.technicalcore.domain.machine.BlockKind;
 import net.ofatech.technicalcore.domain.machine.Problem;
 import net.ofatech.technicalcore.domain.machine.Readout;
@@ -25,6 +27,7 @@ import net.ofatech.technicalcore.domain.pipe.FaceMode;
 import net.ofatech.technicalcore.domain.pipe.Filter;
 import net.ofatech.technicalcore.domain.pipe.PipeFace;
 import net.ofatech.technicalcore.domain.pipe.PipeType;
+import net.ofatech.technicalcore.domain.pipe.PipeUse;
 import net.ofatech.technicalcore.domain.save.SavedData;
 import net.ofatech.technicalcore.fakes.FakeClashes;
 import net.ofatech.technicalcore.fakes.RecordingLog;
@@ -246,6 +249,88 @@ class PipeBlocksTest {
         assertThat(blocks.setPipeFace(at(1), Face.WEST, PULL)).isFalse();
         run(5_000);
         assertThat(blocks.unload(at(1))).isEqualTo(newer);
+    }
+
+    @Test
+    void anAdminStopsPipesFromPullingOutOfChestsAtOnce() {
+        boolean[] allowed = {false};
+        lists.pipeRules().pullFromChests(() -> allowed[0]);
+        pipes();
+        connectChests();
+        run(20_000);
+        assertThat(source.items).hasSize(3);
+
+        allowed[0] = true;
+        run(20_000);
+        assertThat(source.items).isEmpty();
+    }
+
+    @Test
+    void theSwitchForChestsLeavesOurOwnBlocksAndPushingAlone() {
+        lists.pipeRules().pullFromChests(() -> false);
+        machineAtTheSource();
+        pipes();
+        connectChests();
+        run(3_000);
+
+        assertThat(target.items).hasSize(3);
+    }
+
+    @Test
+    void aProtectionModIsAskedOnEveryMoveForBothEnds() {
+        List<PipeUse> asked = new ArrayList<>();
+        BlockPos[] refused = {Host.CHEST};
+        machineAtTheSource();
+        lists.pipeRules().guard("claims", use -> {
+            asked.add(use);
+            return !use.block().pos().equals(refused[0]);
+        });
+        pipes();
+        connectChests();
+        blocks.own(at(1), OWNER);
+        run(20_000);
+        assertThat(source.items).hasSize(3);
+        assertThat(asked)
+                .contains(
+                        new PipeUse(OWNER, new BlockAddress("world", at(0))),
+                        new PipeUse(null, new BlockAddress("world", Host.CHEST)));
+
+        refused[0] = at(0);
+        run(20_000);
+        assertThat(source.items).hasSize(3);
+
+        refused[0] = null;
+        run(20_000);
+        assertThat(source.items).isEmpty();
+    }
+
+    @Test
+    void oneRefusalIsEnoughAndAGuardThatIsGoneIsNotAsked() {
+        lists.pipeRules().guard("kind", use -> true);
+        Subscription strict = lists.pipeRules().guard("strict", use -> false);
+        pipes();
+        connectChests();
+        run(20_000);
+        assertThat(source.items).hasSize(3);
+
+        strict.close();
+        run(20_000);
+        assertThat(source.items).isEmpty();
+    }
+
+    /** Refusing is the safe side, and a pipe asks every few seconds, so the log is told only once. */
+    @Test
+    void aProtectionModThatFailsRefusesAndIsNamedOnce() {
+        lists.pipeRules().guard("claims", use -> {
+            throw new IllegalStateException("broken claims");
+        });
+        pipes();
+        connectChests();
+        run(60_000);
+
+        assertThat(source.items).hasSize(3);
+        assertThat(blocks.problems()).isEmpty();
+        assertThat(log.lines.stream().filter(line -> line.contains("claims"))).hasSize(1);
     }
 
     @Test

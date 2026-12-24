@@ -2,12 +2,14 @@ package net.ofatech.technicalcore.api;
 
 import java.util.Optional;
 import net.ofatech.technicalcore.domain.energy.Cable;
+import net.ofatech.technicalcore.domain.event.Subscription;
 import net.ofatech.technicalcore.domain.liquid.TankType;
 import net.ofatech.technicalcore.domain.machine.BatteryType;
 import net.ofatech.technicalcore.domain.machine.FuelType;
 import net.ofatech.technicalcore.domain.machine.GeneratorType;
 import net.ofatech.technicalcore.domain.machine.MachineType;
 import net.ofatech.technicalcore.domain.machine.UpgradeType;
+import net.ofatech.technicalcore.domain.pipe.PipeGuard;
 import net.ofatech.technicalcore.domain.pipe.PipeType;
 import net.ofatech.technicalcore.domain.rotation.ConverterType;
 import net.ofatech.technicalcore.domain.rotation.EngineType;
@@ -76,4 +78,13 @@ public interface TechnicalCoreApi {
 
     /** @return the blocks that store a liquid */
     AddonList<TankType> tanks();
+
+    /**
+     * For protection mods. A pipe works while its owner is away, so no event of a player tells you what it does. Your
+     * guard is asked about both ends of every move, and one refusal is enough.
+     *
+     * @param modId your mod, named in the log if the guard fails
+     * @return close it to stop being asked
+     */
+    Subscription guardPipes(String modId, PipeGuard guard);
 }
