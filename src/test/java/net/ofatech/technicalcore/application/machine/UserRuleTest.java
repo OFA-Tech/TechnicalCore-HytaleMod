@@ -1,6 +1,7 @@
 package net.ofatech.technicalcore.application.machine;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -12,6 +13,7 @@ import net.ofatech.technicalcore.application.machine.PlacedBlocksTest.Host;
 import net.ofatech.technicalcore.application.machine.PlacedBlocksTest.TextItems;
 import net.ofatech.technicalcore.domain.energy.PowerKind;
 import net.ofatech.technicalcore.domain.event.Subscription;
+import net.ofatech.technicalcore.domain.guard.DomainException;
 import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.line.Face;
 import net.ofatech.technicalcore.domain.machine.BlockKind;
@@ -144,8 +146,31 @@ class UserRuleTest {
         assertThat(got.getLast()).isGreaterThan(before);
     }
 
+    @Test
+    void aStoppedBlockTakesNoMore() {
+        int[] asked = {0};
+        // It asks for more than the source gives, so something is still wanted when it breaks.
+        build(1_000, () -> asked[0]++ == 0 ? 1_000 : -1);
+
+        run(3_000);
+
+        assertThat(blocks.remove(at(2)).orElseThrow().energyLost()).isZero();
+    }
+
+    @Test
+    void usersUseElectricityOrTheKindOfAnAddon() {
+        UserRule none = rule(() -> 0);
+
+        assertThatThrownBy(() -> UserType.of(PowerKind.HEAT, 10, none)).isInstanceOf(DomainException.class);
+        assertThatThrownBy(() -> UserType.of(PowerKind.ROTATION, 10, none)).isInstanceOf(DomainException.class);
+    }
+
     private void build(long watts, LongSupplier wants) {
-        build(watts, new UserRule() {
+        build(watts, rule(wants));
+    }
+
+    private UserRule rule(LongSupplier wants) {
+        return new UserRule() {
             @Override
             public long wants(BlockView view) {
                 return wants.getAsLong();
@@ -155,7 +180,7 @@ class UserRuleTest {
             public void got(long joules, BlockView view) {
                 got.add(joules);
             }
-        });
+        };
     }
 
     private void build(long watts, UserRule rule) {

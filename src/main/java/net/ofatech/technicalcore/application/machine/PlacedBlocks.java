@@ -1040,6 +1040,7 @@ public final class PlacedBlocks<S> {
 
         @Override
         public boolean step(Step step) {
+            // Nothing first, so that a rule that breaks leaves it taking nothing.
             allowed = 0;
             untilNext -= step.millis();
             if (untilNext <= 0) {
@@ -1053,8 +1054,6 @@ public final class PlacedBlocks<S> {
         }
 
         private void ask() {
-            // Nothing first, so that a rule that breaks leaves it taking nothing.
-            wanted = 0;
             BlockView view = view(pos, host);
             try {
                 long told = untold;
