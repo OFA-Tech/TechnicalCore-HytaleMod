@@ -16,6 +16,7 @@ import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
+import java.util.stream.IntStream;
 import java.util.stream.LongStream;
 import net.ofatech.controlcore.domain.model.text.Text;
 import net.ofatech.technicalcore.application.addon.AddonLists;
@@ -2843,8 +2844,8 @@ class PlacedBlocksTest {
         }
 
         assertThat(tries).hasSize(6);
-        assertThat(tries.get(5) - tries.get(4)).isGreaterThanOrEqualTo(8_000);
-        assertThat(tries.get(1) - tries.get(0)).isLessThan(4_000);
+        assertThat(IntStream.range(1, 6).map(i -> tries.get(i) - tries.get(i - 1)))
+                .containsExactly(1_000, 2_000, 4_000, 8_000, 8_000);
     }
 
     @ParameterizedTest

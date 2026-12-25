@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.IntStream;
 import net.ofatech.technicalcore.application.addon.AddonLists;
 import net.ofatech.technicalcore.application.event.DomainEventBus;
 import net.ofatech.technicalcore.application.machine.PlacedBlocksTest.Host;
@@ -246,6 +247,25 @@ class PipeBlocksTest {
     }
 
     @Test
+    void aChestThatKeepsThrowingIsTriedAfterOneTwoFourAndThenEveryEight() {
+        pipes();
+        connectChests();
+        source.failing = true;
+        List<Integer> tries = new ArrayList<>();
+        for (int millis = 0; millis < 60_000 && tries.size() < 6; millis += 50) {
+            int before = source.asked;
+            run(50);
+            if (source.asked > before) {
+                tries.add(millis);
+            }
+        }
+
+        assertThat(tries).hasSize(6);
+        assertThat(IntStream.range(1, 6).map(i -> tries.get(i) - tries.get(i - 1)))
+                .containsExactly(1_000, 2_000, 4_000, 8_000, 8_000);
+    }
+
+    @Test
     void anErrorPausesTheLineAndIsListedUntilItIsResumed() {
         Host first = pipes();
         connectChests();
@@ -444,6 +464,7 @@ class PipeBlocksTest {
     private static final class Chest implements Container {
         private final List<String> items = new ArrayList<>();
         private boolean failing;
+        private int asked;
 
         @Override
         public Object identity() {
@@ -458,6 +479,7 @@ class PipeBlocksTest {
         @Override
         public int slots() {
             if (failing) {
+                asked++;
                 othermod.Foreign.fail("broken chest");
             }
             return items.size();
