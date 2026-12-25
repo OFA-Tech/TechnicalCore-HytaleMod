@@ -162,15 +162,6 @@ public record MachineTanks(List<Tank> inputs, List<Tank> outputs, ToLongFunction
                                 .toList());
     }
 
-    /** @return whether a pipe may fill this input tank with a content: two input tanks never start with the same */
-    public boolean takes(int input, String content) {
-        Tank tank = inputs.get(input);
-        return tank.accepts(content)
-                && (content.equals(tank.data().content())
-                        || inputs.stream()
-                                .noneMatch(other -> content.equals(other.data().content())));
-    }
-
     /** The value a job saved may be from an earlier run. */
     private TankData capped(TankData data) {
         return new TankData(data.content(), data.amount(), Math.min(data.worth(), value.applyAsLong(data.content())));

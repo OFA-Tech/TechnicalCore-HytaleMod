@@ -1239,6 +1239,15 @@ public final class PlacedBlocks<S> {
             return full ? "technicalcore.machine.tankFull" : "";
         }
 
+        /** A broken machine drops its items. What is in its tanks, or went into a job from them, is gone. */
+        private boolean losesContents(MachineData<S> data) {
+            return entry != null && !entry.tanks().isEmpty()
+                    || !data.tanks().isEmpty()
+                    || data.jobs().stream()
+                            .anyMatch(
+                                    job -> !job.used().isEmpty() || !job.made().isEmpty());
+        }
+
         private long waiting() {
             return machine.data().jobs().stream().filter(Job::done).count();
         }
@@ -1276,7 +1285,8 @@ public final class PlacedBlocks<S> {
                             null,
                             null,
                             false,
-                            chances(data))
+                            chances(data),
+                            losesContents(data))
                     .withReason(reason(data));
         }
 

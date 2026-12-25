@@ -297,6 +297,7 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
                 "#Power.TextSpans",
                 Message.translation("technicalcore.ui.power").param("watts", now.watts()));
         commands.set("#Cooling.Visible", heatPipe(now));
+        commands.set("#Lost.Visible", now.losesContents());
         commands.set("#JobBar.Visible", now.jobJoules() > 0);
         commands.set("#JobBar.Value", share(now.paidJoules(), now.jobJoules()));
         drawChances(commands, now);

@@ -227,3 +227,4 @@ settings.steam_engine_force = Steam engine: force (J per turn)
 settings.steam_engine_speed = Steam engine: top speed (turns per minute)
 settings.turbine_force = Steam turbine: force (J per turn)
 settings.turbine_speed = Steam turbine: top speed (turns per minute)
+ui.losesContents = Breaking this machine loses the liquids and gases in it

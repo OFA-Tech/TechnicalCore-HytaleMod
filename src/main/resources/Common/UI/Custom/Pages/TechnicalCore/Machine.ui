@@ -51,6 +51,12 @@ $C.@PageOverlay {
         Anchor: (Height: 22);
       }
 
+      Label #Lost {
+        Text: %technicalcore.ui.losesContents;
+        Style: (...$C.@DefaultLabelStyle, FontSize: 13, Wrap: true);
+        Anchor: (Height: 36);
+      }
+
       Label #Liquid {
         Style: @TextStyle;
         Anchor: (Height: 22);

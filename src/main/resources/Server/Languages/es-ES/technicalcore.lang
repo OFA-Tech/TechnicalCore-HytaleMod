@@ -227,3 +227,4 @@ settings.steam_engine_force = Motor de vapor: fuerza (J por vuelta)
 settings.steam_engine_speed = Motor de vapor: velocidad máxima (vueltas por minuto)
 settings.turbine_force = Turbina de vapor: fuerza (J por vuelta)
 settings.turbine_speed = Turbina de vapor: velocidad máxima (vueltas por minuto)
+ui.losesContents = Al romper esta máquina se pierden los líquidos y gases que contiene

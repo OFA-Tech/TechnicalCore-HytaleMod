@@ -87,6 +87,8 @@ trust.
 - Each running job takes up to the machine's watts, and the screen shows what all of them take together.
 - Jobs that are already running finish when a `JOBS` upgrade is taken out. No new one starts until there is room.
 - `MachineType.tanks(...)` declares tanks. Nothing can fill them yet: no recipe or pipe of another mod reaches them.
+  Breaking such a machine gives back its items, but what is in its tanks and running jobs is lost, and its screen
+  says so. Tanks, boilers and steam engines keep theirs.
   A `CAPACITY` upgrade makes them larger. A block whose entry loses the tank of something saved stays off and keeps it.
 
 ## Recipes with chance results
@@ -129,7 +131,8 @@ api.recipes().add("mymod", "mymod:sifting", 0, () -> RecipeType.of(
 - A recipe with a result the game does not know is left out.
 - The upgrade value `technicalcore:chance` raises every chance that is not certain, in percent of the chance.
 - Not open to mods yet: a job that pours out liquids or gases starts only if everything fits in the order the jobs are
-  listed. If they finish in another order, one may wait until an output tank is drained. Nothing is lost.
+  listed. If they finish in another order, one may wait for room in an output tank. Nothing can drain such a tank
+  yet; no recipe of another mod can use liquids or gases until it can.
 
 ## Ways to name an item
 

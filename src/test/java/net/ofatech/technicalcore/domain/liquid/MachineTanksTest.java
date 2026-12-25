@@ -79,17 +79,6 @@ class MachineTanksTest {
     }
 
     @Test
-    void twoInputTanksNeverStartWithTheSameContent() {
-        Tank first = tank(LIQUIDS, 100, new TankData(WATER, 1));
-        Tank second = tank(LIQUIDS, 100, TankData.EMPTY);
-        MachineTanks tanks = tanks(List.of(first, second), List.of());
-
-        assertThat(tanks.takes(0, WATER)).isTrue();
-        assertThat(tanks.takes(1, WATER)).isFalse();
-        assertThat(tanks.takes(1, OIL)).isTrue();
-    }
-
-    @Test
     void anOutputIsAsLimitedAsWhatARecipeTakes() {
         assertThat(out(LIQUIDS, WATER, 1_000_000_000).data().amount()).isEqualTo(1_000_000_000);
         assertThatThrownBy(() -> out(LIQUIDS, WATER, 1_000_000_001))

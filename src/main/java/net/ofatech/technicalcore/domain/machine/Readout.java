@@ -28,6 +28,7 @@ import net.ofatech.technicalcore.domain.pipe.PipeFace;
  * @param celsius how warm the heat line is that this is, or that it is beside, or null
  * @param topCelsius the highest a block that makes heat can bring its line to, or null for every other block
  * @param facesChange whether its faces can be closed and opened
+ * @param losesContents whether breaking it loses liquids or gases it can hold
  * @param chances of the results that are not certain in the running jobs, in thousandths by item id
  */
 public record Readout(
@@ -54,7 +55,8 @@ public record Readout(
         Integer topCelsius,
         Contents made,
         boolean facesChange,
-        Map<String, Integer> chances) {
+        Map<String, Integer> chances,
+        boolean losesContents) {
 
     /** Which way a converter works. */
     public enum Mode {
@@ -128,7 +130,7 @@ public record Readout(
             long watts) {
         return new Readout(
                 kind, type, access, closed, state, energy, capacity, watts, 0, 0, 0, Map.of(), List.of(), 0, null, null,
-                Map.of(), null, "", null, null, null, false, Map.of());
+                Map.of(), null, "", null, null, null, false, Map.of(), false);
     }
 
     public Readout withState(State other) {
@@ -160,7 +162,8 @@ public record Readout(
                 topCelsius,
                 made,
                 facesChange,
-                chances);
+                chances,
+                losesContents);
     }
 
     /**
@@ -192,7 +195,8 @@ public record Readout(
                 top,
                 made,
                 facesChange,
-                chances);
+                chances,
+                losesContents);
     }
 
     /** A warm pipe is never full, so it has no capacity to show. */
@@ -221,7 +225,8 @@ public record Readout(
                 topCelsius,
                 made,
                 facesChange,
-                chances);
+                chances,
+                losesContents);
     }
 
     public Readout withMode(Mode other) {
@@ -265,7 +270,8 @@ public record Readout(
                 topCelsius,
                 output,
                 facesChange,
-                chances);
+                chances,
+                losesContents);
     }
 
     public Readout withFacesChange(boolean can) {
@@ -293,7 +299,8 @@ public record Readout(
                 topCelsius,
                 made,
                 can,
-                chances);
+                chances,
+                losesContents);
     }
 
     public Readout withChances(Map<String, Integer> odds) {
@@ -321,7 +328,8 @@ public record Readout(
                 topCelsius,
                 made,
                 facesChange,
-                odds);
+                odds,
+                losesContents);
     }
 
     public boolean showsEnergyBar() {
@@ -362,6 +370,7 @@ public record Readout(
                 topCelsius,
                 made,
                 facesChange,
-                chances);
+                chances,
+                losesContents);
     }
 }

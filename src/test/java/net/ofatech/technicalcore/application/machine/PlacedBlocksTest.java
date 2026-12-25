@@ -27,6 +27,7 @@ import net.ofatech.technicalcore.domain.event.Subscription;
 import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.line.Face;
 import net.ofatech.technicalcore.domain.liquid.ContentAmount;
+import net.ofatech.technicalcore.domain.liquid.ContentEnergy;
 import net.ofatech.technicalcore.domain.liquid.TankData;
 import net.ofatech.technicalcore.domain.liquid.TankType;
 import net.ofatech.technicalcore.domain.machine.Access;
@@ -1916,6 +1917,88 @@ class PlacedBlocksTest {
         load(0, BlockKind.MACHINE, WASHER, washer(List.of(), List.of(tank(true, "test:water", 80))));
 
         assertThat(blocks.readout(at(0)).orElseThrow().reason()).isEqualTo("technicalcore.machine.shapeChanged");
+    }
+
+    @Test
+    void aMachineSaysWhenBreakingItLosesContents() {
+        addWasher(1_000, 1_000);
+        load(0, BlockKind.MACHINE, WASHER, null);
+        load(1, BlockKind.MACHINE, FURNACE, null);
+
+        assertThat(blocks.readout(at(0)).orElseThrow().losesContents()).isTrue();
+        assertThat(blocks.readout(at(1)).orElseThrow().losesContents()).isFalse();
+    }
+
+    @Test
+    void aDamagedTankSaveKeepsTheMachineOffWithItsData() {
+        addWasher(1_000, 1_000);
+        Map<String, Object> worth = new HashMap<>(tank(true, "test:water", 80));
+        worth.put("Worth", "much");
+        int x = 0;
+        for (Object damaged : List.of(List.of(worth), "no list")) {
+            Map<String, Object> values =
+                    new HashMap<>(washer(List.of(), List.of()).values());
+            values.put("Tanks", damaged);
+            load(x, BlockKind.MACHINE, WASHER, new SavedData(3, values));
+            run(100);
+
+            assertThat(blocks.readout(at(x)).orElseThrow().state()).isEqualTo(Readout.State.UNREADABLE);
+            assertThat(blocks.unload(at(x)).values().get("Tanks")).isEqualTo(damaged);
+            x++;
+        }
+    }
+
+    @Test
+    void theEnergyValueOfAContentReachesTheTanksOfAMachine() {
+        addWasher(1_000, 1_000);
+        lists.contentEnergies().add("test", "test:water", 0, () -> ContentEnergy.of(20));
+        Map<String, Object> water = new HashMap<>(tank(true, "test:water", 40));
+        water.put("Worth", 20L);
+        Host host = load(0, BlockKind.MACHINE, WASHER, washer(List.of(), List.of(water)));
+        host.inputs.add("ore");
+        // 900 joules come out. 500 from the cable alone do not pay for them, with 800 in the water they do.
+        host.contents = new Recipe<>(
+                List.of("ore"),
+                List.of("bar"),
+                500,
+                List.of(),
+                host.benchRank,
+                List.of(new ContentAmount(LIQUIDS, "test:water", 40)),
+                List.of(new net.ofatech.technicalcore.domain.liquid.MachineTanks.Output(
+                        LIQUIDS, new TankData("test:mud", 30, 30))));
+
+        run(2_000);
+
+        assertThat(host.outputs).containsExactly("bar");
+    }
+
+    @Test
+    void aMachineWithContentsWhoseEntryIsGoneKeepsThemUntilItIsBack() {
+        Supplier<MachineType> type = () -> furnace(500).tanks(List.of(new MachineType.TankSlot(true, LIQUIDS, 1_000)));
+        Subscription added = lists.machines().add("late", WASHER, 0, type);
+        SavedData saved = washer(List.of(), List.of(tank(true, "test:water", 80)));
+        Host host = load(0, BlockKind.MACHINE, WASHER, saved);
+
+        added.close();
+        run(100);
+
+        Readout gone = blocks.readout(at(0)).orElseThrow();
+        assertThat(gone.state()).isEqualTo(Readout.State.TYPE_MISSING);
+        assertThat(gone.losesContents()).isTrue();
+
+        lists.machines().add("late", WASHER, 0, type);
+        host.inputs.add("ore");
+        host.contents = new Recipe<>(
+                List.of("ore"),
+                List.of("bar"),
+                500,
+                List.of(),
+                host.benchRank,
+                List.of(new ContentAmount(LIQUIDS, "test:water", 80)),
+                List.of());
+        run(2_000);
+
+        assertThat(host.outputs).containsExactly("bar");
     }
 
     private Host load(int x, BlockKind kind, String type, SavedData saved) {

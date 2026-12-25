@@ -860,6 +860,40 @@ class MachineTest {
         }
     }
 
+    @Test
+    void aContentPouredBeforeTheItemsThrewGoesBackAndTheJobComesOnce() {
+        Tank out = tank(TankData.EMPTY);
+        MachineTanks tanks = tanks(tank(new TankData(WATER, 40)), out);
+        Machine<String> machine = machine(BUFFER);
+        run(machine, wash(40, 30), slots, tanks, 10);
+        slots.addsBeforeFailing = 0;
+
+        assertThatThrownBy(() -> run(machine, null, slots, tanks, 100)).hasMessage("broken slots");
+        assertThat(out.data()).isEqualTo(TankData.EMPTY);
+        assertThat(machine.data().jobs()).hasSize(1);
+
+        run(machine, null, slots, tanks, 100);
+        run(machine, null, slots, tanks, 100);
+
+        assertThat(slots.outputs).containsExactly("bar");
+        assertThat(out.data()).isEqualTo(new TankData(STEAM, 30));
+        assertThat(machine.data().jobs()).isEmpty();
+    }
+
+    @Test
+    void breakingAMachineWithContentsASecondTimeGivesNothing() {
+        MachineTanks tanks = tanks(tank(new TankData(WATER, 80)), tank(TankData.EMPTY));
+        Machine<String> machine = machine(BUFFER);
+        run(machine, wash(40, 30), slots, tanks, 10);
+        assertThat(machine.data().tanks()).isNotEmpty();
+
+        assertThat(machine.breakUp().drops()).containsExactly("ore");
+        assertThat(machine.data().tanks()).isEmpty();
+        assertThat(machine.data().jobs()).isEmpty();
+        assertThat(machine.breakUp().drops()).isEmpty();
+        assertThat(machine.breakUp().energyLost()).isZero();
+    }
+
     private static final String LIQUIDS = "technicalcore:liquids";
     private static final String WATER = "test:water";
     private static final String STEAM = "test:steam";
