@@ -22,13 +22,16 @@ import net.ofatech.technicalcore.domain.machine.Readout;
 import net.ofatech.technicalcore.domain.machine.RecipeType;
 import net.ofatech.technicalcore.domain.machine.SourceType;
 import net.ofatech.technicalcore.domain.machine.UpgradeType;
+import net.ofatech.technicalcore.domain.rotation.ConverterType;
 import net.ofatech.technicalcore.domain.rule.BlockView;
 import net.ofatech.technicalcore.domain.rule.Finish;
+import net.ofatech.technicalcore.domain.rule.Fuel;
 import net.ofatech.technicalcore.domain.rule.JobView;
 import net.ofatech.technicalcore.domain.rule.MachineRule;
 import net.ofatech.technicalcore.domain.rule.MachineView;
 import net.ofatech.technicalcore.domain.rule.Next;
 import net.ofatech.technicalcore.domain.rule.Share;
+import net.ofatech.technicalcore.domain.rule.SourceRule;
 import net.ofatech.technicalcore.domain.save.SavedData;
 import net.ofatech.technicalcore.fakes.FakeClashes;
 import net.ofatech.technicalcore.fakes.RecordingLog;
@@ -316,6 +319,63 @@ class MachineRuleTest {
         run(1_000);
 
         assertThat(counted(host)).isEqualTo(2);
+    }
+
+    @Test
+    void aConverterRemembersToo() {
+        lists.converters()
+                .add(
+                        "test",
+                        "test:dynamo",
+                        0,
+                        () -> ConverterType.of(1_000, 1_000, 120).rule(view -> {
+                            count(view);
+                            return Share.FULL;
+                        }));
+        PlacedBlocksTest.Host host = place(0, BlockKind.CONVERTER, "test:dynamo");
+        run(1_000);
+        long before = counted(host);
+        assertThat(before).isPositive();
+
+        SavedData data = blocks.unload(at(0));
+        blocks.load(at(0), BlockKind.CONVERTER, "test:dynamo", data, Face.UP, host);
+        run(1_000);
+
+        assertThat(counted(host)).isGreaterThan(before);
+    }
+
+    @Test
+    void theChoiceOfFuelRemembersToo() {
+        lists.sources()
+                .add(
+                        "test",
+                        "test:burner",
+                        0,
+                        () -> SourceType.of(PowerKind.ELECTRICITY, 1_000)
+                                .capacity(100_000)
+                                .burner(new SourceRule() {
+                                    @Override
+                                    public Share share(BlockView view) {
+                                        return Share.FULL;
+                                    }
+
+                                    @Override
+                                    public Optional<Fuel> nextFuel(BlockView view) {
+                                        count(view);
+                                        return Optional.of(Fuel.item("rod", 1_000));
+                                    }
+                                }));
+        PlacedBlocksTest.Host host = place(0, BlockKind.SOURCE, "test:burner");
+        host.inputs.addAll(List.of("rod", "rod", "rod", "rod"));
+        run(500);
+        long before = counted(host);
+        assertThat(before).isPositive();
+
+        SavedData data = blocks.unload(at(0));
+        blocks.load(at(0), BlockKind.SOURCE, "test:burner", data, Face.UP, host);
+        run(3_000);
+
+        assertThat(counted(host)).isGreaterThan(before);
     }
 
     @Test
