@@ -9,6 +9,7 @@ import net.ofatech.technicalcore.domain.rule.BlockView;
 final class CallSurroundings implements Surroundings {
 
     private final Surroundings of;
+    private final Thread during = Thread.currentThread();
     private volatile boolean over;
 
     CallSurroundings(Surroundings of) {
@@ -22,7 +23,7 @@ final class CallSurroundings implements Surroundings {
     }
 
     private Surroundings open() {
-        if (over) {
+        if (over || Thread.currentThread() != during) {
             throw new IllegalStateException("around() works only during the call it was given to");
         }
         return of;

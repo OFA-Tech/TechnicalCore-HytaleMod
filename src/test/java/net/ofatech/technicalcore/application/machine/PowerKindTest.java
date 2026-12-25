@@ -518,6 +518,16 @@ class PowerKindTest {
         return aura;
     }
 
+    @Test
+    void anEntryUnderTheNameOfHeatDoesNotMakeHeatStorable() {
+        lists.powerKinds().add("technicalcore", PowerKind.HEAT, 0, () -> PowerKind.of("Warm", "J"));
+        lists.stores().add("test", "test:jar", 0, () -> StoreType.of(PowerKind.HEAT, 100_000, 10_000));
+
+        blocks.load(at(0), BlockKind.STORE, "test:jar", null, Face.UP, new Host());
+
+        assertThat(blocks.readout(at(0)).orElseThrow().state()).isEqualTo(Readout.State.TYPE_MISSING);
+    }
+
     private Subscription kind(LineRule rule) {
         return lists.powerKinds()
                 .add("test", MANA, 0, () -> PowerKind.of("Mana", "J").rule(rule));

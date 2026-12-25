@@ -61,7 +61,13 @@ final class Burner {
         }
         // Set first, so a rule that fails or has nothing is not asked again at once.
         untilNext = millisBetweenCalls;
-        Optional<Fuel> next = calls.ask(() -> rule.nextFuel(view.get()));
+        BlockView now = view.get();
+        Optional<Fuel> next;
+        try {
+            next = calls.ask(() -> rule.nextFuel(now));
+        } finally {
+            CallSurroundings.end(now);
+        }
         if (next.isEmpty()) {
             return 0;
         }

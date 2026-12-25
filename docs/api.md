@@ -316,6 +316,10 @@ api.powerKinds().add("mymod", "mymod:mana", 0, () -> PowerKind.of("Mana", "J"));
   `ConverterType.heating(..).kind(..)` and `ConverterType.of(..).kind(..)` run a heater or a shaft converter on your kind.
 - `MachineType.power(id)` runs a machine on it. **That power pays for items only:** such a machine pours no more energy
   into its tanks than it took from them, so your kind never turns into steam without a converter you declared.
+- Two mods that use one id share that power on purpose: the entry with the higher priority, then the mod id, gives the
+  rule. A mod id is only a string, so this guards against mistakes, not against a hostile mod. Our ids
+  `technicalcore:electricity`, `technicalcore:heat` and `technicalcore:rotation` mean what we say they mean, whatever is
+  added under them.
 - While your mod is missing, its blocks are off and keep what they stored.
 - Stored power is saved with its kind. If an entry later names another kind, its placed blocks that hold power stay off,
   say why and keep their data; they work again when the old kind is back. A save from before this names no kind and is

@@ -3456,6 +3456,10 @@ public final class PlacedBlocks<S> {
 
     /** @return whether stores and users can hold this kind: heat rests only in its pipes */
     private boolean stored(String kind) {
+        // Our two other kinds are what their id says, whatever entry an addon puts under it.
+        if (PowerKind.HEAT.equals(kind) || PowerKind.ROTATION.equals(kind)) {
+            return false;
+        }
         return electric(kind) || lists.powerKinds().find(kind).isPresent();
     }
 

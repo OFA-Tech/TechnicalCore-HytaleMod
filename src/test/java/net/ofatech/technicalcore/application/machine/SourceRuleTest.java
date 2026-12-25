@@ -1,6 +1,7 @@
 package net.ofatech.technicalcore.application.machine;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.Map;
 import java.util.Optional;
@@ -18,6 +19,7 @@ import net.ofatech.technicalcore.domain.machine.SourceType;
 import net.ofatech.technicalcore.domain.machine.Surroundings;
 import net.ofatech.technicalcore.domain.model.PlayerId;
 import net.ofatech.technicalcore.domain.rule.BlockView;
+import net.ofatech.technicalcore.domain.rule.Fuel;
 import net.ofatech.technicalcore.domain.rule.Share;
 import net.ofatech.technicalcore.domain.rule.SourceRule;
 import net.ofatech.technicalcore.domain.save.SavedData;
@@ -86,6 +88,59 @@ class SourceRuleTest {
         run(20_000);
 
         assertThat(asked).isEqualTo(4);
+    }
+
+    @Test
+    void theViewAFuelChoiceGetsAnswersOnlyDuringTheCall() {
+        SourceRule choosing = new SourceRule() {
+            @Override
+            public Share share(BlockView view) {
+                return Share.FULL;
+            }
+
+            @Override
+            public Optional<Fuel> nextFuel(BlockView view) {
+                seen = view;
+                return Optional.empty();
+            }
+        };
+        lists.sources()
+                .add(
+                        "test",
+                        "test:stove",
+                        0,
+                        () -> SourceType.of(PowerKind.ELECTRICITY, 100).burner(choosing));
+        load(0, "test:stove", null);
+
+        run(5_000);
+
+        assertThatThrownBy(() -> seen.around().daylight()).isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void theViewDoesNotAnswerAnotherThread() {
+        boolean[] refused = new boolean[1];
+        panel(view -> {
+            Thread other = new Thread(() -> {
+                try {
+                    view.around().daylight();
+                } catch (IllegalStateException e) {
+                    refused[0] = true;
+                }
+            });
+            other.start();
+            try {
+                other.join();
+            } catch (InterruptedException e) {
+                throw new IllegalStateException(e);
+            }
+            return Share.FULL;
+        });
+        load(0, PANEL, null);
+
+        run(50);
+
+        assertThat(refused[0]).isTrue();
     }
 
     @Test
