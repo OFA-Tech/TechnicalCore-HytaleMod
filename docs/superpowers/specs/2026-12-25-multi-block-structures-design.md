@@ -1,7 +1,7 @@
 # Structures of many blocks
 
-Design only. No code until the lead approves it. Claims about Hytale 0.8.3 and ControlCore 0.27 come from reading their
-code. **Nothing here has been run.**
+Approved by the lead on 2026-12-25, with the rules below. Claims about Hytale 0.8.3 and ControlCore 0.27 come from
+reading their code. **Nothing here has been run.**
 
 It builds on section 11 of [the framework design](2026-12-24-power-and-addon-framework-design.md): the main block holds
 everything, the other blocks save nothing.
@@ -18,7 +18,8 @@ moving-block engine.
 
 Ids are whole block ids, never a word of an id. A pattern turns with the main block in the four compass directions. A
 main block that lies on its side or upside down is "not complete". A large block is listed once, at its main cell; its
-other cells are not listed. Resizable hollow boxes are left out.
+other cells are not listed. A listed position that holds another block's side cell is a wrong block, unless the pattern
+lists that large block at its main cell. Resizable hollow boxes are left out.
 
 The checker is plain code. It gets the shape, the main block's position and facing, and a way to read a block. It gets
 no power to change anything.
@@ -44,38 +45,57 @@ The grid keeps, in memory only, which main block holds each position. A main blo
 becomes Complete, and gives them up when it becomes Not complete, is broken or is unloaded. Can't-tell keeps them.
 
 When a second main block wants a held position, **the one that completed first keeps it**. The second is Not complete at
-that position: "part of another structure". So that this survives a restart in any loading order, the **main block**
-saves one number, the time it last became complete (machine save version 7 to 8). It is cleared only by a Not complete
-answer. Parts still save nothing.
+that position: "part of another structure".
 
-One limit: while the older main block is not loaded, nobody knows its claim, so a newer one can use the shared block.
-When the older one loads, it takes the block back and the newer one pauses. Nothing is made or lost by this.
+So that this survives a restart in any loading order, the **main block** saves the time it completed (machine save
+version 7 to 8). Parts still save nothing.
+
+- The time is written when a structure becomes complete and is not rewritten while it stays complete. Only a Not
+  complete answer clears it.
+- A new time is the later of the server clock and one more than the highest time ever given out. The mod keeps that
+  highest number in its own data, so a clock that moved back never puts an older structure behind a newer one.
+- Equal times (possible only if that data is lost or a crash rolls it back): the lower block position wins, compared by
+  height, then x, then z.
+
+While the older main block is not loaded, nobody knows its claim, so a newer one can use the shared block. When the older
+one loads, it takes the block back and the newer one pauses, keeping its job, items and energy.
 
 ## 4. Breaking something in the middle of work
 
 The check runs on the world thread in the same step, before the machine uses the answer, so no block can change in
 between.
 
-- **A part is broken:** the next step answers Not complete and the machine pauses. The part drops as that block always
-  does. The job stays in the main block and goes on when the part is back.
+- **A part is broken:** the machine pauses. The part drops as that block always does. The job stays in the main block and
+  goes on when the part is back.
 - **The main block is broken:** the machine breaks as it does today (same drops, same rules for the running job), and
   its positions are free. The parts are untouched.
 
-Parts hold nothing and hand out nothing for the structure, so there is nothing to copy. In this first build, pipes and
-cables connect to the main block only.
+Parts hold nothing and hand out nothing for the structure, so there is nothing to copy. Pipes and cables connect to the
+main block only.
 
-## 5. Cost
+## 5. When it is checked, and the cost
 
-- **Limit:** a pattern has at most 125 positions beside the main block, each at most 8 blocks away along each axis.
-  Such a box touches at most 8 chunk sections.
-- **One check:** at most 125 block reads and 4 claim lookups.
-- **Burst:** every Hytale block section counts its changes. The main block remembers the counts of its sections. A step
-  reads at most 8 counts; only if one differs, or a section appeared or went, does it check again. A thousand changes
-  between two steps cost one check. Changes near the structure but not part of it can also cause one; light updates can
-  too.
-- Claims do not change a section's count. They are asked again after ControlCore's `ClaimChanged` event, and at most
-  once a second otherwise, so that the claim switch is noticed too.
-- A sleeping machine also wakes when a count or a claim answer changes.
+**Limit:** a pattern has at most 125 positions beside the main block, each at most 8 blocks away along each axis. Such a
+box touches at most 8 chunk sections and 4 chunks. **One full check:** at most 125 block reads and 4 claim lookups.
+
+Every Hytale block section has a counter that rises when a block in it changes. It is really a lighting counter, so it is
+a shortcut and never the only guard.
+
+- **Working:** a full check when a count differs, and at least once a second even if none does. The step that would start
+  or finish a job uses an answer from a full check no older than that second.
+- **Paused or sleeping:** once a second it reads only the counts (at most 8 numbers). A changed count, or ControlCore's
+  `ClaimChanged` event since the last check, wakes it. The one-minute idle re-check stays and covers what neither shows,
+  such as the claim switch. **Before it starts or finishes any work it is checked fully**, so a missing part never makes
+  anything.
+- The once-a-second work of many structures is spread over the steps by position, not done in one step.
+- A thousand changes between two looks cost one check.
+
+For 500 structures, at most:
+
+| | Block reads a second | Claim lookups a second | Counts read a second |
+|---|---|---|---|
+| All working | 62,500 (about 3,125 a step) | 2,000 (100 a step) | 4,000 |
+| All sleeping, nothing changing | about 1,000 (the one-minute re-check) | about 35 | 4,000 |
 
 The time of a check is **not measured**. It will be, and reported as numbers, not as a test.
 
@@ -88,8 +108,11 @@ file cannot be read, the answer is can't-tell.
 We do **not** ask `mayBuild`, because it says yes to an admin in admin mode. We read the claim with `claims().at` and
 look at its owner and trust list ourselves.
 
-**Known gap:** trust that another mod gives through ControlCore's `ClaimFriends` cannot be seen this way, so such a
-friend is refused. To close it, ControlCore needs a question like `mayBuild` that ignores admin mode.
+**Accepted gap for the first build:** trust that another mod gives through ControlCore's `ClaimFriends` cannot be seen
+this way, so such a friend is refused. It goes into the in-game checks and the API guide. The lead is asking ControlCore
+for a build question that ignores admin mode; we switch when it is released.
+
+Other protection mods are not asked about parts, since a structure changes no blocks. The API guide says so.
 
 ## 7. Other mods
 
@@ -106,7 +129,8 @@ The example addon gets one small shaped machine, built from the public API.
 
 No command is added. The machine's page shows the answer in its status line. When it is not complete, the page lists up
 to 10 wrong positions and how many more there are: "Casing: 2 left, 1 up, 0 back", seen from the front of the main
-block. So a player places the main block, opens it and reads what to build. Opening the page changes nothing.
+block. So a player places the main block, opens it and reads what to build. Opening the page changes nothing. A preview
+in the world stays an idea.
 
 ## 9. Connected blocks (later)
 
@@ -117,11 +141,13 @@ with the moving-block engine, against real ship rules.
 
 ## 10. Tests
 
-Failing test first for: each of the three answers; each reason; four facings; two main blocks on one block, in both
-loading orders; breaking a part and the main block mid-job; unload and reload of part of the area; a burst costing one
-check; each claim case, admin mode included; old saves still loading. The restart and break test over all holding
-blocks covers the example machine. Turning a pattern, and reading Hytale's section counts, facing and large blocks,
-need in-game check rows.
+Failing test first for: each of the three answers; each reason; four facings; another block's side cell at a listed
+position; two main blocks on one block, in both loading orders, with equal times and with a clock moved back; an older
+main block taking a shared block back while the newer one keeps its job, items and energy; breaking a part and the main
+block mid-job; a change that moves no count, found within a second while working and before any work after sleep; unload
+and reload of part of the area; a burst costing one check; each claim case, admin mode included; old saves still loading.
+The restart and break test over all holding blocks covers the example machine. Turning a pattern, and reading Hytale's
+section counts, facing and large blocks, need in-game check rows.
 
 ## What was looked at first
 
