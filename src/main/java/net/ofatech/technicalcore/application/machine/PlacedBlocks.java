@@ -19,6 +19,7 @@ import java.util.function.Function;
 import java.util.function.IntSupplier;
 import java.util.function.LongSupplier;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import net.ofatech.technicalcore.api.AddonList;
 import net.ofatech.technicalcore.application.addon.AddonLists;
 import net.ofatech.technicalcore.domain.energy.Cable;
@@ -200,9 +201,14 @@ public final class PlacedBlocks<S> {
             return found;
         }
 
+        /** @return what a pipe set this way, looking for this kind, sees in it */
+        default Container beside(FaceMode mode, String cargo, Container found) {
+            return beside(mode, found);
+        }
+
         /** @return how large the tanks are now, in percent, for what a pipe brings */
-        default long tankPercent() {
-            return 100;
+        default BlockHost.Tanks forPipes() {
+            return new BlockHost.Tanks(100, Set.of());
         }
 
         /** @return the tank buckets fill and empty, or null */
@@ -1200,8 +1206,119 @@ public final class PlacedBlocks<S> {
         }
 
         @Override
-        public long tankPercent() {
-            return entry == null ? 100 : percent(UpgradeType.CAPACITY);
+        public BlockHost.Tanks forPipes() {
+            if (entry == null || misfit) {
+                return Body.super.forPipes();
+            }
+            long percent = percent(UpgradeType.CAPACITY);
+            MachineTanks tanks = tanks();
+            Set<String> ready = lists.runnableRecipes().entrySet().stream()
+                    .filter(listed -> !listed.getValue().used().isEmpty()
+                            && runs(listed.getKey(), listed.getValue())
+                            && tanks.energyOf(listed.getValue().used()).isPresent())
+                    .map(Map.Entry::getKey)
+                    .collect(Collectors.toSet());
+            return new BlockHost.Tanks(percent, ready);
+        }
+
+        @Override
+        public Container beside(FaceMode mode, String cargo, Container found) {
+            if (entry == null || misfit || cargo.equals(ContentKind.ITEMS)) {
+                return found;
+            }
+            boolean input = mode == FaceMode.PUSH;
+            if (entry.tanks().stream()
+                    .noneMatch(slot -> slot.input() == input && slot.kind().equals(cargo))) {
+                return found;
+            }
+            return new TankSide(
+                    this,
+                    cargo,
+                    input,
+                    this::tanks,
+                    machine::keep,
+                    content -> wanted(cargo, content).findAny().isPresent(),
+                    (content, empty, inputs) ->
+                            wanted(cargo, content).anyMatch(recipe -> fitsBeside(recipe, content, empty, inputs)));
+        }
+
+        /** @return the recipes with this liquid that the machine runs when it is there */
+        private Stream<RecipeType> wanted(String kind, String content) {
+            return lists.runnableRecipes().entrySet().stream()
+                    .filter(listed -> listed.getValue().used().stream()
+                                    .anyMatch(used -> used.kind().equals(kind)
+                                            && used.content().equals(content))
+                            && runs(listed.getKey(), listed.getValue()))
+                    .map(Map.Entry::getValue);
+        }
+
+        /** Whether the machine takes this recipe up once everything it needs is there. */
+        private boolean runs(String id, RecipeType recipe) {
+            try {
+                if (!recipe.bench().equals(entry.bench())
+                        || !ListedRecipes.hasTanksFor(entry, recipe, percent(UpgradeType.CAPACITY))
+                        || ListedRecipes.results(recipe, host) == null) {
+                    return false;
+                }
+                long energy = 0;
+                for (ContentAmount used : recipe.used()) {
+                    energy =
+                            Math.addExact(energy, Math.multiplyExact(used.amount(), lists.energyValue(used.content())));
+                }
+                return Machine.covers(energy, price(recipe.joules()), made(recipe));
+            } catch (ArithmeticException e) {
+                return false;
+            } catch (RuntimeException | java.lang.Error e) {
+                lists.skip(AddonLists.RECIPES, id, e);
+                return false;
+            }
+        }
+
+        /** Whether the recipe still has a tank for everything it needs once {@code content} is in {@code empty}. */
+        private boolean fitsBeside(RecipeType recipe, String content, Tank empty, List<Tank> inputs) {
+            List<ContentAmount> left = new ArrayList<>(recipe.used());
+            List<Tank> free = new ArrayList<>();
+            for (Tank tank : inputs) {
+                String held = tank == empty ? content : tank.data().content();
+                if (held == null) {
+                    free.add(tank);
+                    continue;
+                }
+                ContentAmount need = left.stream()
+                        .filter(used -> used.kind().equals(tank.cargo())
+                                && used.content().equals(held))
+                        .findFirst()
+                        .orElse(null);
+                long size =
+                        tank == empty ? tank.room() : tank.room() + tank.data().amount();
+                // A content this recipe does not use, or one in a tank too small for it.
+                if (need == null || need.amount() > size) {
+                    return false;
+                }
+                left.remove(need);
+            }
+            free.sort(Comparator.comparingLong(Tank::room));
+            for (ContentAmount need : left.stream()
+                    .sorted(Comparator.comparingLong(ContentAmount::amount))
+                    .toList()) {
+                Tank tank = free.stream()
+                        .filter(each -> each.cargo().equals(need.kind()) && each.room() >= need.amount())
+                        .findFirst()
+                        .orElse(null);
+                if (tank == null) {
+                    return false;
+                }
+                free.remove(tank);
+            }
+            return true;
+        }
+
+        private List<MachineTanks.Output> made(RecipeType recipe) {
+            return recipe.made().stream()
+                    .map(poured -> new MachineTanks.Output(
+                            poured.kind(),
+                            new TankData(poured.content(), poured.amount(), lists.energyValue(poured.content()))))
+                    .toList();
         }
 
         private MachineTanks tanks() {
@@ -1391,12 +1508,7 @@ public final class PlacedBlocks<S> {
                     List<Integer> chances = type.results().stream()
                             .map(RecipeType.Result::chance)
                             .toList();
-                    List<MachineTanks.Output> made = type.made().stream()
-                            .map(poured -> new MachineTanks.Output(
-                                    poured.kind(),
-                                    new TankData(
-                                            poured.content(), poured.amount(), lists.energyValue(poured.content()))))
-                            .toList();
+                    List<MachineTanks.Output> made = made(type);
                     // Asked here too, so that a refused recipe hides no other one. Enough is there, so no
                     // energy means too much to count.
                     OptionalLong energyIn = tanks().energyOf(type.used());
@@ -1739,9 +1851,9 @@ public final class PlacedBlocks<S> {
     }
 
     /** What a pipe may use beside it. A private block of ours serves only pipes of its owner. */
-    private Container beside(BlockPos pos, Face face) {
+    private Container beside(BlockPos pos, Face face, String cargo) {
         Block<S> pipe = blocks.get(pos);
-        BlockHost.Neighbour found = pipe.host.beside(face, this::tankPercent);
+        BlockHost.Neighbour found = pipe.host.beside(face, this::forPipes);
         if (found == null
                 || !allows(
                         pipe, found, ((PipeBody<S>) pipe.body).save.face(face).mode())) {
@@ -1759,12 +1871,12 @@ public final class PlacedBlocks<S> {
         if (!allowed) {
             return null;
         }
-        return there.body.beside(((PipeBody<S>) pipe.body).save.face(face).mode(), found.container());
+        return there.body.beside(((PipeBody<S>) pipe.body).save.face(face).mode(), cargo, found.container());
     }
 
-    private long tankPercent(BlockPos pos) {
+    private BlockHost.Tanks forPipes(BlockPos pos) {
         Block<S> block = blocks.get(pos);
-        return block == null ? 100 : block.body.tankPercent();
+        return block == null ? new BlockHost.Tanks(100, Set.of()) : block.body.forPipes();
     }
 
     private boolean allows(Block<S> pipe, BlockHost.Neighbour found, FaceMode mode) {
@@ -1775,7 +1887,7 @@ public final class PlacedBlocks<S> {
     /** @return false if the admin or a protection mod keeps this pipe away from the block that is there now */
     boolean mayTouch(BlockPos pos, Face face, FaceMode mode) {
         Block<S> pipe = blocks.get(pos);
-        BlockHost.Neighbour found = pipe.host.beside(face, this::tankPercent);
+        BlockHost.Neighbour found = pipe.host.beside(face, this::forPipes);
         return found == null || allows(pipe, found, mode);
     }
 
@@ -2348,7 +2460,17 @@ public final class PlacedBlocks<S> {
         for (Line line : shafts.step(millis, clock)) {
             paused(line, shafts.lines().pausedBy(line));
         }
-        for (Line line : pipes.step(millis, this::beside)) {
+        for (Line line : pipes.step(millis, new PipeGrid.Neighbours() {
+            @Override
+            public Container find(BlockPos pos, Face face) {
+                return beside(pos, face, ContentKind.ITEMS);
+            }
+
+            @Override
+            public Container find(BlockPos pos, Face face, String cargo) {
+                return beside(pos, face, cargo);
+            }
+        })) {
             paused(line, pipes.pausedBy(line));
         }
         sinceSave += millis;

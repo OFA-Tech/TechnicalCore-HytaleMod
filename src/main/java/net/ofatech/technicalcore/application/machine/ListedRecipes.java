@@ -92,12 +92,12 @@ public final class ListedRecipes {
             MachineType machine,
             BiPredicate<ItemMatch, S> matches,
             BlockHost<S> host,
-            long tankPercent) {
+            BlockHost.Tanks tanks) {
         return lists.runnableRecipes().entrySet().stream()
                 .filter(listed -> listed.getValue().bench().equals(machine.bench())
-                        // Pipes do not fill tanks yet: the items would wait for a liquid that may never come.
-                        && listed.getValue().used().isEmpty()
-                        && hasTanksFor(machine, listed.getValue(), tankPercent))
+                        // Without its liquid the items would wait for one that may never come.
+                        && (listed.getValue().used().isEmpty() || tanks.ready().contains(listed.getKey()))
+                        && hasTanksFor(machine, listed.getValue(), tanks.percent()))
                 .map(listed -> new PipeRecipes.Candidate<S>(AddonLists.RECIPES, listed.getKey(), () -> {
                     RecipeType type = listed.getValue();
                     return results(type, host) == null

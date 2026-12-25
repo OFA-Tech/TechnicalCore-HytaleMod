@@ -28,6 +28,11 @@ public final class PipeGrid {
 
         /** @return null if there is nothing the pipe may use now */
         Container find(BlockPos pipe, Face face);
+
+        /** For a block that holds more than one kind. */
+        default Container find(BlockPos pos, Face face, String cargo) {
+            return find(pos, face);
+        }
     }
 
     /** How many pairs of slot and target one try looks at, so that a huge storage room cannot slow down a step. */
@@ -43,6 +48,9 @@ public final class PipeGrid {
     private static final class Pull {
         private final Port port;
         private final PipeType rate;
+        /** A pipe of several kinds pulls each on its own. */
+        private final String cargo;
+
         private long nextTry;
         private int wait = MILLIS_PER_TRY;
         /** Where the next look goes on: the slot, and how many of its targets were already tried. */
@@ -52,9 +60,10 @@ public final class PipeGrid {
         /** How many slots in a row had nothing that could move. */
         private int slotsDone;
 
-        private Pull(Port port, PipeType rate, long nextTry) {
+        private Pull(Port port, PipeType rate, String cargo, long nextTry) {
             this.port = port;
             this.rate = rate;
+            this.cargo = cargo;
             this.nextTry = nextTry;
         }
 
@@ -115,8 +124,10 @@ public final class PipeGrid {
             switch (setting.mode()) {
                 case CONNECT -> joints.put(face, group);
                 case PULL -> {
-                    int apart = (added++ % (MILLIS_PER_TRY / MILLIS_APART) + 1) * MILLIS_APART;
-                    pulls.add(new Pull(port, rate, clock + apart));
+                    for (String cargo : rate.cargoes().stream().sorted().toList()) {
+                        int apart = (added++ % (MILLIS_PER_TRY / MILLIS_APART) + 1) * MILLIS_APART;
+                        pulls.add(new Pull(port, rate, cargo, clock + apart));
+                    }
                 }
                 case PUSH -> pushes.add(port);
                 case CLOSED -> {}
@@ -237,11 +248,13 @@ public final class PipeGrid {
     }
 
     private void attempt(Known line, Pull pull, Neighbours neighbours) {
-        Container source = neighbours.find(pull.port.pos, pull.port.face);
+        Container there = neighbours.find(pull.port.pos, pull.port.face, pull.cargo);
+        Container source = there != null && there.cargo().equals(pull.cargo) ? there : null;
         int slots = source == null ? 0 : source.slots();
-        Function<Port, Optional<Container>> find = port -> Optional.ofNullable(neighbours.find(port.pos, port.face))
-                .filter(target -> target.cargo().equals(source.cargo())
-                        && !target.identity().equals(source.identity()));
+        Function<Port, Optional<Container>> find =
+                port -> Optional.ofNullable(neighbours.find(port.pos, port.face, pull.cargo))
+                        .filter(target -> target.cargo().equals(source.cargo())
+                                && !target.identity().equals(source.identity()));
         Map<Port, Optional<Container>> found = new HashMap<>();
         long most = source == null ? 0 : pull.rate.perSecond(source.cargo());
         long left = most;

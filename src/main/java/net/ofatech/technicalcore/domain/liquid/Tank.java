@@ -5,7 +5,7 @@ import net.ofatech.technicalcore.domain.guard.Guard;
 import net.ofatech.technicalcore.domain.pipe.Container;
 
 /** Holds one liquid at a time. It may hold more than its capacity if an admin made tanks smaller; then it only gives. */
-public final class Tank implements Container {
+public final class Tank implements Container, Sink {
 
     private final String kind;
     private final long capacity;
@@ -102,14 +102,21 @@ public final class Tank implements Container {
 
     @Override
     public long move(int slot, long most, Container into) {
-        Tank to = (Tank) into;
-        String liquid = data.content();
-        long millilitres = Math.min(Math.min(most, data.amount()), to.room());
-        if (millilitres < 1 || !to.accepts(liquid)) {
+        long offered = Math.min(most, data.amount());
+        long millilitres = offered < 1 ? 0 : ((Sink) into).receive(data.content(), offered, data.worth());
+        if (millilitres > 0) {
+            drain(millilitres);
+        }
+        return millilitres;
+    }
+
+    @Override
+    public long receive(String liquid, long most, long worth) {
+        long millilitres = Math.min(most, room());
+        if (millilitres < 1 || !accepts(liquid)) {
             return 0;
         }
-        to.fill(liquid, millilitres, data.worth());
-        drain(millilitres);
+        fill(liquid, millilitres, worth);
         return millilitres;
     }
 }

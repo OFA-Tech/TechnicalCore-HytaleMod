@@ -14,7 +14,6 @@ import java.util.UUID;
 import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.function.Supplier;
-import java.util.function.ToLongFunction;
 import net.ofatech.controlcore.domain.model.text.Text;
 import net.ofatech.technicalcore.application.addon.AddonLists;
 import net.ofatech.technicalcore.application.event.DomainEventBus;
@@ -54,6 +53,8 @@ import net.ofatech.technicalcore.domain.model.PlayerId;
 import net.ofatech.technicalcore.domain.pipe.Container;
 import net.ofatech.technicalcore.domain.pipe.ContentKind;
 import net.ofatech.technicalcore.domain.pipe.FaceMode;
+import net.ofatech.technicalcore.domain.pipe.Filter;
+import net.ofatech.technicalcore.domain.pipe.PipeFace;
 import net.ofatech.technicalcore.domain.pipe.PipeSave;
 import net.ofatech.technicalcore.domain.pipe.PipeType;
 import net.ofatech.technicalcore.domain.rotation.ConverterData;
@@ -1893,7 +1894,8 @@ class PlacedBlocksTest {
         assertThat(host.outputs).isEmpty();
         assertThat(log.lines).filteredOn(line -> line.contains("late:sneak")).hasSize(1);
         MachineType washer = lists.machines().find(WASHER).orElseThrow();
-        assertThat(ListedRecipes.candidates(lists, washer, (what, stack) -> true, host, 100))
+        assertThat(ListedRecipes.candidates(
+                        lists, washer, (what, stack) -> true, host, new BlockHost.Tanks(100, Set.of())))
                 .isEmpty();
     }
 
@@ -1905,7 +1907,8 @@ class PlacedBlocksTest {
         lists.addOwnRecipe("technicalcore:dry", 0, washingType(List.of(new RecipeType.Ingredient("ore", 1)), 0, 30));
         MachineType washer = lists.machines().find(WASHER).orElseThrow();
 
-        assertThat(ListedRecipes.candidates(lists, washer, (what, stack) -> true, new Host(), 100))
+        assertThat(ListedRecipes.candidates(
+                        lists, washer, (what, stack) -> true, new Host(), new BlockHost.Tanks(100, Set.of())))
                 .extracting(PipeRecipes.Candidate::id)
                 .containsExactly("technicalcore:dry");
     }
@@ -2072,7 +2075,8 @@ class PlacedBlocksTest {
 
         assertThat(host.outputs).containsExactly("bar");
         MachineType furnace = lists.machines().find(FURNACE).orElseThrow();
-        assertThat(ListedRecipes.candidates(lists, furnace, (what, stack) -> true, host, 100))
+        assertThat(ListedRecipes.candidates(
+                        lists, furnace, (what, stack) -> true, host, new BlockHost.Tanks(100, Set.of())))
                 .isEmpty();
     }
 
@@ -2203,9 +2207,11 @@ class PlacedBlocksTest {
         MachineType washer = lists.machines().find(WASHER).orElseThrow();
         Host host = new Host();
 
-        assertThat(ListedRecipes.candidates(lists, washer, (what, stack) -> true, host, 100))
+        assertThat(ListedRecipes.candidates(
+                        lists, washer, (what, stack) -> true, host, new BlockHost.Tanks(100, Set.of())))
                 .isEmpty();
-        assertThat(ListedRecipes.candidates(lists, washer, (what, stack) -> true, host, 200))
+        assertThat(ListedRecipes.candidates(
+                        lists, washer, (what, stack) -> true, host, new BlockHost.Tanks(200, Set.of())))
                 .hasSize(1);
         var kept = new PipeRecipes.Kept<String>();
         var one = new PipeRecipes.Candidate<String>("recipes", "test:one", List::of);
@@ -2251,7 +2257,183 @@ class PlacedBlocksTest {
 
         blocks.mayTouch(at(1), Face.values()[0], FaceMode.PULL);
 
-        assertThat(pipe.tankPercent).isEqualTo(200);
+        assertThat(pipe.tanks.percent()).isEqualTo(200);
+    }
+
+    private static final String GASES = "technicalcore:gases";
+
+    private Host block(int x, String content, long amount) {
+        return load(
+                x,
+                BlockKind.TANK,
+                "late:tank",
+                TankData.FORMAT.write(new MachineBlock<>(
+                        "late:tank", Access.NOBODY, content == null ? TankData.EMPTY : new TankData(content, amount))));
+    }
+
+    /** A pipe that pulls from the block at {@code from} and pushes into the one at {@code into}. */
+    private void pipe(int x, int from, int into) {
+        lists.pipes()
+                .add(
+                        "late",
+                        "late:pipe" + x,
+                        0,
+                        () -> PipeType.carrying(LIQUIDS, 1_000).and(GASES, 1_000));
+        Host pipe = load(
+                x,
+                BlockKind.PIPE,
+                "late:pipe" + x,
+                PipeSave.FORMAT.write(new MachineBlock<>(
+                        "late:pipe" + x,
+                        Access.NOBODY,
+                        PipeSave.NEW
+                                .with(Face.EAST, PipeFace.of(FaceMode.PULL, Filter.NONE))
+                                .with(Face.WEST, PipeFace.of(FaceMode.PUSH, Filter.NONE)))));
+        pipe.own.put(Face.EAST, at(from));
+        pipe.own.put(Face.WEST, at(into));
+    }
+
+    private long amount(int x) {
+        return blocks.readout(at(x)).orElseThrow().contents().amount();
+    }
+
+    private static List<?> tanksOf(Host host) {
+        return (List<?>) host.saved.values().get("Tanks");
+    }
+
+    private Host washer(long in, long out, List<Map<String, Object>> tanks) {
+        addLate();
+        addWasher(in, out);
+        addWashing("technicalcore", "technicalcore:wash", List.of(new RecipeType.Ingredient("dirt", 1)), 40);
+        return load(0, BlockKind.MACHINE, WASHER, washer(List.of(), tanks));
+    }
+
+    @Test
+    void aPipeFillsAnInputTankAsFarAsItGoesAndTheRestStays() {
+        Host host = washer(300, 100, List.of());
+        block(2, "test:water", 500);
+        pipe(1, 2, 0);
+
+        run(6_000);
+
+        assertThat(tanksOf(host)).isEqualTo(List.of(tank(true, "test:water", 300)));
+        assertThat(amount(2)).isEqualTo(200);
+    }
+
+    @Test
+    void aPipeBringsNoLiquidThatNoRecipeOfTheMachineUses() {
+        washer(300, 100, List.of());
+        block(2, "test:lava", 500);
+        pipe(1, 2, 0);
+
+        run(6_000);
+
+        assertThat(amount(2)).isEqualTo(500);
+    }
+
+    @Test
+    void aGasNeverEntersALiquidTank() {
+        washer(300, 100, List.of());
+        lists.tanks().add("late", "late:gastank", 0, () -> TankType.of(GASES, 16_000));
+        load(
+                2,
+                BlockKind.TANK,
+                "late:gastank",
+                TankData.FORMAT.write(
+                        new MachineBlock<>("late:gastank", Access.NOBODY, new TankData("test:water", 500))));
+        pipe(1, 2, 0);
+
+        run(6_000);
+
+        assertThat(amount(2)).isEqualTo(500);
+    }
+
+    @Test
+    void aLiquidGoesIntoOneTankAndNeverTakesTheRoomOfTheOtherOneItsRecipeNeeds() {
+        addLate();
+        lists.machines()
+                .add(
+                        "late",
+                        WASHER,
+                        0,
+                        () -> furnace(500)
+                                .tanks(List.of(
+                                        new MachineType.TankSlot(true, LIQUIDS, 100),
+                                        new MachineType.TankSlot(true, LIQUIDS, 100))));
+        var dirt = List.of(new RecipeType.Ingredient("dirt", 1));
+        for (String[] pair : new String[][] {{"water", "acid"}, {"lava", "oil"}}) {
+            lists.addOwnRecipe(
+                    "technicalcore:" + pair[0],
+                    0,
+                    new RecipeType(
+                            "Furnace",
+                            500,
+                            dirt,
+                            List.of(new RecipeType.Result("bar", 1, 1_000)),
+                            List.of(
+                                    new ContentAmount(LIQUIDS, "test:" + pair[0], 40),
+                                    new ContentAmount(LIQUIDS, "test:" + pair[1], 40)),
+                            List.of()));
+        }
+        Host host = load(0, BlockKind.MACHINE, WASHER, washer(List.of(), List.of()));
+        block(2, "test:water", 500);
+        pipe(1, 2, 0);
+        run(6_000);
+        block(4, "test:lava", 500);
+        pipe(3, 4, 0);
+        run(6_000);
+        block(6, "test:acid", 500);
+        pipe(5, 6, 0);
+
+        run(6_000);
+
+        assertThat(tanksOf(host))
+                .isEqualTo(List.of(
+                        tank(true, "test:water", 100),
+                        Map.of("Input", true, "Index", 1, "Kind", LIQUIDS, "Content", "test:acid", "Amount", 100L)));
+        assertThat(amount(4)).isEqualTo(500);
+    }
+
+    @Test
+    void aPipeTakesOnlyWhatTheMachineMade() {
+        Host host = washer(300, 100, List.of(tank(true, "test:water", 80), tank(false, "test:mud", 30)));
+        block(2, null, 0);
+        pipe(1, 0, 2);
+
+        run(6_000);
+
+        assertThat(tanksOf(host)).isEqualTo(List.of(tank(true, "test:water", 80)));
+        assertThat(amount(2)).isEqualTo(30);
+    }
+
+    @Test
+    void takingAnUpgradeOutOfAFullBigTankLosesNothing() {
+        addBiggerTanks();
+        addLate();
+        addWasher(1_000, 100);
+        addWashing("technicalcore", "technicalcore:wash", List.of(new RecipeType.Ingredient("dirt", 1)), 40);
+        Host host =
+                load(0, BlockKind.MACHINE, WASHER, washer(List.of("big"), List.of(tank(true, "test:water", 1_800))));
+        block(2, "test:water", 500);
+        pipe(1, 2, 0);
+        blocks.removeUpgrade(at(0), 0, pocket());
+
+        run(6_000);
+
+        assertThat(tanksOf(host)).isEqualTo(List.of(tank(true, "test:water", 1_800)));
+        assertThat(amount(2)).isEqualTo(500);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"39, false", "40, true"})
+    void aPipeHearsOfALiquidRecipeOnlyWhileTheLiquidForOneJobIsThere(long water, boolean ready) {
+        washer(300, 100, List.of(tank(true, "test:water", water)));
+        Host pipe = load(1, BlockKind.PIPE, "late:pipe", null);
+        pipe.own.put(Face.EAST, at(0));
+
+        blocks.mayTouch(at(1), Face.EAST, FaceMode.PULL);
+
+        assertThat(pipe.tanks.ready()).isEqualTo(ready ? Set.of("technicalcore:wash") : Set.of());
     }
 
     @Test
@@ -2595,12 +2777,12 @@ class PlacedBlocksTest {
         /** Where every container is that is not ours. */
         static final BlockPos CHEST = new BlockPos(9, 9, 9);
 
-        long tankPercent;
+        BlockHost.Tanks tanks;
 
         @Override
-        public Neighbour beside(Face face, ToLongFunction<BlockPos> percent) {
+        public Neighbour beside(Face face, Function<BlockPos, BlockHost.Tanks> asked) {
             if (own.containsKey(face)) {
-                tankPercent = percent.applyAsLong(own.get(face));
+                tanks = asked.apply(own.get(face));
             }
             Container container = beside.get(face);
             BlockPos ours = own.get(face);

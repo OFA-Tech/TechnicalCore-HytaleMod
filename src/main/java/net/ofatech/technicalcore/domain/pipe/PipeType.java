@@ -2,6 +2,7 @@ package net.ofatech.technicalcore.domain.pipe;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
 import net.ofatech.technicalcore.domain.guard.Guard;
 
 /** How much of each kind of content a pipe moves. A kind it does not name does not move through it. */
@@ -23,6 +24,11 @@ public final class PipeType {
         Map<String, Integer> more = new HashMap<>(perSecond);
         more.put(kind, amountPerSecond);
         return new PipeType(more);
+    }
+
+    /** @return the kinds that move through the pipe */
+    public Set<String> cargoes() {
+        return perSecond.keySet();
     }
 
     /** @return 0 if this kind does not move through the pipe */

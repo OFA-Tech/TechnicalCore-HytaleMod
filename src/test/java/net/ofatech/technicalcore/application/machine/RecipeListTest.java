@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 import net.ofatech.technicalcore.application.addon.AddonLists;
@@ -562,7 +563,7 @@ class RecipeListTest {
                         lists.machines().find(PRESS).orElseThrow(),
                         (what, stack) -> what.matches(facts(stacks.id(stack))),
                         host,
-                        100),
+                        new BlockHost.Tanks(100, Set.of())),
                 offered,
                 List.of(present),
                 inputs,

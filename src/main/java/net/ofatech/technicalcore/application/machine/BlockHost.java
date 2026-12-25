@@ -3,7 +3,7 @@ package net.ofatech.technicalcore.application.machine;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-import java.util.function.ToLongFunction;
+import java.util.function.Function;
 import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.line.Face;
 import net.ofatech.technicalcore.domain.machine.MachineType;
@@ -83,8 +83,16 @@ public interface BlockHost<S> {
      *
      * @return the block beside this face, or null if there is none a pipe can use now
      */
-    Neighbour beside(Face face, ToLongFunction<BlockPos> tankPercent);
+    Neighbour beside(Face face, Function<BlockPos, Tanks> tanks);
 
     /** Only asked of a block with addon code. */
     Surroundings around();
+
+    /**
+     * What a pipe must know of a machine's tanks.
+     *
+     * @param percent how large they are now
+     * @param ready the listed recipes whose liquids are there for a job
+     */
+    record Tanks(long percent, Set<String> ready) {}
 }

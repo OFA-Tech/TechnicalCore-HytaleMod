@@ -276,6 +276,11 @@ public final class Machine<S> implements Device {
         data = new MachineData<>(data.tier(), data.upgrades(), data.paidForTier(), energy, jobs, data.tanks());
     }
 
+    /** What a pipe moved in or out of the tanks. */
+    public void keep(MachineTanks tanks) {
+        change(data.energy(), data.jobs(), tanks);
+    }
+
     /** Jobs and tanks change in one record, so that no save can hold one without the other. */
     private void change(long energy, List<Job<S>> jobs, MachineTanks tanks) {
         // A step without tanks must not forget saved ones.

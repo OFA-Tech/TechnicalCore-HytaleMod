@@ -53,10 +53,9 @@ public final class PipeRecipes {
         private final Map<List<Object>, Integer> turns = new HashMap<>();
 
         /** A machine type whose recipes cannot be listed gets none until cleared, and costs no other pipe. */
-        public List<Candidate<S>> get(
-                AddonLists lists, String type, long tankPercent, Supplier<List<Candidate<S>>> make) {
+        public List<Candidate<S>> get(AddonLists lists, String type, Object tanks, Supplier<List<Candidate<S>>> make) {
             return kept.computeIfAbsent(
-                    List.of(type, tankPercent),
+                    List.of(type, tanks),
                     key -> lists.attempt(
                                     AddonLists.MACHINES,
                                     type,
@@ -71,19 +70,19 @@ public final class PipeRecipes {
         public boolean starts(
                 AddonLists lists,
                 String type,
-                long tankPercent,
+                Object tanks,
                 List<Candidate<S>> recipes,
                 S offered,
                 List<S> present,
                 int inputs,
                 ItemStacks<S> items) {
-            return starts(lists, type, tankPercent, recipes, offered, present, inputs, items, steps -> {});
+            return starts(lists, type, tanks, recipes, offered, present, inputs, items, steps -> {});
         }
 
         boolean starts(
                 AddonLists lists,
                 String type,
-                long tankPercent,
+                Object tanks,
                 List<Candidate<S>> recipes,
                 S offered,
                 List<S> present,
@@ -93,12 +92,12 @@ public final class PipeRecipes {
             // Whole stacks of one, because a recipe may tell apart two stacks of one item by their data.
             List<Object> question = List.of(
                     type,
-                    tankPercent,
+                    tanks,
                     inputs,
                     items.withCount(offered, 1),
                     present.stream().map(stack -> items.withCount(stack, 1)).toList());
             // By the offered item, so two items asked about in turn do not move each other past a recipe.
-            List<Object> turn = List.of(type, tankPercent, items.id(offered));
+            List<Object> turn = List.of(type, tanks, items.id(offered));
             return answers.computeIfAbsent(question, key -> {
                 Answer answer = PipeRecipes.ask(
                         lists, type, recipes, turns.getOrDefault(turn, 0), offered, present, inputs, items, searched);
