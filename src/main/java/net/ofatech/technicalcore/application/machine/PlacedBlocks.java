@@ -1354,6 +1354,8 @@ public final class PlacedBlocks<S> {
 
         private long lookAt;
         private long changes;
+        private long countAt;
+        private long seen;
         private List<Wrong> wrong = List.of();
 
         private int untilNext;
@@ -1480,22 +1482,40 @@ public final class PlacedBlocks<S> {
                 return null;
             }
             Object items = host.itemsNow();
-            return items == null ? null : new Sleep(machine.data(), lists.changes(), items, clock + SLEEP_MILLIS);
+            // Those that fell asleep together do not all wake in one step.
+            long until = clock + SLEEP_MILLIS - Math.floorMod(pos.hashCode(), COUNT_MILLIS);
+            return items == null ? null : new Sleep(machine.data(), lists.changes(), items, until);
         }
 
-        /** @return whether what is saved changed */
-        private boolean look() {
+        /**
+         * @param quiet it is paused or asleep, so the counts are only read once in a while
+         * @return whether what is saved changed
+         */
+        private boolean look(boolean quiet) {
             if (entry == null || entry.shape().isEmpty()) {
+                return false;
+            }
+            boolean due = structure == null || clock >= lookAt;
+            if (!due && quiet && clock < countAt) {
                 return false;
             }
             Ground ground = host.ground();
             long counted = ground == null ? 0 : changes(ground);
-            if (structure != null && clock < lookAt && counted == changes) {
+            long wide = ground == null ? 0 : ground.claimChanges() + holdings.changes();
+            if (wide != seen) {
+                seen = wide;
+                // Every structure sees these at once, so their checks are spread. A quiet one's turn already is.
+                int wait = quiet ? 0 : Math.floorMod(pos.hashCode(), COUNT_MILLIS);
+                lookAt = Math.min(lookAt, clock + wait);
+                due |= quiet;
+            } // The first turns are short by a different amount for each block, which spreads many of them over the
+            // steps.
+            countAt = clock + (structure == null ? 1 + Math.floorMod(pos.hashCode(), COUNT_MILLIS) : COUNT_MILLIS);
+            if (!due && clock < lookAt && counted == changes) {
                 return false;
             }
             changes = counted;
-            // The first turn is short by a different amount for each block, which spreads many of them over the steps.
-            lookAt = clock + (structure == null ? 1 + Math.floorMod(pos.hashCode(), LOOK_MILLIS) : LOOK_MILLIS);
+            lookAt = clock + (structure == null ? 1 + Math.floorMod(pos.hashCode(), CHECK_MILLIS) : CHECK_MILLIS);
             Block<S> self = blocks.get(pos);
             Check check = ground == null
                     ? new Check(Check.State.CANNOT_TELL, Set.of(), List.of(), List.of())
@@ -1524,6 +1544,8 @@ public final class PlacedBlocks<S> {
         }
 
         private Site site(Ground ground, PlayerId owner) {
+            // Claims cover whole chunks of 32 blocks, so one question answers for all places of a chunk.
+            Map<List<Integer>, Site.Land> chunks = new HashMap<>();
             return new Site() {
                 @Override
                 public Site.Cell cell(BlockPos at) {
@@ -1537,7 +1559,7 @@ public final class PlacedBlocks<S> {
 
                 @Override
                 public Site.Land land(BlockPos at) {
-                    return ground.land(owner, at);
+                    return chunks.computeIfAbsent(List.of(at.x() >> 5, at.z() >> 5), chunk -> ground.land(owner, at));
                 }
             };
         }
@@ -1548,7 +1570,13 @@ public final class PlacedBlocks<S> {
 
         @Override
         public boolean step(Step step) {
-            boolean completed = look();
+            boolean sleeping = asleep();
+            if (!sleeping && sleep != null) {
+                // It may start work now, so no older answer will do.
+                sleep = null;
+                lookAt = clock;
+            }
+            boolean completed = look(sleeping || paused());
             if (paused()) {
                 state = MachineState.IDLE;
                 waits = structure == Check.State.CANNOT_TELL
@@ -1557,7 +1585,7 @@ public final class PlacedBlocks<S> {
                 heatAllowed = 0;
                 return completed;
             }
-            if (asleep()) {
+            if (sleeping && sleep != null) {
                 return completed;
             }
             if (entry != null) {
@@ -2656,7 +2684,9 @@ public final class PlacedBlocks<S> {
     private static final String COMPLETED = "Completed";
 
     /** How old the look at a structure may get. */
-    private static final int LOOK_MILLIS = 1_000;
+    private static final int COUNT_MILLIS = 1_000;
+    /** The safety net for a change that no count shows. */
+    private static final int CHECK_MILLIS = 10_000;
 
     private final Holdings holdings = new Holdings(0);
 

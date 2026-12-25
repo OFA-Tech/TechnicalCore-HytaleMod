@@ -1,6 +1,7 @@
 package net.ofatech.technicalcore.infrastructure.platforms.hytale.block;
 
 import com.hypixel.hytale.server.core.universe.world.storage.ChunkGrid;
+import java.util.function.LongSupplier;
 import java.util.function.Supplier;
 import net.ofatech.controlcore.api.ControlCoreApi;
 import net.ofatech.technicalcore.domain.line.BlockPos;
@@ -19,11 +20,13 @@ final class HytaleGround implements Ground {
 
     private final ChunkGrid grid;
 
+    private final LongSupplier claimChanges;
     private final Log log;
     private boolean failed;
 
-    HytaleGround(ChunkGrid grid, Log log) {
+    HytaleGround(ChunkGrid grid, LongSupplier claimChanges, Log log) {
         this.grid = grid;
+        this.claimChanges = claimChanges;
         this.log = log;
     }
 
@@ -36,6 +39,11 @@ final class HytaleGround implements Ground {
     public long changes(BlockPos at) {
         var section = BlockContainer.section(grid, at);
         return section == null ? 0 : section.getLocalChangeCounter();
+    }
+
+    @Override
+    public long claimChanges() {
+        return claimChanges.getAsLong();
     }
 
     @Override

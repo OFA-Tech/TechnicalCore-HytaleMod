@@ -12,6 +12,9 @@ public interface Ground {
     /** @return a number that rises when a block near {@code at} changes. A shortcut only: not every change may count */
     long changes(BlockPos at);
 
+    /** @return a number that rises when any claim is made, changed or deleted */
+    long claimChanges();
+
     /** @return whether {@code owner}, or nobody if null, may build there */
     Site.Land land(PlayerId owner, BlockPos at);
 }

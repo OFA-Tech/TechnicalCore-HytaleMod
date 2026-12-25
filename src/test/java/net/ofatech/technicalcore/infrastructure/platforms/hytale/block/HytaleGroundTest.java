@@ -20,7 +20,7 @@ class HytaleGroundTest {
                     assertThat(method.getName()).isEqualTo("warn");
                     return warnings.add(args[0]);
                 });
-        HytaleGround ground = new HytaleGround(null, log);
+        HytaleGround ground = new HytaleGround(null, () -> 0, log);
         BlockPos at = new BlockPos(1, 2, 3);
 
         for (int i = 0; i < 3; i++) {

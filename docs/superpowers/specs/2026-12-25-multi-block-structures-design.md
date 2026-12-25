@@ -81,23 +81,34 @@ box touches at most 8 chunk sections and 4 chunks. **One full check:** at most 1
 Every Hytale block section has a counter that rises when a block in it changes. It is really a lighting counter, so it is
 a shortcut and never the only guard.
 
-- **Working:** a full check when a count differs, and at least once a second even if none does. The step that would start
-  or finish a job uses an answer from a full check no older than that second.
-- **Paused or sleeping:** once a second it reads only the counts (at most 8 numbers). A changed count, or ControlCore's
-  `ClaimChanged` event since the last check, wakes it. The one-minute idle re-check stays and covers what neither shows,
-  such as the claim switch. **Before it starts or finishes any work it is checked fully**, so a missing part never makes
-  anything.
-- The once-a-second work of many structures is spread over the steps by position, not done in one step.
+- **Working:** it reads the counts every step, so a broken part is seen in the same step. A full check follows a changed
+  block count at once. A changed claim (ControlCore's `ClaimChanged`) or a change in which structure holds a block is
+  seen by every structure together, so those checks are spread over one second.
+- **Paused or sleeping:** once a second it reads only the counts. A changed count, claim or holding brings a full check.
+  **Before it starts or finishes any work it is checked fully**, so a missing part never makes anything.
+- **Safety net:** a full check every 10 seconds even if no count changed, because not every change may count.
+- Within one check, the claim is asked once for each chunk, since claims cover whole chunks.
+- First checks, and the one-minute wake of sleeping machines, are spread over one second.
 - A thousand changes between two looks cost one check.
 
-For 500 structures, at most:
+### Measured
 
-| | Block reads a second | Claim lookups a second | Counts read a second |
-|---|---|---|---|
-| All working | 62,500 (about 3,125 a step) | 2,000 (100 a step) | 4,000 |
-| All sleeping, nothing changing | about 1,000 (the one-minute re-check) | about 35 | 4,000 |
+500 structures of 124 parts each, 2 minutes of 50 ms steps, one claim change every 10 seconds, on a Ryzen 7 9800X3D.
+The world and claims are test stand-ins, so **Hytale's and ControlCore's own cost is not included**. Times are for one
+step of the whole grid. The test was temporary; nothing fails on a slow PC.
 
-The time of a check is **not measured**. It will be, and reported as numbers, not as a test.
+| Safety net | State | Median | Mean | 99th percentile | Worst step | Block reads a second | Claim lookups a second |
+|---|---|---|---|---|---|---|---|
+| 1 s | working | 1.38 ms | 1.65 ms | 6.5 ms | 20 ms | 62,000 | 1,126 |
+| 1 s | paused | 0.54 ms | 0.60 ms | 1.5 ms | 5.5 ms | 62,000 | 1,126 |
+| 1 s | sleeping | 0.013 ms | 1.15 ms | 26 ms | 52 ms | 62,000 | 1,126 |
+| **10 s** | working | 0.23 ms | 0.32 ms | 1.6 ms | 3.5 ms | 6,716 | 121 |
+| **10 s** | paused | 0.005 ms | 0.06 ms | 0.7 ms | 1.7 ms | 6,458 | 117 |
+| **10 s** | sleeping | 0.009 ms | 0.09 ms | 1.3 ms | 2.9 ms | 7,233 | 131 |
+
+The 1 s rows were taken before the sleeping machines' wake was spread. Counts read a second: 80,000 working, about
+4,000 paused or sleeping. 30 s was also measured and saved little more, so 10 s was chosen: it is how long a working
+structure can go on after a change that moved no count.
 
 ## 6. Claims
 

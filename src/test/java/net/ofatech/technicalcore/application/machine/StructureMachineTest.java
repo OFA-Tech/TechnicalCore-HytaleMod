@@ -2,6 +2,7 @@ package net.ofatech.technicalcore.application.machine;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -86,6 +87,7 @@ class StructureMachineTest {
                 .containsExactly(new Wrong(CASING, new Offset(0, 0, 1), Set.of("casing"), Wrong.Why.BLOCK));
 
         world.blocks.put(CASING, "casing");
+        world.changes++;
         run(5_000);
 
         assertThat(readout(MAIN).wrong()).isEmpty();
@@ -95,12 +97,14 @@ class StructureMachineTest {
     @Test
     void aBrokenPartPausesTheJobAndItGoesOnWhenThePartIsBack() {
         world.blocks.put(CASING, "casing");
+        world.changes++;
         Host host = press(MAIN, Face.EAST);
         run(1_000);
         long paid = readout(MAIN).paidJoules();
         assertThat(paid).isPositive();
 
         world.blocks.remove(CASING);
+        world.changes++;
         run(1_000);
         Readout stopped = readout(MAIN);
         run(20_000);
@@ -110,6 +114,7 @@ class StructureMachineTest {
         assertThat(host.outputs).isEmpty();
 
         world.blocks.put(CASING, "casing");
+        world.changes++;
         run(5_000);
 
         assertThat(host.outputs).containsExactly("bar");
@@ -151,9 +156,11 @@ class StructureMachineTest {
     @Test
     void aPlaceThatCannotBeReadPausesAndLosesNothing() {
         world.blocks.put(CASING, "casing");
+        world.changes++;
         Host host = press(MAIN, Face.EAST);
         run(1_000);
         world.unread.add(CASING);
+        world.changes++;
         run(1_000);
         Readout stopped = readout(MAIN);
 
@@ -164,6 +171,7 @@ class StructureMachineTest {
         assertThat(host.outputs).isEmpty();
 
         world.unread.clear();
+        world.changes++;
         run(5_000);
 
         assertThat(host.outputs).containsExactly("bar");
@@ -226,6 +234,64 @@ class StructureMachineTest {
     }
 
     @Test
+    void aChangeThatNoCountShowsIsFoundByTheSafetyNet() {
+        press(MAIN, Face.EAST);
+        run(2_000);
+
+        world.blocks.put(CASING, "casing");
+        run(10_050);
+
+        assertThat(readout(MAIN).reason()).isEmpty();
+    }
+
+    @Test
+    void aChangedClaimIsLookedAtWithinASecond() {
+        world.blocks.put(CASING, "casing");
+        world.unclaimable.add(MAIN);
+        press(MAIN, Face.EAST);
+        run(2_000);
+
+        world.unclaimable.clear();
+        world.claimChanges++;
+        run(1_050);
+
+        assertThat(readout(MAIN).reason()).isEmpty();
+    }
+
+    @Test
+    void aClaimChangeDoesNotMakeEveryWorkingStructureCheckInTheSameStep() {
+        world.blocks.put(CASING, "casing");
+        // This place's turn comes 78 ms after a change that all see.
+        Host host = press(OTHER, Face.WEST);
+        // Enough to stay at work: a sleeping one is spread by its own turn.
+        host.inputs.addAll(Collections.nCopies(20, "dirt"));
+        run(3_000);
+        world.reads = 0;
+
+        world.claimChanges++;
+        run(50);
+        assertThat(world.reads).isZero();
+        run(100);
+
+        assertThat(world.reads).isPositive();
+    }
+
+    @Test
+    void aSleepingMachineIsCheckedFullyBeforeItWorksAgain() {
+        world.blocks.put(CASING, "casing");
+        Host host = press(MAIN, Face.EAST);
+        run(5_000);
+        assertThat(host.outputs).containsExactly("bar");
+
+        world.blocks.remove(CASING);
+        host.inputs.add("dirt");
+        run(100);
+
+        assertThat(readout(MAIN).reason()).isEqualTo("technicalcore.structure.incomplete");
+        assertThat(host.inputs).containsExactly("dirt");
+    }
+
+    @Test
     void withoutAWorldToReadNothingIsDecided() {
         Host host = new Host();
         host.world = null;
@@ -283,6 +349,8 @@ class StructureMachineTest {
         private final Set<BlockPos> unread = new HashSet<>();
         private final Set<BlockPos> unclaimable = new HashSet<>();
         private long changes;
+        private long claimChanges;
+        private int reads;
 
         @Override
         public long changes(BlockPos at) {
@@ -290,7 +358,13 @@ class StructureMachineTest {
         }
 
         @Override
+        public long claimChanges() {
+            return claimChanges;
+        }
+
+        @Override
         public Site.Cell cell(BlockPos at) {
+            reads++;
             return unread.contains(at) ? null : new Site.Cell(blocks.getOrDefault(at, Pattern.AIR), at, Set.of(at));
         }
 

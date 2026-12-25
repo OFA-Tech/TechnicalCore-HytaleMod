@@ -14,8 +14,11 @@ import com.hypixel.hytale.server.core.universe.world.storage.ChunkStore;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Predicate;
+import net.ofatech.controlcore.api.ControlCoreApi;
 import net.ofatech.controlcore.api.HubPagesApi;
+import net.ofatech.controlcore.domain.event.ClaimChanged;
 import net.ofatech.sciencecore.api.MaterialsApi;
 import net.ofatech.technicalcore.api.BlocksApi;
 import net.ofatech.technicalcore.application.addon.AddonLists;
@@ -81,12 +84,16 @@ public final class HytaleBlocks {
 
     /** @param events hears what happens to our blocks */
     public void register(EventPublisher events) {
+        var claimChanges = new AtomicLong();
         var blocks = plugin.getChunkStoreRegistry();
         var limit = new ChangeLimit(System::nanoTime);
         var type = blocks.registerComponent(OwnBlock.class, COMPONENT, OwnBlock.CODEC);
         var worldBlocks =
                 blocks.registerResource(WorldBlocks.class, () -> new WorldBlocks(lists, items, events, log, limit));
-        blocks.registerSystem(new BlockSystems.Presence(type, worldBlocks, lists, items, materials, log));
+        blocks.registerSystem(
+                new BlockSystems.Presence(type, worldBlocks, lists, items, materials, claimChanges::get, log));
+        var claimEvents =
+                ControlCoreApi.get().events().subscribe(ClaimChanged.class, event -> claimChanges.incrementAndGet());
         blocks.registerSystem(new BlockSystems.Replaced(type, worldBlocks));
         blocks.registerSystem(new BlockSystems.ReplacedStored(type));
         blocks.registerSystem(new BlockSystems.Unloading(worldBlocks));
@@ -113,6 +120,7 @@ public final class HytaleBlocks {
 
         // Right before Hytale stops the worlds, which is the last moment a change is still saved.
         plugin.getEventRegistry().register((short) (ShutdownEvent.SHUTDOWN_WORLDS - 1), ShutdownEvent.class, event -> {
+            claimEvents.close();
             for (var world : Universe.get().getWorlds().values()) {
                 try {
                     CompletableFuture.runAsync(
