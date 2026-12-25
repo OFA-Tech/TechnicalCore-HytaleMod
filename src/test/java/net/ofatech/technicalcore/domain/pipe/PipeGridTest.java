@@ -758,6 +758,109 @@ class PipeGridTest {
         assertThat(far.count("iron")).isPositive();
     }
 
+    /** A line along x, longer than one step walks, with chests under the pipes at 1, 2 and the far end. */
+    private Chest[] longLine(int length, Spread spread) {
+        chest(at(0), 1_000).with(0, "iron", 1_000);
+        Chest[] under = {
+            chest(at(1).next(Face.DOWN), 1_000),
+            chest(at(2).next(Face.DOWN), 1_000),
+            chest(at(length).next(Face.DOWN), 1_000)
+        };
+        grid.add(at(1), RATE, Access.NOBODY, Map.of(Face.WEST, pull().withSpread(spread), Face.DOWN, push()));
+        for (int x = 2; x <= length; x++) {
+            grid.add(at(x), RATE, Access.NOBODY, x == 2 || x == length ? Map.of(Face.DOWN, push()) : Map.of());
+        }
+        return under;
+    }
+
+    @Test
+    void theDistancesOfALongLineAreWorkedOutABitAtEachStep() {
+        int length = 300;
+        for (int x = 1; x <= length; x++) {
+            PipeFace side = x <= 10 ? pull().withSpread(Spread.NEAREST) : push();
+            grid.add(at(x), RATE, Access.NOBODY, Map.of(Face.DOWN, side));
+            Chest chest = chest(at(x).next(Face.DOWN), 100);
+            if (x <= 10) {
+                chest.with(0, "iron", 100);
+            }
+        }
+        long walked = 0;
+
+        for (int step = 0; step < 100; step++) {
+            grid.step(50, this::find);
+            assertThat(grid.walked).isLessThanOrEqualTo(PipeGrid.PIPES_WALKED_PER_STEP);
+            walked += grid.walked;
+        }
+
+        // Each of the ten pulls once.
+        assertThat(walked).isEqualTo(10 * length);
+    }
+
+    @Test
+    void untilTheDistancesAreKnownThePipeMovesInTurn() {
+        Chest[] under = longLine(PipeGrid.PIPES_WALKED_PER_STEP + 100, Spread.FURTHEST);
+
+        grid.step(50, this::find);
+        assertThat(under[0].count("iron")).isEqualTo(8);
+
+        seconds(1);
+        assertThat(under[2].count("iron")).isEqualTo(8);
+    }
+
+    @Test
+    void aPipeLaidElsewhereKeepsTheOrderWhileTheDistancesAreRedone() {
+        int length = PipeGrid.PIPES_WALKED_PER_STEP + 100;
+        Chest[] under = longLine(length, Spread.FURTHEST);
+        seconds(5);
+        long far = under[2].count("iron");
+        long middle = under[1].count("iron");
+
+        for (int step = 0; step < 100; step++) {
+            if (step % 2 == 0) {
+                grid.add(at(3).next(Face.UP), RATE, Access.NOBODY, Map.of());
+            } else {
+                grid.remove(at(3).next(Face.UP));
+            }
+            grid.step(50, this::find);
+        }
+
+        assertThat(under[2].count("iron")).isEqualTo(far + 40);
+        assertThat(under[1].count("iron")).isEqualTo(middle);
+    }
+
+    @Test
+    void aLineThatChangesAtEveryStepStillGetsItsDistances() {
+        Chest[] under = longLine(PipeGrid.PIPES_WALKED_PER_STEP + 100, Spread.FURTHEST);
+
+        for (int step = 0; step < 100; step++) {
+            if (step % 2 == 0) {
+                grid.add(at(3).next(Face.UP), RATE, Access.NOBODY, Map.of());
+            } else {
+                grid.remove(at(3).next(Face.UP));
+            }
+            grid.step(50, this::find);
+        }
+
+        // The first move comes before the walk is done, so it is taken in turn.
+        assertThat(under[0].count("iron")).isEqualTo(8);
+        assertThat(under[2].count("iron")).isEqualTo(32);
+    }
+
+    @Test
+    void aNewTargetIsServedInTurnUntilItsDistanceIsKnown() {
+        int length = PipeGrid.PIPES_WALKED_PER_STEP + 100;
+        longLine(length, Spread.FURTHEST);
+        seconds(5);
+        Chest added = chest(at(length + 1).next(Face.DOWN), 1_000);
+
+        grid.add(at(length + 1), RATE, Access.NOBODY, Map.of(Face.DOWN, push()));
+        seconds(10);
+
+        assertThat(grid.all())
+                .allSatisfy(line -> assertThat(grid.pausedBy(line)).isNull());
+        assertThat(added.count("iron")).isGreaterThanOrEqualTo(64);
+    }
+
     private void row(PipeFace from, PipeFace to) {
         grid.add(at(1), RATE, Access.NOBODY, Map.of(Face.WEST, from));
         grid.add(at(2), RATE, Access.NOBODY, Map.of());

@@ -6,6 +6,7 @@ import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.NavigableMap;
@@ -13,6 +14,7 @@ import java.util.NavigableSet;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Queue;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.function.Function;
@@ -57,6 +59,9 @@ public final class PipeGrid {
     /** How many pairs of slot and target one try looks at, so that a huge storage room cannot slow down a step. */
     static final int LOOKS_PER_TRY = 64;
 
+    /** How far the distances for nearest and furthest get in one step, for all pulls of the grid together. */
+    static final int PIPES_WALKED_PER_STEP = 1_000;
+
     private static final int MILLIS_PER_TRY = 1_000;
     private static final int LONGEST_WAIT = 8_000;
     /** Pipes that load together start this far apart, so they do not all work in the same step. */
@@ -82,8 +87,17 @@ public final class PipeGrid {
         private int target;
         /** How many slots in a row had nothing that could move. */
         private int slotsDone;
-        /** For a fixed order: how many pipes away each pipe is, and each group of targets in that order. */
+        /**
+         * For a fixed order: how many pipes away each pipe is, and each group of targets in that order. After a change
+         * the old distances stay until the new ones are worked out.
+         */
         private Map<BlockPos, Integer> distances;
+
+        private boolean current;
+        /** The distances being worked out, or null. */
+        private Walk walk;
+        /** The line changed during the walk, so another one has to follow. */
+        private boolean changed;
 
         private final Map<Targets, List<Port>> ordered = new HashMap<>();
 
@@ -98,6 +112,16 @@ public final class PipeGrid {
             slot++;
             target = 0;
             slotsDone++;
+        }
+    }
+
+    private static final class Walk {
+        private final Map<BlockPos, Integer> distances = new HashMap<>();
+        private final Queue<BlockPos> next = new ArrayDeque<>();
+
+        private Walk(BlockPos from) {
+            distances.put(from, 0);
+            next.add(from);
         }
     }
 
@@ -137,6 +161,10 @@ public final class PipeGrid {
     private final Map<Line, Known> known = new LinkedHashMap<>();
     private long clock;
     private int added;
+    /** The pulls whose distances are due, the first one first. A change keeps their places. */
+    private final Set<Pull> waiting = new LinkedHashSet<>();
+    /** Pipes walked for distances in the last step. */
+    int walked;
 
     /**
      * Adds a pipe. It joins its neighbours at the next step. To change one, remove it and add it again.
@@ -168,9 +196,11 @@ public final class PipeGrid {
     }
 
     public void remove(BlockPos pos) {
-        if (pipes.remove(pos) == null) {
+        Pipe gone = pipes.remove(pos);
+        if (gone == null) {
             throw new DomainException("There is no pipe at " + pos);
         }
+        gone.pulls.forEach(waiting::remove);
         Line line = lines.lineAt(pos);
         lines.remove(pos);
         if (line != null) {
@@ -206,6 +236,7 @@ public final class PipeGrid {
      */
     public List<Line> step(int millis, Neighbours neighbours) {
         clock += millis;
+        walked = 0;
         update();
         List<Line> paused = new ArrayList<>();
         known.forEach((line, state) -> {
@@ -223,7 +254,40 @@ public final class PipeGrid {
                 paused.add(line);
             }
         });
+        walk();
         return paused;
+    }
+
+    private void walk() {
+        while (walked < PIPES_WALKED_PER_STEP && !waiting.isEmpty()) {
+            Pull pull = waiting.iterator().next();
+            if (pull.walk == null) {
+                pull.walk = new Walk(pull.port.pos);
+            }
+            Walk walk = pull.walk;
+            while (walked < PIPES_WALKED_PER_STEP && !walk.next.isEmpty()) {
+                BlockPos pos = walk.next.remove();
+                walked++;
+                if (lines.lineAt(pos) == null) {
+                    // Removed since the walk found it.
+                    continue;
+                }
+                for (BlockPos beside : lines.connected(pos)) {
+                    if (walk.distances.putIfAbsent(beside, walk.distances.get(pos) + 1) == null) {
+                        walk.next.add(beside);
+                    }
+                }
+            }
+            if (walk.next.isEmpty()) {
+                pull.distances = walk.distances;
+                pull.walk = null;
+                pull.current = !pull.changed;
+                pull.changed = false;
+                pull.ordered.clear();
+                pull.target = 0;
+                waiting.remove(pull);
+            }
+        }
     }
 
     private void update() {
@@ -272,7 +336,9 @@ public final class PipeGrid {
             pull.wait = MILLIS_PER_TRY;
             pull.nextTry = clock + Math.max(0, pull.nextTry - clock) % MILLIS_PER_TRY;
             pull.slotsDone = 0;
-            pull.distances = null;
+            pull.current = false;
+            // A walk under way goes on: starting again, a line that changes often would never be done.
+            pull.changed = pull.walk != null;
             pull.ordered.clear();
         }
     }
@@ -296,11 +362,17 @@ public final class PipeGrid {
         });
     }
 
-    /** @return the group's targets, nearest or furthest first; equal ones by position, then side */
-    private List<Port> ordered(Pull pull, Targets group) {
+    /**
+     * @return the group's targets, nearest or furthest first, equal ones by position, then side; empty while the
+     *     distance to one of them is not known, and they take turns until then
+     */
+    private static List<Port> ordered(Pull pull, Targets group) {
+        if (pull.port.setting.spread() == Spread.ROUND_ROBIN || pull.distances == null) {
+            return List.of();
+        }
         return pull.ordered.computeIfAbsent(group, ignored -> {
-            if (pull.distances == null) {
-                pull.distances = distances(pull.port.pos);
+            if (!group.ports.stream().allMatch(port -> pull.distances.containsKey(port.pos))) {
+                return List.of();
             }
             Comparator<Port> away = Comparator.comparing(port -> pull.distances.get(port.pos));
             if (pull.port.setting.spread() == Spread.FURTHEST) {
@@ -310,21 +382,6 @@ public final class PipeGrid {
                     .sorted(away.thenComparing(Port::pos).thenComparing(Port::face))
                     .toList();
         });
-    }
-
-    private Map<BlockPos, Integer> distances(BlockPos from) {
-        Map<BlockPos, Integer> distances = new HashMap<>();
-        distances.put(from, 0);
-        Queue<BlockPos> next = new ArrayDeque<>(List.of(from));
-        while (!next.isEmpty()) {
-            BlockPos pos = next.remove();
-            for (BlockPos beside : lines.connected(pos)) {
-                if (distances.putIfAbsent(beside, distances.get(pos) + 1) == null) {
-                    next.add(beside);
-                }
-            }
-        }
-        return distances;
     }
 
     /** @return how much of {@code most} the amounts of a face allow to move out of, or into, this block */
@@ -366,6 +423,11 @@ public final class PipeGrid {
         Map<Port, Optional<Container>> found = new HashMap<>();
         long most = source == null ? 0 : pull.rate.perSecond(pull.cargo);
         long left = most;
+        if (slots > 0 && pull.port.setting.spread() != Spread.ROUND_ROBIN && !pull.current) {
+            waiting.add(pull);
+            // Now, so that a short line has its order at once.
+            walk();
+        }
         for (int looks = 0; looks < LOOKS_PER_TRY && left > 0 && pull.slotsDone < slots; looks++) {
             if (pull.slot >= slots) {
                 pull.slot = 0;
@@ -393,8 +455,9 @@ public final class PipeGrid {
                 continue;
             }
             Targets targets = groups.get(group);
-            boolean inTurn = pull.port.setting.spread() == Spread.ROUND_ROBIN;
-            Port port = inTurn ? targets.get(index) : ordered(pull, targets).get(index);
+            List<Port> fixed = ordered(pull, targets);
+            boolean inTurn = fixed.isEmpty();
+            Port port = inTurn ? targets.get(index) : fixed.get(index);
             pull.target++;
             if (!port.filter().accepts(matches)) {
                 continue;
