@@ -8,11 +8,13 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 import net.ofatech.controlcore.api.ClashesApi;
 import net.ofatech.controlcore.domain.model.text.Text;
 import net.ofatech.technicalcore.api.AddonList;
+import net.ofatech.technicalcore.domain.guard.DomainException;
 import net.ofatech.technicalcore.domain.liquid.ContentEnergy;
 import net.ofatech.technicalcore.domain.liquid.TankType;
 import net.ofatech.technicalcore.domain.machine.FuelType;
@@ -76,7 +78,13 @@ public final class AddonLists {
         lines = list("lines", "Lines for power", "line");
         fuels = list(FUELS, "Fuels", "fuel");
         upgrades = list("upgrades", "Machine upgrades", "upgrade");
-        recipes = list(RECIPES, "Recipes", "recipe");
+        recipes = list(RECIPES, "Recipes", "recipe", false, (modId, recipe) -> {
+            // Closed until the energy check of the design's section 6 is reported.
+            if (!"technicalcore".equals(modId)
+                    && !(recipe.used().isEmpty() && recipe.made().isEmpty())) {
+                throw new DomainException("Recipes with liquids or gases are not open to other mods yet");
+            }
+        });
         converters = list("converters", "Converters", "converter");
         pipes = list("pipes", "Pipes", "pipe");
         tanks = list("tanks", "Tanks", "tank");
@@ -90,6 +98,10 @@ public final class AddonLists {
     }
 
     private <T> AddonList<T> list(String key, String name, String kind, boolean reserved) {
+        return list(key, name, kind, reserved, (modId, entry) -> {});
+    }
+
+    private <T> AddonList<T> list(String key, String name, String kind, boolean reserved, BiConsumer<String, T> check) {
         return new AddonListService<>(
                 clashes.table("technicalcore:" + key, Text.key("technicalcore.lists." + key, name)),
                 kind,
@@ -98,7 +110,8 @@ public final class AddonLists {
                     changes.incrementAndGet();
                     forget(key, id);
                 },
-                reserved);
+                reserved,
+                check);
     }
 
     /** @return a number that is another one after every change to a list. Safe to read from any thread. */

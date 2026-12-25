@@ -1336,16 +1336,27 @@ public final class PlacedBlocks<S> {
                 int exact = (int) type.ingredients().stream()
                         .filter(ingredient -> ingredient.what().by() == ItemMatch.By.ITEM)
                         .count();
-                var rank = new Recipe.Rank(type.ingredients().size(), exact, listed.getKey());
+                // A liquid is named exactly.
+                var rank = new Recipe.Rank(
+                        type.ingredients().size() + type.used().size(),
+                        exact + type.used().size(),
+                        listed.getKey());
                 if (!type.bench().equals(entry.bench())
+                        || !ListedRecipes.hasTanksFor(entry, type)
                         || best != null && best.rank().compareTo(rank) <= 0) {
                     continue;
                 }
                 try {
-                    Optional<List<S>> taken = host.pick(type.ingredients().stream()
-                            .sorted(Comparator.comparing(
-                                    ingredient -> ingredient.what().by()))
-                            .toList());
+                    if (!type.used().isEmpty() && tanks().energyOf(type.used()).isEmpty()) {
+                        continue;
+                    }
+                    // The slots answer nothing while they are empty, and a recipe may need nothing from them.
+                    Optional<List<S>> taken = type.ingredients().isEmpty()
+                            ? Optional.of(List.of())
+                            : host.pick(type.ingredients().stream()
+                                    .sorted(Comparator.comparing(
+                                            ingredient -> ingredient.what().by()))
+                                    .toList());
                     if (taken.isEmpty()) {
                         continue;
                     }
@@ -1358,7 +1369,13 @@ public final class PlacedBlocks<S> {
                     List<Integer> chances = type.results().stream()
                             .map(RecipeType.Result::chance)
                             .toList();
-                    best = new Recipe<>(taken.get(), results, type.joules(), chances, rank, List.of(), List.of());
+                    List<MachineTanks.Output> made = type.made().stream()
+                            .map(poured -> new MachineTanks.Output(
+                                    poured.kind(),
+                                    new TankData(
+                                            poured.content(), poured.amount(), lists.energyValue(poured.content()))))
+                            .toList();
+                    best = new Recipe<>(taken.get(), results, type.joules(), chances, rank, type.used(), made);
                 } catch (RuntimeException | java.lang.Error e) {
                     lists.skip(AddonLists.RECIPES, listed.getKey(), e);
                 }

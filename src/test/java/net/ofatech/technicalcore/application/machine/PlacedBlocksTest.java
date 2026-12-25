@@ -1841,6 +1841,87 @@ class PlacedBlocksTest {
         assertThat((List<?>) host.saved.values().get("Tanks")).isEqualTo(List.of(tank(false, "test:mud", 60)));
     }
 
+    private void addWashing(String mod, String id, List<RecipeType.Ingredient> items, long water) {
+        lists.recipes()
+                .add(
+                        mod,
+                        id,
+                        0,
+                        () -> new RecipeType(
+                                "Furnace",
+                                500,
+                                items,
+                                List.of(new RecipeType.Result("bar", 1, 1_000)),
+                                water == 0 ? List.of() : List.of(new ContentAmount(LIQUIDS, "test:water", water)),
+                                List.of(new ContentAmount(LIQUIDS, "test:mud", 30))));
+    }
+
+    @Test
+    void aListedRecipeTakesFromTheTanksAndPoursAtThisRunsValue() {
+        lists.contentEnergies().add("test", "test:mud", 0, () -> ContentEnergy.of(5));
+        lists.contentEnergies().add("test", "test:water", 0, () -> ContentEnergy.of(20));
+        addWasher(1_000, 1_000);
+        addWashing("technicalcore", "technicalcore:wash", List.of(new RecipeType.Ingredient("ore", 1)), 40);
+        Map<String, Object> water = new HashMap<>(tank(true, "test:water", 40));
+        water.put("Worth", 20L);
+        Host host = load(0, BlockKind.MACHINE, WASHER, washer(List.of(), List.of(water)));
+        host.inputs.add("ore");
+
+        run(5_000);
+
+        assertThat(host.outputs).containsExactly("bar");
+        Map<String, Object> mud = new HashMap<>(tank(false, "test:mud", 30));
+        mud.put("Worth", 5L);
+        assertThat((List<?>) host.saved.values().get("Tanks")).isEqualTo(List.of(mud));
+    }
+
+    @Test
+    void aRecipeWithLiquidsOnlyRunsWithEmptyInputSlots() {
+        addWasher(1_000, 1_000);
+        addWashing("technicalcore", "technicalcore:boil", List.of(), 40);
+        Host host = load(0, BlockKind.MACHINE, WASHER, washer(List.of(), List.of(tank(true, "test:water", 40))));
+
+        run(5_000);
+
+        assertThat(host.outputs).containsExactly("bar");
+    }
+
+    @Test
+    void aRecipeWhoseLiquidIsNotThereHidesNoOtherRecipe() {
+        addWasher(1_000, 1_000);
+        addWashing("technicalcore", "technicalcore:wash", List.of(new RecipeType.Ingredient("ore", 1)), 40);
+        Host host = load(0, BlockKind.MACHINE, WASHER, washer(List.of(), List.of(tank(true, "test:water", 39))));
+        host.inputs.add("ore");
+
+        run(5_000);
+
+        // The bench's own recipe for ore.
+        assertThat(host.outputs).containsExactly("bar");
+        assertThat((List<?>) host.saved.values().get("Tanks")).isEqualTo(List.of(tank(true, "test:water", 39)));
+    }
+
+    @Test
+    void aRecipeForTanksTheMachineDoesNotHaveHidesNothingAndGetsNoItems() {
+        addWashing("technicalcore", "technicalcore:wash", List.of(new RecipeType.Ingredient("ore", 1)), 0);
+        Host host = load(0, BlockKind.MACHINE, FURNACE, furnaceWith(1_000, List.of()));
+        host.inputs.add("ore");
+
+        run(5_000);
+
+        assertThat(host.outputs).containsExactly("bar");
+        MachineType furnace = lists.machines().find(FURNACE).orElseThrow();
+        assertThat(ListedRecipes.candidates(lists, furnace, (what, stack) -> true, host))
+                .isEmpty();
+    }
+
+    @Test
+    void anotherModsRecipeWithLiquidsIsNotTakenYet() {
+        addWashing("late", "late:wash", List.of(), 40);
+
+        assertThat(lists.recipes().all()).isEmpty();
+        assertThat(log.lines).anyMatch(line -> line.contains("late:wash") && line.contains("not open"));
+    }
+
     @Test
     void aJobWaitingForAFullTankSaysSo() {
         addWasher(1_000, 30);

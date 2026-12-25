@@ -134,6 +134,13 @@ api.recipes().add("mymod", "mymod:sifting", 0, () -> RecipeType.of(
   listed. If they finish in another order, one may wait for room in an output tank. Nothing can drain such a tank
   yet; no recipe of another mod can use liquids or gases until it can.
 
+## Liquids and gases in recipes
+
+A `RecipeType` can also take contents from a machine's input tanks (`used`) and pour contents into its output
+tanks (`made`). Only TechnicalCore's own recipes may do this for now: one from another mod is refused until the
+energy check for such recipes is finished. A recipe needs tanks of the right kind, one for each content, so a
+machine without them never runs it and pipes bring nothing for it. Pipes do not fill machine tanks yet.
+
 ## Ways to name an item
 
 A recipe ingredient and a fuel can name items in four ways, so any mod's iron bar fits:

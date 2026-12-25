@@ -4,14 +4,23 @@ import java.util.List;
 import net.ofatech.technicalcore.domain.energy.Cable;
 import net.ofatech.technicalcore.domain.guard.DomainException;
 import net.ofatech.technicalcore.domain.guard.Guard;
+import net.ofatech.technicalcore.domain.liquid.ContentAmount;
 
 /**
  * A recipe Hytale's benches cannot hold, for the machines of one bench.
  *
  * @param bench the {@link MachineType#bench()} of the machines that make it
  * @param joules energy one job costs
+ * @param used what one job takes from the input tanks
+ * @param made what one job always pours into the output tanks
  */
-public record RecipeType(String bench, long joules, List<Ingredient> ingredients, List<Result> results) {
+public record RecipeType(
+        String bench,
+        long joules,
+        List<Ingredient> ingredients,
+        List<Result> results,
+        List<ContentAmount> used,
+        List<ContentAmount> made) {
 
     /** The most ingredients of one recipe, so that finding who gets which item stays quick. */
     public static final int MAX_INGREDIENTS = 16;
@@ -53,10 +62,18 @@ public record RecipeType(String bench, long joules, List<Ingredient> ingredients
         Guard.inRange(joules, 1, Cable.MAX, "joules");
         ingredients = List.copyOf(ingredients);
         results = List.copyOf(results);
+        used = List.copyOf(used);
+        made = List.copyOf(made);
         Guard.inRange(ingredients.size(), 0, MAX_INGREDIENTS, "ingredients");
-        if (ingredients.isEmpty() || results.isEmpty()) {
+        Guard.inRange(used.size(), 0, MAX_INGREDIENTS, "used");
+        Guard.inRange(made.size(), 0, MAX_INGREDIENTS, "made");
+        if (ingredients.isEmpty() && used.isEmpty() || results.isEmpty() && made.isEmpty()) {
             throw new DomainException("A recipe needs ingredients and results");
         }
+    }
+
+    public RecipeType(String bench, long joules, List<Ingredient> ingredients, List<Result> results) {
+        this(bench, joules, ingredients, results, List.of(), List.of());
     }
 
     public static RecipeType of(String bench, long joules, List<Ingredient> ingredients, List<Result> results) {
