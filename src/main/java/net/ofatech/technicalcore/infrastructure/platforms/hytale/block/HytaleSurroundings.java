@@ -1,9 +1,11 @@
 package net.ofatech.technicalcore.infrastructure.platforms.hytale.block;
 
 import com.hypixel.hytale.math.util.ChunkUtil;
+import com.hypixel.hytale.server.core.asset.type.blocktype.config.BlockType;
 import com.hypixel.hytale.server.core.asset.type.fluid.Fluid;
 import com.hypixel.hytale.server.core.modules.time.WorldTimeResource;
 import com.hypixel.hytale.server.core.universe.world.chunk.heightmap.HeightmapColumn;
+import com.hypixel.hytale.server.core.universe.world.chunk.section.BlockSection;
 import com.hypixel.hytale.server.core.universe.world.chunk.section.FluidSection;
 import com.hypixel.hytale.server.core.universe.world.storage.ChunkGrid;
 import java.util.Optional;
@@ -14,7 +16,7 @@ import net.ofatech.technicalcore.domain.machine.Surroundings;
 
 /**
  * Reads what is around a block. Call it on the world's thread. On a grid that moves there is no sun, sky or liquid,
- * because its positions are not places in the world.
+ * because its positions are not places in the world. The blocks beside are those of the same grid.
  */
 public final class HytaleSurroundings implements Surroundings {
 
@@ -71,6 +73,16 @@ public final class HytaleSurroundings implements Surroundings {
         var fluids = grid.getStore().getComponent(section, FluidSection.getComponentType());
         Fluid fluid = fluids == null ? null : fluids.getFluid(x, y, z);
         return fluid == null ? Optional.empty() : liquid(fluid.getId(), materialOf);
+    }
+
+    @Override
+    public Optional<String> block(Face face) {
+        BlockPos beside = new BlockPos(pos.x() + face.x(), pos.y() + face.y(), pos.z() + face.z());
+        BlockSection blocks = BlockContainer.section(grid, beside);
+        int id = blocks == null ? BlockType.EMPTY_ID : blocks.get(beside.x(), beside.y(), beside.z());
+        return id == BlockType.EMPTY_ID
+                ? Optional.empty()
+                : Optional.ofNullable(BlockType.getAssetMap().getAsset(id)).map(BlockType::getId);
     }
 
     static int daylight(double factor) {

@@ -24,4 +24,9 @@ public interface Surroundings {
     int height();
 
     Optional<Liquid> liquid(Face face);
+
+    /** @return the id of the block type beside, empty for air */
+    default Optional<String> block(Face face) {
+        return Optional.empty();
+    }
 }
