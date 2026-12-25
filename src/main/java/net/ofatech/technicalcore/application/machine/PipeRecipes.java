@@ -9,6 +9,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.IntConsumer;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import net.ofatech.technicalcore.application.addon.AddonLists;
@@ -103,6 +104,9 @@ public final class PipeRecipes {
         }
     }
 
+    /** The most steps of one search for a choice of items. Past them the answer is no. */
+    static final int MOST_STEPS = 2_000;
+
     private PipeRecipes() {}
 
     /** @return whether a recipe the machine can run takes this item at all */
@@ -131,11 +135,24 @@ public final class PipeRecipes {
             List<S> present,
             int inputs,
             ItemStacks<S> items) {
+        return starts(lists, machine, recipes, offered, present, inputs, items, steps -> {});
+    }
+
+    /** @param searched told the steps of each search for a choice of items */
+    static <S> boolean starts(
+            AddonLists lists,
+            String machine,
+            List<Candidate<S>> recipes,
+            S offered,
+            List<S> present,
+            int inputs,
+            ItemStacks<S> items,
+            IntConsumer searched) {
         return recipes.stream()
                 .anyMatch(recipe -> lists.attempt(
                                 recipe.list(),
                                 recipe.id(),
-                                () -> fits(lists, machine, recipe, offered, present, inputs, items))
+                                () -> fits(lists, machine, recipe, offered, present, inputs, items, searched))
                         .orElse(false));
     }
 
@@ -150,7 +167,8 @@ public final class PipeRecipes {
             S offered,
             List<S> present,
             int inputs,
-            ItemStacks<S> items) {
+            ItemStacks<S> items,
+            IntConsumer searched) {
         List<Need<S>> needs = recipe.needs().get();
         if (needs == null) {
             return false;
@@ -243,7 +261,11 @@ public final class PipeRecipes {
         }
         List<S> with = new ArrayList<>(full.subList(0, own));
         with.add(full.get(own));
-        return new Choice<>(items, covered, samples, full.get(own), another, inputs - own - 1 - unknown).from(with, 0);
+        int[] steps = new int[1];
+        boolean found = new Choice<>(items, covered, samples, full.get(own), another, inputs - own - 1 - unknown, steps)
+                .from(with, 0);
+        searched.accept(steps[0]);
+        return found;
     }
 
     /**
@@ -272,13 +294,15 @@ public final class PipeRecipes {
             List<S> samples,
             S offered,
             boolean another,
-            int spare) {
+            int spare,
+            int[] steps) {
 
         /** @param with what lies there, the offered item and the samples chosen so far */
         boolean from(List<S> with, int next) {
-            if (spare < 0) {
+            if (spare < 0 || steps[0] >= MOST_STEPS) {
                 return false;
             }
+            steps[0]++;
             if (ItemSlots.covers(items, needs, with)) {
                 // Where it does without the offered item, it does so with any more samples too.
                 if (another) {

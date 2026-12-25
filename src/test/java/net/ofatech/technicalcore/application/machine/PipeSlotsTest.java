@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Predicate;
 import net.ofatech.technicalcore.application.addon.AddonLists;
 import net.ofatech.technicalcore.application.machine.ItemSlotsTest.Items;
 import net.ofatech.technicalcore.application.machine.ItemSlotsTest.Stack;
@@ -350,6 +351,54 @@ class PipeSlotsTest {
                 .isTrue();
         // Three for each recipe that does not take it, and each ingredient of the one that does against three stacks.
         assertThat(calls.get()).isEqualTo(199 * 3 + 9);
+    }
+
+    /** Every ingredient takes every item, so no branch is cut before all the free slots are full. */
+    @Test
+    void aSearchThatRunsOutOfStepsAnswersNo() {
+        List<PipeRecipes.Need<Stack>> needs = new ArrayList<>();
+        for (int i = 0; i < 16; i++) {
+            needs.add(new PipeRecipes.Need<>("any" + i, stack -> true, stack("m" + i, 1), 8));
+        }
+        List<Integer> steps = new ArrayList<>();
+        AddonLists lists = new AddonLists(new FakeClashes(), new RecordingLog());
+        var hard = new PipeRecipes.Candidate<Stack>("recipes", "test:hard", () -> needs);
+
+        boolean starts = PipeRecipes.starts(
+                lists, "test:machine", List.of(hard), stack("x", 1), List.of(), 9, items, steps::add);
+
+        System.out.println("STEPS hard " + steps + " " + starts);
+        assertThat(starts).isFalse();
+        assertThat(steps).containsExactly(PipeRecipes.MOST_STEPS);
+    }
+
+    /** 200 recipes that share one tag ingredient, with many items known for it. */
+    @Test
+    void searchesOfOrdinaryRecipesStayFarBelowTheLimit() {
+        Predicate<Stack> tag = stack -> stack.id().startsWith("log");
+        List<PipeRecipes.Candidate<Stack>> recipes = new ArrayList<>();
+        for (int r = 0; r < 200; r++) {
+            List<PipeRecipes.Need<Stack>> needs = new ArrayList<>();
+            needs.add(new PipeRecipes.Need<>("tag", tag, stack("log0", 1), 4));
+            for (int i = 0; i < 7; i++) {
+                String id = "part" + r + "_" + i;
+                needs.add(new PipeRecipes.Need<>(id, stack -> stack.id().equals(id), stack(id, 1), 2, true));
+            }
+            // Two more of the tag's family, so there is something to choose between.
+            needs.add(new PipeRecipes.Need<>("log1", stack -> stack.id().equals("log1"), stack("log1", 1), 10));
+            needs.add(new PipeRecipes.Need<>("tag2", tag, stack("log2", 1), 8));
+            recipes.add(new PipeRecipes.Candidate<>("recipes", "test:r" + r, () -> needs));
+        }
+        List<Integer> steps = new ArrayList<>();
+        AddonLists lists = new AddonLists(new FakeClashes(), new RecordingLog());
+        List<Stack> present = List.of(stack("log3", 1), stack("log4", 1));
+
+        for (int inputs = 1; inputs <= 16; inputs++) {
+            PipeRecipes.starts(lists, "test:machine", recipes, stack("log5", 1), present, inputs, items, steps::add);
+        }
+
+        System.out.println("STEPS ordinary " + steps.stream().mapToInt(i -> i).max());
+        assertThat(steps).allMatch(each -> each < PipeRecipes.MOST_STEPS / 10);
     }
 
     private static PipeRecipes.Need<Stack> only(String id, int count) {

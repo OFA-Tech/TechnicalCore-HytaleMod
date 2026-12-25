@@ -120,7 +120,9 @@ api.recipes().add("mymod", "mymod:sifting", 0, () -> RecipeType.of(
   always filled up. Bench recipes and listed ones follow the same rule.
 - One ingredient may be made up from several items in several slots, such as 80 of any metal from 64 gold and 64
   iron. Each item still gets only one slot from pipes, so 80 of any metal does not start while only iron is on offer,
-  and a recipe that needs more than one stack of one item is filled by hand. Pipes bring nothing while no such choice of items exists. A player can still fill such a recipe by hand if it
+  and a recipe that needs more than one stack of one item is filled by hand. Pipes bring nothing while no such choice of items exists.
+  The search for that choice is cut off after 2,000 steps and then answers no, which only a recipe with very many
+  overlapping ingredients reaches. A player can still fill such a recipe by hand if it
   fits. Pipes also bring nothing for a recipe with a result that has no item.
 - The log names a listed recipe, once for each machine type, only when it can never run through pipes there: it names
   more different items by id than the machine has input slots, or more of one of them than its stack holds.
