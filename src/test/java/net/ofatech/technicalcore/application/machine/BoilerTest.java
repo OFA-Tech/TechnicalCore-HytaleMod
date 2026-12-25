@@ -142,6 +142,18 @@ class BoilerTest {
     }
 
     @Test
+    void anEngineSaysWhenItHasNoSteam() {
+        load(0, BlockKind.CONVERTER, "test:engine", data("test:engine", engine(TankData.EMPTY)));
+        run(1_000);
+        assertThat(readout(0).reason()).isEqualTo("technicalcore.engine.noSteam");
+
+        blocks.unload(at(0));
+        load(0, BlockKind.CONVERTER, "test:engine", data("test:engine", engine(steam(2_000))));
+        run(1_000);
+        assertThat(readout(0).reason()).isEmpty();
+    }
+
+    @Test
     void aBoilerThatCannotWorkTakesNoHeat() {
         hotPipe(900_000);
         boiler(TankData.EMPTY, TankData.EMPTY, 0);
