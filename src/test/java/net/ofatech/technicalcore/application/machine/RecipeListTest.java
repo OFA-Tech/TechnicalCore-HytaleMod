@@ -321,8 +321,8 @@ class RecipeListTest {
         assertThat(pipeBrings("rock", 2)).isFalse();
         assertThat(pipeBrings("rock", 2)).isFalse();
         assertThat(log.lines.stream().filter(line -> line.contains("test:big"))).hasSize(1);
-        assertThat(log.lines.stream().filter(line -> line.contains("test:broad")))
-                .hasSize(1);
+        // Some other rock may stack higher, so nobody is told that it never runs.
+        assertThat(log.lines).noneMatch(line -> line.contains("test:broad"));
     }
 
     @Test
@@ -461,6 +461,53 @@ class RecipeListTest {
         return RecipeType.of("Press", 500, List.of(ingredients), List.of(new Result("sand", 1, 1_000)));
     }
 
+    @Test
+    void aMachineWhoseRecipesCannotBeListedIsBuiltOnceUntilCleared() {
+        var kept = new PipeRecipes.Kept<String>();
+        AtomicInteger built = new AtomicInteger();
+        Supplier<List<PipeRecipes.Candidate<String>>> make = () -> {
+            built.incrementAndGet();
+            throw new IllegalStateException("broken bench");
+        };
+
+        for (int pass = 1; pass <= 2; pass++) {
+            assertThat(kept.get(lists, "press", make)).isEmpty();
+            assertThat(kept.get(lists, "press", make)).isEmpty();
+            assertThat(built).hasValue(pass);
+            kept.clear();
+        }
+        assertThat(log.lines.stream().filter(line -> line.contains("broken bench")))
+                .hasSize(1);
+    }
+
+    @Test
+    void theSameQuestionIsAnsweredOnceUntilCleared() {
+        var kept = new PipeRecipes.Kept<String>();
+        AtomicInteger asked = new AtomicInteger();
+        List<PipeRecipes.Candidate<String>> recipes = List.of(new PipeRecipes.Candidate<>("recipes", "test:x", () -> {
+            asked.incrementAndGet();
+            return List.of(new PipeRecipes.Need<>("rock", "rock"::equals, "rock", 1));
+        }));
+        ItemStacks<String> stacks = new TextItems() {};
+
+        for (int pass = 1; pass <= 2; pass++) {
+            for (int again = 0; again < 2; again++) {
+                assertThat(kept.starts(lists, "press", recipes, "rock", List.of(), 2, stacks))
+                        .isTrue();
+                assertThat(kept.starts(lists, "press", recipes, "coal", List.of(), 2, stacks))
+                        .isFalse();
+                assertThat(kept.starts(lists, "press", recipes, "rock", List.of("coal"), 2, stacks))
+                        .isTrue();
+                assertThat(kept.starts(lists, "press", recipes, "rock", List.of("coal"), 1, stacks))
+                        .isFalse();
+                assertThat(kept.starts(lists, "mill", recipes, "rock", List.of(), 2, stacks))
+                        .isTrue();
+            }
+            assertThat(asked).hasValue(5 * pass);
+            kept.clear();
+        }
+    }
+
     private boolean pipeBrings(String offered, int inputs, String... present) {
         // A stack of more than one is written "id*n".
         ItemStacks<String> stacks = new TextItems() {
@@ -486,6 +533,7 @@ class RecipeListTest {
         };
         return PipeRecipes.starts(
                 lists,
+                "test:machine",
                 ListedRecipes.candidates(
                         lists,
                         lists.machines().find(PRESS).orElseThrow(),
@@ -618,7 +666,7 @@ class RecipeListTest {
                     throw new IllegalStateException("broken");
                 }));
 
-        var needs = kept.get("press", make).getFirst().needs();
+        var needs = kept.get(lists, "press", make).getFirst().needs();
         assertThatThrownBy(needs::get).isInstanceOf(IllegalStateException.class);
         assertThat(needs.get()).isNull();
         assertThat(asked).hasValue(1);
@@ -703,8 +751,8 @@ class RecipeListTest {
         };
 
         for (int pass = 1; pass <= 2; pass++) {
-            kept.get("press", make).getFirst().needs().get();
-            kept.get("press", make).getFirst().needs().get();
+            kept.get(lists, "press", make).getFirst().needs().get();
+            kept.get(lists, "press", make).getFirst().needs().get();
 
             assertThat(built).hasValue(pass);
             assertThat(asked).hasValue(pass);

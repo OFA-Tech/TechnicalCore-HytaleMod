@@ -116,11 +116,16 @@ api.recipes().add("mymod", "mymod:sifting", 0, () -> RecipeType.of(
   second metal is known, and two bars that serve the same ingredient never block each other. An ingredient that no
   known item serves (some tags and resource types) is given a slot of its own. A stack that already lies there is
   always filled up. Bench recipes and listed ones follow the same rule.
-- Pipes bring nothing for a recipe with more different ingredients than the machine has input slots, or with one
-  ingredient above what a stack holds (the same ingredient listed twice is added up). A player can still fill such a
-  recipe by hand if it fits. The log names a listed recipe once. Pipes also bring nothing for a recipe with a result
-  that has no item.
-- A recipe or fuel that causes an error is skipped and logged once; the others go on.
+- Pipes bring nothing while no such choice of items exists, or while one ingredient asks for more than a stack of any
+  item known for it holds (the same ingredient listed twice is added up). A player can still fill such a recipe by hand
+  if it fits. Pipes also bring nothing for a recipe with a result that has no item.
+- The log names a listed recipe, once for each machine type, only when it can never run through pipes there: it names
+  more different items by id than the machine has input slots, or more of one of them than its stack holds.
+- With several recipes, a pipe can start a slot for one whose other ingredient never comes. The machine then waits
+  until a player empties the slot. A filter on the pipe face that feeds the machine prevents this, if it lets through
+  only what one recipe needs.
+- A recipe or fuel that causes an error is skipped, and logged once for each kind of error; the others go on. A machine
+  type whose recipes cannot be listed gets nothing from pipes.
 - A recipe with a result the game does not know is left out.
 - The upgrade value `technicalcore:chance` raises every chance that is not certain, in percent of the chance.
 - Not open to mods yet: a job that pours out liquids or gases starts only if everything fits in the order the jobs are

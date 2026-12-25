@@ -229,14 +229,14 @@ final class HytaleBlockHost implements BlockHost<ItemStack> {
         if (own.kind() == BlockKind.MACHINE) {
             var recipes = machine == null
                     ? List.<PipeRecipes.Candidate<ItemStack>>of()
-                    : pipeRecipes.get(own.type(), () -> candidates(machine));
+                    : pipeRecipes.get(lists, own.type(), () -> candidates(machine));
             return PipeSlots.machine(
                     items,
                     box,
                     inputs,
                     size,
                     stack -> PipeRecipes.takes(lists, recipes, stack),
-                    (stack, present) -> PipeRecipes.starts(lists, recipes, stack, present, inputs, items));
+                    (stack, present) -> pipeRecipes.starts(lists, own.type(), recipes, stack, present, inputs, items));
         }
         return PipeSlots.machine(
                 items,
@@ -269,7 +269,12 @@ final class HytaleBlockHost implements BlockHost<ItemStack> {
         Object kind = material.getItemId() != null
                 ? material.getItemId()
                 : List.of(String.valueOf(material.getResourceTypeId()), material.getTagIndex());
-        return new PipeRecipes.Need<>(kind, need(material).matches(), material.toItemStack(), material.getQuantity());
+        return new PipeRecipes.Need<>(
+                kind,
+                need(material).matches(),
+                material.toItemStack(),
+                material.getQuantity(),
+                material.getItemId() != null);
     }
 
     private Stream<CraftingRecipe> recipes(MachineType type) {

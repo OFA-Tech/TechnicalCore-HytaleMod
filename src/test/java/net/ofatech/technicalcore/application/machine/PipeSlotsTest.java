@@ -9,7 +9,6 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Random;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -111,8 +110,11 @@ class PipeSlotsTest {
         assertThat(chest(new Box(stack("slate", 1))).move(0, 1, machine)).isEqualTo(1);
     }
 
+    /** One recipe of a random round, with what each ingredient takes. */
+    private record Tried(List<PipeRecipes.Need<Stack>> needs, List<Set<String>> takes) {}
+
     @Test
-    void whateverPipesStartTheMachineCanStartOnceEveryKnownItemIsInTheChest() {
+    void whateverPipesStartSomeRecipeCanStillBeMade() {
         List<String> ids = List.of("a", "b", "c", "d", "e");
         int started = 0;
         for (int round = 0; round < 20_000; round++) {
@@ -121,35 +123,50 @@ class PipeSlotsTest {
             ids.forEach(id -> limits.put(id, random.nextBoolean() ? 10 : 4));
             ItemStacks<Stack> limited = new Limited(limits);
             int inputs = 1 + random.nextInt(3);
-            List<PipeRecipes.Need<Stack>> needs = new ArrayList<>();
-            List<Set<String>> takes = new ArrayList<>();
+            List<Tried> recipes = new ArrayList<>();
             Set<String> samples = new HashSet<>();
-            for (int need = random.nextInt(3); need >= 0; need--) {
-                String sample = ids.get(random.nextInt(5));
-                Set<String> wanted = new HashSet<>(List.of(sample));
-                ids.stream().filter(id -> random.nextInt(3) == 0).forEach(wanted::add);
-                int count = 1 + random.nextInt(9);
-                // An equal kind a second time, now and then.
-                for (int twice = random.nextInt(5) == 0 ? 2 : 1; twice > 0; twice--) {
-                    takes.add(wanted);
-                    needs.add(new PipeRecipes.Need<>(
-                            wanted, stack -> wanted.contains(stack.id()), stack(sample, 1), count));
+            for (int recipe = random.nextInt(3) == 0 ? 2 : 1; recipe > 0; recipe--) {
+                Tried tried = new Tried(new ArrayList<>(), new ArrayList<>());
+                for (int need = random.nextInt(3); need >= 0; need--) {
+                    String sample = ids.get(random.nextInt(5));
+                    Set<String> wanted = new HashSet<>(List.of(sample));
+                    ids.stream().filter(id -> random.nextInt(3) == 0).forEach(wanted::add);
+                    int count = 1 + random.nextInt(9);
+                    // An equal kind a second time, now and then.
+                    for (int twice = random.nextInt(5) == 0 ? 2 : 1; twice > 0; twice--) {
+                        tried.takes().add(wanted);
+                        tried.needs()
+                                .add(new PipeRecipes.Need<>(
+                                        wanted, stack -> wanted.contains(stack.id()), stack(sample, 1), count));
+                    }
+                    samples.add(sample);
                 }
-                samples.add(sample);
+                recipes.add(tried);
             }
             Box box = new Box(new Stack[inputs]);
+            box.limits = limited;
+            List<String> order = new ArrayList<>(ids);
+            Collections.shuffle(order, random);
+            // What a player put there before.
+            boolean byHand = random.nextInt(4) == 0;
+            if (byHand) {
+                box.slots[random.nextInt(inputs)] = stack(order.get(random.nextInt(5)), 1);
+            }
+            Stack[] before = box.slots.clone();
             AddonLists lists = new AddonLists(new FakeClashes(), new RecordingLog());
-            var recipe = new PipeRecipes.Candidate<Stack>("recipes", "test:r", () -> needs);
+            List<PipeRecipes.Candidate<Stack>> candidates = new ArrayList<>();
+            for (Tried tried : recipes) {
+                candidates.add(new PipeRecipes.Candidate<>("recipes", "test:r" + candidates.size(), tried::needs));
+            }
             PipeSlots<Stack> machine = PipeSlots.machine(
                     limited,
                     box,
                     inputs,
                     inputs,
                     stack -> true,
-                    (stack, present) -> PipeRecipes.starts(lists, List.of(recipe), stack, present, inputs, limited));
-            List<String> order = new ArrayList<>(ids);
-            Collections.shuffle(order, random);
-            // Everything the recipe names a sample of is there, and maybe more.
+                    (stack, present) ->
+                            PipeRecipes.starts(lists, "test:machine", candidates, stack, present, inputs, limited));
+            // Everything the recipes name a sample of is there, and maybe more.
             List<Stack> offered = order.stream()
                     .filter(id -> samples.contains(id) || random.nextBoolean())
                     .map(id -> stack(id, limits.get(id)))
@@ -162,61 +179,81 @@ class PipeSlotsTest {
                     chest.slots[slot] = offered.get(slot);
                 }
             }
-            boolean possible = possible(takes, needs, samples, limits, inputs);
-            if (Arrays.stream(box.slots).allMatch(Objects::isNull)) {
-                assertThat(possible).as("round %s: nothing came", round).isFalse();
-                continue;
+            String what = "round %s: %s slots, %s from %s, before %s, now %s"
+                    .formatted(
+                            round,
+                            inputs,
+                            recipes.stream().map(Tried::takes).toList(),
+                            offered,
+                            Arrays.toString(before),
+                            Arrays.toString(box.slots));
+            boolean startedOne = false;
+            for (int slot = 0; slot < inputs; slot++) {
+                startedOne |= before[slot] == null && box.slots[slot] != null;
             }
-            started++;
-            assertThat(canStart(takes, needs, box.slots, 0, new int[box.slots.length]))
-                    .as(
-                            "round %s: %s %s in %s from %s",
-                            round, takes, counts(needs), Arrays.toString(box.slots), offered)
-                    .isTrue();
+            if (startedOne) {
+                started++;
+                assertThat(possible(recipes, box.slots, samples, limits))
+                        .as(what)
+                        .isTrue();
+            } else if (!byHand) {
+                // Trying out alone also finds one ingredient split over two items. The rule refuses that: no single
+                // kind asks for more than one stack.
+                List<Tried> allowed = recipes.stream()
+                        .filter(tried -> withinAStack(tried, samples, limits))
+                        .toList();
+                assertThat(possible(allowed, box.slots, samples, limits))
+                        .as(what)
+                        .isFalse();
+            }
         }
         assertThat(started).isGreaterThan(5_000);
     }
 
-    /** Whether one full stack each of some of the samples makes the recipe, and no ingredient is above a stack. */
+    private static boolean withinAStack(Tried tried, Set<String> samples, Map<String, Integer> limits) {
+        return tried.takes().stream()
+                .allMatch(wanted -> tried.needs().stream()
+                                .filter(need -> need.kind().equals(wanted))
+                                .mapToInt(PipeRecipes.Need::count)
+                                .sum()
+                        <= samples.stream()
+                                .filter(wanted::contains)
+                                .mapToInt(limits::get)
+                                .max()
+                                .orElseThrow());
+    }
+
+    /** Fills every slot up, puts full stacks of samples into the free ones every way, and tries each recipe. */
     private static boolean possible(
-            List<Set<String>> takes,
-            List<PipeRecipes.Need<Stack>> needs,
-            Set<String> samples,
-            Map<String, Integer> limits,
-            int inputs) {
-        if (new HashSet<>(takes).size() > inputs) {
-            return false;
+            List<Tried> recipes, Stack[] slots, Set<String> samples, Map<String, Integer> limits) {
+        Stack[] full = new Stack[slots.length];
+        for (int i = 0; i < slots.length; i++) {
+            full[i] = slots[i] == null ? null : stack(slots[i].id(), limits.get(slots[i].id()));
         }
-        for (Set<String> wanted : takes) {
-            int total = needs.stream()
-                    .filter(need -> need.kind().equals(wanted))
-                    .mapToInt(PipeRecipes.Need::count)
-                    .sum();
-            int largest = samples.stream()
-                    .filter(wanted::contains)
-                    .mapToInt(limits::get)
-                    .max()
-                    .orElseThrow();
-            if (total > largest) {
-                return false;
-            }
+        return fill(recipes, full, 0, List.copyOf(samples), limits);
+    }
+
+    private static boolean fill(
+            List<Tried> recipes, Stack[] slots, int slot, List<String> samples, Map<String, Integer> limits) {
+        if (slot == slots.length) {
+            return recipes.stream()
+                    .anyMatch(tried -> canStart(tried.takes(), tried.needs(), slots, 0, new int[slots.length]));
         }
-        List<String> items = List.copyOf(samples);
-        for (int chosen = 0; chosen < 1 << items.size(); chosen++) {
-            if (Integer.bitCount(chosen) > inputs) {
-                continue;
-            }
-            List<Stack> slots = new ArrayList<>();
-            for (int i = 0; i < items.size(); i++) {
-                if ((chosen & 1 << i) != 0) {
-                    slots.add(stack(items.get(i), limits.get(items.get(i))));
-                }
-            }
-            if (canStart(takes, needs, slots.toArray(Stack[]::new), 0, new int[slots.size()])) {
-                return true;
+        if (slots[slot] != null) {
+            return fill(recipes, slots, slot + 1, samples, limits);
+        }
+        boolean works = fill(recipes, slots, slot + 1, samples, limits);
+        for (String id : samples) {
+            // One item never takes two slots through pipes.
+            if (!works
+                    && Arrays.stream(slots)
+                            .noneMatch(there -> there != null && there.id().equals(id))) {
+                slots[slot] = stack(id, limits.get(id));
+                works = fill(recipes, slots, slot + 1, samples, limits);
+                slots[slot] = null;
             }
         }
-        return false;
+        return works;
     }
 
     private static List<Integer> counts(List<PipeRecipes.Need<Stack>> needs) {
@@ -279,19 +316,20 @@ class PipeSlotsTest {
         }
         AddonLists lists = new AddonLists(new FakeClashes(), new RecordingLog());
 
-        assertThat(PipeRecipes.starts(lists, recipes, stack("dirt", 1), List.of(), 9, items))
+        assertThat(PipeRecipes.starts(lists, "test:machine", recipes, stack("dirt", 1), List.of(), 9, items))
                 .isFalse();
         assertThat(calls).hasValue(600);
 
         calls.set(0);
-        assertThat(PipeRecipes.starts(lists, recipes, stack("in199", 1), List.of(stack("coal", 1)), 9, items))
+        assertThat(PipeRecipes.starts(
+                        lists, "test:machine", recipes, stack("in199", 1), List.of(stack("coal", 1)), 9, items))
                 .isTrue();
         // Three for each recipe that does not take it, and each ingredient of the one that does against three stacks.
         assertThat(calls.get()).isEqualTo(199 * 3 + 9);
     }
 
     private static PipeRecipes.Need<Stack> only(String id, int count) {
-        return new PipeRecipes.Need<>(id, stack -> stack.id().equals(id), stack(id, 1), count);
+        return new PipeRecipes.Need<>(id, stack -> stack.id().equals(id), stack(id, 1), count, true);
     }
 
     private static PipeRecipes.Need<Stack> metal(int count) {
@@ -347,10 +385,13 @@ class PipeSlotsTest {
         var alloy = recipe("alloy", bar(), only("coal"));
         assertThat(starts(alloy, stack("iron_b", 1), 3, stack("iron_a", 1))).isFalse();
 
-        // More kinds than slots, although one gold stack would serve both.
+        // One gold stack serves both.
         var plate = recipe("plate", only("gold", 1), metal(1));
-        assertThat(starts(plate, stack("gold", 1), 1)).isFalse();
-        assertThat(starts(plate, stack("gold", 1), 2)).isTrue();
+        assertThat(starts(plate, stack("gold", 1), 1)).isTrue();
+        // Three that overlap, in two slots: gold serves two of them, iron two.
+        var three = recipe("three", only("gold", 1), metal(1), only("iron", 1));
+        assertThat(starts(three, stack("gold", 1), 2)).isTrue();
+        assertThat(starts(three, stack("gold", 1), 1)).isFalse();
 
         // The ingredient nothing is known for keeps a slot free.
         var tags = recipe(
@@ -367,15 +408,44 @@ class PipeSlotsTest {
         List<PipeRecipes.Need<Stack>> needs = List.of(only("iron", 20));
         for (String list : List.of(AddonLists.BENCH, AddonLists.RECIPES)) {
             var recipe = new PipeRecipes.Candidate<Stack>(list, "test:" + list, () -> needs);
-            PipeRecipes.starts(lists, List.of(recipe), stack("iron", 1), List.of(), 2, items);
+            PipeRecipes.starts(lists, "test:machine", List.of(recipe), stack("iron", 1), List.of(), 2, items);
         }
 
         assertThat(log.lines).singleElement().asString().contains("test:recipes");
     }
 
+    @Test
+    void theWarningIsGivenOnlyForWhatHoldsForGoodAndOncePerMachine() {
+        RecordingLog log = new RecordingLog();
+        AddonLists lists = new AddonLists(new FakeClashes(), log);
+        var tooMany = recipe("kinds", only("gold"), only("coal"));
+        var tooHigh = recipe("high", only("gold", 11));
+        // The first item known for it stacks to 10, but another one may stack higher.
+        var any =
+                recipe("any", new PipeRecipes.Need<>("wood", stack -> stack.id().equals("oak"), stack("oak", 1), 80));
+        // Nothing is known for one ingredient, so nothing is said at all.
+        var unknown = recipe(
+                "unknown",
+                only("gold", 11),
+                new PipeRecipes.Need<>("stone", stack -> stack.id().equals("slate"), null, 1));
+        for (var recipe : List.of(tooMany, tooHigh, any, unknown)) {
+            for (String machine : List.of("test:press", "test:mill", "test:press")) {
+                String offered = recipe.id().equals("any") ? "oak" : "gold";
+                assertThat(PipeRecipes.starts(lists, machine, List.of(recipe), stack(offered, 1), List.of(), 1, items))
+                        .isFalse();
+            }
+        }
+
+        assertThat(log.lines).hasSize(4);
+        assertThat(log.lines).filteredOn(line -> line.contains("kinds")).hasSize(2);
+        assertThat(log.lines).filteredOn(line -> line.contains("high")).hasSize(2);
+        assertThat(log.lines).filteredOn(line -> line.contains("test:mill")).hasSize(2);
+    }
+
     private boolean starts(PipeRecipes.Candidate<Stack> recipe, Stack offered, int inputs, Stack... present) {
         return PipeRecipes.starts(
                 new AddonLists(new FakeClashes(), new RecordingLog()),
+                "test:machine",
                 List.of(recipe),
                 offered,
                 List.of(present),
@@ -396,7 +466,8 @@ class PipeSlotsTest {
                 2,
                 3,
                 stack -> true,
-                (stack, present) -> PipeRecipes.starts(lists, List.of(recipes), stack, present, 2, items));
+                (stack, present) ->
+                        PipeRecipes.starts(lists, "test:machine", List.of(recipes), stack, present, 2, items));
     }
 
     @SafeVarargs
@@ -405,7 +476,7 @@ class PipeSlotsTest {
     }
 
     private static PipeRecipes.Need<Stack> only(String id) {
-        return new PipeRecipes.Need<>(id, stack -> stack.id().equals(id), stack(id, 1), 1);
+        return new PipeRecipes.Need<>(id, stack -> stack.id().equals(id), stack(id, 1), 1, true);
     }
 
     private static PipeRecipes.Need<Stack> bar() {

@@ -162,8 +162,8 @@ final class WorldBlocks implements Resource<ChunkStore> {
         millis += seconds * 1_000.0;
         int whole = (int) millis;
         millis -= whole;
-        // A copy, because a listener of an event may touch a grid that is new to us.
         pipeRecipes.clear();
+        // A copy, because a listener of an event may touch a grid that is new to us.
         for (Grid grid : List.copyOf(grids.values())) {
             grid.placing.clear();
             if (whole > 0) {

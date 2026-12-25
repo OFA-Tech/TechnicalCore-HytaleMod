@@ -26,8 +26,13 @@ public final class PipeRecipes {
      *
      * @param kind equal for ingredients that name the same thing, so they can share a slot
      * @param sample an item that serves it, or null if none is known before it arrives
+     * @param exact whether only the sample serves it
      */
-    public record Need<S>(Object kind, Predicate<S> matches, S sample, int count) {}
+    public record Need<S>(Object kind, Predicate<S> matches, S sample, int count, boolean exact) {
+        public Need(Object kind, Predicate<S> matches, S sample, int count) {
+            this(kind, matches, sample, count, false);
+        }
+    }
 
     /**
      * @param list the list the recipe is from, so two of one id are warned about apart
@@ -41,13 +46,42 @@ public final class PipeRecipes {
      */
     public static final class Kept<S> {
         private final Map<String, List<Candidate<S>>> kept = new HashMap<>();
+        private final Map<List<Object>, Boolean> answers = new HashMap<>();
 
-        public List<Candidate<S>> get(String type, Supplier<List<Candidate<S>>> make) {
+        /** A machine type whose recipes cannot be listed gets none until cleared, and costs no other pipe. */
+        public List<Candidate<S>> get(AddonLists lists, String type, Supplier<List<Candidate<S>>> make) {
             return kept.computeIfAbsent(
-                    type, key -> make.get().stream().map(Kept::once).toList());
+                    type,
+                    key -> lists.attempt(
+                                    "machine",
+                                    type,
+                                    () -> make.get().stream().map(Kept::once).toList())
+                            .orElse(List.of()));
+        }
+
+        /**
+         * {@link PipeRecipes#starts}, asked once for each offered item and what lies there until cleared, because a
+         * pipe asks again for every slot and every tick.
+         */
+        public boolean starts(
+                AddonLists lists,
+                String type,
+                List<Candidate<S>> recipes,
+                S offered,
+                List<S> present,
+                int inputs,
+                ItemStacks<S> items) {
+            List<Object> question = List.of(
+                    type,
+                    inputs,
+                    items.id(offered),
+                    present.stream().map(items::id).toList());
+            return answers.computeIfAbsent(
+                    question, key -> PipeRecipes.starts(lists, type, recipes, offered, present, inputs, items));
         }
 
         public void clear() {
+            answers.clear();
             kept.clear();
         }
 
@@ -85,10 +119,18 @@ public final class PipeRecipes {
      * @return whether some recipe would still fit with this item in one more slot
      */
     public static <S> boolean starts(
-            AddonLists lists, List<Candidate<S>> recipes, S offered, List<S> present, int inputs, ItemStacks<S> items) {
+            AddonLists lists,
+            String machine,
+            List<Candidate<S>> recipes,
+            S offered,
+            List<S> present,
+            int inputs,
+            ItemStacks<S> items) {
         return recipes.stream()
                 .anyMatch(recipe -> lists.attempt(
-                                recipe.list(), recipe.id(), () -> fits(lists, recipe, offered, present, inputs, items))
+                                recipe.list(),
+                                recipe.id(),
+                                () -> fits(lists, machine, recipe, offered, present, inputs, items))
                         .orElse(false));
     }
 
@@ -97,7 +139,13 @@ public final class PipeRecipes {
      * there and the samples. An ingredient that none of them serves gets a slot of its own.
      */
     private static <S> boolean fits(
-            AddonLists lists, Candidate<S> recipe, S offered, List<S> present, int inputs, ItemStacks<S> items) {
+            AddonLists lists,
+            String machine,
+            Candidate<S> recipe,
+            S offered,
+            List<S> present,
+            int inputs,
+            ItemStacks<S> items) {
         List<Need<S>> needs = recipe.needs().get();
         if (needs == null) {
             return false;
@@ -109,6 +157,18 @@ public final class PipeRecipes {
             useful |= takesOffered[i];
         }
         if (!useful) {
+            return false;
+        }
+        if (neverFits(needs, inputs, items)) {
+            // The game's own recipes are nobody's to change.
+            if (recipe.list().equals(AddonLists.RECIPES)) {
+                lists.warnOnce(
+                        recipe.list(),
+                        recipe.id(),
+                        "pipes " + machine,
+                        "Recipe " + recipe.id() + " cannot run through pipes in " + machine + ": it needs more "
+                                + "different items than there are input slots, or more of one item than a stack holds");
+            }
             return false;
         }
 
@@ -169,40 +229,102 @@ public final class PipeRecipes {
                 aboveAStack |= total[k] > largest;
             }
         }
-        if (counts.size() > inputs || aboveAStack) {
-            // The game's own recipes are nobody's to change.
-            if (recipe.list().equals(AddonLists.RECIPES)) {
-                lists.warnOnce(
-                        recipe.list(),
-                        recipe.id(),
-                        "pipes",
-                        "Recipe " + recipe.id() + " cannot run through pipes: it needs more input slots, or more of "
-                                + "one item than a stack holds. Players can still fill the slots by hand");
-            }
+        if (aboveAStack) {
             return false;
         }
 
         // Also useful: an ingredient more gets a stack of its own, for a player's stack that is not full.
         boolean another = served(takes, own + 1) > served(takes, own);
-        int spare = inputs - own - 1 - unknown;
-        List<S> samples = full.subList(own + 1, full.size());
-        for (int chosen = 0; spare >= 0 && chosen < 1 << samples.size(); chosen++) {
-            if (Integer.bitCount(chosen) > spare) {
-                continue;
-            }
-            List<S> with = new ArrayList<>(full.subList(0, own));
-            for (int i = 0; i < samples.size(); i++) {
-                if ((chosen & 1 << i) != 0) {
-                    with.add(samples.get(i));
-                }
-            }
-            List<S> without = List.copyOf(with);
-            with.add(full.get(own));
-            if (ItemSlots.covers(items, covered, with) && (another || !ItemSlots.covers(items, covered, without))) {
-                return true;
+        List<S> samples = new ArrayList<>();
+        for (int i = own + 1; i < full.size(); i++) {
+            int at = i;
+            if (covered.stream().anyMatch(need -> need.matches().test(full.get(at)))) {
+                samples.add(full.get(i));
             }
         }
-        return false;
+        List<S> with = new ArrayList<>(full.subList(0, own));
+        with.add(full.get(own));
+        return new Choice<>(items, covered, samples, full.get(own), another, inputs - own - 1 - unknown).from(with, 0);
+    }
+
+    /**
+     * Whether what only one item serves already rules the recipe out, whatever lies there or is offered. Nothing is
+     * said while an ingredient has no known item.
+     */
+    private static <S> boolean neverFits(List<Need<S>> needs, int inputs, ItemStacks<S> items) {
+        if (needs.stream().anyMatch(need -> need.sample() == null)) {
+            return false;
+        }
+        Map<String, Integer> totals = new HashMap<>();
+        Map<String, Integer> limits = new HashMap<>();
+        for (Need<S> need : needs) {
+            if (need.exact()) {
+                totals.merge(items.id(need.sample()), need.count(), Integer::sum);
+                limits.put(items.id(need.sample()), items.maxCount(need.sample()));
+            }
+        }
+        return totals.size() > inputs
+                || totals.entrySet().stream().anyMatch(total -> total.getValue() > limits.get(total.getKey()));
+    }
+
+    /**
+     * Searches which samples to add in the free slots. More stacks never cover less, so a branch ends as soon as even
+     * all the samples left would not do, or the ingredients still open need more slots than are free.
+     */
+    private record Choice<S>(
+            ItemStacks<S> items,
+            List<ItemSlots.Need<S>> needs,
+            List<S> samples,
+            S offered,
+            boolean another,
+            int spare) {
+
+        /** @param with what lies there, the offered item and the samples chosen so far */
+        boolean from(List<S> with, int next) {
+            if (spare < 0) {
+                return false;
+            }
+            if (ItemSlots.covers(items, needs, with)) {
+                // Where it does without the offered item, it does so with any more samples too.
+                if (another) {
+                    return true;
+                }
+                List<S> without = new ArrayList<>(with);
+                without.removeIf(stack -> stack == offered);
+                return !ItemSlots.covers(items, needs, without);
+            }
+            List<S> all = new ArrayList<>(with);
+            all.addAll(samples.subList(next, samples.size()));
+            int free = spare - (int) with.stream().filter(samples::contains).count();
+            if (free <= 0 || !ItemSlots.covers(items, needs, all) || apart(with) > free) {
+                return false;
+            }
+            for (int i = next; i < samples.size(); i++) {
+                List<S> more = new ArrayList<>(with);
+                more.add(samples.get(i));
+                if (from(more, i + 1)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /** @return at least this many more stacks are needed: open ingredients that no one sample serves together */
+        private int apart(List<S> with) {
+            List<S> used = new ArrayList<>();
+            int count = 0;
+            for (ItemSlots.Need<S> need : needs) {
+                if (with.stream().anyMatch(need.matches())) {
+                    continue;
+                }
+                List<S> serving = samples.stream().filter(need.matches()).toList();
+                if (serving.stream().noneMatch(used::contains)) {
+                    used.addAll(serving);
+                    count++;
+                }
+            }
+            return count;
+        }
     }
 
     /** @return how many of the ingredients can each have one of the first {@code stacks} stacks of their own */

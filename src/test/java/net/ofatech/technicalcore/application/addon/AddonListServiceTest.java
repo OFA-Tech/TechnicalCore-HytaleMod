@@ -2,6 +2,7 @@ package net.ofatech.technicalcore.application.addon;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.List;
 import net.ofatech.controlcore.domain.model.text.Text;
 import net.ofatech.technicalcore.api.AddonList;
 import net.ofatech.technicalcore.domain.guard.DomainException;
@@ -14,6 +15,26 @@ class AddonListServiceTest {
     private final RecordingLog log = new RecordingLog();
     private final AddonList<String> list = new AddonListService<>(
             new FakeClashes().table("technicalcore:machines", Text.of("Machines")), "machine", log, id -> {});
+
+    @Test
+    void aReplacedEntryIsWarnedAboutAgain() {
+        var lists = new AddonLists(new FakeClashes(), log);
+        var type = net.ofatech.technicalcore.domain.machine.RecipeType.of(
+                "Press",
+                1,
+                List.of(new net.ofatech.technicalcore.domain.machine.RecipeType.Ingredient("rock", 1)),
+                List.of(new net.ofatech.technicalcore.domain.machine.RecipeType.Result("sand", 1, 1_000)));
+        var first = lists.recipes().add("mymod", "mymod:r", 0, () -> type);
+        lists.warnOnce(AddonLists.RECIPES, "mymod:r", "pipes", "first");
+        lists.warnOnce(AddonLists.RECIPES, "mymod:r", "pipes", "first");
+        first.close();
+        lists.recipes().add("mymod", "mymod:r", 0, () -> type);
+        lists.warnOnce(AddonLists.RECIPES, "mymod:r", "pipes", "second");
+
+        assertThat(log.lines)
+                .filteredOn(line -> line.matches(".*(first|second)"))
+                .hasSize(2);
+    }
 
     @Test
     void anAddedEntryIsFoundUntilItIsTakenOut() {

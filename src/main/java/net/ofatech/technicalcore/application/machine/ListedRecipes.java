@@ -60,6 +60,7 @@ public final class ListedRecipes {
                 kind,
                 stack -> matches.test(what, stack),
                 item == null ? null : host.stack(item, 1),
-                ingredient.count());
+                ingredient.count(),
+                what.by() == ItemMatch.By.ITEM);
     }
 }
