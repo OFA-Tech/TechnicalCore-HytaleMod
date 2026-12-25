@@ -828,7 +828,7 @@ class PlacedBlocksTest {
     @Test
     void placingAGeneratorWithFuelLeftKeepsTheBurnTimeAndThePlacer() {
         SavedData item = new SavedData(
-                2, Map.of("Type", GENERATOR, "Private", false, "BurnMillis", 700L, "Energy", 0L, "Millijoules", 0L));
+                3, Map.of("Type", GENERATOR, "Private", false, "BurnMillis", 700L, "Energy", 0L, "Millijoules", 0L));
         load(0, BlockKind.SOURCE, GENERATOR, null);
         blocks.own(at(0), PLAYER);
 
@@ -977,15 +977,20 @@ class PlacedBlocksTest {
         Map<String, Object> burning = Map.of("BurnMillis", 700L, "Energy", 1_000L, "Millijoules", 0L);
         List<Late> saved = List.of(
                 new Late(BlockKind.LINE, "late:cable", cable(300)),
-                new Late(BlockKind.STORE, "late:battery", block("late:battery", Map.of("Energy", 5_000L))),
+                new Late(
+                        BlockKind.STORE,
+                        "late:battery",
+                        new SavedData(
+                                2,
+                                block("late:battery", Map.of("Energy", 5_000L)).values())),
                 new Late(
                         BlockKind.SOURCE,
                         "late:generator",
-                        new SavedData(2, block("late:generator", burning).values())),
+                        new SavedData(3, block("late:generator", burning).values())),
                 new Late(
                         BlockKind.SOURCE,
                         "late:engine",
-                        new SavedData(2, block("late:engine", burning).values())),
+                        new SavedData(3, block("late:engine", burning).values())),
                 new Late(
                         BlockKind.CONVERTER,
                         "late:converter",
@@ -1824,7 +1829,7 @@ class PlacedBlocksTest {
         Map<String, Object> values = new HashMap<>(furnaceWith(1_000, upgrades).values());
         values.put("Type", WASHER);
         values.put("Tanks", tanks);
-        return new SavedData(4, values);
+        return new SavedData(5, values);
     }
 
     private static Recipe<String> washing(Host host) {
@@ -3786,7 +3791,7 @@ class PlacedBlocksTest {
     }
 
     private static SavedData chargedBattery(long joules) {
-        return new SavedData(1, Map.of("Type", BATTERY, "Private", false, "Energy", joules));
+        return new SavedData(2, Map.of("Type", BATTERY, "Private", false, "Energy", joules));
     }
 
     private static SavedData furnaceWith(long joules, List<String> upgrades) {

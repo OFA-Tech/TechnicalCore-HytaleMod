@@ -46,6 +46,7 @@ state.NOT_NOW = Não gera nada agora
 state.AT_LIMIT = O cabo mais fraco limita esta linha
 state.TYPE_MISSING = Falta o mod que adiciona este bloco
 state.UNREADABLE = Os dados salvos não podem ser lidos. Eles são mantidos como estão
+state.OTHER_KIND = Guarda outro tipo de energia que o mod agora indica, então a mantém
 state.FAILED = Parado por um erro
 state.TURNING = Girando
 state.NO_FORCE = Nenhum motor deste eixo está ligado

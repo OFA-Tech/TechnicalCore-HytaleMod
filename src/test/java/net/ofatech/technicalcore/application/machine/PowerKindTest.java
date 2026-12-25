@@ -22,8 +22,11 @@ import net.ofatech.technicalcore.domain.liquid.ContentAmount;
 import net.ofatech.technicalcore.domain.liquid.ContentEnergy;
 import net.ofatech.technicalcore.domain.machine.Access;
 import net.ofatech.technicalcore.domain.machine.BlockKind;
+import net.ofatech.technicalcore.domain.machine.Job;
 import net.ofatech.technicalcore.domain.machine.LineType;
 import net.ofatech.technicalcore.domain.machine.MachineBlock;
+import net.ofatech.technicalcore.domain.machine.MachineData;
+import net.ofatech.technicalcore.domain.machine.MachineFormats;
 import net.ofatech.technicalcore.domain.machine.MachineType;
 import net.ofatech.technicalcore.domain.machine.Readout;
 import net.ofatech.technicalcore.domain.machine.RecipeType;
@@ -182,14 +185,14 @@ class PowerKindTest {
                 at(0),
                 BlockKind.LINE,
                 "test:vein",
-                CableData.FORMAT.write(new CableData(300, Set.of())),
+                CableData.FORMAT.write(new CableData(300, Set.of())).with("Power", MANA),
                 Face.UP,
                 new Host());
         blocks.load(
                 at(1),
                 BlockKind.LINE,
                 "test:vein",
-                CableData.FORMAT.write(new CableData(100, Set.of())),
+                CableData.FORMAT.write(new CableData(100, Set.of())).with("Power", MANA),
                 Face.UP,
                 new Host());
         run(50);
@@ -339,6 +342,133 @@ class PowerKindTest {
     void noMachineRunsOnHeatOrRotation() {
         assertThatThrownBy(() -> press().power(PowerKind.HEAT)).isInstanceOf(DomainException.class);
         assertThatThrownBy(() -> press().power(PowerKind.ROTATION)).isInstanceOf(DomainException.class);
+    }
+
+    @Test
+    void storedPowerNeverTurnsIntoAnotherKind() {
+        kind(LineRule.likeElectricity());
+        List<Subscription> mana = blocksOf(MANA);
+        run(1_000);
+        List<Long> held = List.of(energy(1), energy(2));
+        assertThat(held).allMatch(joules -> joules > 0);
+
+        mana.forEach(Subscription::close);
+        List<Subscription> electric = blocksOf(PowerKind.ELECTRICITY);
+        run(1_000);
+
+        for (int x = 1; x <= 2; x++) {
+            assertThat(blocks.readout(at(x)).orElseThrow().state()).isEqualTo(Readout.State.OTHER_KIND);
+        }
+        var cable = blocks.unload(at(1));
+        var store = blocks.unload(at(2));
+        blocks.load(at(1), BlockKind.LINE, "test:vein", cable, Face.UP, new Host());
+        blocks.load(at(2), BlockKind.STORE, "test:gem", store, Face.UP, new Host());
+        run(1_000);
+        assertThat(blocks.unload(at(1))).isEqualTo(cable);
+        assertThat(blocks.unload(at(2))).isEqualTo(store);
+        blocks.load(at(1), BlockKind.LINE, "test:vein", cable, Face.UP, new Host());
+        blocks.load(at(2), BlockKind.STORE, "test:gem", store, Face.UP, new Host());
+
+        electric.forEach(Subscription::close);
+        blocksOf(MANA);
+        blocks.step(1);
+        assertThat(energy(1)).isBetween(held.get(0) - 1, held.get(0) + 1);
+        assertThat(energy(2)).isBetween(held.get(1), held.get(1) + 1);
+    }
+
+    @Test
+    void theItemOfABrokenStoreKeepsItsKind() {
+        kind(LineRule.likeElectricity());
+        List<Subscription> mana = blocksOf(MANA);
+        run(1_000);
+        var item = blocks.remove(at(2)).orElseThrow().item().orElseThrow();
+
+        mana.forEach(Subscription::close);
+        blocksOf(PowerKind.ELECTRICITY);
+        // As the server places it: an empty block first, then the one of the item in its place.
+        blocks.load(at(2), BlockKind.STORE, "test:gem", null, Face.UP, new Host());
+        var placed = blocks.replace(at(2), BlockKind.STORE, "test:gem", item);
+        blocks.load(at(2), BlockKind.STORE, "test:gem", placed, Face.UP, new Host());
+
+        assertThat(blocks.readout(at(2)).orElseThrow().state()).isEqualTo(Readout.State.OTHER_KIND);
+    }
+
+    @Test
+    void anEmptyBlockTakesTheNewKind() {
+        kind(LineRule.likeElectricity());
+        List<Subscription> mana = blocksOf(MANA);
+        blocks.saveAll();
+        var store = blocks.unload(at(2));
+
+        mana.forEach(Subscription::close);
+        blocksOf(PowerKind.ELECTRICITY);
+        blocks.load(new BlockPos(9, 0, 0), BlockKind.STORE, "test:gem", store, Face.UP, new Host());
+
+        assertThat(blocks.readout(new BlockPos(9, 0, 0)).orElseThrow().state()).isNotEqualTo(Readout.State.OTHER_KIND);
+    }
+
+    @Test
+    void aJobPaidInOneKindDoesNotFinishOnAnother() {
+        kind(LineRule.likeElectricity());
+        Subscription mana = lists.machines().add("test", "test:kiln", 0, () -> press().power(MANA));
+        lists.contentEnergies().add("test", "test:mud", 0, () -> ContentEnergy.of(1));
+        lists.recipes()
+                .add(
+                        "test",
+                        "test:baking",
+                        0,
+                        () -> new RecipeType(
+                                "Press",
+                                1_000,
+                                List.of(new RecipeType.Ingredient("dirt", 1)),
+                                List.of(new RecipeType.Result("bar", 1, 1_000)),
+                                List.of(),
+                                List.of(new ContentAmount(ContentKind.LIQUIDS, "test:mud", 50))));
+        Host host = new Host();
+        host.inputs.add("dirt");
+        var electricityPaid = MachineFormats.machine(new TextItems()::write, new TextItems()::read)
+                .write(new MachineBlock<>(
+                        "test:kiln",
+                        Access.NOBODY,
+                        new MachineData<>(
+                                1,
+                                List.of(),
+                                List.of(),
+                                0,
+                                List.of(new Job<>(
+                                        List.of("dirt"),
+                                        List.of("bar"),
+                                        1_000,
+                                        500,
+                                        List.of(),
+                                        List.of(),
+                                        List.of())))));
+        blocks.load(PRESS, BlockKind.MACHINE, "test:kiln", electricityPaid, Face.UP, host);
+
+        run(10_000);
+
+        assertThat(blocks.readout(PRESS).orElseThrow().state()).isEqualTo(Readout.State.OTHER_KIND);
+        assertThat(host.outputs).isEmpty();
+        assertThat(mana).isNotNull();
+    }
+
+    /** The well, cable and store of {@link #build}, on the given kind. */
+    private List<Subscription> blocksOf(String kind) {
+        List<Subscription> added = List.of(
+                lists.sources()
+                        .add(
+                                "test",
+                                "test:well",
+                                0,
+                                () -> SourceType.of(kind, 200).rule(view -> Share.FULL)),
+                lists.lines().add("test", "test:vein", 0, () -> LineType.of(kind, 100, 10_000)),
+                lists.stores().add("test", "test:gem", 0, () -> StoreType.of(kind, 100_000, 10_000)));
+        if (blocks.readout(at(0)).isEmpty()) {
+            blocks.load(at(0), BlockKind.SOURCE, "test:well", null, Face.UP, new Host());
+            blocks.load(at(1), BlockKind.LINE, "test:vein", null, Face.UP, new Host());
+            blocks.load(at(2), BlockKind.STORE, "test:gem", null, Face.UP, new Host());
+        }
+        return added;
     }
 
     private static MachineType press() {

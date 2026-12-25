@@ -46,6 +46,7 @@ state.NOT_NOW = Gives nothing right now
 state.AT_LIMIT = The weakest cable limits this line
 state.TYPE_MISSING = The mod that adds this block is missing
 state.UNREADABLE = Its saved data cannot be read. It is kept as it is
+state.OTHER_KIND = It holds another kind of power than its mod now names, so it keeps it
 state.FAILED = Stopped by an error
 state.TURNING = Turning
 state.NO_FORCE = No engine on this shaft is running

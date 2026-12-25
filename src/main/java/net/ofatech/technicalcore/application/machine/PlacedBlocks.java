@@ -155,6 +155,8 @@ public final class PlacedBlocks<S> {
         private SavedData lastSaved;
         /** What its addon's code remembers, as it is saved, or null. */
         private Object memory;
+        /** The kind of power its save names, or null. */
+        private Object power;
         /** The error that stopped it, or null. */
         private Throwable stoppedBy;
 
@@ -2228,24 +2230,32 @@ public final class PlacedBlocks<S> {
         }
         // Read first: if it changes while the block is made, the next step only loads the block once more.
         Object entry = entryOf(kind, type);
-        Block<S> block = switch (kind) {
-            case LINE -> cable(pos, type, saved, host);
-            case STORE -> battery(pos, type, saved, host);
-            case SOURCE -> source(pos, type, saved, facing, host);
-            case MACHINE -> machine(pos, type, saved, host);
-            case SHAFT -> part(kind, type, Part.shaft(Part.Axis.of(facing)), host);
-            case SMALL_GEAR -> part(kind, type, Part.gear(Part.Axis.of(facing), false), host);
-            case LARGE_GEAR -> part(kind, type, Part.gear(Part.Axis.of(facing), true), host);
-            case GEARBOX -> part(kind, type, Part.gearbox(), host);
-            case CONVERTER -> converter(pos, type, saved, facing, host);
-            case PIPE -> pipe(pos, type, saved, host);
-            case TANK -> tank(pos, type, saved, host);
-            case USER -> user(pos, type, saved, host);
-        };
+        String power = powerOf(entry);
+        Object held = saved == null ? null : heldPower(saved);
+        // A kind that is not there keeps the block off anyway, for that reason.
+        boolean otherKind = power != null && holdsPower(saved) && there(power) && !held.equals(power);
+        Block<S> block = otherKind
+                ? otherKind(pos, kind, type, saved, host)
+                : switch (kind) {
+                    case LINE -> cable(pos, type, saved, host);
+                    case STORE -> battery(pos, type, saved, host);
+                    case SOURCE -> source(pos, type, saved, facing, host);
+                    case MACHINE -> machine(pos, type, saved, host);
+                    case SHAFT -> part(kind, type, Part.shaft(Part.Axis.of(facing)), host);
+                    case SMALL_GEAR -> part(kind, type, Part.gear(Part.Axis.of(facing), false), host);
+                    case LARGE_GEAR -> part(kind, type, Part.gear(Part.Axis.of(facing), true), host);
+                    case GEARBOX -> part(kind, type, Part.gearbox(), host);
+                    case CONVERTER -> converter(pos, type, saved, facing, host);
+                    case PIPE -> pipe(pos, type, saved, host);
+                    case TANK -> tank(pos, type, saved, host);
+                    case USER -> user(pos, type, saved, host);
+                };
         block.facing = facing;
         block.entry = entry;
         block.kindEntry = kindOf(entry);
         block.memory = saved == null ? null : saved.values().get("Memory");
+        // Electricity is not named: a save that names nothing holds it.
+        block.power = otherKind || power == null || power.equals(PowerKind.ELECTRICITY) ? null : power;
         if (block.grid == null) {
             block.grid = grid;
         }
@@ -2257,6 +2267,63 @@ public final class PlacedBlocks<S> {
                 || kind == BlockKind.USER) {
             working.put(pos, block);
         }
+    }
+
+    private static final String POWER = "Power";
+
+    /** The power a block of this entry holds, as its save names it; null for a block that holds none. */
+    private static String powerOf(Object entry) {
+        return switch (entry) {
+            case LineType line -> line.kind();
+            case StoreType store -> store.kind();
+            case SourceType source -> source.kind();
+            case UserType user -> user.kind();
+            case MachineType machine -> machine.power();
+            case ConverterType converter ->
+                converter.to() == null ? converter.kind() : converter.kind() + ">" + converter.to();
+            case null, default -> null;
+        };
+    }
+
+    private boolean there(String power) {
+        return Arrays.stream(power.split(">")).allMatch(kind -> carried(kind) || PowerKind.ROTATION.equals(kind));
+    }
+
+    private static Object heldPower(SavedData saved) {
+        Object named = saved.values().get(POWER);
+        if (named != null) {
+            return named;
+        }
+        // Only a heated cable says how much heat a degree takes.
+        return saved.values().containsKey("PerDegree") ? PowerKind.HEAT : PowerKind.ELECTRICITY;
+    }
+
+    private static boolean holdsPower(SavedData saved) {
+        return saved != null
+                && (saved.values().containsKey("Jobs")
+                        || saved.values().containsKey("Job")
+                        || Stream.of("Energy", "BurnMillis", "Millijoules", "Thousandths", "Heat", "Opened")
+                                .anyMatch(key ->
+                                        saved.values().get(key) instanceof Number number && number.longValue() > 0));
+    }
+
+    /** Stays off and touches nothing, so that no kind of power ever turns into another. */
+    private Block<S> otherKind(BlockPos pos, BlockKind kind, String type, SavedData saved, BlockHost<S> host) {
+        log.warn(type + " at " + pos + " stays off and keeps its data: it holds another kind of power");
+        Body<S> body = new Off<>(kind, type, saved, Readout.State.OTHER_KIND, null);
+        if (kind == BlockKind.LINE) {
+            Set<Face> closed = understand(pos, kind, type, CableData.FORMAT, saved)
+                    .map(CableData::closed)
+                    .orElse(Set.of());
+            return new Block<>(kind, type, host, body, Access.NOBODY, closed, saved);
+        }
+        Object owner = saved.values().get("Owner");
+        Access access = owner == null
+                ? Access.NOBODY
+                : new Access(
+                        PlayerId.of(java.util.UUID.fromString((String) owner)),
+                        Boolean.TRUE.equals(saved.values().get("Private")));
+        return new Block<>(kind, type, host, body, access, Set.of(), saved);
     }
 
     private Object entryOf(BlockKind kind, String type) {
@@ -2314,7 +2381,7 @@ public final class PlacedBlocks<S> {
     private void loadAgain(BlockPos pos, Block<S> block) {
         SavedData data;
         try {
-            data = withMemory(block.body.data(block.access, block.closed), block.memory);
+            data = stamped(block);
         } catch (RuntimeException | LinkageError e) {
             log.error("Could not save " + block.type + " at " + pos + ", so it goes on with its old numbers", e);
             return;
@@ -3017,7 +3084,11 @@ public final class PlacedBlocks<S> {
         }
         working.remove(pos);
         detach(pos, block);
-        return Optional.of(block.body.breakUp(pos));
+        Removed<S> removed = block.body.breakUp(pos);
+        return Optional.of(new Removed<>(
+                removed.drops(),
+                removed.item().map(item -> block.body instanceof Off<S> ? item : item.with(POWER, block.power)),
+                removed.energyLost()));
     }
 
     /**
@@ -3071,13 +3142,27 @@ public final class PlacedBlocks<S> {
         }
         CableData cable = from.value().value();
         CableData other = into.value().value();
+        Object power =
+                cable.share() > 0 ? old.values().get(POWER) : next.values().get(POWER);
+        if (cable.share() > 0
+                && other.share() > 0
+                && !Objects.equals(power, next.values().get(POWER))) {
+            // Kinds do not add up: the line that was there keeps its own.
+            return old;
+        }
         if (cable.perDegree() > 0 || other.perDegree() > 0) {
             // Adding two shares of heat would make the pipe hotter than either was.
             CableData hotter = degrees(other) > degrees(cable) ? other : cable;
-            return CableData.FORMAT.write(new CableData(hotter.share(), cable.closed(), hotter.perDegree()));
+            return CableData.FORMAT
+                    .write(new CableData(hotter.share(), cable.closed(), hotter.perDegree()))
+                    .with(
+                            POWER,
+                            hotter == cable
+                                    ? old.values().get(POWER)
+                                    : next.values().get(POWER));
         }
         long share = Math.addExact(cable.share(), other.share());
-        return CableData.FORMAT.write(new CableData(share, cable.closed()));
+        return CableData.FORMAT.write(new CableData(share, cable.closed())).with(POWER, power);
     }
 
     private static double degrees(CableData data) {
@@ -3188,12 +3273,13 @@ public final class PlacedBlocks<S> {
     }
 
     private static SavedData withMemory(SavedData data, Object memory) {
-        if (data == null || memory == null) {
-            return data;
-        }
-        Map<String, Object> values = new HashMap<>(data.values());
-        values.put("Memory", memory);
-        return new SavedData(data.version(), values);
+        return data == null ? null : data.with("Memory", memory);
+    }
+
+    private SavedData stamped(Block<S> block) {
+        SavedData data = withMemory(block.body.data(block.access, block.closed), block.memory);
+        // What is off keeps its data as it was; what is empty may take any kind later.
+        return data == null || block.body instanceof Off<S> || !holdsPower(data) ? data : data.with(POWER, block.power);
     }
 
     /** Keeps what an accepted call wrote. */
@@ -3219,7 +3305,7 @@ public final class PlacedBlocks<S> {
     /** Keeps the last good data if the block cannot be written, so one bad item does not cost the rest. */
     private SavedData dataOf(BlockPos pos, Block<S> block) {
         try {
-            return withMemory(block.body.data(block.access, block.closed), block.memory);
+            return stamped(block);
         } catch (RuntimeException | LinkageError e) {
             log.error("Could not save " + block.type + " at " + pos, e);
             return block.lastSaved;

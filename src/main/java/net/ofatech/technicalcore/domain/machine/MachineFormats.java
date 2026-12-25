@@ -23,7 +23,8 @@ public final class MachineFormats {
 
     /** The data is the charge in joules. */
     public static final SaveFormat<MachineBlock<Long>> BATTERY =
-            format((energy, values) -> values.put("Energy", energy), values -> {
+            // Version 2 names the kind of power, which an older jar would take for electricity.
+            format(List.of(UnaryOperator.identity()), (energy, values) -> values.put("Energy", energy), values -> {
                 long energy = number(values, "Energy");
                 if (energy < 0) {
                     throw new DomainException("A battery cannot hold " + energy + " joules");
@@ -32,8 +33,8 @@ public final class MachineFormats {
             });
 
     public static final SaveFormat<MachineBlock<GeneratorData>> GENERATOR = format(
-            // Version 2 may hold a memory, which an older jar would drop.
-            List.of(UnaryOperator.identity()),
+            // Version 2 may hold a memory, which an older jar would drop, version 3 names the kind of power.
+            List.of(UnaryOperator.identity(), UnaryOperator.identity()),
             (data, values) -> {
                 values.put("BurnMillis", data.burnMillis());
                 values.put("Energy", data.energy());
@@ -52,8 +53,12 @@ public final class MachineFormats {
             Function<S, Object> writeItem, Function<Object, S> readItem) {
         return format(
                 // Version 2 may hold contents in a job, version 3 in tanks, version 4 a memory and finished jobs. An
-                // older jar would drop them, so it reads them as too new.
-                List.of(UnaryOperator.identity(), UnaryOperator.identity(), UnaryOperator.identity()),
+                // older jar would drop them, so it reads them as too new. Version 5 names the kind of power.
+                List.of(
+                        UnaryOperator.identity(),
+                        UnaryOperator.identity(),
+                        UnaryOperator.identity(),
+                        UnaryOperator.identity()),
                 (data, values) -> {
                     values.put("Tier", data.tier());
                     values.put("Upgrades", map(data.upgrades(), writeItem));

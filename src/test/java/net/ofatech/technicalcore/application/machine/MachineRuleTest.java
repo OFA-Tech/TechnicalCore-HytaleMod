@@ -586,7 +586,7 @@ class MachineRuleTest {
             PlacedBlocksTest.Host host = place(0, block.getValue(), block.getKey());
             run(1_000);
             SavedData saved = blocks.unload(at(0));
-            assertThat(saved.version()).as(block.getKey()).isEqualTo(2);
+            assertThat(saved.version()).as(block.getKey()).isEqualTo(3);
 
             // What an older version wrote still loads.
             blocks.load(at(0), block.getValue(), block.getKey(), new SavedData(1, saved.values()), Face.UP, host);

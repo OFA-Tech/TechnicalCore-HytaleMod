@@ -6,6 +6,8 @@
 
 - Other mods can add kinds of power of their own, converters between them, machines that run on them and blocks that
   use power. The example addon adds mana, a crystal and a press. Not tested in the game yet.
+- Fixed: stored power never turns into another kind when an addon changes what its block uses. The block stays off and
+  keeps it. Saves now name the kind, so an older version refuses them.
 - Fixed: an older version refuses a block whose addon keeps a memory, instead of dropping it; a recipe that can never
   fit the outputs no longer holds back another one; a job made up by an addon that can never fit is not started;
   another mod's container that keeps throwing is tried less often; an addon cannot use what is around a block later.

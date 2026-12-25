@@ -102,6 +102,8 @@ public record Readout(
         TYPE_MISSING,
         /** What it saved cannot be read, so it is kept untouched. */
         UNREADABLE,
+        /** Its addon now names another kind of power than what it holds, which it keeps untouched. */
+        OTHER_KIND,
         /** An error stopped it. It can be resumed. */
         FAILED;
 
@@ -115,6 +117,7 @@ public record Readout(
                         GEARS_TOO_FAR,
                         TYPE_MISSING,
                         UNREADABLE,
+                        OTHER_KIND,
                         FAILED -> true;
                 default -> false;
             };

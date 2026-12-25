@@ -1,5 +1,6 @@
 package net.ofatech.technicalcore.domain.save;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -13,6 +14,16 @@ public record SavedData(int version, Map<String, Object> values) {
 
     public SavedData {
         values = copy(values);
+    }
+
+    /** The same with one value more, or unchanged for no value. */
+    public SavedData with(String key, Object value) {
+        if (value == null) {
+            return this;
+        }
+        Map<String, Object> more = new HashMap<>(values);
+        more.put(key, value);
+        return new SavedData(version, more);
     }
 
     private static Map<String, Object> copy(Map<?, ?> values) {

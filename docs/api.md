@@ -317,6 +317,9 @@ api.powerKinds().add("mymod", "mymod:mana", 0, () -> PowerKind.of("Mana", "J"));
 - `MachineType.power(id)` runs a machine on it. **That power pays for items only:** such a machine pours no more energy
   into its tanks than it took from them, so your kind never turns into steam without a converter you declared.
 - While your mod is missing, its blocks are off and keep what they stored.
+- Stored power is saved with its kind. If an entry later names another kind, its placed blocks that hold power stay off,
+  say why and keep their data; they work again when the old kind is back. A save from before this names no kind and is
+  read as electricity (a heated cable as heat).
 
 ## A block that uses power
 

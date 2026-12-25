@@ -48,6 +48,7 @@ public final class MachineItems {
             return loaded;
         }
         MachineBlock<D> block = loaded.value().value();
-        return format.read(format.write(new MachineBlock<>(block.type(), new Access(placer, false), block.data())));
+        SavedData placed = format.write(new MachineBlock<>(block.type(), new Access(placer, false), block.data()));
+        return format.read(placed.with("Power", item.values().get("Power")));
     }
 }

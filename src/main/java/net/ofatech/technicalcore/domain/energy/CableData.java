@@ -34,7 +34,8 @@ public record CableData(long share, Set<Face> closed, long perDegree) {
                     ((List<?>) values.get("Closed"))
                             .stream().map(face -> Face.valueOf((String) face)).collect(Collectors.toSet()),
                     values.get("PerDegree") instanceof Number perDegree ? perDegree.longValue() : 0),
-            List.of());
+            // Version 2 names the kind of power, which an older jar would take for electricity.
+            List.of(java.util.function.UnaryOperator.identity()));
 
     public CableData(long share, Set<Face> closed) {
         this(share, closed, 0);
