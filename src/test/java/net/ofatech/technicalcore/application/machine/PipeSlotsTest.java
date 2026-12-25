@@ -667,6 +667,8 @@ class PipeSlotsTest {
                 "metal", stack -> stack.id().equals("gold") || stack.id().equals("iron"), null, 1);
     }
 
+    @SafeVarargs
+    @SuppressWarnings("varargs")
     private PipeSlots<Stack> machine(Box box, PipeRecipes.Candidate<Stack>... recipes) {
         AddonLists lists = new AddonLists(new FakeClashes(), new RecordingLog());
         return PipeSlots.machine(
@@ -680,6 +682,7 @@ class PipeSlotsTest {
     }
 
     @SafeVarargs
+    @SuppressWarnings("varargs")
     private static PipeRecipes.Candidate<Stack> recipe(String id, PipeRecipes.Need<Stack>... needs) {
         return new PipeRecipes.Candidate<>("recipes", id, () -> List.of(needs));
     }
