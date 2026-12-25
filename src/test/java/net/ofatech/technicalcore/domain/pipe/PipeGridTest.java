@@ -847,6 +847,31 @@ class PipeGridTest {
     }
 
     @Test
+    void aTargetLaidWhereTheWalkAlreadyWasGetsAnotherWalk() {
+        Chest[] under = longLine(PipeGrid.PIPES_WALKED_PER_STEP + 100, Spread.FURTHEST);
+        grid.step(50, this::find);
+        chest(at(3).next(Face.UP).next(Face.UP), 1_000);
+        grid.add(at(3).next(Face.UP), RATE, Access.NOBODY, Map.of(Face.UP, push()));
+        seconds(5);
+        long far = under[2].count("iron");
+
+        seconds(5);
+
+        assertThat(under[2].count("iron")).isEqualTo(far + 40);
+    }
+
+    @Test
+    void aPipeTakenOutInFrontOfTheWalkIsLeftOut() {
+        longLine(PipeGrid.PIPES_WALKED_PER_STEP + 100, Spread.FURTHEST);
+        grid.step(50, this::find);
+        grid.remove(at(PipeGrid.PIPES_WALKED_PER_STEP + 1));
+
+        seconds(5);
+
+        assertThat(grid.all()).hasSize(2);
+    }
+
+    @Test
     void aNewTargetIsServedInTurnUntilItsDistanceIsKnown() {
         int length = PipeGrid.PIPES_WALKED_PER_STEP + 100;
         longLine(length, Spread.FURTHEST);
