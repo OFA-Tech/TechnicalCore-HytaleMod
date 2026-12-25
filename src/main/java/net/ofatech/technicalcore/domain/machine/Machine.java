@@ -97,7 +97,10 @@ public final class Machine<S> implements Device {
         if (joules < 0 || joules > demand()) {
             throw new DomainException("The buffer has no room for " + joules + " joules");
         }
-        change(data.energy() + joules, data.jobs());
+        // A sleeping machine wakes when its data is replaced, so nothing arriving must replace nothing.
+        if (joules > 0) {
+            change(data.energy() + joules, data.jobs());
+        }
     }
 
     /** An upgrade may change what the buffer holds. Energy above it stays until it is used. */

@@ -1432,6 +1432,20 @@ class PlacedBlocksTest {
     }
 
     @Test
+    void aMachineOnACableWithNothingToDoSleepsToo() {
+        load(1, BlockKind.LINE, CABLE, null);
+        load(2, BlockKind.STORE, BATTERY, chargedBattery(5_000));
+        Host furnace = load(0, BlockKind.MACHINE, FURNACE, null);
+        run(2_000);
+        int asked = furnace.recipeAsks;
+
+        run(1_000);
+
+        assertThat(readout(0).energy()).isEqualTo(1_000);
+        assertThat(furnace.recipeAsks).isEqualTo(asked);
+    }
+
+    @Test
     void anItemWakesASleepingMachine() {
         Host furnace = asleep();
         furnace.inputs.add("ore");
