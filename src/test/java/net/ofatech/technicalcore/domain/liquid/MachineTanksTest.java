@@ -1,0 +1,106 @@
+package net.ofatech.technicalcore.domain.liquid;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.ArrayList;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+
+class MachineTanksTest {
+
+    private static final String LIQUIDS = "technicalcore:liquids";
+    private static final String GASES = "technicalcore:gases";
+    private static final String WATER = "test:water";
+    private static final String OIL = "test:oil";
+
+    @Test
+    void takesFromSeveralInputTanksAndSaysWhatEnergyWentWithIt() {
+        Tank first = tank(LIQUIDS, 100, new TankData(WATER, 30, 2));
+        Tank second = tank(LIQUIDS, 100, new TankData(WATER, 50, 5));
+        MachineTanks tanks = tanks(List.of(first, second), List.of());
+
+        assertThat(tanks.take(List.of(water(40)))).hasValue(30 * 2 + 10 * 5);
+
+        assertThat(first.data()).isEqualTo(TankData.EMPTY);
+        assertThat(second.data().amount()).isEqualTo(40);
+    }
+
+    @Test
+    void takesNothingIfOneContentIsShortAlsoWhenItIsNamedTwice() {
+        Tank in = tank(LIQUIDS, 100, new TankData(WATER, 50));
+        Tank out = tank(LIQUIDS, 100, new TankData(WATER, 90));
+        MachineTanks tanks = tanks(List.of(in), List.of(out));
+
+        assertThat(tanks.take(List.of(water(30), water(30)))).isEmpty();
+
+        assertThat(in.data().amount()).isEqualTo(50);
+        assertThat(out.data().amount()).isEqualTo(90);
+    }
+
+    @Test
+    void resultsFitOnlyInOutputTanksOfTheirKindAllTogether() {
+        Tank in = tank(LIQUIDS, 1_000, TankData.EMPTY);
+        Tank liquid = tank(LIQUIDS, 100, TankData.EMPTY);
+        Tank gas = tank(GASES, 100, TankData.EMPTY);
+        MachineTanks tanks = tanks(List.of(in), List.of(liquid, gas));
+
+        assertThat(tanks.fits(List.of(out(LIQUIDS, WATER, 100), out(GASES, OIL, 100))))
+                .isTrue();
+        assertThat(tanks.fits(List.of(out(LIQUIDS, WATER, 101)))).isFalse();
+        assertThat(tanks.fits(List.of(out(LIQUIDS, WATER, 60), out(LIQUIDS, WATER, 60))))
+                .isFalse();
+        assertThat(tanks.fits(List.of(out(LIQUIDS, WATER, 1), out(LIQUIDS, OIL, 1))))
+                .isFalse();
+        assertThat(liquid.data()).isEqualTo(TankData.EMPTY);
+    }
+
+    @Test
+    void addingFillsTheTankThatHasItBeforeAnEmptyOne() {
+        Tank empty = tank(LIQUIDS, 100, TankData.EMPTY);
+        Tank started = tank(LIQUIDS, 100, new TankData(WATER, 80));
+        MachineTanks tanks = tanks(List.of(), List.of(empty, started));
+
+        assertThat(tanks.add(List.of(out(LIQUIDS, WATER, 30)))).isTrue();
+
+        assertThat(started.data().amount()).isEqualTo(100);
+        assertThat(empty.data().amount()).isEqualTo(10);
+    }
+
+    @Test
+    void addingWhatDoesNotFitAddsNothing() {
+        Tank only = tank(LIQUIDS, 100, TankData.EMPTY);
+        MachineTanks tanks = tanks(List.of(), List.of(only));
+
+        assertThat(tanks.add(List.of(out(LIQUIDS, WATER, 50), out(LIQUIDS, OIL, 1))))
+                .isFalse();
+
+        assertThat(only.data()).isEqualTo(TankData.EMPTY);
+    }
+
+    @Test
+    void twoInputTanksNeverStartWithTheSameContent() {
+        Tank first = tank(LIQUIDS, 100, new TankData(WATER, 1));
+        Tank second = tank(LIQUIDS, 100, TankData.EMPTY);
+        MachineTanks tanks = tanks(List.of(first, second), List.of());
+
+        assertThat(tanks.takes(0, WATER)).isTrue();
+        assertThat(tanks.takes(1, WATER)).isFalse();
+        assertThat(tanks.takes(1, OIL)).isTrue();
+    }
+
+    private static Tank tank(String kind, long capacity, TankData data) {
+        return new Tank(kind, capacity, data);
+    }
+
+    private static ContentAmount water(long amount) {
+        return new ContentAmount(LIQUIDS, WATER, amount);
+    }
+
+    private static MachineTanks.Output out(String kind, String content, long amount) {
+        return new MachineTanks.Output(kind, new TankData(content, amount));
+    }
+
+    private static MachineTanks tanks(List<Tank> in, List<Tank> out) {
+        return new MachineTanks(new ArrayList<>(in), new ArrayList<>(out));
+    }
+}

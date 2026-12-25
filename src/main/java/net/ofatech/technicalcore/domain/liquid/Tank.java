@@ -24,6 +24,10 @@ public final class Tank implements Container {
         this.data = data;
     }
 
+    Tank copy() {
+        return new Tank(kind, capacity, data, only);
+    }
+
     public TankData data() {
         return data;
     }
