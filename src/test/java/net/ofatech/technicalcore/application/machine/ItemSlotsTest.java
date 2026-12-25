@@ -83,6 +83,11 @@ class ItemSlotsTest {
     }
 
     @Test
+    void emptySlotsAnswerNothingEvenWhenNothingIsAsked() {
+        assertThat(slots.pick(List.of())).isEmpty();
+    }
+
+    @Test
     void aJobThatWonNothingIsDelivered() {
         put(null, null, ore(64), coal(64));
 

@@ -200,7 +200,7 @@ public final class Machine<S> implements Device {
     }
 
     /** An energy too large to count pays for nothing. */
-    private static boolean covers(long energyIn, long joules, List<MachineTanks.Output> made) {
+    public static boolean covers(long energyIn, long joules, List<MachineTanks.Output> made) {
         try {
             // Both are 0 or more, so the difference cannot overflow.
             return energy(made) - energyIn <= joules;

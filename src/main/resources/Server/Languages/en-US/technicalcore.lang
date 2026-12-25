@@ -93,6 +93,7 @@ ui.items = Items inside
 ui.yourItems = Your items
 machine.noResult = A result has no item: set the preferred item of its material
 machine.tankFull = An output tank is full
+machine.tooMuchEnergy = This recipe would give out more energy than it takes
 machine.tankTooSmall = A tank is too small for this recipe
 machine.noTank = No output tank here can hold what a job made
 machine.shapeChanged = The addon changed the tanks, so this machine stays off

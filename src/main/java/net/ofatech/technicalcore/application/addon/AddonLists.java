@@ -1,6 +1,9 @@
 package net.ofatech.technicalcore.application.addon;
 
+import java.util.Collections;
 import java.util.Comparator;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -11,10 +14,13 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 import net.ofatech.controlcore.api.ClashesApi;
 import net.ofatech.controlcore.domain.model.text.Text;
 import net.ofatech.technicalcore.api.AddonList;
+import net.ofatech.technicalcore.domain.event.Subscription;
 import net.ofatech.technicalcore.domain.guard.DomainException;
+import net.ofatech.technicalcore.domain.liquid.ContentAmount;
 import net.ofatech.technicalcore.domain.liquid.ContentEnergy;
 import net.ofatech.technicalcore.domain.liquid.TankType;
 import net.ofatech.technicalcore.domain.machine.FuelType;
@@ -63,6 +69,10 @@ public final class AddonLists {
     /** Contents nothing priced, by the count of list changes at which that was seen. */
     private final Map<String, Long> unpriced = new ConcurrentHashMap<>();
 
+    /** By identity, so a copy made elsewhere is not one of ours. */
+    private final Set<RecipeType> ownContents =
+            Collections.synchronizedSet(Collections.newSetFromMap(new IdentityHashMap<>()));
+
     private final PipeRules pipeRules;
     private volatile Ranked rankedFuels;
 
@@ -80,8 +90,7 @@ public final class AddonLists {
         upgrades = list("upgrades", "Machine upgrades", "upgrade");
         recipes = list(RECIPES, "Recipes", "recipe", false, (modId, recipe) -> {
             // Closed until the energy check of the design's section 6 is reported.
-            if (!"technicalcore".equals(modId)
-                    && !(recipe.used().isEmpty() && recipe.made().isEmpty())) {
+            if (hasContents(recipe) && !ownContents.contains(recipe)) {
                 throw new DomainException("Recipes with liquids or gases are not open to other mods yet");
             }
         });
@@ -167,6 +176,47 @@ public final class AddonLists {
 
     public AddonList<RecipeType> recipes() {
         return recipes;
+    }
+
+    /** Not in the API: the only way in for a recipe with liquids or gases. */
+    public Subscription addOwnRecipe(String entryId, int priority, RecipeType recipe) {
+        ownContents.add(recipe);
+        return recipes.add("technicalcore", entryId, priority, () -> recipe);
+    }
+
+    /**
+     * Any mod can reach the table under the list, so what runs is checked again. This guards against mistakes and
+     * shortcuts, not against hostile code in the same server.
+     *
+     * @return the listed recipes that may run
+     */
+    public Map<String, RecipeType> runnableRecipes() {
+        Map<String, RecipeType> runnable = new LinkedHashMap<>();
+        recipes.all().forEach((id, recipe) -> {
+            if (hasContents(recipe) && !ownContents.contains(recipe)) {
+                warnOnce(
+                        RECIPES,
+                        id,
+                        "closed",
+                        "Recipe " + id + " does not run: recipes with liquids or gases"
+                                + " are not open to other mods yet");
+                return;
+            }
+            Stream.concat(recipe.used().stream(), recipe.made().stream())
+                    .map(ContentAmount::kind)
+                    .filter(kind -> contentKinds.find(kind).isEmpty())
+                    .forEach(kind -> warnOnce(
+                            RECIPES,
+                            id,
+                            "kind " + kind,
+                            "Recipe " + id + " names a kind of contents nobody added: " + kind));
+            runnable.put(id, recipe);
+        });
+        return runnable;
+    }
+
+    private static boolean hasContents(RecipeType recipe) {
+        return !recipe.used().isEmpty() || !recipe.made().isEmpty();
     }
 
     /** Logs a warning the first time for each entry and kind of message, until the entry changes. */
