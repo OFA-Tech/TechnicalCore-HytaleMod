@@ -1887,11 +1887,23 @@ class PlacedBlocksTest {
         /** How the bench's recipe ranks against the listed ones. */
         Recipe.Rank benchRank = new Recipe.Rank(1, 1, "bench");
 
+        /** The preferred item of "material form". */
+        final Map<String, String> preferred = new HashMap<>();
+
+        List<RecipeType.Ingredient> asked;
+
+        @Override
+        public Optional<String> preferred(String material, String form) {
+            return Optional.ofNullable(preferred.get(material + " " + form));
+        }
+
         @Override
         public Optional<List<String>> pick(List<RecipeType.Ingredient> ingredients) {
+            asked = ingredients;
             List<String> left = new ArrayList<>(inputs);
-            List<String> picked =
-                    ingredients.stream().map(RecipeType.Ingredient::item).toList();
+            List<String> picked = ingredients.stream()
+                    .map(ingredient -> ingredient.what().name())
+                    .toList();
             return picked.stream().allMatch(left::remove) ? Optional.of(picked) : Optional.empty();
         }
 

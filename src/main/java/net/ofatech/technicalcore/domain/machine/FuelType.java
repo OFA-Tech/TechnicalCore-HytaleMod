@@ -7,13 +7,13 @@ import net.ofatech.technicalcore.domain.guard.Guard;
 
 /** An item generators burn although Hytale does not count it as fuel, or for another time than Hytale's. */
 public final class FuelType {
-    private final String item;
+    private final ItemMatch what;
     private final long burnMillis;
 
-    private FuelType(String item, long burnMillis) {
-        Guard.notBlank(item, "item");
+    private FuelType(ItemMatch what, long burnMillis) {
+        Guard.notNull(what, "what");
         Guard.inRange(burnMillis, 1, Cable.MAX, "burnMillis");
-        this.item = item;
+        this.what = what;
         this.burnMillis = burnMillis;
     }
 
@@ -22,11 +22,15 @@ public final class FuelType {
      * @param burnMillis how long one of them burns, in milliseconds
      */
     public static FuelType of(String item, long burnMillis) {
-        return new FuelType(item, burnMillis);
+        return of(ItemMatch.item(item), burnMillis);
     }
 
-    public String item() {
-        return item;
+    public static FuelType of(ItemMatch what, long burnMillis) {
+        return new FuelType(what, burnMillis);
+    }
+
+    public ItemMatch what() {
+        return what;
     }
 
     public long burnMillis() {
@@ -35,16 +39,16 @@ public final class FuelType {
 
     @Override
     public boolean equals(Object other) {
-        return other instanceof FuelType type && type.item.equals(item) && type.burnMillis == burnMillis;
+        return other instanceof FuelType type && type.what.equals(what) && type.burnMillis == burnMillis;
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(item, burnMillis);
+        return Objects.hash(what, burnMillis);
     }
 
     @Override
     public String toString() {
-        return "FuelType" + List.of(item, burnMillis);
+        return "FuelType" + List.of(what, burnMillis);
     }
 }

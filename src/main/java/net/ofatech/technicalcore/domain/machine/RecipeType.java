@@ -13,22 +13,38 @@ import net.ofatech.technicalcore.domain.guard.Guard;
  */
 public record RecipeType(String bench, long joules, List<Ingredient> ingredients, List<Result> results) {
 
-    /** @param item id of the Hytale item */
-    public record Ingredient(String item, int count) {
+    /** The most ingredients of one recipe, so that finding who gets which item stays quick. */
+    public static final int MAX_INGREDIENTS = 16;
+
+    public record Ingredient(ItemMatch what, int count) {
 
         public Ingredient {
-            Guard.notBlank(item, "item");
+            Guard.notNull(what, "what");
             Guard.inRange(count, 1, 100, "count");
+        }
+
+        public Ingredient(String item, int count) {
+            this(ItemMatch.item(item), count);
         }
     }
 
-    /** @param chance in thousandths, 1,000 for a result that always comes */
-    public record Result(String item, int count, int chance) {
+    /**
+     * @param what an item, or a material whose preferred item is asked when a job starts
+     * @param chance in thousandths, 1,000 for a result that always comes
+     */
+    public record Result(ItemMatch what, int count, int chance) {
 
         public Result {
-            Guard.notBlank(item, "item");
+            Guard.notNull(what, "what");
+            if (what.by() != ItemMatch.By.ITEM && what.by() != ItemMatch.By.MATERIAL) {
+                throw new DomainException("A result names an item or a material, not " + what.by());
+            }
             Guard.inRange(count, 1, 100, "count");
             Guard.inRange(chance, 1, 1_000, "chance");
+        }
+
+        public Result(String item, int count, int chance) {
+            this(ItemMatch.item(item), count, chance);
         }
     }
 
@@ -37,6 +53,7 @@ public record RecipeType(String bench, long joules, List<Ingredient> ingredients
         Guard.inRange(joules, 1, Cable.MAX, "joules");
         ingredients = List.copyOf(ingredients);
         results = List.copyOf(results);
+        Guard.inRange(ingredients.size(), 0, MAX_INGREDIENTS, "ingredients");
         if (ingredients.isEmpty() || results.isEmpty()) {
             throw new DomainException("A recipe needs ingredients and results");
         }

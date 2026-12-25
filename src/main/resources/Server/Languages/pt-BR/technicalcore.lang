@@ -91,6 +91,7 @@ error.Machine.NoSuchSlot = Este espaço não existe
 error.Machine.OutputOnly = Você só pode tirar itens deste espaço
 ui.items = Itens dentro
 ui.yourItems = Seus itens
+machine.noResult = Um resultado não tem item: defina o item preferido do material
 ui.chance = Chance: {chances}
 ui.energy = Energia: {energy} / {capacity} J
 ui.temperature = Temperatura: {celsius} °C

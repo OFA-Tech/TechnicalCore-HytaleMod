@@ -91,6 +91,7 @@ error.Machine.NoSuchSlot = This slot does not exist
 error.Machine.OutputOnly = You can only take items out of this slot
 ui.items = Items inside
 ui.yourItems = Your items
+machine.noResult = A result has no item: set the preferred item of its material
 ui.chance = Chance: {chances}
 ui.energy = Energy: {energy} / {capacity} J
 ui.temperature = Temperature: {celsius} °C

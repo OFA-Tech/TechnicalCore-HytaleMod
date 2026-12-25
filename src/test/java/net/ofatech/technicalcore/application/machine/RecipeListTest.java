@@ -18,6 +18,8 @@ import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.line.Face;
 import net.ofatech.technicalcore.domain.machine.Access;
 import net.ofatech.technicalcore.domain.machine.BlockKind;
+import net.ofatech.technicalcore.domain.machine.FuelType;
+import net.ofatech.technicalcore.domain.machine.ItemMatch;
 import net.ofatech.technicalcore.domain.machine.Job;
 import net.ofatech.technicalcore.domain.machine.MachineBlock;
 import net.ofatech.technicalcore.domain.machine.MachineData;
@@ -311,6 +313,109 @@ class RecipeListTest {
     }
 
     @Test
+    void theMostExactIngredientsAreServedFirst() {
+        Ingredient resource = new Ingredient(ItemMatch.resourceType("Rocks"), 1);
+        Ingredient tag = new Ingredient(ItemMatch.tag("Family=Seeds"), 1);
+        Ingredient material = new Ingredient(ItemMatch.material("controlcore:iron", "bar"), 1);
+        Ingredient item = new Ingredient("rock", 1);
+        recipe(
+                "test:four",
+                RecipeType.of(
+                        "Press", 500, List.of(resource, tag, material, item), List.of(new Result("sand", 1, 1_000))));
+
+        run(100);
+
+        assertThat(host.asked).containsExactly(item, material, tag, resource);
+    }
+
+    @Test
+    void aResultNamingAMaterialIsChosenWhenTheJobStartsAndKeptWithIt() {
+        recipe(
+                "test:plate",
+                RecipeType.of(
+                        "Press",
+                        500,
+                        List.of(new Ingredient("rock", 1)),
+                        List.of(new Result(ItemMatch.material("controlcore:iron", "plate"), 1, 1_000))));
+        host.inputs.add("rock");
+
+        run(1_000);
+
+        assertThat(host.inputs).containsExactly("rock");
+        assertThat(blocks.readout(at).orElseThrow().reason()).isEqualTo("technicalcore.machine.noResult");
+
+        host.preferred.put("controlcore:iron plate", "plate_a");
+        run(100);
+        assertThat(blocks.readout(at).orElseThrow().reason()).isEmpty();
+        host.preferred.put("controlcore:iron plate", "plate_b");
+        run(2_000);
+
+        assertThat(host.outputs).containsExactly("plate_a");
+    }
+
+    @Test
+    void theMoreExactFuelWinsThenThePriorityThenTheModId() {
+        ItemMatch.Subject log = subject("wood_log", "Fuel_Wood");
+        fuel("zzz", "zzz:resource", 5, ItemMatch.resourceType("Fuel_Wood"), 1);
+        assertThat(burns(log)).isEqualTo(1);
+
+        fuel("bbb", "bbb:high", 9, ItemMatch.resourceType("Fuel_Wood"), 2);
+        assertThat(burns(log)).isEqualTo(2);
+
+        fuel("aaa", "aaa:high", 9, ItemMatch.resourceType("Fuel_Wood"), 3);
+        assertThat(burns(log)).isEqualTo(3);
+
+        Subscription exact = fuel("zzz", "zzz:item", 0, ItemMatch.item("wood_log"), 4);
+        assertThat(burns(log)).isEqualTo(4);
+
+        exact.close();
+        assertThat(burns(log)).isEqualTo(3);
+        assertThat(lists.fuel(subject("stone", "Rocks"))).isEmpty();
+    }
+
+    @Test
+    void theClashWinnerOfOneFuelIdCountsWithItsOwnPriority() {
+        ItemMatch wood = ItemMatch.item("wood_log");
+        fuel("aaa", "test:same", 1, wood, 1);
+        fuel("bbb", "test:same", 7, wood, 2);
+        fuel("ccc", "test:other", 5, wood, 3);
+
+        assertThat(burns(subject("wood_log", "Fuel_Wood"))).isEqualTo(2);
+    }
+
+    private Subscription fuel(String mod, String id, int priority, ItemMatch match, long millis) {
+        return lists.fuels().add(mod, id, priority, () -> FuelType.of(match, millis));
+    }
+
+    private long burns(ItemMatch.Subject item) {
+        return lists.fuel(item).orElseThrow().burnMillis();
+    }
+
+    private static ItemMatch.Subject subject(String item, String resourceType) {
+        return new ItemMatch.Subject() {
+            @Override
+            public String item() {
+                return item;
+            }
+
+            @Override
+            public boolean isMaterial(String materialId, String form) {
+                return false;
+            }
+
+            @Override
+            public boolean hasTag(String key, String value) {
+                return false;
+            }
+
+            @Override
+            public boolean hasResourceType(String id) {
+                return id.equals(resourceType);
+            }
+        };
+    }
+
+    @Test
     void anImpossibleRecipeIsRefused() {
         List<Ingredient> in = List.of(new Ingredient("rock", 1));
         List<Result> out = List.of(new Result("sand", 1, 1_000));
@@ -327,6 +432,12 @@ class RecipeListTest {
         wrong.add(() -> new Result("sand", 101, 1));
         wrong.add(() -> new Result("sand", 1, 0));
         wrong.add(() -> new Result("sand", 1, 1_001));
+        wrong.add(() -> RecipeType.of("Press", 500, java.util.Collections.nCopies(17, in.getFirst()), out));
+        wrong.add(() -> ItemMatch.tag("Family"));
+        wrong.add(() -> ItemMatch.tag("=Seeds"));
+        wrong.add(() -> ItemMatch.material("controlcore:iron", " "));
+        wrong.add(() -> ItemMatch.resourceType(" "));
+        wrong.add(() -> new Result(ItemMatch.tag("Family=Seeds"), 1, 1_000));
         for (Runnable each : wrong) {
             assertThatThrownBy(each::run).isInstanceOf(DomainException.class);
         }

@@ -20,8 +20,8 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
-import java.util.function.Predicate;
 import java.util.stream.Stream;
+import net.ofatech.controlcore.api.MaterialsApi;
 import net.ofatech.technicalcore.application.addon.AddonLists;
 import net.ofatech.technicalcore.application.machine.BlockHost;
 import net.ofatech.technicalcore.application.machine.ItemSlots;
@@ -29,6 +29,7 @@ import net.ofatech.technicalcore.application.machine.PipeSlots;
 import net.ofatech.technicalcore.domain.energy.Cable;
 import net.ofatech.technicalcore.domain.line.Face;
 import net.ofatech.technicalcore.domain.machine.FuelType;
+import net.ofatech.technicalcore.domain.machine.ItemMatch;
 import net.ofatech.technicalcore.domain.machine.MachineType;
 import net.ofatech.technicalcore.domain.machine.Recipe;
 import net.ofatech.technicalcore.domain.machine.RecipeType;
@@ -46,6 +47,7 @@ final class HytaleBlockHost implements BlockHost<ItemStack> {
     private final Surroundings around;
     private final AddonLists lists;
     private final HytaleItems items;
+    private final MaterialsApi materials;
 
     HytaleBlockHost(
             OwnBlock block,
@@ -53,13 +55,15 @@ final class HytaleBlockHost implements BlockHost<ItemStack> {
             Function<Face, BlockContainer> neighbours,
             Surroundings around,
             AddonLists lists,
-            HytaleItems items) {
+            HytaleItems items,
+            MaterialsApi materials) {
         this.block = block;
         this.ref = ref;
         this.neighbours = neighbours;
         this.around = around;
         this.lists = lists;
         this.items = items;
+        this.materials = materials;
     }
 
     @Override
@@ -100,8 +104,14 @@ final class HytaleBlockHost implements BlockHost<ItemStack> {
     @Override
     public Optional<List<ItemStack>> pick(List<RecipeType.Ingredient> ingredients) {
         return slots().pick(ingredients.stream()
-                .map(ingredient -> new ItemSlots.Need<ItemStack>(listed(ingredient), ingredient.count()))
+                .map(ingredient ->
+                        new ItemSlots.Need<ItemStack>(stack -> matches(ingredient.what(), stack), ingredient.count()))
                 .toList());
+    }
+
+    @Override
+    public Optional<String> preferred(String material, String form) {
+        return materials.preferredItem(material, form);
     }
 
     @Override
@@ -109,10 +119,40 @@ final class HytaleBlockHost implements BlockHost<ItemStack> {
         return Item.getAssetMap().getAsset(item) == null ? null : new ItemStack(item, count);
     }
 
-    /** Like {@link #need}: the item with no data of its own, so a charged battery is not used up as a plain one. */
-    private static Predicate<ItemStack> listed(RecipeType.Ingredient ingredient) {
-        return stack -> stack.getItemId().equals(ingredient.item())
-                && new ItemStack(ingredient.item(), 1).isEquivalentType(stack);
+    /** Like {@link #need}: only an item with no data of its own, so a charged battery is not used up as a plain one. */
+    private boolean matches(ItemMatch what, ItemStack stack) {
+        return new ItemStack(stack.getItemId(), 1).isEquivalentType(stack) && what.matches(subject(stack));
+    }
+
+    private ItemMatch.Subject subject(ItemStack stack) {
+        return new ItemMatch.Subject() {
+            @Override
+            public String item() {
+                return stack.getItemId();
+            }
+
+            @Override
+            public boolean isMaterial(String materialId, String form) {
+                return materials
+                        .ofItem(stack.getItemId())
+                        .filter(found -> found.materialId().equalsIgnoreCase(materialId)
+                                && found.form().equalsIgnoreCase(form))
+                        .isPresent();
+            }
+
+            @Override
+            public boolean hasTag(String key, String value) {
+                var data = stack.getItem().getData();
+                String[] values = data == null ? null : data.getRawTags().get(key);
+                return values != null && List.of(values).contains(value);
+            }
+
+            @Override
+            public boolean hasResourceType(String id) {
+                ItemResourceType[] types = stack.getItem().getResourceTypes();
+                return types != null && Stream.of(types).anyMatch(type -> id.equals(type.id));
+            }
+        };
     }
 
     @Override
@@ -194,8 +234,7 @@ final class HytaleBlockHost implements BlockHost<ItemStack> {
                                         .anyMatch(material ->
                                                 need(material).matches().test(stack))
                                 || lists.ingredients(machine)
-                                        .anyMatch(
-                                                ingredient -> listed(ingredient).test(stack)));
+                                        .anyMatch(ingredient -> matches(ingredient.what(), stack)));
             default -> false;
         };
     }
@@ -206,17 +245,11 @@ final class HytaleBlockHost implements BlockHost<ItemStack> {
     }
 
     private long burnMillis(ItemStack stack) {
-        return lists.fuels().all().values().stream()
-                .filter(fuel -> fuel.item().equals(stack.getItemId()))
+        ItemMatch.Subject item = subject(stack);
+        return lists.fuel(item)
                 .map(FuelType::burnMillis)
-                .findFirst()
-                .orElseGet(() -> isFuel(stack) ? Math.round(stack.getItem().getFuelQuality() * 1_000) : 0);
-    }
-
-    /** Every item has a fuel quality, so that alone does not make it fuel. */
-    private static boolean isFuel(ItemStack stack) {
-        ItemResourceType[] types = stack.getItem().getResourceTypes();
-        return types != null && Stream.of(types).anyMatch(type -> FUEL.equals(type.id));
+                .orElseGet(() ->
+                        item.hasResourceType(FUEL) ? Math.round(stack.getItem().getFuelQuality() * 1_000) : 0);
     }
 
     private static Recipe<ItemStack> fill(CraftingRecipe recipe, ItemSlots<ItemStack> slots, long watts) {

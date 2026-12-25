@@ -131,7 +131,8 @@ final class BlockSystems {
                                     face -> BlockContainer.find(chunkGrid, pos.next(face), type),
                                     new HytaleSurroundings(chunkGrid, pos, materials::ofLiquid),
                                     lists,
-                                    items));
+                                    items,
+                                    materials));
             world.add(ref, new Live(grid, pos, section, blockType));
             PlayerId player = reason == AddReason.SPAWN ? grid.placedBy(pos) : null;
             if (player != null) {

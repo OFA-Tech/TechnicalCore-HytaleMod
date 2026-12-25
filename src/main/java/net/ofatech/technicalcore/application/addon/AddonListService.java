@@ -1,7 +1,11 @@
 package net.ofatech.technicalcore.application.addon;
 
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Supplier;
 import net.ofatech.controlcore.api.AddonTable;
 import net.ofatech.technicalcore.api.AddonList;
@@ -18,6 +22,10 @@ public final class AddonListService<T> implements AddonList<T> {
     private final Log log;
     private final Runnable changed;
     private final boolean reserved;
+    /** The live additions, to know with which priority each winner was added. */
+    private final List<Claim> claims = new CopyOnWriteArrayList<>();
+
+    private record Claim(String entryId, String modId, int priority) {}
 
     /**
      * @param kind what one entry is called in the log, for example {@code machine}
@@ -50,9 +58,13 @@ public final class AddonListService<T> implements AddonList<T> {
                 throw new DomainException("It is empty");
             }
             var added = table.put(modId, entryId, priority, made);
+            Claim claim = new Claim(folded(entryId), folded(modId), priority);
+            claims.removeIf(old -> old.entryId.equals(claim.entryId) && old.modId.equals(claim.modId));
+            claims.add(claim);
             changed.run();
             return () -> {
                 added.close();
+                claims.removeIf(mine -> mine == claim);
                 changed.run();
             };
         } catch (RuntimeException | Error e) {
@@ -60,6 +72,25 @@ public final class AddonListService<T> implements AddonList<T> {
             log.warn("Skipped " + kind + " " + entryId + " from " + modId + ": " + e.getMessage());
             return () -> {};
         }
+    }
+
+    /** @return the entries in use, in the order in which one comes before another: ControlCore's clash rule */
+    public List<T> ranked() {
+        Comparator<Claim> rule =
+                Comparator.comparingInt(Claim::priority).reversed().thenComparing(Claim::modId);
+        return table.all().entrySet().stream()
+                .sorted(Comparator.comparing(
+                        entry -> claims.stream()
+                                .filter(claim -> claim.entryId.equals(folded(entry.getKey())))
+                                .min(rule)
+                                .orElse(new Claim("", "", Integer.MIN_VALUE)),
+                        rule))
+                .map(Map.Entry::getValue)
+                .toList();
+    }
+
+    private static String folded(String id) {
+        return id.toLowerCase(Locale.ROOT);
     }
 
     @Override

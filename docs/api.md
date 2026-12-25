@@ -107,8 +107,29 @@ api.recipes().add("mymod", "mymod:sifting", 0, () -> RecipeType.of(
   change it.
 - When several recipes fit, the one with more ingredients is made, then the one that names more exact items (a
   bench recipe may not), then the lower id.
+- A recipe has at most 16 ingredients.
 - A recipe with a result the game does not know is left out.
 - The upgrade value `technicalcore:chance` raises every chance that is not certain, in percent of the chance.
+
+## Ways to name an item
+
+A recipe ingredient and a fuel can name items in four ways, so any mod's iron bar fits:
+
+| From most to least exact | Written as | Fits |
+|---|---|---|
+| Item id | `"Ingredient_Bar_Iron"` or `ItemMatch.item(…)` | that item |
+| Material with its form | `ItemMatch.material("controlcore:iron", "bar")` | what ControlCore's `materials().ofItem` says is that |
+| Hytale tag | `ItemMatch.tag("Family=Seeds")` | an item with that tag of its own |
+| Resource type | `ItemMatch.resourceType("Metal_Bars")` | an item of that type, as in Hytale's recipes |
+
+- An item with data of its own, such as a charged battery, fits none of them.
+- An item that fits two ingredients goes to the more exact one, between equals to the one listed first. If that
+  leaves another ingredient short and a different division works, that one is used.
+- A result can name an item or a material: `new RecipeType.Result(ItemMatch.material(…), 1, 1_000)`. ControlCore's
+  `preferredItem` is asked when the job starts and kept with it. With no item linked the job does not start and the
+  screen says so; another recipe that fits may run instead.
+- Fuels: `FuelType.of(ItemMatch.resourceType("Fuel_Wood"), 8_000)`. The more exact entry wins, then the higher
+  priority and the mod id, and all of them win over Hytale's own burn time. A burner's `fuelItems` are item ids.
 
 ## A source with your own code
 

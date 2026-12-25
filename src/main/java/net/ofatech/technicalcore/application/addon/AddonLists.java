@@ -1,6 +1,8 @@
 package net.ofatech.technicalcore.application.addon;
 
+import java.util.Comparator;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BooleanSupplier;
@@ -11,6 +13,7 @@ import net.ofatech.technicalcore.api.AddonList;
 import net.ofatech.technicalcore.domain.liquid.ContentEnergy;
 import net.ofatech.technicalcore.domain.liquid.TankType;
 import net.ofatech.technicalcore.domain.machine.FuelType;
+import net.ofatech.technicalcore.domain.machine.ItemMatch;
 import net.ofatech.technicalcore.domain.machine.LineType;
 import net.ofatech.technicalcore.domain.machine.MachineType;
 import net.ofatech.technicalcore.domain.machine.RecipeType;
@@ -104,6 +107,14 @@ public final class AddonLists {
 
     public AddonList<UpgradeType> upgrades() {
         return upgrades;
+    }
+
+    /** @return the fuel entry for an item: the most exact way of naming it wins, then the clash rule */
+    public Optional<FuelType> fuel(ItemMatch.Subject item) {
+        return ((AddonListService<FuelType>) fuels)
+                .ranked().stream()
+                        .filter(fuel -> fuel.what().matches(item))
+                        .min(Comparator.comparing(fuel -> fuel.what().by()));
     }
 
     public AddonList<RecipeType> recipes() {

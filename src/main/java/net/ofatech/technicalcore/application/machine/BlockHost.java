@@ -46,6 +46,11 @@ public interface BlockHost<S> {
         return Optional.empty();
     }
 
+    /** @return the item ControlCore prefers for a material in a form */
+    default Optional<String> preferred(String material, String form) {
+        return Optional.empty();
+    }
+
     /** @return a new stack, or null if the game has no such item */
     default S stack(String item, int count) {
         return null;

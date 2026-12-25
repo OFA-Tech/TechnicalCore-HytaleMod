@@ -2,6 +2,7 @@ package net.ofatech.technicalcore.application.machine;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -48,6 +49,7 @@ import net.ofatech.technicalcore.domain.machine.BlockAddress;
 import net.ofatech.technicalcore.domain.machine.BlockKind;
 import net.ofatech.technicalcore.domain.machine.Generator;
 import net.ofatech.technicalcore.domain.machine.GeneratorData;
+import net.ofatech.technicalcore.domain.machine.ItemMatch;
 import net.ofatech.technicalcore.domain.machine.Job;
 import net.ofatech.technicalcore.domain.machine.LineType;
 import net.ofatech.technicalcore.domain.machine.Machine;
@@ -1126,6 +1128,9 @@ public final class PlacedBlocks<S> {
 
     /** Its {@code entry} is null if the addon is gone. */
     private final class MachineBody implements Body<S> {
+        /** Whether a listed recipe has its ingredients but a result has no item. */
+        private boolean noResult;
+
         private final BlockPos pos;
         private final String type;
         private final BlockHost<S> host;
@@ -1181,34 +1186,37 @@ public final class PlacedBlocks<S> {
         public Readout readout(Access access, Set<Face> closed) {
             MachineData<S> data = machine.data();
             return new Readout(
-                    BlockKind.MACHINE,
-                    type,
-                    access,
-                    closed,
-                    entry == null ? Readout.State.TYPE_MISSING : shown(),
-                    data.energy(),
-                    entry == null ? 0 : capacity(),
-                    entry == null ? 0 : watts() * Math.max(1, data.jobs().size() - waiting()),
-                    data.jobs().stream().mapToLong(Job::paid).sum(),
-                    data.jobs().stream().mapToLong(Job::joules).sum(),
-                    data.tier(),
-                    entry == null
-                            ? Map.of()
-                            : entry.next(data.tier())
-                                    .map(MachineType.Tier::price)
-                                    .orElse(Map.of()),
-                    data.upgrades().stream().map(items::id).toList(),
-                    entry == null ? 0 : entry.upgradeSlots(),
-                    null,
-                    null,
-                    Map.of(),
-                    null,
-                    "",
-                    null,
-                    null,
-                    null,
-                    false,
-                    chances(data));
+                            BlockKind.MACHINE,
+                            type,
+                            access,
+                            closed,
+                            entry == null ? Readout.State.TYPE_MISSING : shown(),
+                            data.energy(),
+                            entry == null ? 0 : capacity(),
+                            entry == null
+                                    ? 0
+                                    : watts() * Math.max(1, data.jobs().size() - waiting()),
+                            data.jobs().stream().mapToLong(Job::paid).sum(),
+                            data.jobs().stream().mapToLong(Job::joules).sum(),
+                            data.tier(),
+                            entry == null
+                                    ? Map.of()
+                                    : entry.next(data.tier())
+                                            .map(MachineType.Tier::price)
+                                            .orElse(Map.of()),
+                            data.upgrades().stream().map(items::id).toList(),
+                            entry == null ? 0 : entry.upgradeSlots(),
+                            null,
+                            null,
+                            Map.of(),
+                            null,
+                            "",
+                            null,
+                            null,
+                            null,
+                            false,
+                            chances(data))
+                    .withReason(noResult && data.jobs().isEmpty() ? "technicalcore.machine.noResult" : "");
         }
 
         private Map<String, Integer> chances(MachineData<S> data) {
@@ -1244,28 +1252,44 @@ public final class PlacedBlocks<S> {
         /** The one of the bench, or one of our list that comes before it. */
         private Recipe<S> recipe() {
             Recipe<S> best = host.nextRecipe(entry);
+            noResult = false;
             for (var listed : lists.recipes().all().entrySet()) {
                 RecipeType type = listed.getValue();
-                var rank = new Recipe.Rank(
-                        type.ingredients().size(), type.ingredients().size(), listed.getKey());
+                int exact = (int) type.ingredients().stream()
+                        .filter(ingredient -> ingredient.what().by() == ItemMatch.By.ITEM)
+                        .count();
+                var rank = new Recipe.Rank(type.ingredients().size(), exact, listed.getKey());
                 if (!type.bench().equals(entry.bench())
                         || best != null && best.rank().compareTo(rank) <= 0) {
                     continue;
                 }
-                List<S> results = type.results().stream()
-                        .map(result -> host.stack(result.item(), result.count()))
-                        .toList();
-                // An item the game does not know would take the ingredients and give nothing.
+                Optional<List<S>> taken = host.pick(type.ingredients().stream()
+                        .sorted(Comparator.comparing(
+                                ingredient -> ingredient.what().by()))
+                        .toList());
+                if (taken.isEmpty()) {
+                    continue;
+                }
+                List<S> results = type.results().stream().map(this::result).toList();
+                // A result without an item would take the ingredients and give nothing.
                 if (results.stream().anyMatch(Objects::isNull)) {
+                    noResult = true;
                     continue;
                 }
                 List<Integer> chances =
                         type.results().stream().map(RecipeType.Result::chance).toList();
-                best = host.pick(type.ingredients())
-                        .map(taken -> new Recipe<>(taken, results, type.joules(), chances, rank))
-                        .orElse(best);
+                best = new Recipe<>(taken.get(), results, type.joules(), chances, rank);
             }
+            noResult &= best == null;
             return best;
+        }
+
+        private S result(RecipeType.Result result) {
+            ItemMatch what = result.what();
+            String item = what.by() == ItemMatch.By.ITEM
+                    ? what.name()
+                    : host.preferred(what.name(), what.form()).orElse(null);
+            return item == null ? null : host.stack(item, result.count());
         }
 
         /** The job keeps this price, so taking the upgrade out later changes nothing for it. */

@@ -77,29 +77,74 @@ public final class ItemSlots<S> implements Slots<S> {
     }
 
     /** Takes the items out of {@code slots}. */
+    /**
+     * Each need in turn takes free items. When they are used up, an earlier need moves to another item it can use, so
+     * a division is found whenever there is one.
+     */
     private Optional<List<S>> pick(List<S> slots, List<Need<S>> needs) {
-        List<S> picked = new ArrayList<>();
-        for (Need<S> need : needs) {
-            int missing = need.count();
-            for (int i = 0; i < slots.size() && missing > 0; i++) {
-                S stack = slots.get(i);
-                if (stack == null || !need.matches().test(stack)) {
-                    continue;
-                }
-                int taken = Math.min(missing, items.count(stack));
-                int rest = items.count(stack) - taken;
-                picked.add(items.withCount(stack, taken));
-                slots.set(i, rest == 0 ? null : items.withCount(stack, rest));
-                missing -= taken;
+        int[] free = slots.stream()
+                .mapToInt(stack -> stack == null ? 0 : items.count(stack))
+                .toArray();
+        boolean[][] fits = new boolean[needs.size()][free.length];
+        for (int need = 0; need < needs.size(); need++) {
+            for (int i = 0; i < free.length; i++) {
+                fits[need][i] = free[i] > 0 && needs.get(need).matches().test(slots.get(i));
             }
-            if (missing > 0) {
-                return Optional.empty();
+        }
+        int[][] given = new int[needs.size()][free.length];
+        for (int need = 0; need < needs.size(); need++) {
+            int missing = needs.get(need).count();
+            while (missing > 0) {
+                int got = give(need, missing, fits, free, given, new boolean[needs.size()]);
+                if (got == 0) {
+                    return Optional.empty();
+                }
+                missing -= got;
+            }
+        }
+        List<S> picked = new ArrayList<>();
+        for (int[] share : given) {
+            for (int i = 0; i < free.length; i++) {
+                if (share[i] > 0) {
+                    picked.add(items.withCount(slots.get(i), share[i]));
+                }
+            }
+        }
+        for (int i = 0; i < free.length; i++) {
+            S stack = slots.get(i);
+            if (stack != null && free[i] < items.count(stack)) {
+                slots.set(i, free[i] == 0 ? null : items.withCount(stack, free[i]));
             }
         }
         return Optional.of(picked);
     }
 
-    /** Puts the items into {@code slots}, onto matching stacks first. */
+    /** @return how many more items the need got, at most {@code want} */
+    private static int give(int need, int want, boolean[][] fits, int[] free, int[][] given, boolean[] asked) {
+        asked[need] = true;
+        for (int i = 0; i < free.length; i++) {
+            if (fits[need][i] && free[i] > 0) {
+                int got = Math.min(want, free[i]);
+                free[i] -= got;
+                given[need][i] += got;
+                return got;
+            }
+        }
+        for (int i = 0; i < free.length; i++) {
+            for (int other = 0; fits[need][i] && other < given.length; other++) {
+                if (!asked[other] && given[other][i] > 0) {
+                    int got = give(other, Math.min(want, given[other][i]), fits, free, given, asked);
+                    if (got > 0) {
+                        given[other][i] -= got;
+                        given[need][i] += got;
+                        return got;
+                    }
+                }
+            }
+        }
+        return 0;
+    }
+
     private boolean put(List<S> slots, List<S> results) {
         for (S result : results) {
             int left = fill(slots, result, items.count(result), false);

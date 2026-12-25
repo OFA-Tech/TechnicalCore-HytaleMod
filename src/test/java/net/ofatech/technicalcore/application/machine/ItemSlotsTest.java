@@ -35,6 +35,47 @@ class ItemSlotsTest {
     }
 
     @Test
+    void anotherDivisionIsUsedWhenTheFirstOneLeavesAnIngredientShort() {
+        put(ore(1), coal(1), null, null);
+
+        var picked = slots.pick(List.of(need(1, "ore", "coal"), need(1, "ore")));
+
+        assertThat(picked).contains(List.of(coal(1), ore(1)));
+    }
+
+    @Test
+    void anIngredientGivesUpOnlyAsMuchAsTheOtherOneNeeds() {
+        put(ore(3), coal(2), null, null);
+
+        var picked = slots.pick(List.of(need(3, "ore", "coal"), need(2, "ore")));
+
+        assertThat(picked).contains(List.of(ore(1), coal(2), ore(2)));
+        assertThat(slots.pick(List.of(need(4, "ore", "coal"), need(2, "ore")))).isEmpty();
+    }
+
+    @Test
+    void aDivisionThatNeedsTwoIngredientsToMoveIsFound() {
+        ItemSlots<Stack> three = new ItemSlots<>(new Items(), new Stored(), 3, 1);
+        put(ore(1), coal(1), bar(1), null);
+
+        var picked = three.pick(List.of(need(1, "ore", "coal"), need(1, "coal", "bar"), need(1, "ore")));
+
+        assertThat(picked).contains(List.of(coal(1), bar(1), ore(1)));
+    }
+
+    @Test
+    void theIngredientListedFirstGetsAnItemBothCanUse() {
+        put(coal(1), ore(1), null, null);
+
+        assertThat(slots.pick(List.of(need(1, "ore", "coal"), need(1, "ore", "coal"))))
+                .contains(List.of(coal(1), ore(1)));
+    }
+
+    private static Need<Stack> need(int count, String... ids) {
+        return new Need<>(stack -> List.of(ids).contains(stack.id()), count);
+    }
+
+    @Test
     void neverTakesFromTheOutputSlots() {
         put(null, null, ore(5), null);
 
