@@ -1865,11 +1865,7 @@ class PlacedBlocksTest {
 
     private void addWashing(String mod, String id, List<RecipeType.Ingredient> items, long water) {
         RecipeType recipe = washingType(items, water, 30);
-        if (mod.equals("technicalcore")) {
-            lists.addOwnRecipe(id, 0, recipe);
-        } else {
-            lists.recipes().add(mod, id, 0, () -> recipe);
-        }
+        lists.recipes().add(mod, id, 0, () -> recipe);
     }
 
     /** 0 of either means the recipe has none of it. */
@@ -1885,13 +1881,32 @@ class PlacedBlocksTest {
 
     @ParameterizedTest
     @CsvSource({"40, 0", "0, 30"})
-    void theListOfTheApiTakesNoRecipeWithContentsWhateverNameIsGiven(long water, long mud) {
+    void theListOfTheApiTakesARecipeWithContentsFromAnyMod(long water, long mud) {
         var dirt = List.of(new RecipeType.Ingredient("dirt", 1));
 
-        lists.recipes().add("technicalcore", "technicalcore:sneak", 0, () -> washingType(dirt, water, mud));
+        lists.recipes().add("late", "late:wash", 0, () -> washingType(dirt, water, mud));
+
+        assertThat(lists.runnableRecipes()).containsOnlyKeys("late:wash");
+    }
+
+    @ParameterizedTest
+    @CsvSource({"technicalcore:wash", "TechnicalCore:wash"})
+    void onlyTechnicalCoreAddsRecipesUnderItsName(String id) {
+        var dirt = List.of(new RecipeType.Ingredient("dirt", 1));
+
+        lists.recipes().add("late", id, 0, () -> washingType(dirt, 0, 30));
 
         assertThat(lists.recipes().all()).isEmpty();
-        assertThat(log.lines).anyMatch(line -> line.contains("technicalcore:sneak") && line.contains("not open"));
+    }
+
+    @Test
+    void aRecipeOfTheTableOverAListedOneIsNotRun() {
+        var dirt = List.of(new RecipeType.Ingredient("dirt", 1));
+        lists.recipes().add("late", "late:wash", 0, () -> washingType(dirt, 0, 30));
+        clashes.<RecipeType>table("technicalcore:recipes", Text.key("test", "test"))
+                .put("other", "late:wash", 1, washingType(dirt, 0, 40));
+
+        assertThat(lists.runnableRecipes()).isEmpty();
     }
 
     @Test
@@ -1917,8 +1932,13 @@ class PlacedBlocksTest {
     void pipesBringNothingForARecipeTheMachineRefuses() {
         addWasher(1_000, 1_000);
         var dirt = List.of(new RecipeType.Ingredient("dirt", 1));
-        lists.addOwnRecipe("technicalcore:wet", 0, washingType(dirt, 40, 30));
-        lists.addOwnRecipe("technicalcore:dry", 0, washingType(List.of(new RecipeType.Ingredient("ore", 1)), 0, 30));
+        lists.recipes().add("technicalcore", "technicalcore:wet", 0, () -> washingType(dirt, 40, 30));
+        lists.recipes()
+                .add(
+                        "technicalcore",
+                        "technicalcore:dry",
+                        0,
+                        () -> washingType(List.of(new RecipeType.Ingredient("ore", 1)), 0, 30));
         MachineType washer = lists.machines().find(WASHER).orElseThrow();
 
         assertThat(ListedRecipes.candidates(
@@ -1961,6 +1981,9 @@ class PlacedBlocksTest {
         run(500);
 
         assertThat(blocks.readout(at(0)).orElseThrow().reason()).isEqualTo("technicalcore.machine.tooMuchEnergy");
+        assertThat(log.lines)
+                .filteredOn(line -> line.contains("technicalcore:wash") && line.contains("more energy"))
+                .hasSize(1);
     }
 
     @Test
@@ -2022,16 +2045,18 @@ class PlacedBlocksTest {
 
     @Test
     void aKindOfContentNobodyAddedIsSaidOnce() {
-        lists.addOwnRecipe(
-                "technicalcore:odd",
-                0,
-                new RecipeType(
-                        "Furnace",
-                        1,
-                        List.of(),
-                        List.of(),
-                        List.of(new ContentAmount("test:plasma", "test:x", 1)),
-                        List.of(new ContentAmount("test:plasma", "test:y", 1))));
+        lists.recipes()
+                .add(
+                        "technicalcore",
+                        "technicalcore:odd",
+                        0,
+                        () -> new RecipeType(
+                                "Furnace",
+                                1,
+                                List.of(),
+                                List.of(),
+                                List.of(new ContentAmount("test:plasma", "test:x", 1)),
+                                List.of(new ContentAmount("test:plasma", "test:y", 1))));
 
         lists.runnableRecipes();
         lists.runnableRecipes();
@@ -2374,18 +2399,20 @@ class PlacedBlocksTest {
         for (String liquid : List.of("test:water", "test:oil", "test:mud")) {
             lists.contentEnergies().add("test", liquid, 0, () -> ContentEnergy.of(liquid.equals("test:mud") ? 20 : 10));
         }
-        lists.addOwnRecipe(
-                "technicalcore:wash",
-                0,
-                new RecipeType(
-                        "Furnace",
-                        500,
-                        List.of(),
-                        List.of(),
-                        List.of(
-                                new ContentAmount(LIQUIDS, "test:water", 40),
-                                new ContentAmount(LIQUIDS, "test:oil", 40)),
-                        List.of(new ContentAmount(LIQUIDS, "test:mud", 60))));
+        lists.recipes()
+                .add(
+                        "technicalcore",
+                        "technicalcore:wash",
+                        0,
+                        () -> new RecipeType(
+                                "Furnace",
+                                500,
+                                List.of(),
+                                List.of(),
+                                List.of(
+                                        new ContentAmount(LIQUIDS, "test:water", 40),
+                                        new ContentAmount(LIQUIDS, "test:oil", 40)),
+                                List.of(new ContentAmount(LIQUIDS, "test:mud", 60))));
         Map<String, Object> held = new HashMap<>(tank(true, "test:oil", 40));
         held.put("Worth", oil);
         load(0, BlockKind.MACHINE, WASHER, washer(List.of(), List.of(held)));
@@ -2403,16 +2430,18 @@ class PlacedBlocksTest {
     /** A washer that takes dirt and water into a plate, with a pipe beside it. */
     private Host plates() {
         Host host = washer(1_000, 1_000, List.of());
-        lists.addOwnRecipe(
-                "technicalcore:plate",
-                0,
-                new RecipeType(
-                        "Furnace",
-                        500,
-                        List.of(new RecipeType.Ingredient("dirt", 1)),
-                        List.of(new RecipeType.Result(ItemMatch.material("iron", "plate"), 1, 1_000)),
-                        List.of(new ContentAmount(LIQUIDS, "test:water", 40)),
-                        List.of()));
+        lists.recipes()
+                .add(
+                        "technicalcore",
+                        "technicalcore:plate",
+                        0,
+                        () -> new RecipeType(
+                                "Furnace",
+                                500,
+                                List.of(new RecipeType.Ingredient("dirt", 1)),
+                                List.of(new RecipeType.Result(ItemMatch.material("iron", "plate"), 1, 1_000)),
+                                List.of(new ContentAmount(LIQUIDS, "test:water", 40)),
+                                List.of()));
         host.preferred.put("iron plate", "test:plate");
         pipe = load(1, BlockKind.PIPE, "late:pipe", null);
         pipe.own.put(Face.EAST, at(0));
@@ -2578,18 +2607,20 @@ class PlacedBlocksTest {
                                         new MachineType.TankSlot(true, LIQUIDS, 100))));
         var dirt = List.of(new RecipeType.Ingredient("dirt", 1));
         for (String[] pair : new String[][] {{"water", "acid"}, {"lava", "oil"}}) {
-            lists.addOwnRecipe(
-                    "technicalcore:" + pair[0],
-                    0,
-                    new RecipeType(
-                            "Furnace",
-                            500,
-                            dirt,
-                            List.of(new RecipeType.Result("bar", 1, 1_000)),
-                            List.of(
-                                    new ContentAmount(LIQUIDS, "test:" + pair[0], 40),
-                                    new ContentAmount(LIQUIDS, "test:" + pair[1], 40)),
-                            List.of()));
+            lists.recipes()
+                    .add(
+                            "technicalcore",
+                            "technicalcore:" + pair[0],
+                            0,
+                            () -> new RecipeType(
+                                    "Furnace",
+                                    500,
+                                    dirt,
+                                    List.of(new RecipeType.Result("bar", 1, 1_000)),
+                                    List.of(
+                                            new ContentAmount(LIQUIDS, "test:" + pair[0], 40),
+                                            new ContentAmount(LIQUIDS, "test:" + pair[1], 40)),
+                                    List.of()));
         }
         Host host = load(0, BlockKind.MACHINE, WASHER, washer(List.of(), List.of()));
         block(2, "test:water", 500);
@@ -2679,18 +2710,20 @@ class PlacedBlocksTest {
                                 .tanks(List.of(
                                         new MachineType.TankSlot(true, LIQUIDS, 20),
                                         new MachineType.TankSlot(true, LIQUIDS, 100))));
-        lists.addOwnRecipe(
-                "technicalcore:wash",
-                0,
-                new RecipeType(
-                        "Furnace",
-                        500,
-                        List.of(new RecipeType.Ingredient("dirt", 1)),
-                        List.of(new RecipeType.Result("bar", 1, 1_000)),
-                        List.of(
-                                new ContentAmount(LIQUIDS, "test:water", 40),
-                                new ContentAmount(LIQUIDS, "test:acid", 10)),
-                        List.of()));
+        lists.recipes()
+                .add(
+                        "technicalcore",
+                        "technicalcore:wash",
+                        0,
+                        () -> new RecipeType(
+                                "Furnace",
+                                500,
+                                List.of(new RecipeType.Ingredient("dirt", 1)),
+                                List.of(new RecipeType.Result("bar", 1, 1_000)),
+                                List.of(
+                                        new ContentAmount(LIQUIDS, "test:water", 40),
+                                        new ContentAmount(LIQUIDS, "test:acid", 10)),
+                                List.of()));
         Host host = load(0, BlockKind.MACHINE, WASHER, washer(List.of(), List.of()));
         block(2, "test:water", 500);
         pipe(1, 2, 0);
@@ -2971,8 +3004,14 @@ class PlacedBlocksTest {
     void theRoomThatOpensInAnOutputTankIsKeptForTheBestRecipeToo() {
         addLate();
         addWasher(1_000, 60);
-        lists.addOwnRecipe("technicalcore:big", 0, washingType(Collections.nCopies(2, ORE), 0, 60));
-        lists.addOwnRecipe("technicalcore:small", 0, washingType(List.of(new RecipeType.Ingredient("dirt", 1)), 0, 30));
+        lists.recipes()
+                .add("technicalcore", "technicalcore:big", 0, () -> washingType(Collections.nCopies(2, ORE), 0, 60));
+        lists.recipes()
+                .add(
+                        "technicalcore",
+                        "technicalcore:small",
+                        0,
+                        () -> washingType(List.of(new RecipeType.Ingredient("dirt", 1)), 0, 30));
         Host host = load(0, BlockKind.MACHINE, WASHER, washer(List.of(), List.of(tank(false, "test:mud", 60))));
         block(2, null, 0);
         lists.pipes().add("late", "late:slow", 0, () -> PipeType.carrying(LIQUIDS, 10));
@@ -3015,16 +3054,18 @@ class PlacedBlocksTest {
         addWasher(1_000, 1_000);
         addPressing("test:unused", "stone", 1, 1);
         for (var each : List.of(Map.entry("ore", 2), Map.entry("dirt", 1))) {
-            lists.addOwnRecipe(
-                    "technicalcore:" + each.getKey(),
-                    0,
-                    new RecipeType(
-                            "Furnace",
-                            500,
-                            Collections.nCopies(each.getValue(), new RecipeType.Ingredient(each.getKey(), 1)),
-                            Collections.nCopies(each.getValue(), new RecipeType.Result("bar", 1, 1_000)),
-                            List.of(new ContentAmount(LIQUIDS, "test:water", 10)),
-                            List.of()));
+            lists.recipes()
+                    .add(
+                            "technicalcore",
+                            "technicalcore:" + each.getKey(),
+                            0,
+                            () -> new RecipeType(
+                                    "Furnace",
+                                    500,
+                                    Collections.nCopies(each.getValue(), new RecipeType.Ingredient(each.getKey(), 1)),
+                                    Collections.nCopies(each.getValue(), new RecipeType.Result("bar", 1, 1_000)),
+                                    List.of(new ContentAmount(LIQUIDS, "test:water", 10)),
+                                    List.of()));
         }
         Host host = load(0, BlockKind.MACHINE, WASHER, washer(List.of(), List.of(tank(true, "test:water", 100))));
         host.room = 1;
@@ -3110,8 +3151,12 @@ class PlacedBlocksTest {
         long mud = random.nextInt(3) * 30;
         lists.contentEnergies().add("test", "test:water", 0, () -> ContentEnergy.of(1 + random.nextInt(3)));
         lists.contentEnergies().add("test", MUD, 0, () -> ContentEnergy.of(1 + random.nextInt(30)));
-        lists.addOwnRecipe(
-                "technicalcore:wash", 0, washingType(List.of(new RecipeType.Ingredient("dirt", 1)), water, mud));
+        lists.recipes()
+                .add(
+                        "technicalcore",
+                        "technicalcore:wash",
+                        0,
+                        () -> washingType(List.of(new RecipeType.Ingredient("dirt", 1)), water, mud));
         List<String> upgrades = List.of(List.of(), List.of("big"), List.of("saver")).get(random.nextInt(3)).stream()
                 .map(String.class::cast)
                 .toList();
@@ -3131,20 +3176,6 @@ class PlacedBlocksTest {
 
     private static LongStream seeds() {
         return LongStream.range(0, 80);
-    }
-
-    @Test
-    void theObjectOfOurRecipeIsOnlyOursUnderItsOwnId() {
-        RecipeType recipe = washingType(List.of(new RecipeType.Ingredient("dirt", 1)), 40, 0);
-        Subscription ours = lists.addOwnRecipe("technicalcore:wash", 0, recipe);
-        lists.recipes().add("late", "late:copy", 0, () -> recipe);
-
-        assertThat(lists.runnableRecipes()).containsOnlyKeys("technicalcore:wash");
-
-        ours.close();
-        lists.recipes().add("technicalcore", "technicalcore:wash", 0, () -> recipe);
-
-        assertThat(lists.runnableRecipes()).isEmpty();
     }
 
     @Test
@@ -3176,14 +3207,6 @@ class PlacedBlocksTest {
         run(1_000);
 
         assertThat(blocks.readout(at(0)).orElseThrow().reason()).isNotEqualTo("technicalcore.machine.tankTooSmall");
-    }
-
-    @Test
-    void anotherModsRecipeWithLiquidsIsNotTakenYet() {
-        addWashing("late", "late:wash", List.of(), 40);
-
-        assertThat(lists.recipes().all()).isEmpty();
-        assertThat(log.lines).anyMatch(line -> line.contains("late:wash") && line.contains("not open"));
     }
 
     @Test

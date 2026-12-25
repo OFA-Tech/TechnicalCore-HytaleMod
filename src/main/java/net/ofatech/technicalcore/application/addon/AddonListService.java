@@ -6,7 +6,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import net.ofatech.controlcore.api.AddonTable;
@@ -24,11 +23,10 @@ public final class AddonListService<T> implements AddonList<T> {
     private final Log log;
     private final Consumer<String> changed;
     private final boolean reserved;
-    private final BiConsumer<String, T> check;
     /** The live additions, to know with which priority each winner was added. */
     private final List<Claim> claims = new CopyOnWriteArrayList<>();
 
-    private record Claim(String entryId, String modId, int priority) {}
+    private record Claim(String entryId, String modId, int priority, Object made) {}
 
     /**
      * @param kind what one entry is called in the log, for example {@code machine}
@@ -40,18 +38,6 @@ public final class AddonListService<T> implements AddonList<T> {
 
     /** @param reserved whether only TechnicalCore may add ids that start with its name */
     public AddonListService(AddonTable<T> table, String kind, Log log, Consumer<String> changed, boolean reserved) {
-        this(table, kind, log, changed, reserved, (modId, entry) -> {});
-    }
-
-    /** @param check throws for an entry this mod may not add */
-    AddonListService(
-            AddonTable<T> table,
-            String kind,
-            Log log,
-            Consumer<String> changed,
-            boolean reserved,
-            BiConsumer<String, T> check) {
-        this.check = check;
         this.reserved = reserved;
         this.table = table;
         this.kind = kind;
@@ -65,16 +51,15 @@ public final class AddonListService<T> implements AddonList<T> {
             if (entryId == null || entryId.indexOf(':') <= 0) {
                 throw new DomainException("Its id must look like mymod:crusher");
             }
-            if (reserved && entryId.startsWith("technicalcore:") && !"technicalcore".equals(modId)) {
+            if (reserved && folded(entryId).startsWith("technicalcore:") && !"technicalcore".equals(modId)) {
                 throw new DomainException("Only TechnicalCore adds ids that start with technicalcore:");
             }
             T made = entry.get();
             if (made == null) {
                 throw new DomainException("It is empty");
             }
-            check.accept(modId, made);
             var added = table.put(modId, entryId, priority, made);
-            Claim claim = new Claim(folded(entryId), folded(modId), priority);
+            Claim claim = new Claim(folded(entryId), folded(modId), priority, made);
             claims.removeIf(old -> old.entryId.equals(claim.entryId) && old.modId.equals(claim.modId));
             claims.add(claim);
             changed.accept(entryId);
@@ -99,9 +84,14 @@ public final class AddonListService<T> implements AddonList<T> {
                         entry -> claims.stream()
                                 .filter(claim -> claim.entryId.equals(folded(entry.getKey())))
                                 .min(rule)
-                                .orElse(new Claim("", "", Integer.MIN_VALUE)),
+                                .orElse(new Claim("", "", Integer.MIN_VALUE, null)),
                         rule))
                 .toList();
+    }
+
+    /** @return whether this very object came in through {@link #add} under this id, and not past it */
+    boolean added(String entryId, T entry) {
+        return claims.stream().anyMatch(claim -> claim.made == entry && claim.entryId.equals(folded(entryId)));
     }
 
     private static String folded(String id) {

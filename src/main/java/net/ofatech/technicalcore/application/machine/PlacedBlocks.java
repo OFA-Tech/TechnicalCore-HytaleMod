@@ -1333,7 +1333,7 @@ public final class PlacedBlocks<S> {
          * @param energyIn the energy of the liquids it takes, empty if they are not there or are too much to count
          * @return why not, as a text key, or empty
          */
-        private String refusal(RecipeType recipe, List<S> results, OptionalLong energyIn) {
+        private String refusal(String id, RecipeType recipe, List<S> results, OptionalLong energyIn) {
             if (!ListedRecipes.hasTanksFor(entry, recipe, percent(UpgradeType.CAPACITY))) {
                 return "technicalcore.machine.tankTooSmall";
             }
@@ -1341,7 +1341,15 @@ public final class PlacedBlocks<S> {
             if (results == null) {
                 return "technicalcore.machine.noResult";
             }
-            if (energyIn.isEmpty() || !Machine.covers(energyIn.getAsLong(), price(recipe.joules()), made(recipe))) {
+            if (energyIn.isEmpty()) {
+                return "technicalcore.machine.tooMuchEnergy";
+            }
+            if (!Machine.covers(energyIn.getAsLong(), price(recipe.joules()), made(recipe))) {
+                lists.warnOnce(
+                        AddonLists.RECIPES,
+                        id,
+                        "energy",
+                        "Recipe " + id + " does not run: it gives more energy than it takes");
                 return "technicalcore.machine.tooMuchEnergy";
             }
             return "";
@@ -1351,7 +1359,7 @@ public final class PlacedBlocks<S> {
         private boolean runs(String id, RecipeType recipe, Supplier<OptionalLong> energyIn) {
             try {
                 return recipe.bench().equals(entry.bench())
-                        && refusal(recipe, ListedRecipes.results(recipe, host), energyIn.get())
+                        && refusal(id, recipe, ListedRecipes.results(recipe, host), energyIn.get())
                                 .isEmpty();
             } catch (RuntimeException | java.lang.Error e) {
                 lists.skip(AddonLists.RECIPES, id, e);
@@ -1653,7 +1661,7 @@ public final class PlacedBlocks<S> {
                     List<Integer> chances = type.results().stream()
                             .map(RecipeType.Result::chance)
                             .toList();
-                    String refusal = refusal(type, results, tanks().energyOf(type.used()));
+                    String refusal = refusal(listed.getKey(), type, results, tanks().energyOf(type.used()));
                     if (!refusal.isEmpty()) {
                         blocked = refusal;
                         continue;

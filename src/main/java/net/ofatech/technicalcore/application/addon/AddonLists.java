@@ -9,15 +9,12 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
-import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 import net.ofatech.controlcore.api.ClashesApi;
 import net.ofatech.controlcore.domain.model.text.Text;
 import net.ofatech.technicalcore.api.AddonList;
-import net.ofatech.technicalcore.domain.event.Subscription;
-import net.ofatech.technicalcore.domain.guard.DomainException;
 import net.ofatech.technicalcore.domain.liquid.ContentAmount;
 import net.ofatech.technicalcore.domain.liquid.ContentEnergy;
 import net.ofatech.technicalcore.domain.liquid.TankType;
@@ -67,9 +64,6 @@ public final class AddonLists {
     /** Contents nothing priced, by the count of list changes at which that was seen. */
     private final Map<String, Long> unpriced = new ConcurrentHashMap<>();
 
-    /** By id and by identity: a copy made elsewhere, or our object under another id, is not ours. */
-    private final Map<String, RecipeType> ownContents = new ConcurrentHashMap<>();
-
     private final PipeRules pipeRules;
     private volatile Ranked rankedFuels;
 
@@ -85,12 +79,7 @@ public final class AddonLists {
         lines = list("lines", "Lines for power", "line");
         fuels = list(FUELS, "Fuels", "fuel");
         upgrades = list("upgrades", "Machine upgrades", "upgrade");
-        recipes = list(RECIPES, "Recipes", "recipe", false, (modId, recipe) -> {
-            // Closed until the energy check of the design's section 6 is reported.
-            if (hasContents(recipe) && ownContents.values().stream().noneMatch(own -> own == recipe)) {
-                throw new DomainException("Recipes with liquids or gases are not open to other mods yet");
-            }
-        });
+        recipes = list(RECIPES, "Recipes", "recipe", true);
         converters = list("converters", "Converters", "converter");
         pipes = list("pipes", "Pipes", "pipe");
         tanks = list("tanks", "Tanks", "tank");
@@ -104,10 +93,6 @@ public final class AddonLists {
     }
 
     private <T> AddonList<T> list(String key, String name, String kind, boolean reserved) {
-        return list(key, name, kind, reserved, (modId, entry) -> {});
-    }
-
-    private <T> AddonList<T> list(String key, String name, String kind, boolean reserved, BiConsumer<String, T> check) {
         return new AddonListService<>(
                 clashes.table("technicalcore:" + key, Text.key("technicalcore.lists." + key, name)),
                 kind,
@@ -116,8 +101,7 @@ public final class AddonLists {
                     changes.incrementAndGet();
                     forget(key, id);
                 },
-                reserved,
-                check);
+                reserved);
     }
 
     /** @return a number that is another one after every change to a list. Safe to read from any thread. */
@@ -175,16 +159,6 @@ public final class AddonLists {
         return recipes;
     }
 
-    /** Not in the API: the only way in for a recipe with liquids or gases. */
-    public Subscription addOwnRecipe(String entryId, int priority, RecipeType recipe) {
-        ownContents.put(entryId, recipe);
-        Subscription added = recipes.add("technicalcore", entryId, priority, () -> recipe);
-        return () -> {
-            ownContents.remove(entryId, recipe);
-            added.close();
-        };
-    }
-
     /**
      * Any mod can reach the table under the list, so what runs is checked again. This guards against mistakes and
      * shortcuts, not against hostile code in the same server.
@@ -194,13 +168,13 @@ public final class AddonLists {
     public Map<String, RecipeType> runnableRecipes() {
         Map<String, RecipeType> runnable = new LinkedHashMap<>();
         recipes.all().forEach((id, recipe) -> {
-            if (hasContents(recipe) && ownContents.get(id) != recipe) {
+            if (hasContents(recipe) && !((AddonListService<RecipeType>) recipes).added(id, recipe)) {
                 warnOnce(
                         RECIPES,
                         id,
                         "closed",
-                        "Recipe " + id + " does not run: recipes with liquids or gases"
-                                + " are not open to other mods yet");
+                        "Recipe " + id + " does not run: a recipe with liquids or gases"
+                                + " has to be added through the recipe list");
                 return;
             }
             Stream.concat(recipe.used().stream(), recipe.made().stream())

@@ -203,6 +203,7 @@ class EnergyLoopTest {
         upgrade(lists, "lucky", UpgradeType.CHANCE, 50);
         upgrade(lists, "fast", UpgradeType.SPEED, 100);
         for (int i = 0; i < MACHINES; i++) {
+            int in = i;
             int out = (i + 1) % MACHINES;
             long takes = 40;
             long gives = random.nextInt(1, 7) * 10L;
@@ -210,16 +211,18 @@ class EnergyLoopTest {
             long joules = random.nextBoolean()
                     ? Math.max(1, gives * values[out] - takes * values[i])
                     : random.nextInt(1, 500);
-            lists.addOwnRecipe(
-                    "technicalcore:r" + i,
-                    0,
-                    new RecipeType(
-                            "Furnace",
-                            joules,
-                            List.of(new RecipeType.Ingredient(ITEMS.get(i), 1)),
-                            List.of(new RecipeType.Result("bar", 1, 500)),
-                            List.of(new ContentAmount(LIQUIDS, CONTENTS.get(i), takes)),
-                            List.of(new ContentAmount(LIQUIDS, CONTENTS.get(out), gives))));
+            lists.recipes()
+                    .add(
+                            "technicalcore",
+                            "technicalcore:r" + i,
+                            0,
+                            () -> new RecipeType(
+                                    "Furnace",
+                                    joules,
+                                    List.of(new RecipeType.Ingredient(ITEMS.get(in), 1)),
+                                    List.of(new RecipeType.Result("bar", 1, 500)),
+                                    List.of(new ContentAmount(LIQUIDS, CONTENTS.get(in), takes)),
+                                    List.of(new ContentAmount(LIQUIDS, CONTENTS.get(out), gives))));
         }
         // M0 to M1, M1 to the tank to M2, and M2 back to M0.
         int[][] ways = {{0, 1}, {1, TANK}, {TANK, 2}, {2, 0}};

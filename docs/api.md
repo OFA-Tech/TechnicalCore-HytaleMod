@@ -155,13 +155,15 @@ new RecipeType("Furnace", 500,
         List.of());                                                          // made
 ```
 
-- Only TechnicalCore's own recipes may do this for now, and none ships yet. Another mod's is refused until both the
-  energy check for such recipes is finished. The refusal is a line in the log, not an exception: `add` returns normally.
-- Such a recipe put straight into ControlCore's table `technicalcore:recipes` is skipped by machines and pipes, with
-  one warning. This guards against mistakes and shortcuts, not against hostile code in the same server.
+- Add such a recipe through `api.recipes().add(...)` like any other. One put straight into ControlCore's table
+  `technicalcore:recipes` is skipped by machines and pipes, with one warning. This guards against mistakes and
+  shortcuts, not against hostile code in the same server. TechnicalCore ships no such recipe yet.
 - A recipe needs tanks of the right kind, one for each content, large enough as they are with the upgrades in that
   machine. Otherwise the machine does not pick it, and says that a tank is too small when nothing else can run.
-- A recipe that would pour out more energy than it takes is not picked either.
+- A recipe that would pour out more energy than it takes, counting the power the job pays, is not picked either. The
+  machine says why on its screen, and the log names the recipe once.
+- **Items carry no energy in this check.** A recipe that turns liquids, gases or power into a fuel item or a charged
+  battery can be a loop that makes energy for free. Avoiding that is the job of whoever writes the recipe.
 - A pipe puts a liquid or gas into an input tank only if a recipe the machine would run uses it, one tank for each
   content, and never into a tank too small for one job. It takes only from output tanks.
 - Pipes bring the items of a recipe that takes contents only while the contents for one job are in the tanks.

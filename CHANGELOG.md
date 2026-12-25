@@ -30,8 +30,8 @@
   can name a material. Not tested in the game yet. For mod authors: `RecipeType.Ingredient` and
   `RecipeType.Result` have `what()` instead of `item()`, and `FuelType.item()` is now `what()`.
 - Machines are saved in format 3. An older version of the mod keeps such a machine switched off, with its data.
-- Machine tanks, and recipes that take and pour liquids and gases; not tested in the game yet. Only TechnicalCore's
-  own recipes may use them, and none ships yet. Breaking a machine loses the liquids and gases in its tanks and
+- Machine tanks, and recipes that take and pour liquids and gases; not tested in the game yet. Other mods can add
+  such recipes; TechnicalCore ships none yet. A recipe that would give more energy than it takes does not run. Breaking a machine loses the liquids and gases in its tanks and
   running jobs, and its screen says so.
 - A machine's screen shows its tanks and what is in them, and says when a finished job waits for room or does not fit.
   A job too large for its tank, after a capacity upgrade is taken out, is poured over the size into empty tanks.
