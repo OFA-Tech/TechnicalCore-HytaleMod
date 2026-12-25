@@ -20,7 +20,7 @@ API survives Hytale updates.
 | `JobFinished` | a machine put its results into its output slots |
 | `MachineStopped` | an error stopped a machine or generator until an admin resumes it |
 | `LinePaused` | an error paused a line until it is resumed or changed |
-| `PlayerJoined`, `PlayerLeft` | translated game events |
+| `PlayerJoined`, `PlayerLeft` | translated game events. `PlayerLeft` can come twice for one leave, and is not sent for a connection that a newer one of the same player has replaced |
 
 The first four are `BlockEvent`s, so subscribing to `BlockEvent` hears them all. They name the block as
 `world:x,y,z` and its type. Listeners run on the thread that published the event, for blocks the world's
@@ -87,8 +87,8 @@ trust.
 - Each running job takes up to the machine's watts, and the screen shows what all of them take together.
 - Jobs that are already running finish when a `JOBS` upgrade is taken out. No new one starts until there is room.
 - `MachineType.tanks(...)` declares tanks. Nothing can fill them yet: no recipe or pipe of another mod reaches them.
-  Breaking such a machine gives back its items, but what is in its tanks and running jobs is lost, and its screen
-  says so. Tanks, boilers and steam engines keep theirs.
+  Breaking such a machine gives back its items, those of running jobs included. Only the liquids and gases in its
+  tanks and running jobs are lost, and its screen says so. Tanks, boilers and steam engines keep theirs.
   A `CAPACITY` upgrade makes them larger. A block whose entry loses the tank of something saved stays off and keeps it.
 
 ## Recipes with chance results
@@ -119,7 +119,8 @@ api.recipes().add("mymod", "mymod:sifting", 0, () -> RecipeType.of(
   known item serves (some tags and resource types) is given a slot of its own. A stack that already lies there is
   always filled up. Bench recipes and listed ones follow the same rule.
 - One ingredient may be made up from several items in several slots, such as 80 of any metal from 64 gold and 64
-  iron. Pipes bring nothing while no such choice of items exists. A player can still fill such a recipe by hand if it
+  iron. Each item still gets only one slot from pipes, so 80 of any metal does not start while only iron is on offer,
+  and a recipe that needs more than one stack of one item is filled by hand. Pipes bring nothing while no such choice of items exists. A player can still fill such a recipe by hand if it
   fits. Pipes also bring nothing for a recipe with a result that has no item.
 - The log names a listed recipe, once for each machine type, only when it can never run through pipes there: it names
   more different items by id than the machine has input slots, or more of one of them than its stack holds.
@@ -130,16 +131,32 @@ api.recipes().add("mymod", "mymod:sifting", 0, () -> RecipeType.of(
   type whose recipes cannot be listed gets nothing from pipes.
 - A recipe with a result the game does not know is left out.
 - The upgrade value `technicalcore:chance` raises every chance that is not certain, in percent of the chance.
-- Not open to mods yet: a job that pours out liquids or gases starts only if everything fits in the order the jobs are
-  listed. If they finish in another order, one may wait for room in an output tank. Nothing can drain such a tank
-  yet; no recipe of another mod can use liquids or gases until it can.
 
 ## Liquids and gases in recipes
 
 A `RecipeType` can also take contents from a machine's input tanks (`used`) and pour contents into its output
-tanks (`made`). Only TechnicalCore's own recipes may do this for now: one from another mod is refused until the
-energy check for such recipes is finished. A recipe needs tanks of the right kind, one for each content, so a
-machine without them never runs it and pipes bring nothing for it. Pipes do not fill machine tanks yet.
+tanks (`made`), with the long constructor:
+
+```java
+new RecipeType("Furnace", 500,
+        List.of(new RecipeType.Ingredient("Rock_Stone", 1)),
+        List.of(new RecipeType.Result("Soil_Sand", 1, 1_000)),
+        List.of(new ContentAmount(ContentKind.LIQUIDS, "mymod:oil", 100)),  // used
+        List.of());                                                          // made
+```
+
+- Only TechnicalCore's own recipes may do this for now, and none ships yet. Another mod's is refused until both the
+  energy check for such recipes is finished and something can drain an output tank. The refusal is a line in the log,
+  not an exception: `add` returns normally.
+- Such a recipe put straight into ControlCore's table `technicalcore:recipes` is skipped by machines and pipes, with
+  one warning. This guards against mistakes and shortcuts, not against hostile code in the same server.
+- A recipe needs tanks of the right kind, one for each content, large enough as they are with the upgrades in that
+  machine. Otherwise the machine does not pick it, and says that a tank is too small when nothing else can run.
+- A recipe that would pour out more energy than it takes is not picked either.
+- Pipes do not fill machine tanks yet, so they bring nothing for a recipe that takes contents.
+- A job that pours starts only if everything all running jobs pour fits in the order the jobs are listed. If they
+  finish in another order, one may wait for room in an output tank.
+- A kind of contents nobody added is named once in the log.
 
 ## Ways to name an item
 

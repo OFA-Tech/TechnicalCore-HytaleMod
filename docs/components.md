@@ -76,7 +76,8 @@ public final class SayBye implements ModEventHandler<PlayerLeft> {
 }
 ```
 
-Game events available today: `PlayerJoined`, `PlayerLeft`. To get a new Hytale event, translate it in
+Game events available today: `PlayerJoined`, `PlayerLeft`. A `PlayerLeft` handler must do no harm when it runs
+twice for one leave; the event is not sent for a connection that a newer one has replaced. To get a new Hytale event, translate it in
 `platforms/hytale/event/HytaleGameEvents` (see [platforms.md](platforms.md)).
 
 ## Feature modules

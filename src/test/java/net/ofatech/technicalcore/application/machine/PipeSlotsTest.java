@@ -243,7 +243,10 @@ class PipeSlotsTest {
         return id.split("#")[0];
     }
 
-    /** Fills every slot up, puts full stacks of samples into the free ones every way, and tries each recipe. */
+    /**
+     * Fills every slot up, puts full stacks of samples into the free ones every way, and tries each recipe. It gives one
+     * item only one slot on purpose, the same limit pipes have.
+     */
     private static boolean possible(
             List<Tried> recipes, Stack[] slots, Set<String> samples, Map<String, Integer> limits) {
         Stack[] full = new Stack[slots.length];
