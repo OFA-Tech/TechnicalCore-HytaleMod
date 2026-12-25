@@ -37,4 +37,8 @@
 - Private machines: only the owner or an admin can use, change or break them.
 - API for other mods: add machines, sources, stores and lines of power, fuels, upgrades, converters, pipes and tanks,
   read and change placed blocks, and hear events. `exampleaddon/` shows a complete addon machine.
+- Pipes fill the input tanks of a machine and empty its output tanks. Not tested in the game yet.
+- A recipe whose results have no room no longer stops another that takes none of the same items or contents.
+- Pipes give each item one input slot of a machine, and cut off a search for what to bring that takes too long.
+- A repeating task goes on after any error, and logs a repeated one at most once a minute.
 - ControlCore 0.22.2 or newer is required.

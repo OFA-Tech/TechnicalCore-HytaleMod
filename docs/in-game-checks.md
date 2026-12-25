@@ -64,6 +64,7 @@ Each row is a guess from the 0.8.3 source. "Steps" are the numbered checks in `t
 | 38 | A machine with tanks says on its screen that breaking it loses its liquids and gases, in all three languages, and the text fits. Needs an addon | Open such a machine and a furnace of ours | Correct `#Lost` in `Machine.ui` |
 | 39 | A recipe with liquids: the machine takes and pours, says when a tank is too small, and keeps the job when a capacity upgrade is taken out. We ship none and refuse other mods', so this needs a build that adds one with `AddonLists.addOwnRecipe` | Add such a recipe, run it, add and take out a capacity upgrade, then break the machine | Correct the recipe choice in `PlacedBlocks` or `Machine.step` |
 | 40 | A player leaving is told to other mods once or twice, and a late second notice after a rejoin is dropped (`HytaleGameEvents` needs a server) | With a mod that logs `PlayerLeft`, join, leave, join again and watch the log | Correct `HytaleGameEvents.onDisconnect` |
+| 41 | Pipes fill a machine's input tanks and empty its output tanks; liquid and gas stay apart, and nothing is lost when the chunk unloads or a block is broken. Needs an addon machine and a recipe with contents | Join tank, pipe and machine on both sides, run jobs, unload and reload, break each block | Amounts add up before and after |
 
 ## Who can remove a private machine
 

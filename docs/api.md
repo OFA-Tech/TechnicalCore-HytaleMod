@@ -20,7 +20,7 @@ API survives Hytale updates.
 | `JobFinished` | a machine put its results into its output slots |
 | `MachineStopped` | an error stopped a machine or generator until an admin resumes it |
 | `LinePaused` | an error paused a line until it is resumed or changed |
-| `PlayerJoined`, `PlayerLeft` | translated game events. `PlayerLeft` can come twice for one leave, and is not sent for a connection that a newer one of the same player has replaced |
+| `PlayerJoined`, `PlayerLeft` | translated game events. `PlayerLeft` can come twice for one leave, and is not sent for a connection that a newer one of the same player has replaced (read in Hytale's code, not seen in the game) |
 
 The first four are `BlockEvent`s, so subscribing to `BlockEvent` hears them all. They name the block as
 `world:x,y,z` and its type. Listeners run on the thread that published the event, for blocks the world's
@@ -86,7 +86,8 @@ trust.
   the sum between 1 and 64.
 - Each running job takes up to the machine's watts, and the screen shows what all of them take together.
 - Jobs that are already running finish when a `JOBS` upgrade is taken out. No new one starts until there is room.
-- `MachineType.tanks(...)` declares tanks. Nothing can fill them yet: no recipe or pipe of another mod reaches them.
+- `MachineType.tanks(...)` declares tanks. Pipes fill the input tanks and empty the output tanks (see Liquids and
+  gases in recipes).
   Breaking such a machine gives back its items, those of running jobs included. Only the liquids and gases in its
   tanks and running jobs are lost, and its screen says so. Tanks, boilers and steam engines keep theirs.
   A `CAPACITY` upgrade makes them larger. A block whose entry loses the tank of something saved stays off and keeps it.
@@ -112,6 +113,9 @@ api.recipes().add("mymod", "mymod:sifting", 0, () -> RecipeType.of(
 - When several recipes fit, the one with more ingredients is made, then the one that names more exact items (a
   bench recipe may not), then the lower id.
 - A recipe has at most 16 ingredients.
+- While the results of the best recipe have no room, the next one starts instead, but only if it takes none of the same
+  items and none of the same contents. This holds for bench recipes too. When none can start, the screen says the
+  output is full.
 - Pipes give each item one input slot. A pipe starts a new one only if the recipe could then be made from one full
   stack of each item known there: the offered one, those in the slots and the items the recipe names (an ingredient by
   item, or by material with its linked item). So 40 gold and 40 of any metal at 64 to a stack take gold only once a
@@ -125,6 +129,7 @@ api.recipes().add("mymod", "mymod:sifting", 0, () -> RecipeType.of(
   overlapping ingredients reaches; the log names such a recipe. One question of a
   pipe takes at most 10,000 steps over all recipes; those left out are asked first the next time. A player can still fill such a recipe by hand if it
   fits. Pipes also bring nothing for a recipe with a result that has no item.
+- A pipe asks each such question once a tick and keeps the answer until the next one, also a search that was cut off.
 - The log names a listed recipe, once for each machine type, only when it can never run through pipes there: it names
   more different items by id than the machine has input slots, or more of one of them than its stack holds.
 - With several recipes, a pipe can start a slot for one whose other ingredient never comes. The machine then waits
@@ -149,14 +154,17 @@ new RecipeType("Furnace", 500,
 ```
 
 - Only TechnicalCore's own recipes may do this for now, and none ships yet. Another mod's is refused until both the
-  energy check for such recipes is finished and something can drain an output tank. The refusal is a line in the log,
-  not an exception: `add` returns normally.
+  energy check for such recipes is finished. The refusal is a line in the log, not an exception: `add` returns normally.
 - Such a recipe put straight into ControlCore's table `technicalcore:recipes` is skipped by machines and pipes, with
   one warning. This guards against mistakes and shortcuts, not against hostile code in the same server.
 - A recipe needs tanks of the right kind, one for each content, large enough as they are with the upgrades in that
   machine. Otherwise the machine does not pick it, and says that a tank is too small when nothing else can run.
 - A recipe that would pour out more energy than it takes is not picked either.
-- Pipes do not fill machine tanks yet, so they bring nothing for a recipe that takes contents.
+- A pipe puts a liquid or gas into an input tank only if a recipe the machine would run uses it, one tank for each
+  content, and never into a tank too small for one job. It takes only from output tanks.
+- Pipes bring the items of a recipe that takes contents only while the contents for one job are in the tanks.
+- A finished job waits while its output tanks have no room. If an upgrade was taken out and its contents would not fit
+  even in empty tanks, they are poured over the size into empty tanks of their kind. No other job starts on top of them.
 - A job that pours starts only if everything all running jobs pour fits in the order the jobs are listed. If they
   finish in another order, one may wait for room in an output tank.
 - A kind of contents nobody added is named once in the log.

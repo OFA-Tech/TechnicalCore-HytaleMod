@@ -106,6 +106,9 @@ public final class Autosave implements ModTask {
 }
 ```
 
+A repeating task runs again after any error. That Hytale itself would never repeat a task that threw is read in its
+code, not seen in the game.
+
 Tasks run off the world thread. Do not touch world or entity state directly from a task.
 
 ## Testing

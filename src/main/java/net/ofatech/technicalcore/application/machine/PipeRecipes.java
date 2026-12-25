@@ -98,6 +98,7 @@ public final class PipeRecipes {
                     present.stream().map(stack -> items.withCount(stack, 1)).toList());
             // By the offered item, so two items asked about in turn do not move each other past a recipe.
             List<Object> turn = List.of(type, tanks, items.id(offered));
+            // Kept for the tick even when the search was cut off, because searching is what costs.
             return answers.computeIfAbsent(question, key -> {
                 Answer answer = PipeRecipes.ask(
                         lists, type, recipes, turns.getOrDefault(turn, 0), offered, present, inputs, items, searched);
