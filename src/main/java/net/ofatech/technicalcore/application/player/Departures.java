@@ -8,9 +8,9 @@ public final class Departures {
     /**
      * @param gone the connection the game reports as removed
      * @param current the connection the game has for that player now, or null
-     * @return whether the player left: only while the removed connection is still the one the game has
+     * @return whether the player left: not if the game has another connection for them by now
      */
     public static boolean left(Object gone, Object current) {
-        return gone == current;
+        return current == null || gone == current;
     }
 }

@@ -18,7 +18,8 @@ class DeparturesTest {
         online.put(player, first);
         assertThat(Departures.left(first, online.get(player))).isTrue();
         online.remove(player);
-        assertThat(Departures.left(first, online.get(player))).isFalse();
+        // Nobody is there, so saying it again is better than skipping somebody's clean-up.
+        assertThat(Departures.left(first, online.get(player))).isTrue();
 
         Object second = new Object();
         online.put(player, second);
