@@ -23,6 +23,7 @@ import net.ofatech.controlcore.domain.model.claim.ChunkSpot;
 import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.model.PlayerId;
 import net.ofatech.technicalcore.domain.ports.game.BlockChanger;
+import net.ofatech.technicalcore.domain.ports.system.Log;
 import net.ofatech.technicalcore.domain.result.Error;
 import net.ofatech.technicalcore.domain.result.Result;
 
@@ -35,10 +36,15 @@ final class HytaleBlockChanger implements BlockChanger<ItemStack> {
     private final BlockChangesApi changes;
     private final ClaimsApi claims;
 
-    HytaleBlockChanger(World world, BlockChangesApi changes, ClaimsApi claims) {
+    private final Log log;
+    private final Set<String> unknownDrops;
+
+    HytaleBlockChanger(World world, BlockChangesApi changes, ClaimsApi claims, Log log, Set<String> unknownDrops) {
         this.world = world;
         this.changes = changes;
         this.claims = claims;
+        this.log = log;
+        this.unknownDrops = unknownDrops;
     }
 
     @Override
@@ -107,7 +113,11 @@ final class HytaleBlockChanger implements BlockChanger<ItemStack> {
 
     @Override
     public boolean owns(PlayerId owner, BlockPos at) {
-        ChunkSpot chunk = ChunkSpot.ofBlock(world.getName(), at.x(), at.z());
+        return owns(claims, owner, ChunkSpot.ofBlock(world.getName(), at.x(), at.z()));
+    }
+
+    /** Only the owner's own claims: asking whether he may build there would let admin mode in. */
+    static boolean owns(ClaimsApi claims, PlayerId owner, ChunkSpot chunk) {
         return claims.of(their(owner)).stream().anyMatch(claim -> claim.chunks().contains(chunk));
     }
 
@@ -164,11 +174,19 @@ final class HytaleBlockChanger implements BlockChanger<ItemStack> {
         return Result.failure(Error.conflict(code, "ControlCore refused the block change"));
     }
 
-    private static List<ItemStack> stacks(List<BlockDrop> drops) {
+    private List<ItemStack> stacks(List<BlockDrop> drops) {
         return drops.stream()
-                .filter(drop -> Item.getAssetMap().getAsset(drop.itemId()) != null && drop.amount() > 0)
+                .filter(drop -> drop.amount() > 0 && known(drop.itemId()))
                 .map(drop -> new ItemStack(drop.itemId(), drop.amount()))
                 .toList();
+    }
+
+    private boolean known(String item) {
+        boolean known = Item.getAssetMap().getAsset(item) != null;
+        if (!known && unknownDrops.add(item)) {
+            log.warn("Left a drop out, there is no item " + item);
+        }
+        return known;
     }
 
     private BlockActor actor(String modId, PlayerId owner, BlockPos machine) {

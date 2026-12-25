@@ -3,7 +3,6 @@ package net.ofatech.technicalcore.application.machine;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.concurrent.atomic.AtomicLong;
-import java.util.function.BooleanSupplier;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 
@@ -24,7 +23,15 @@ class ChangeLimitTest {
         assertThat(granted(limit.tick())).isEqualTo(8);
     }
 
-    private static long granted(BooleanSupplier room) {
-        return IntStream.range(0, 30).filter(i -> room.getAsBoolean()).count();
+    @Test
+    void lookingUsesNothingUp() {
+        ChangeLimit.Room room = limit.tick();
+        assertThat(IntStream.range(0, 30).allMatch(i -> room.left())).isTrue();
+        assertThat(granted(room)).isEqualTo(8);
+        assertThat(room.left()).isFalse();
+    }
+
+    private static long granted(ChangeLimit.Room room) {
+        return IntStream.range(0, 30).filter(i -> room.take()).count();
     }
 }

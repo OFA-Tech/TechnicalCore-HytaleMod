@@ -11,6 +11,8 @@ import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import net.ofatech.controlcore.api.ControlCoreApi;
 import net.ofatech.technicalcore.application.addon.AddonLists;
 import net.ofatech.technicalcore.application.machine.ChangeLimit;
@@ -85,6 +87,9 @@ final class WorldBlocks implements Resource<ChunkStore> {
     private double sinceRefresh;
 
     private final ChangeLimit limit;
+    private boolean changesFailed;
+    /** Items of drops we could not give, each logged once. */
+    private final Set<String> unknownDrops = ConcurrentHashMap.newKeySet();
 
     WorldBlocks(AddonLists lists, HytaleItems items, EventPublisher events, Log log, ChangeLimit limit) {
         this.limit = limit;
@@ -185,13 +190,23 @@ final class WorldBlocks implements Resource<ChunkStore> {
 
     /** Hytale lets no block with a state come or go inside a tick, so the changes are handed over. */
     private void changeAfterTick(Grid grid) {
+        if (!grid.blocks.waitingToChange()) {
+            return;
+        }
         var world = grid.chunks.getWorld();
-        world.execute(() -> grid.blocks.changeBlocks(
-                new HytaleBlockChanger(
-                        world,
-                        ControlCoreApi.get().blockChanges(),
-                        ControlCoreApi.get().claims()),
-                limit.tick()));
+        world.execute(() -> {
+            try {
+                var api = ControlCoreApi.get();
+                grid.blocks.changeBlocks(
+                        new HytaleBlockChanger(world, api.blockChanges(), api.claims(), log, unknownDrops),
+                        limit.tick());
+            } catch (RuntimeException | LinkageError e) {
+                if (!changesFailed) {
+                    changesFailed = true;
+                    log.error("Breakers and placers cannot work: ControlCore did not answer", e);
+                }
+            }
+        });
     }
 
     List<Overview.Entry> problems() {

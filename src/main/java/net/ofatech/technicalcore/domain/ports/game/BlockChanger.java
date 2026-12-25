@@ -14,6 +14,9 @@ import net.ofatech.technicalcore.domain.result.Result;
  */
 public interface BlockChanger<S> {
 
+    /** The error code of a change refused only because this tick has had enough of them. */
+    String BUSY = "Blocks.Busy";
+
     /** What stands at a place, as far as our machines care. */
     enum Spot {
         EMPTY,

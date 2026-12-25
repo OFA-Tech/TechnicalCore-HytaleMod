@@ -22,29 +22,58 @@ public final class FakeBlockChanger implements BlockChanger<String> {
     public final List<String> asked = new ArrayList<>();
     public boolean refusing;
     public boolean throwing;
+    /** Makes a place throw after the block is there. */
+    public boolean throwingAfter;
+    /** Makes every look throw once a place was tried. */
+    public boolean blindAfterPlace;
+
+    public boolean busy;
+    public boolean claimsBroken;
+    public boolean prepareBroken;
+    /** How often a claim was asked about. */
+    public int claimAsks;
+    /** What else a block at this place fills, standing there or about to be placed. */
+    public final Map<BlockPos, Set<BlockPos>> large = new HashMap<>();
+
+    private boolean tried;
+    /** What every block drops, instead of itself. */
+    public List<String> drops;
 
     @Override
     public Look look(BlockPos at) {
+        if (blindAfterPlace && tried) {
+            throw new IllegalStateException("blind");
+        }
         Spot spot = spots.getOrDefault(at, world.containsKey(at) ? Spot.BLOCK : Spot.EMPTY);
-        return new Look(spot, Set.of(at));
+        return new Look(spot, cells(at, ""));
     }
 
     @Override
     public boolean owns(PlayerId owner, BlockPos at) {
+        claimAsks++;
+        if (claimsBroken) {
+            throw new IllegalStateException("no claims");
+        }
         return !others.contains(at);
     }
 
     @Override
     public Result<Break<String>> prepareBreak(String modId, PlayerId owner, BlockPos machine, BlockPos at) {
         asked.add("break " + at);
+        if (prepareBroken) {
+            throw new IllegalStateException("no prepare");
+        }
+        if (busy) {
+            return Result.failure(Error.conflict(BlockChanger.BUSY, "busy"));
+        }
         if (refusing) {
             return Result.failure(Error.forbidden("No", "no"));
         }
-        List<String> drops = List.of(world.get(at));
+        List<String> dropped = drops != null ? drops : List.of(world.get(at));
         return Result.success(new Break<>() {
             @Override
             public List<String> preview() {
-                return drops;
+                return dropped;
             }
 
             @Override
@@ -53,7 +82,7 @@ public final class FakeBlockChanger implements BlockChanger<String> {
                     throw new IllegalStateException("unclear");
                 }
                 world.remove(at);
-                return Result.success(drops);
+                return Result.success(dropped);
             }
         });
     }
@@ -65,19 +94,26 @@ public final class FakeBlockChanger implements BlockChanger<String> {
 
     @Override
     public Set<BlockPos> cells(BlockPos at, String blockId) {
-        return Set.of(at);
+        return large.getOrDefault(at, Set.of(at));
     }
 
     @Override
     public Result<Void> place(String modId, PlayerId owner, BlockPos machine, BlockPos at, String blockId) {
         asked.add("place " + at);
+        tried = true;
         if (throwing) {
             throw new IllegalStateException("unclear");
+        }
+        if (busy) {
+            return Result.failure(Error.conflict(BlockChanger.BUSY, "busy"));
         }
         if (refusing) {
             return Result.failure(Error.forbidden("No", "no"));
         }
         world.put(at, blockId);
+        if (throwingAfter) {
+            throw new IllegalStateException("unclear");
+        }
         return Result.success();
     }
 }

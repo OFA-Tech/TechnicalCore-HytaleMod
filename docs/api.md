@@ -381,14 +381,16 @@ Its `Kind` is `User`. `wants` is asked at most once a second, and answers 0 to w
 
 ```java
 api.diggers().add("mymod", "mymod:quarry", 0, () -> DiggerType.of(
-        DiggerType.Action.BREAK, PowerKind.ELECTRICITY, 500, 2_000,
-        view -> Dig.at(0, -1, 0)));
+        DiggerType.Action.BREAK, PowerKind.ELECTRICITY, 500, 2_000)
+        .rule(view -> Dig.at(0, -1, 0)));
 ```
 
 Its `Kind` is `Digger`. Without a rule it works on the block its top points at. A `DiggerRule` chooses another place, at
 most 5 blocks away and in the same chunk, or says why it waits (`Dig.wait`).
 
-The change itself is ours, and goes through ControlCore as the block's owner: claims and other mods can refuse it. Your
+The change itself is ours, and goes through ControlCore as the block's owner: claims and other mods can refuse it.
+While the owner is away (not in that world), the game has no event to ask other mods about a placement, so only claims
+and ControlCore's block guards are asked then; a break still raises the game's block damage event. Your
 rule cannot act as anybody else. It never breaks containers, machines, crops, unbreakable blocks or a block something may
 rest on, never places an item with data of its own, and works only in land its owner has claimed.
 

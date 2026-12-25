@@ -18,7 +18,6 @@ import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
-import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 import java.util.function.IntSupplier;
 import java.util.function.LongSupplier;
@@ -2437,6 +2436,11 @@ public final class PlacedBlocks<S> {
     private final Map<BlockPos, Block<S>> blocks = new LinkedHashMap<>();
     /** The blocks that do something by themselves. Cables and batteries only take part in their line. */
     private final Map<BlockPos, Block<S>> working = new LinkedHashMap<>();
+    /** The breakers and placers among them. */
+    private final Map<BlockPos, Block<S>> diggers = new LinkedHashMap<>();
+
+    /** Which of them is served first, so that all get a turn at the limit. */
+    private int turn;
 
     /** What the current step has to announce. */
     private final List<BlockEvent> happened = new ArrayList<>();
@@ -2544,6 +2548,9 @@ public final class PlacedBlocks<S> {
                 || kind == BlockKind.USER
                 || kind == BlockKind.DIGGER) {
             working.put(pos, block);
+        }
+        if (kind == BlockKind.DIGGER) {
+            diggers.put(pos, block);
         }
     }
 
@@ -3419,6 +3426,7 @@ public final class PlacedBlocks<S> {
 
     private void takeOut(BlockPos pos, Block<S> block) {
         working.remove(pos);
+        diggers.remove(pos);
         if (block.body instanceof CableBody<S>) {
             block.grid.lines().unload(pos);
         } else {
@@ -3433,6 +3441,7 @@ public final class PlacedBlocks<S> {
             return Optional.empty();
         }
         working.remove(pos);
+        diggers.remove(pos);
         detach(pos, block);
         Removed<S> removed = block.body.breakUp(pos);
         return Optional.of(new Removed<>(
@@ -3742,11 +3751,18 @@ public final class PlacedBlocks<S> {
      * Makes the block changes our breakers and placers are ready for. Call it on the world's thread outside the step,
      * because a block cannot be changed inside one.
      *
-     * @param room asked once before each change; false leaves the rest for later
+     * @param room what the limit still allows; machines it leaves out are first the next time
      */
     @SuppressWarnings("unchecked")
-    public void changeBlocks(BlockChanger<S> changer, BooleanSupplier room) {
-        for (Map.Entry<BlockPos, Block<S>> entry : List.copyOf(working.entrySet())) {
+    public void changeBlocks(BlockChanger<S> changer, ChangeLimit.Room room) {
+        List<Map.Entry<BlockPos, Block<S>>> all = List.copyOf(diggers.entrySet());
+        for (int i = 0; i < all.size(); i++) {
+            int index = (turn + i) % all.size();
+            if (!room.left()) {
+                turn = index;
+                return;
+            }
+            Map.Entry<BlockPos, Block<S>> entry = all.get(index);
             Block<S> block = entry.getValue();
             if (block.stoppedBy != null || !(block.body instanceof PlacedBlocks<?>.DiggerBody digger)) {
                 continue;
@@ -3755,6 +3771,14 @@ public final class PlacedBlocks<S> {
                 save(entry.getKey(), block);
             }
         }
+    }
+
+    /** @return whether a breaker or placer is ready, so that {@link #changeBlocks} has something to do */
+    public boolean waitingToChange() {
+        return diggers.values().stream()
+                .anyMatch(block -> block.stoppedBy == null
+                        && block.body instanceof PlacedBlocks<?>.DiggerBody digger
+                        && digger.ready);
     }
 
     private static String modOf(String type) {
@@ -3779,6 +3803,9 @@ public final class PlacedBlocks<S> {
         private int untilNext = MILLIS;
         private int wait = MILLIS;
         private boolean ready;
+        /** Its trouble is logged, until it works again. */
+        private boolean troubled;
+
         private DiggerRule.Dig dig;
         private String reason = "";
 
@@ -3835,7 +3862,7 @@ public final class PlacedBlocks<S> {
         }
 
         /** @return whether something worth saving changed */
-        private boolean change(BlockChanger<S> changer, Block<S> block, BooleanSupplier room) {
+        private boolean change(BlockChanger<S> changer, Block<S> block, ChangeLimit.Room room) {
             if (!ready) {
                 return false;
             }
@@ -3856,12 +3883,27 @@ public final class PlacedBlocks<S> {
                         ? breakAt(changer, owner, at, room)
                         : placeAt(changer, owner, at, room);
             } catch (RuntimeException | LinkageError e) {
-                // What happened is unknown, so nothing is given back.
-                log.error(type + " at " + pos + " could not tell whether the block at " + at + " changed", e);
-                energy -= Math.min(energy, entry.joules());
-                refused(at);
-                return true;
+                // Only the change itself can leave the world unclear, and it is guarded where it is made.
+                troubled("could not check the block at " + at, e);
+                return false;
             }
+        }
+
+        /** Nothing was changed: it costs nothing and is tried again later. */
+        private void troubled(String what, Throwable e) {
+            if (!troubled) {
+                troubled = true;
+                log.warn(type + " at " + pos + " " + what + ": " + e);
+            }
+            reason = "technicalcore.reason.refused";
+            waitLonger();
+        }
+
+        /** What happened is unknown, so nothing is given back. */
+        private void unknown(BlockPos at, Throwable e) {
+            log.error(type + " at " + pos + " could not tell whether the block at " + at + " changed", e);
+            energy -= Math.min(energy, entry.joules());
+            refused(at);
         }
 
         /** @return why this machine may not touch these places, or null */
@@ -3877,7 +3919,7 @@ public final class PlacedBlocks<S> {
             return null;
         }
 
-        private boolean breakAt(BlockChanger<S> changer, PlayerId owner, BlockPos at, BooleanSupplier room) {
+        private boolean breakAt(BlockChanger<S> changer, PlayerId owner, BlockPos at, ChangeLimit.Room room) {
             // The claim and the chunk come first, so that nothing is even read elsewhere.
             String barred = barred(changer, owner, Set.of(at));
             if (barred != null) {
@@ -3897,30 +3939,43 @@ public final class PlacedBlocks<S> {
             if (host.freeOutputs() < DROP_SLOTS) {
                 return idle("technicalcore.reason.no_room");
             }
-            if (!room.getAsBoolean()) {
+            if (!room.take()) {
                 return false;
             }
             Result<BlockChanger.Break<S>> prepared = changer.prepareBreak(modOf(type), owner, pos, at);
             if (prepared.isFailure()) {
-                refused(at);
+                // Busy leaves it ready, for the next tick.
+                if (!prepared.error().code().equals(BlockChanger.BUSY)) {
+                    refused(at);
+                }
                 return false;
             }
             if (!host.slots().fits(prepared.value().preview())) {
                 return idle("technicalcore.reason.no_room");
             }
-            Result<List<S>> broken = prepared.value().finish();
+            Result<List<S>> broken;
+            try {
+                broken = prepared.value().finish();
+            } catch (RuntimeException | LinkageError e) {
+                unknown(at, e);
+                return true;
+            }
             if (broken.isFailure()) {
                 refused(at);
                 return false;
             }
             done();
-            if (!host.slots().add(broken.value())) {
-                log.warn(type + " at " + pos + " lost the drops of " + at + ": they did not fit");
+            try {
+                if (!host.slots().add(broken.value())) {
+                    log.warn(type + " at " + pos + " lost the drops of " + at + ": they did not fit");
+                }
+            } catch (RuntimeException | LinkageError e) {
+                log.error(type + " at " + pos + " lost the drops of " + at, e);
             }
             return true;
         }
 
-        private boolean placeAt(BlockChanger<S> changer, PlayerId owner, BlockPos at, BooleanSupplier room) {
+        private boolean placeAt(BlockChanger<S> changer, PlayerId owner, BlockPos at, ChangeLimit.Room room) {
             String barred = barred(changer, owner, Set.of(at));
             if (barred != null) {
                 return idle(barred);
@@ -3938,7 +3993,8 @@ public final class PlacedBlocks<S> {
             if (item == null) {
                 return idle("technicalcore.reason.nothing_to_place");
             }
-            for (BlockPos cell : changer.cells(at, block)) {
+            Set<BlockPos> cells = changer.cells(at, block);
+            for (BlockPos cell : cells) {
                 String why = barred(changer, owner, Set.of(cell));
                 if (why == null) {
                     BlockChanger.Spot spot = changer.look(cell).spot();
@@ -3952,22 +4008,58 @@ public final class PlacedBlocks<S> {
                     return idle(why);
                 }
             }
-            if (!room.getAsBoolean() || !host.slots().take(List.of(item))) {
+            if (!room.take() || !host.slots().take(List.of(item))) {
                 return false;
             }
-            Result<Void> placed = changer.place(modOf(type), owner, pos, at, block);
+            Result<Void> placed;
+            try {
+                placed = changer.place(modOf(type), owner, pos, at, block);
+            } catch (RuntimeException | LinkageError e) {
+                return lookAgain(changer, at, cells, item, e);
+            }
             if (placed.isFailure()) {
-                if (!host.returnItem(item)) {
-                    log.warn(type + " at " + pos + " lost an item it could not place at " + at);
+                giveBack(item, at);
+                if (!placed.error().code().equals(BlockChanger.BUSY)) {
+                    refused(at);
                 }
-                refused(at);
                 return false;
             }
             done();
             return true;
         }
 
+        /** After a place threw: every place was empty just before, so what is there now tells what happened. */
+        private boolean lookAgain(BlockChanger<S> changer, BlockPos at, Set<BlockPos> cells, S item, Throwable thrown) {
+            List<BlockChanger.Spot> spots;
+            try {
+                spots = cells.stream().map(cell -> changer.look(cell).spot()).toList();
+            } catch (RuntimeException | LinkageError e) {
+                thrown.addSuppressed(e);
+                unknown(at, thrown);
+                return true;
+            }
+            if (spots.contains(BlockChanger.Spot.NOT_LOADED)) {
+                unknown(at, thrown);
+                return true;
+            }
+            if (spots.stream().allMatch(BlockChanger.Spot.EMPTY::equals)) {
+                giveBack(item, at);
+                troubled("could not place at " + at, thrown);
+                return false;
+            }
+            log.warn(type + " at " + pos + " placed at " + at + " and then failed: " + thrown);
+            done();
+            return true;
+        }
+
+        private void giveBack(S item, BlockPos at) {
+            if (!host.returnItem(item)) {
+                log.warn(type + " at " + pos + " lost an item it could not place at " + at);
+            }
+        }
+
         private boolean idle(String why) {
+            troubled = false;
             reason = why;
             again(MILLIS);
             return false;
@@ -3978,11 +4070,16 @@ public final class PlacedBlocks<S> {
                 log.info("The block change of " + type + " at " + pos + " was refused at " + at);
                 reason = "technicalcore.reason.refused";
             }
+            waitLonger();
+        }
+
+        private void waitLonger() {
             wait = Math.min(wait * 2, LONGEST_WAIT);
             again(wait);
         }
 
         private void done() {
+            troubled = false;
             energy -= Math.min(energy, entry.joules());
             reason = "";
             wait = MILLIS;
