@@ -295,6 +295,28 @@ class RenameAndShapeTest {
         }
     }
 
+    @Test
+    void aPlainConverterTakesNeitherHeatNorOpenedSteamEnergy() {
+        lists.converters().add("test", "test:plain", 0, Shape.CONVERTER::entry);
+        for (boolean heat : new boolean[] {true, false}) {
+            SavedData data = ConverterSave.FORMAT.write(new MachineBlock<>(
+                    "test:plain",
+                    OWNED,
+                    new ConverterSave(
+                            false,
+                            new ConverterData(0, 0),
+                            TankData.EMPTY,
+                            TankData.EMPTY,
+                            heat ? 7 : 0,
+                            heat ? 0 : 7)));
+
+            load(BlockKind.CONVERTER, "test:plain", data);
+
+            assertThat(state()).isEqualTo(Readout.State.UNREADABLE);
+            assertThat(blocks.unload(at)).isEqualTo(data);
+        }
+    }
+
     private SavedData withJoules(String type, ConverterData buffer, TankData liquid) {
         SavedData data = ConverterSave.FORMAT.write(
                 new MachineBlock<>(type, OWNED, new ConverterSave(false, buffer, liquid, TankData.EMPTY, 0, 0)));
