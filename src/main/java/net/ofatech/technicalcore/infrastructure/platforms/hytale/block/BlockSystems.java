@@ -31,6 +31,7 @@ import com.hypixel.hytale.server.core.universe.world.storage.ChunkStore;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.LongSupplier;
 import net.ofatech.sciencecore.api.MaterialsApi;
 import net.ofatech.technicalcore.application.addon.AddonLists;
@@ -71,6 +72,8 @@ final class BlockSystems {
         private final MaterialsApi materials;
         private final LongSupplier claimChanges;
         private final Log log;
+        /** Every block's reader shares it, so a failing claim question is logged once, not once per block. */
+        private final AtomicBoolean claimsFailed = new AtomicBoolean();
 
         Presence(
                 ComponentType<ChunkStore, OwnBlock> type,
@@ -134,7 +137,7 @@ final class BlockSystems {
                                     ref,
                                     face -> BlockContainer.find(chunkGrid, pos.next(face), type),
                                     new HytaleSurroundings(chunkGrid, pos, materials::ofLiquid),
-                                    new HytaleGround(chunkGrid, claimChanges, log),
+                                    new HytaleGround(chunkGrid, claimChanges, log, claimsFailed),
                                     lists,
                                     items,
                                     materials,

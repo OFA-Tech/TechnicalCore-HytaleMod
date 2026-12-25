@@ -25,10 +25,6 @@ final class HytaleGround implements Ground {
     private final Log log;
     private final AtomicBoolean failed;
 
-    HytaleGround(ChunkGrid grid, LongSupplier claimChanges, Log log) {
-        this(grid, claimChanges, log, new AtomicBoolean());
-    }
-
     /** @param failed shared by readers that are made anew for each question, so they log once together */
     HytaleGround(ChunkGrid grid, LongSupplier claimChanges, Log log, AtomicBoolean failed) {
         this.failed = failed;
