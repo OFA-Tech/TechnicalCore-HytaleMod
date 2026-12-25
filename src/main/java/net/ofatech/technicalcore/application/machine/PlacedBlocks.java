@@ -670,6 +670,12 @@ public final class PlacedBlocks<S> {
                 shown.map(ContentKind::perUnit).orElse(1L));
     }
 
+    /** Only its own gas is priced: anything else stays exactly as it was stored. */
+    private Tank gasTank(ConverterType entry, TankData saved) {
+        TankData data = entry.gas().equals(saved.content()) ? saved.priced(lists.energyValue(entry.gas())) : saved;
+        return new Tank(ContentKind.GASES, entry.gasAmount(), data, entry.gas());
+    }
+
     /** Takes heat from its line and turns its liquid into gas, one unit into one unit. */
     private final class BoilerBody implements Body<S> {
         private final String type;
@@ -711,11 +717,7 @@ public final class PlacedBlocks<S> {
             this.entry = entry;
             this.share = share;
             liquid = new Tank(ContentKind.LIQUIDS, entry.liquidAmount(), saved.liquid(), entry.liquid());
-            gas = new Tank(
-                    ContentKind.GASES,
-                    entry.gasAmount(),
-                    saved.gas().priced(lists.energyValue(saved.gas().content())),
-                    entry.gas());
+            gas = gasTank(entry, saved.gas());
             heated = saved.joules();
         }
 
@@ -750,7 +752,9 @@ public final class PlacedBlocks<S> {
             allowedRest = thousandths % 1_000;
             long cost = cost();
             long worth = lists.energyValue(entry.gas());
-            gas.price(worth);
+            if (entry.gas().equals(gas.data().content())) {
+                gas.price(worth);
+            }
             if (!canMake()) {
                 return false;
             }
@@ -848,11 +852,7 @@ public final class PlacedBlocks<S> {
             this.facing = facing;
             this.share = share;
             converter = new Converter(entry.capacity(), entry.force(), entry.kept(), saved.data());
-            gas = new Tank(
-                    ContentKind.GASES,
-                    entry.gasAmount(),
-                    saved.gas().priced(lists.energyValue(saved.gas().content())),
-                    entry.gas());
+            gas = gasTank(entry, saved.gas());
             opened = saved.joules();
         }
 
@@ -867,7 +867,9 @@ public final class PlacedBlocks<S> {
             converter.limit(watts, step.millis());
             long wanted = converter.input().demand();
             long worth = lists.energyValue(entry.gas());
-            gas.price(worth);
+            if (entry.gas().equals(gas.data().content())) {
+                gas.price(worth);
+            }
             if (opened < wanted && worth > 0 && entry.gas().equals(gas.data().content())) {
                 long units = Math.min(
                         Math.ceilDiv(wanted - opened, worth), gas.data().amount());
@@ -900,6 +902,12 @@ public final class PlacedBlocks<S> {
             }
             if (!gas.accepts(entry.gas())) {
                 return now.withState(Readout.State.NOT_NOW).withReason("technicalcore.engine.wrongContent");
+            }
+            String why = lists.energyValue(entry.gas()) == 0
+                    ? "technicalcore.engine.noEnergy"
+                    : gas.data().amount() > 0 && gas.data().worth() == 0 ? "technicalcore.engine.noValue" : null;
+            if (why != null) {
+                return now.withState(Readout.State.NOT_NOW).withReason(why);
             }
             return gas.data().amount() == 0 && opened == 0 && converter.output().force() == 0
                     ? now.withState(Readout.State.NOT_NOW).withReason("technicalcore.engine.noSteam")
@@ -2294,10 +2302,12 @@ public final class PlacedBlocks<S> {
         return block;
     }
 
-    /** Only a boiler keeps a liquid, and only a boiler or an engine a gas and energy, so another shape would erase them. */
+    /** Whether this shape has a place for everything saved, so that nothing is erased at the next save. */
     private static boolean fits(ConverterType entry, ConverterSave save) {
         boolean boiler = entry.gas() != null && entry.celsius() > 0;
-        if (!boiler && !save.liquid().equals(TankData.EMPTY)) {
+        if (boiler
+                ? !save.data().equals(new ConverterData(0, 0))
+                : !save.liquid().equals(TankData.EMPTY)) {
             return false;
         }
         return entry.gas() != null || save.gas().equals(TankData.EMPTY) && save.joules() == 0;

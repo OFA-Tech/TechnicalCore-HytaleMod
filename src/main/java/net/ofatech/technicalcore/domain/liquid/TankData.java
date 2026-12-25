@@ -37,6 +37,10 @@ public record TankData(String content, long amount, long worth) {
     }
 
     public TankData {
+        // Above these a damaged save would overflow. No tank holds more, and no content carries more.
+        if (amount > 1_000_000_000_000L || worth > 1_000_000) {
+            throw new DomainException("No tank holds " + amount + " at " + worth + " joules a unit");
+        }
         if (worth < 0 || (content == null && worth != 0)) {
             throw new DomainException("A tank cannot hold " + worth + " joules a unit of " + content);
         }

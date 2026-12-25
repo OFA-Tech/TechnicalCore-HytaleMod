@@ -211,8 +211,10 @@ content id. Every block of ours uses that one value on both sides.
 ## Renaming your entries
 
 A placed block or item saved under a type that no entry has any more is taken over by the block it is in, with its
-owner and access, if the data fits it. While the old type still has an entry, data of another type stays unreadable and
-only admins may use the block.
+owner and access, if it has everything that kind of block saves; anything else in it is dropped at the next save.
+Otherwise it stays unreadable. While the old type still has an entry of the same kind, data saved under it stays
+unreadable too, and only admins may use the block, its owner included. So when you rename a type, take the old id
+out: if a mod adds the old and the new id together, renamed blocks stay off.
 
 ## Reading and changing placed blocks
 
