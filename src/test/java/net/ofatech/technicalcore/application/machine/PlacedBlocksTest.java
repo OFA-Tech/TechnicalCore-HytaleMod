@@ -2383,6 +2383,112 @@ class PlacedBlocksTest {
     }
 
     @Test
+    void aPipeToppingUpAddsNothingThatNoRecipeUses() {
+        washer(4_000, 100, List.of(tank(true, "test:lava", 10)));
+        block(2, "test:lava", 500);
+        pipe(1, 2, 0);
+
+        run(6_000);
+
+        assertThat(amount(2)).isEqualTo(500);
+    }
+
+    @Test
+    void aPipeGoesOnFillingTheTankThatHasTheLiquid() {
+        Host host = washer(4_000, 100, List.of());
+        block(2, "test:water", 3_000);
+        pipe(1, 2, 0);
+
+        run(12_000);
+
+        assertThat(tanksOf(host)).isEqualTo(List.of(tank(true, "test:water", 3_000)));
+    }
+
+    @Test
+    void aLiquidPipeTakesNothingOutOfAGasTank() {
+        addLate();
+        lists.machines()
+                .add(
+                        "late",
+                        WASHER,
+                        0,
+                        () -> furnace(500)
+                                .tanks(List.of(
+                                        new MachineType.TankSlot(false, GASES, 100),
+                                        new MachineType.TankSlot(false, LIQUIDS, 100))));
+        Map<String, Object> steam =
+                Map.of("Input", false, "Index", 0, "Kind", GASES, "Content", "test:steam", "Amount", 50L);
+        Host host = load(0, BlockKind.MACHINE, WASHER, washer(List.of(), List.of(steam)));
+        block(2, null, 0);
+        pipe(1, 0, 2);
+
+        run(6_000);
+
+        assertThat(amount(2)).isZero();
+    }
+
+    @Test
+    void aPipeBringsNoLiquidForARecipeTheMachineRefuses() {
+        lists.contentEnergies().add("test", "test:mud", 0, () -> ContentEnergy.of(1_000));
+        washer(300, 100, List.of());
+        block(2, "test:water", 500);
+        pipe(1, 2, 0);
+
+        run(6_000);
+
+        assertThat(amount(2)).isEqualTo(500);
+    }
+
+    @Test
+    void aPipeNeverPutsALiquidIntoATankTooSmallForTheJob() {
+        addLate();
+        lists.machines()
+                .add(
+                        "late",
+                        WASHER,
+                        0,
+                        () -> furnace(500)
+                                .tanks(List.of(
+                                        new MachineType.TankSlot(true, LIQUIDS, 20),
+                                        new MachineType.TankSlot(true, LIQUIDS, 100))));
+        lists.addOwnRecipe(
+                "technicalcore:wash",
+                0,
+                new RecipeType(
+                        "Furnace",
+                        500,
+                        List.of(new RecipeType.Ingredient("dirt", 1)),
+                        List.of(new RecipeType.Result("bar", 1, 1_000)),
+                        List.of(
+                                new ContentAmount(LIQUIDS, "test:water", 40),
+                                new ContentAmount(LIQUIDS, "test:acid", 10)),
+                        List.of()));
+        Host host = load(0, BlockKind.MACHINE, WASHER, washer(List.of(), List.of()));
+        block(2, "test:water", 500);
+        pipe(1, 2, 0);
+
+        run(6_000);
+
+        assertThat(tanksOf(host))
+                .isEqualTo(List.of(
+                        Map.of("Input", true, "Index", 1, "Kind", LIQUIDS, "Content", "test:water", "Amount", 100L)));
+    }
+
+    @Test
+    void theRecipeThatStartsInsteadMustHaveRoomToo() {
+        addPressing("test:big", "dirt", 3, 3);
+        addPressing("test:mid", "clay", 2, 2);
+        addPressing("test:small", "sand", 1, 1);
+        Host host = load(0, BlockKind.MACHINE, FURNACE, furnaceWith(1_000, List.of()));
+        host.room = 1;
+        host.inputs.addAll(List.of("dirt", "dirt", "dirt", "clay", "clay", "sand"));
+
+        run(10_000);
+
+        assertThat(host.inputs).containsExactly("dirt", "dirt", "dirt", "clay", "clay");
+    }
+
+    @Test
     void aPipeTakesOnlyWhatTheMachineMade() {
         Host host = washer(300, 100, List.of(tank(true, "test:water", 80), tank(false, "test:mud", 30)));
         block(2, null, 0);
