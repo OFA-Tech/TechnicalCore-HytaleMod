@@ -1,0 +1,93 @@
+{
+  "TranslationProperties": {
+    "Name": "technicalcoreexample.items.TechnicalCoreExample_Mana_Press.name",
+    "Description": "technicalcoreexample.items.TechnicalCoreExample_Mana_Press.description"
+  },
+  "MaxStack": 50,
+  "Icon": "Icons/ItemsGenerated/Metal_Iron.png",
+  "Categories": [
+    "Blocks.Metal"
+  ],
+  "PlayerAnimationsId": "Block",
+  "BlockType": {
+    "Material": "Solid",
+    "DrawType": "Cube",
+    "HitboxType": "Full",
+    "InteractionHint": "server.interactionHints.openDoor",
+    "Interactions": {
+      "Use": {
+        "Interactions": [
+          {
+            "Type": "OpenCustomUI",
+            "Page": {
+              "Id": "TechnicalCore_Machine"
+            }
+          }
+        ]
+      }
+    },
+    "Textures": [
+      {
+        "All": "BlockTextures/Metal_Bronze.png",
+        "Weight": 1
+      }
+    ],
+    "Gathering": {
+      "Breaking": {
+        "GatherType": "Rocks",
+        "DropList": "Empty"
+      }
+    },
+    "BlockParticleSetId": "Metal",
+    "BlockSoundSetId": "Metal",
+    "PhysicalMaterialId": "Metal",
+    "BlockEntity": {
+      "Components": {
+        "TechnicalCoreBlock": {
+          "Kind": "Machine",
+          "Type": "technicalcoreexample:mana_press",
+          "Inputs": 2
+        },
+        "ItemContainerBlock": {
+          "Capacity": 6
+        }
+      }
+    },
+    "ConnectedBlockRuleSet": {
+      "Type": "Patterned",
+      "RuleSetId": "TechnicalCore_Machine",
+      "TemplatedShapes": {
+        "Machine": {
+          "State": "default"
+        }
+      }
+    }
+  },
+  "Recipe": {
+    "Input": [
+      {
+        "ItemId": "Ingredient_Stick",
+        "Quantity": 1
+      },
+      {
+        "ItemId": "Ingredient_Bar_Copper",
+        "Quantity": 4
+      },
+      {
+        "ItemId": "Ingredient_Bar_Iron",
+        "Quantity": 4
+      }
+    ],
+    "OutputQuantity": 1,
+    "BenchRequirement": [
+      {
+        "Type": "Crafting",
+        "Id": "Workbench",
+        "Categories": [
+          "Workbench_Crafting"
+        ]
+      }
+    ],
+    "TimeSeconds": 3
+  }
+}

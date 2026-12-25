@@ -1,2 +1,7 @@
-items.TechnicalCoreExample_Electric_Tannery.name = Curtiduría eléctrica
-items.TechnicalCoreExample_Electric_Tannery.description = Curte pieles con electricidad.
+items.TechnicalCoreExample_Mana_Press.name = Prensa de maná
+items.TechnicalCoreExample_Mana_Press.description = Prensa madera con maná y agua, de noche.
+items.TechnicalCoreExample_Mana_Crystal.name = Cristal de maná
+items.TechnicalCoreExample_Mana_Crystal.description = Genera maná de noche.
+items.TechnicalCoreExample_Mana_Vein.name = Vena de maná
+items.TechnicalCoreExample_Mana_Vein.description = Transporta maná.
+day = Solo funciona de noche

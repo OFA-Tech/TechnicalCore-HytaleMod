@@ -4,6 +4,8 @@
 
 ### Added
 
+- Other mods can add kinds of power of their own, converters between them, machines that run on them and blocks that
+  use power. The example addon adds mana, a crystal and a press. Not tested in the game yet.
 - Fixed: an older version refuses a block whose addon keeps a memory, instead of dropping it; a recipe that can never
   fit the outputs no longer holds back another one; a job made up by an addon that can never fit is not started;
   another mod's container that keeps throwing is tried less often; an addon cannot use what is around a block later.

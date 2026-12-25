@@ -1,2 +1,7 @@
-items.TechnicalCoreExample_Electric_Tannery.name = Curtume Elétrico
-items.TechnicalCoreExample_Electric_Tannery.description = Curte peles com eletricidade.
+items.TechnicalCoreExample_Mana_Press.name = Prensa de mana
+items.TechnicalCoreExample_Mana_Press.description = Prensa madeira com mana e água, à noite.
+items.TechnicalCoreExample_Mana_Crystal.name = Cristal de mana
+items.TechnicalCoreExample_Mana_Crystal.description = Gera mana à noite.
+items.TechnicalCoreExample_Mana_Vein.name = Veio de mana
+items.TechnicalCoreExample_Mana_Vein.description = Conduz mana.
+day = Só funciona à noite

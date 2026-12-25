@@ -2,7 +2,7 @@
     "Group": "OFATech",
     "Name": "TechnicalCoreExample",
     "Version": "0.0.1",
-    "Description": "Example addon for TechnicalCore: an electric tannery.",
+    "Description": "Example addon for TechnicalCore: mana power and a press.",
     "Authors": [
         {
             "Name": "CaioMBA"

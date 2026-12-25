@@ -16,7 +16,7 @@ hytaleTools {
     manifestServerVersion = ">=0.8.0 <0.9.0"
     manifestGroup = "OFATech"
     modId = "TechnicalCoreExample"
-    modDescription = "Example addon for TechnicalCore: an electric tannery."
+    modDescription = "Example addon for TechnicalCore: mana power and a press."
     mainClass = "net.ofatech.technicalcore.example.ExampleAddon"
     modCredits = "CaioMBA"
     manifestDependencies = "Hytale:AssetModule=*,OFATech:TechnicalCore=>=0.1.0"

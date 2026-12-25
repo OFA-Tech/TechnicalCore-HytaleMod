@@ -7,7 +7,7 @@ API survives Hytale updates.
 
 | Type | Purpose |
 |---|---|
-| `TechnicalCoreApi` | entry point: `get()`, `find()`, `apiVersion()`, `events()`, `blocks()`, `guardPipes()` and the lists `machines()`, `sources()`, `stores()`, `lines()`, `fuels()`, `upgrades()`, `recipes()`, `converters()`, `pipes()`, `tanks()`, `contentKinds()`, `contentEnergies()` |
+| `TechnicalCoreApi` | entry point: `get()`, `find()`, `apiVersion()`, `events()`, `blocks()`, `guardPipes()` and the lists `machines()`, `sources()`, `stores()`, `lines()`, `fuels()`, `upgrades()`, `recipes()`, `converters()`, `pipes()`, `tanks()`, `contentKinds()`, `contentEnergies()`, `powerKinds()`, `users()` |
 | `TechnicalCoreEvents` | `subscribe(eventType, listener)` returning a closable `Subscription` |
 | `AddonList<T>` | a list other mods add entries to; a broken entry is skipped and named in the log |
 | `BlocksApi` | read a placed block, or change it for a player |
@@ -28,7 +28,7 @@ own thread, so keep them short.
 
 ## Adding a machine
 
-`exampleaddon/` is a complete addon: an electric tannery. It is its own build and never part of our jar.
+`exampleaddon/` is a complete addon: mana as a kind of power of its own, with a line, a crystal and a press. It is its own build and never part of our jar.
 Build it with `./gradlew -p exampleaddon build`. An addon machine needs three things:
 
 1. **An entry**, added in your plugin's `setup()`, so that it is known before a world loads its blocks:
@@ -54,7 +54,8 @@ The other blocks work the same way with their own list and `Kind`:
 | `converters()`, `pipes()`, `tanks()`, `contentKinds()` | `Converter`, `Pipe`, `Tank` | |
 
 Every entry is made with `of(...)`, so a later version can add a value without breaking your code. Sources, stores and
-lines name their kind of power. Only the kinds in `PowerKind` work so far; a block of another kind stays off. A
+lines name their kind of power: one of ours in `PowerKind`, or one that a mod added (see "A kind of power of your own").
+A block of a kind that nobody added stays off. A
 pipe opens the page `TechnicalCore_Pipe` instead. A pipe puts each item into only one input slot of a machine, so one
 ingredient never takes the room of another, and it starts a new input slot only while some recipe would still fit
 (see Recipes). A recipe that needs more of one item than a slot holds must be filled by hand. Fuels
@@ -260,7 +261,7 @@ A boiler and a steam engine are converters too:
 
 ## A machine with your own code
 
-`MachineType.rule(...)` gives a machine a `MachineRule`. `exampleaddon/` has a full one: every fifth job of its tannery
+`MachineType.rule(...)` gives a machine a `MachineRule`. `exampleaddon/` has a full one: every tenth job of its press
 gives one more, counted in the block's memory, and an upgrade with a value of its own changes how often.
 
 ```java
@@ -302,6 +303,39 @@ block. It is saved with the block, kept while your mod is missing, and gone when
 if the call throws or `finish` adds more than it may. A job you make up that is then refused still keeps it. A rule
 that writes a changing value on every call makes the block be saved every time, so write only when something counts.
 A job you make up whose results would not fit even into empty outputs is not started.
+
+## A kind of power of your own
+
+```java
+api.powerKinds().add("mymod", "mymod:mana", 0, () -> PowerKind.of("Mana", "J"));
+```
+
+- Lines, sources, stores, converters, machines and users name it by its id. It is shared as electricity is, unless you
+  give it a `LineRule`. We check every answer of the rule; one that makes energy moves nothing and pauses that line.
+- `ConverterType.between(from, to, kept)` turns one kind into another and never gives more than it took.
+  `ConverterType.heating(..).kind(..)` and `ConverterType.of(..).kind(..)` run a heater or a shaft converter on your kind.
+- `MachineType.power(id)` runs a machine on it. **That power pays for items only:** such a machine pours no more energy
+  into its tanks than it took from them, so your kind never turns into steam without a converter you declared.
+- While your mod is missing, its blocks are off and keep what they stored.
+
+## A block that uses power
+
+A lamp, a gate or a charger:
+
+```java
+api.users().add("mymod", "mymod:lamp", 0, () -> UserType.of(PowerKind.ELECTRICITY, 50, new UserRule() {
+    @Override
+    public long wants(BlockView view) {
+        return view.around().daylight() == 0 ? 50 : 0;
+    }
+
+    @Override
+    public void got(long joules, BlockView view) {}
+}));
+```
+
+Its `Kind` is `User`. `wants` is asked at most once a second, and answers 0 to what its watts give in one second.
+`got` tells what it took since the last time; those joules are used up, also if the call throws.
 
 ## A source that burns your own things
 

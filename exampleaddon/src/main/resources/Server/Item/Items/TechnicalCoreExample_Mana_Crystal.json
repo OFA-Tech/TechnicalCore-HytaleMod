@@ -1,10 +1,10 @@
 {
   "TranslationProperties": {
-    "Name": "technicalcoreexample.items.TechnicalCoreExample_Electric_Tannery.name",
-    "Description": "technicalcoreexample.items.TechnicalCoreExample_Electric_Tannery.description"
+    "Name": "technicalcoreexample.items.TechnicalCoreExample_Mana_Crystal.name",
+    "Description": "technicalcoreexample.items.TechnicalCoreExample_Mana_Crystal.description"
   },
   "MaxStack": 50,
-  "Icon": "Icons/ItemsGenerated/Metal_Iron.png",
+  "Icon": "Icons/ItemsGenerated/Metal_Iron_Smooth.png",
   "Categories": [
     "Blocks.Metal"
   ],
@@ -28,7 +28,9 @@
     },
     "Textures": [
       {
-        "All": "BlockTextures/Metal_Bronze.png",
+        "Sides": "BlockTextures/Metal_Iron_Smooth.png",
+        "Down": "BlockTextures/Metal_Iron_Smooth.png",
+        "Up": "BlockTextures/Glass_Test_Blue.png",
         "Weight": 1
       }
     ],
@@ -44,12 +46,8 @@
     "BlockEntity": {
       "Components": {
         "TechnicalCoreBlock": {
-          "Kind": "Machine",
-          "Type": "technicalcoreexample:electric_tannery",
-          "Inputs": 2
-        },
-        "ItemContainerBlock": {
-          "Capacity": 6
+          "Kind": "Source",
+          "Type": "technicalcoreexample:mana_crystal"
         }
       }
     },
@@ -66,12 +64,8 @@
   "Recipe": {
     "Input": [
       {
-        "ItemId": "Bench_Tannery",
-        "Quantity": 1
-      },
-      {
         "ItemId": "Ingredient_Bar_Copper",
-        "Quantity": 4
+        "Quantity": 6
       },
       {
         "ItemId": "Ingredient_Bar_Iron",
