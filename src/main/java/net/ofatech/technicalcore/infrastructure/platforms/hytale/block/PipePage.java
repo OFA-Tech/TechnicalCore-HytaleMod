@@ -19,17 +19,23 @@ import com.hypixel.hytale.server.core.ui.builder.UIEventBuilder;
 import com.hypixel.hytale.server.core.universe.PlayerRef;
 import com.hypixel.hytale.server.core.universe.world.storage.ChunkGrid;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
+import java.util.List;
+import java.util.Map;
+import java.util.OptionalInt;
 import java.util.function.Predicate;
+import java.util.stream.Stream;
 import net.ofatech.technicalcore.application.machine.MachineActions;
 import net.ofatech.technicalcore.application.machine.MachineActions.Visitor;
 import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.line.Face;
 import net.ofatech.technicalcore.domain.liquid.Bucket;
+import net.ofatech.technicalcore.domain.liquid.Contents;
 import net.ofatech.technicalcore.domain.machine.Readout;
 import net.ofatech.technicalcore.domain.model.PlayerId;
 import net.ofatech.technicalcore.domain.pipe.FaceMode;
 import net.ofatech.technicalcore.domain.pipe.Filter;
 import net.ofatech.technicalcore.domain.pipe.PipeFace;
+import net.ofatech.technicalcore.domain.pipe.Spread;
 import net.ofatech.technicalcore.domain.ports.system.Log;
 import net.ofatech.technicalcore.domain.result.Error;
 import net.ofatech.technicalcore.domain.result.Result;
@@ -51,6 +57,14 @@ final class PipePage extends InteractiveCustomUIPage<PipePage.Event> implements 
     private final Log log;
     /** What the player sees now. */
     private Readout shown;
+    /** The filter entry being edited, or null for none. */
+    private Face chosenFace;
+
+    private String chosen;
+    /** The item its choices come from; a tag chosen on an earlier opening has none. */
+    private String source;
+    /** What the amount field was last given, so a refresh leaves what the player types. */
+    private String typed;
 
     PipePage(
             PlayerRef player,
@@ -78,6 +92,15 @@ final class PipePage extends InteractiveCustomUIPage<PipePage.Event> implements 
         commands.append(LAYOUT);
         events.addEventBinding(
                 CustomUIEventBindingType.Activating, "#Private", EventData.of("Action", "Private"), false);
+        for (String action : new String[] {"EntryKind", "EntryRemove"}) {
+            events.addEventBinding(
+                    CustomUIEventBindingType.Activating, "#" + action, EventData.of("Action", action), false);
+        }
+        events.addEventBinding(
+                CustomUIEventBindingType.Activating,
+                "#SetAmount",
+                EventData.of("Action", "SetAmount").append("@Amount", "#Amount.Value"),
+                false);
         view(ref, store).onSuccess(readout -> draw(commands, events, readout));
     }
 
@@ -121,34 +144,101 @@ final class PipePage extends InteractiveCustomUIPage<PipePage.Event> implements 
         if (event.action.equals("Private")) {
             return actions.setPrivate(visitor, !shown.access().closed());
         }
-        for (Face face : Face.values()) {
-            if (face.name().equals(event.face)) {
-                return changed(shown.pipe().getOrDefault(face, PipeFace.CONNECT), event, ref, store)
-                        .flatMap(setting -> actions.setPipeFace(
-                                visitor,
-                                face,
-                                setting,
-                                asked -> UseQuestion.mayUse(grid, pos.next(asked), ref, store)));
-            }
+        if (event.action.equals("Select")) {
+            select(event);
+            return Result.success();
         }
-        return Result.success();
+        boolean entry = event.action.startsWith("Entry") || event.action.equals("SetAmount");
+        Face face = entry ? chosenFace : face(event.face);
+        if (face == null) {
+            return Result.success();
+        }
+        PipeFace seen = shown.pipe().getOrDefault(face, PipeFace.CONNECT);
+        if (entry && !seen.filter().ids().contains(chosen)) {
+            return Result.success();
+        }
+        return changed(seen, event, ref, store).flatMap(setting -> {
+            Result<Void> done = actions.setPipeFace(
+                    visitor, face, setting, asked -> UseQuestion.mayUse(grid, pos.next(asked), ref, store));
+            if (done.isSuccess() && event.action.equals("EntryKind")) {
+                // The same place in the filter holds the new choice.
+                chosen = setting.filter().ids().get(seen.filter().ids().indexOf(chosen));
+            }
+            return done;
+        });
     }
 
-    private static Result<PipeFace> changed(
-            PipeFace seen, Event event, Ref<EntityStore> ref, Store<EntityStore> store) {
+    private void select(Event event) {
+        Face face = face(event.face);
+        if (face == null) {
+            return;
+        }
+        List<String> ids =
+                shown.pipe().getOrDefault(face, PipeFace.CONNECT).filter().ids();
+        if (event.slot == null || event.slot < 0 || event.slot >= ids.size()) {
+            return;
+        }
+        chosenFace = face;
+        chosen = ids.get(event.slot);
+        source = chosen.startsWith("#") || chosen.contains(":") ? null : chosen;
+        typed = null;
+    }
+
+    private static Face face(String name) {
+        for (Face face : Face.values()) {
+            if (face.name().equals(name)) {
+                return face;
+            }
+        }
+        return null;
+    }
+
+    private List<String> choices() {
+        if (source == null) {
+            return List.of();
+        }
+        var item = new ItemStack(source, 1).getItem();
+        var data = item.getData();
+        var types = item.getResourceTypes();
+        return FilterEdit.choices(
+                source,
+                data == null ? Map.of() : data.getRawTags(),
+                types == null
+                        ? List.of()
+                        : Stream.of(types).map(type -> type.id).toList());
+    }
+
+    // shortcut: a liquid or gas id counts 1,000 to the shown unit, as ours do; an add-on kind with another
+    // unit needs the pipe to say which kind an entry is.
+    private static long perUnit(String entry) {
+        return entry.contains(":") ? 1_000 : 1;
+    }
+
+    private Result<PipeFace> changed(PipeFace seen, Event event, Ref<EntityStore> ref, Store<EntityStore> store) {
         Filter filter = seen.filter();
         return switch (event.action) {
             case "Mode" -> Result.success(seen.next());
+            case "Up" -> Result.success(seen.withPriority(Math.min(PipeFace.MAX_PRIORITY, seen.priority() + 1)));
+            case "Down" -> Result.success(seen.withPriority(Math.max(-PipeFace.MAX_PRIORITY, seen.priority() - 1)));
+            case "Spread" -> {
+                Spread[] all = Spread.values();
+                yield Result.success(seen.withSpread(all[(seen.spread().ordinal() + 1) % all.length]));
+            }
+            case "EntryKind" -> Result.success(seen.withFilter(FilterEdit.next(filter, chosen, choices())));
+            case "EntryRemove" -> Result.success(seen.withFilter(filter.without(chosen)));
+            case "SetAmount" -> {
+                OptionalInt amount = FilterEdit.amount(event.amount, perUnit(chosen));
+                yield amount.isPresent()
+                        ? Result.success(seen.withFilter(filter.withAmount(chosen, amount.getAsInt())))
+                        : Result.failure(Error.conflict("Machine.NotAnAmount", "This is not an amount"));
+            }
             case "AllBut" -> Result.success(seen.withFilter(filter.withAllBut(!filter.allBut())));
             case "Remove" -> {
                 boolean known = event.slot != null
                         && event.slot >= 0
                         && event.slot < filter.ids().size();
                 yield Result.success(
-                        known
-                                ? PipeFace.of(
-                                        seen.mode(), filter.without(filter.ids().get(event.slot)))
-                                : seen);
+                        known ? seen.withFilter(filter.without(filter.ids().get(event.slot))) : seen);
             }
             case "AddHeld" -> {
                 ItemStack held = InventoryComponent.getItemInHand(store, ref);
@@ -158,7 +248,7 @@ final class PipePage extends InteractiveCustomUIPage<PipePage.Event> implements 
                 String id = Buckets.liquidIn(held.getItemId());
                 Filter more = filter.with(id);
                 yield more.ids().contains(id)
-                        ? Result.success(PipeFace.of(seen.mode(), more))
+                        ? Result.success(seen.withFilter(more))
                         : Result.failure(Error.conflict("Machine.FilterFull", "This filter is full"));
             }
             default -> Result.success(seen);
@@ -183,6 +273,7 @@ final class PipePage extends InteractiveCustomUIPage<PipePage.Event> implements 
             draw(commands, events, now.value());
         }
         if (info != null) {
+            drawEntry(commands);
             commands.set("#Info.TextSpans", info);
         }
         if (info != null || changed) {
@@ -208,6 +299,38 @@ final class PipePage extends InteractiveCustomUIPage<PipePage.Event> implements 
                     face,
                     now.pipe().getOrDefault(face, PipeFace.CONNECT));
         }
+        drawEntry(commands);
+    }
+
+    private void drawEntry(UICommandBuilder commands) {
+        PipeFace setting = chosenFace == null ? null : shown.pipe().getOrDefault(chosenFace, PipeFace.CONNECT);
+        boolean open = setting != null
+                && (setting.mode() == FaceMode.PULL || setting.mode() == FaceMode.PUSH)
+                && setting.filter().ids().contains(chosen);
+        commands.set("#Entry.Visible", open);
+        if (!open) {
+            chosenFace = null;
+            return;
+        }
+        boolean counts = !setting.filter().allBut();
+        commands.set(
+                "#EntryName.TextSpans",
+                Message.translation("technicalcore.ui.entry")
+                        .param("face", Message.translation("technicalcore.ui.face." + chosenFace))
+                        .param("entry", chosen));
+        commands.set("#EntryKind.Visible", choices().size() > 1);
+        commands.set("#AmountLine.Visible", counts);
+        commands.set(
+                "#AmountHelp.TextSpans",
+                Message.translation(
+                        setting.mode() == FaceMode.PUSH
+                                ? "technicalcore.ui.amountPush"
+                                : "technicalcore.ui.amountPull"));
+        String amount = Contents.shown(setting.filter().amount(chosen), perUnit(chosen));
+        if (!amount.equals(typed)) {
+            typed = amount;
+            commands.set("#Amount.Value", amount);
+        }
     }
 
     private static void drawFace(
@@ -227,6 +350,15 @@ final class PipePage extends InteractiveCustomUIPage<PipePage.Event> implements 
                 row + " #AllBut.TextSpans",
                 Message.translation(filter.allBut() ? "technicalcore.ui.allBut" : "technicalcore.ui.onlyThese"));
         click(events, CustomUIEventBindingType.Activating, row + " #AllBut", "AllBut", face);
+        commands.set(row + " #Priority.Visible", setting.mode() == FaceMode.PUSH);
+        commands.set(
+                row + " #Level.TextSpans",
+                Message.translation("technicalcore.ui.priority").param("level", setting.priority()));
+        click(events, CustomUIEventBindingType.Activating, row + " #Down", "Down", face);
+        click(events, CustomUIEventBindingType.Activating, row + " #Up", "Up", face);
+        commands.set(row + " #Spread.Visible", setting.mode() == FaceMode.PULL);
+        commands.set(row + " #Spread.TextSpans", Message.translation(text(setting.spread())));
+        click(events, CustomUIEventBindingType.Activating, row + " #Spread", "Spread", face);
         commands.set(row + " #Filter.Visible", filters && !filter.ids().isEmpty());
         commands.set(
                 row + " #Filter.Slots",
@@ -234,9 +366,14 @@ final class PipePage extends InteractiveCustomUIPage<PipePage.Event> implements 
                         .map(id -> {
                             ItemGridSlot slot = new ItemGridSlot(new ItemStack(shownAs(id), 1));
                             slot.setActivatable(true);
+                            int amount = filter.amount(id);
+                            if (id.startsWith("#") || amount > 0) {
+                                slot.setName(amount > 0 ? id + " (" + Contents.shown(amount, perUnit(id)) + ")" : id);
+                            }
                             return slot;
                         })
                         .toArray(ItemGridSlot[]::new));
+        click(events, CustomUIEventBindingType.SlotClicking, row + " #Filter", "Select", face);
         click(events, CustomUIEventBindingType.SlotDoubleClicking, row + " #Filter", "Remove", face);
     }
 
@@ -255,6 +392,14 @@ final class PipePage extends InteractiveCustomUIPage<PipePage.Event> implements 
             case PULL -> "technicalcore.ui.pipePulls";
             case PUSH -> "technicalcore.ui.pipePushes";
             case CLOSED -> "technicalcore.ui.pipeClosed";
+        };
+    }
+
+    private static String text(Spread spread) {
+        return switch (spread) {
+            case ROUND_ROBIN -> "technicalcore.ui.spreadInTurn";
+            case NEAREST -> "technicalcore.ui.spreadNearest";
+            case FURTHEST -> "technicalcore.ui.spreadFurthest";
         };
     }
 
@@ -277,10 +422,13 @@ final class PipePage extends InteractiveCustomUIPage<PipePage.Event> implements 
                 .add()
                 .append(new KeyedCodec<>("SlotIndex", Codec.INTEGER), (e, v) -> e.slot = v, e -> e.slot)
                 .add()
+                .append(new KeyedCodec<>("@Amount", Codec.STRING), (e, v) -> e.amount = v, e -> e.amount)
+                .add()
                 .build();
 
         private String action;
         private String face;
         private Integer slot;
+        private String amount;
     }
 }

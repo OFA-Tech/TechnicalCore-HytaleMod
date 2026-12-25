@@ -7,6 +7,20 @@ Group {
   $C.@SmallSecondaryTextButton #Mode { @Text = ""; }
   $C.@SmallSecondaryTextButton #AddHeld { @Text = %technicalcore.ui.addHeld; }
   $C.@SmallSecondaryTextButton #AllBut { @Text = ""; }
+  $C.@SmallSecondaryTextButton #Spread { @Text = ""; }
+
+  Group #Priority {
+    LayoutMode: Left;
+
+    $C.@SmallSecondaryTextButton #Down { @Text = "-"; }
+
+    Label #Level {
+      Style: (...$C.@DefaultLabelStyle, FontSize: 13, VerticalAlignment: Center, HorizontalAlignment: Center);
+      Anchor: (Width: 100);
+    }
+
+    $C.@SmallSecondaryTextButton #Up { @Text = "+"; }
+  }
 
   ItemGrid #Filter {
     Anchor: (Width: 414, Height: 48);

@@ -4,7 +4,7 @@ $C.@PageOverlay {
   LayoutMode: Middle;
 
   $C.@DecoratedContainer {
-    Anchor: (Width: 1120);
+    Anchor: (Width: 1340);
 
     #Title {
       Label {
@@ -35,6 +35,36 @@ $C.@PageOverlay {
 
       Group #Faces {
         LayoutMode: Top;
+      }
+
+      Group #Entry {
+        LayoutMode: Left;
+        Anchor: (Height: 52);
+        Visible: false;
+
+        Label #EntryName {
+          Style: (...$C.@DefaultLabelStyle, FontSize: 14, VerticalAlignment: Center);
+          Anchor: (Width: 420);
+        }
+
+        $C.@SmallSecondaryTextButton #EntryKind { @Text = %technicalcore.ui.entryKind; }
+
+        Group #AmountLine {
+          LayoutMode: Left;
+
+          Label #AmountHelp {
+            Style: (...$C.@DefaultLabelStyle, FontSize: 13, VerticalAlignment: Center);
+            Anchor: (Width: 220, Left: 12);
+          }
+
+          $C.@TextField #Amount {
+            Anchor: (Width: 120, Height: 38);
+          }
+
+          $C.@SmallSecondaryTextButton #SetAmount { @Text = %technicalcore.ui.setAmount; }
+        }
+
+        $C.@SmallSecondaryTextButton #EntryRemove { @Text = %technicalcore.ui.entryRemove; }
       }
 
       Group {

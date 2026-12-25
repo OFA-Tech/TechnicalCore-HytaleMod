@@ -552,6 +552,10 @@ api.blocks().setFace(player.id(), at, Face.UP, false).thenAccept(done -> done.on
 - `setMode` names the direction you want, so calling it twice is safe.
 - `setPipeFace` replaces the whole setting of one face: its mode and its filter. To pull or push, the player must
   also be allowed to use the block beside that face, or the answer is `Machine.NotAllowedThere`.
+- A filter entry is an id, `#Family=Value` for an item tag or `#Name` for a resource type. `Filter.withAmount` gives
+  an entry an amount in counted units (pieces, millilitres, grams): a pushing face fills up to it, a pulling face leaves
+  it behind. `PipeFace.withPriority` (-9 to 9, higher first) is for a pushing face and `withSpread` for a pulling one.
+  Priority is a preference: a full or refusing target lets the next one have the items.
 - A filter knows a full bucket by its liquid. `sciencecore:water` lets through water between tanks and full water
   buckets between chests; the item id of the full bucket matches nothing.
 - `emptyBucket` and `fillBucket` move one whole bucket, 1,000,000 millilitres, between the player and a tank, or nothing.
