@@ -164,7 +164,10 @@ the results are delivered. Rotation stays refused.
 - A recipe gives heat above 20 and at most 600 °C. With a temperature of its own it gives none hotter than it needs; on a
   machine that runs on heat, a recipe without one gives none.
 - The one energy check counts it: what a job pours out and the heat it gives are no more than the contents it uses and
-  the power it pays. Items carry no energy in that check.
+  the power it pays.
+- **Items carry no energy in that check, in heat recipes too.** A recipe that turns heat into a fuel item or a charged
+  battery can be a loop that makes energy for free: burn the item, pay the heat again. Avoiding that is the job of
+  whoever writes the recipe.
 
 ## Liquids and gases in recipes
 
