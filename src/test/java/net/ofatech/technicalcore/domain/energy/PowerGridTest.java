@@ -91,6 +91,40 @@ class PowerGridTest {
         assertThat(received + shifty.lines().total()).isEqualTo(100 - generator.has);
     }
 
+    @Test
+    void aRuleThatTakesADeviceAwayWhileAskedLosesNothing() {
+        Fake generator = new Fake(0, 100);
+        Fake machine = new Fake(1_000, 0);
+        PowerGrid[] built = new PowerGrid[1];
+        built[0] = PowerGrid.of((load, stored, capacity, limit) -> {
+            built[0].detach(new BlockPos(2, 0, 0));
+            return load.plan(stored, capacity, limit);
+        });
+        built[0].lines().add(new BlockPos(1, 0, 0), CABLE, ALL, 0);
+        built[0].attach(new BlockPos(0, 0, 0), generator, ALL);
+        built[0].attach(new BlockPos(2, 0, 0), machine, ALL);
+
+        assertThat(built[0].step(50)).hasSize(1);
+
+        assertThat(1_000 - machine.wants + built[0].lines().total()).isEqualTo(100 - generator.has);
+    }
+
+    @Test
+    void aRuleThatTakesACableAwayWhileAskedDoublesNothing() {
+        PowerGrid[] built = new PowerGrid[1];
+        long[] carried = new long[1];
+        built[0] = PowerGrid.of((load, stored, capacity, limit) -> {
+            carried[0] += built[0].lines().unload(new BlockPos(2, 0, 0));
+            return load.plan(stored, capacity, limit);
+        });
+        built[0].lines().add(new BlockPos(1, 0, 0), CABLE, ALL, 300);
+        built[0].lines().add(new BlockPos(2, 0, 0), CABLE, ALL, 200);
+
+        built[0].step(50);
+
+        assertThat(built[0].lines().total() + carried[0]).isEqualTo(500);
+    }
+
     /** Each entry is true the first time it is read and 500 more from then on. */
     private static List<Long> onceHonest(List<Long> honest) {
         Set<Integer> read = new HashSet<>();

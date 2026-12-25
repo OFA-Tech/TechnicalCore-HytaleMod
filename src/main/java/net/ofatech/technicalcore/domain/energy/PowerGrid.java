@@ -87,6 +87,7 @@ public final class PowerGrid {
     /** A line that was paused by a faulty device tries again, because removing it is often the repair. */
     private void changedAt(BlockPos pos) {
         devicesOf.clear();
+        lines.touch();
         for (Face face : Face.values()) {
             Line line = lines.lineAt(pos.next(face));
             if (line != null) {

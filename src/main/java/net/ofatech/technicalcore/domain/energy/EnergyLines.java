@@ -166,6 +166,11 @@ public final class EnergyLines {
         return version;
     }
 
+    /** What hangs on the lines changed. */
+    void touch() {
+        version++;
+    }
+
     public List<Line> all() {
         return List.copyOf(stores.keySet());
     }
@@ -247,19 +252,27 @@ public final class EnergyLines {
         List<Line> paused = new ArrayList<>();
         for (Line line : all()) {
             Store store = stores.get(line);
-            if (store.pausedBy != null) {
+            // Gone when an addon's rule took the line out while another was asked.
+            if (store == null || store.pausedBy != null) {
                 continue;
             }
             try {
                 refresh(line, store);
+                long asked = version;
                 LineFlow flow = ports.load(line).plan(store.stored, store.capacity, step.joules(store.watts));
+                if (version != asked) {
+                    // The answer is for what is no longer there, so nothing of it is carried out.
+                    throw new DomainException("Its rule changed blocks while it was asked");
+                }
                 store.settled &= flow.stored() == store.stored;
                 store.stored = flow.stored();
                 store.atLimit = flow.atLimit();
                 ports.apply(line, flow);
             } catch (RuntimeException | LinkageError e) {
                 store.pausedBy = e;
-                paused.add(line);
+                if (!line.members().isEmpty()) {
+                    paused.add(line);
+                }
             }
         }
         return paused;
