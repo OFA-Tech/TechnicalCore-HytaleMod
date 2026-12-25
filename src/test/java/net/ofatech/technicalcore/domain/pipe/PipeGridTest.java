@@ -775,7 +775,7 @@ class PipeGridTest {
 
     @Test
     void theDistancesOfALongLineAreWorkedOutABitAtEachStep() {
-        int length = 300;
+        int length = PipeGrid.PIPES_WALKED_PER_STEP + 500;
         for (int x = 1; x <= length; x++) {
             PipeFace side = x <= 10 ? pull().withSpread(Spread.NEAREST) : push();
             grid.add(at(x), RATE, Access.NOBODY, Map.of(Face.DOWN, side));
