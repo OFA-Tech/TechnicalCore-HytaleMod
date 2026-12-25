@@ -12,6 +12,7 @@ import net.ofatech.technicalcore.domain.machine.RecipeType;
 import net.ofatech.technicalcore.domain.machine.SourceType;
 import net.ofatech.technicalcore.domain.machine.StoreType;
 import net.ofatech.technicalcore.domain.machine.UpgradeType;
+import net.ofatech.technicalcore.domain.machine.UserType;
 import net.ofatech.technicalcore.domain.pipe.ContentKind;
 import net.ofatech.technicalcore.domain.pipe.PipeGuard;
 import net.ofatech.technicalcore.domain.pipe.PipeType;
@@ -57,6 +58,9 @@ public interface TechnicalCoreApi {
 
     /** @return the blocks that make power: generators for cables and engines for shafts */
     AddonList<SourceType> sources();
+
+    /** Blocks of addons that use power. */
+    AddonList<UserType> users();
 
     /** @return the blocks that store power, such as batteries */
     AddonList<StoreType> stores();

@@ -185,6 +185,7 @@ lists.pipes = Pipes
 lists.tanks = Tanks
 lists.contentKinds = Kinds of contents
 lists.powerKinds = Kinds of power
+lists.users = Users of power
 lists.contentEnergies = Energy in contents
 contents.items = Items
 contents.liquids = Liquids

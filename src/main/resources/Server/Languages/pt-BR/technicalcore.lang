@@ -185,6 +185,7 @@ lists.pipes = Canos
 lists.tanks = Tanques
 lists.contentKinds = Tipos de conteúdo
 lists.powerKinds = Tipos de energia
+lists.users = Consumidores de energia
 lists.contentEnergies = Energia dos conteúdos
 contents.items = Itens
 contents.liquids = Líquidos

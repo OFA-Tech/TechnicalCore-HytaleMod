@@ -79,6 +79,7 @@ import net.ofatech.technicalcore.domain.machine.StoreType;
 import net.ofatech.technicalcore.domain.machine.TankLine;
 import net.ofatech.technicalcore.domain.machine.Turning;
 import net.ofatech.technicalcore.domain.machine.UpgradeType;
+import net.ofatech.technicalcore.domain.machine.UserType;
 import net.ofatech.technicalcore.domain.model.PlayerId;
 import net.ofatech.technicalcore.domain.pipe.Container;
 import net.ofatech.technicalcore.domain.pipe.ContentKind;
@@ -996,6 +997,110 @@ public final class PlacedBlocks<S> {
         @Override
         public boolean empty() {
             return saved().equals(ConverterSave.NEW);
+        }
+    }
+    /** Uses the power of its lines for what the addon does with it. */
+    private final class UserBody implements Body<S> {
+        private final BlockPos pos;
+        private final String type;
+        private final UserType entry;
+        private final BlockHost<S> host;
+        private final RuleCalls calls = new RuleCalls(nanos);
+        /** Joules taken that the rule was not told of yet. */
+        private long untold;
+
+        private long wanted;
+        /** Joules its power lets it take in this step. */
+        private long allowed;
+
+        private long allowedRest;
+        private int untilNext;
+
+        private final Device taking = new Device() {
+            @Override
+            public long demand() {
+                return Math.min(wanted, allowed);
+            }
+
+            @Override
+            public void receive(long joules) {
+                wanted -= joules;
+                allowed -= joules;
+                untold += joules;
+            }
+        };
+
+        private UserBody(BlockPos pos, String type, UserType entry, long untold, BlockHost<S> host) {
+            this.pos = pos;
+            this.type = type;
+            this.entry = entry;
+            this.untold = untold;
+            this.host = host;
+        }
+
+        @Override
+        public boolean step(Step step) {
+            allowed = 0;
+            untilNext -= step.millis();
+            if (untilNext <= 0) {
+                ask();
+                untilNext = CONVERTER_MILLIS;
+            }
+            long thousandths = entry.watts() * step.millis() + allowedRest;
+            allowed = thousandths / 1_000;
+            allowedRest = thousandths % 1_000;
+            return false;
+        }
+
+        private void ask() {
+            // Nothing first, so that a rule that breaks leaves it taking nothing.
+            wanted = 0;
+            BlockView view = view(pos, host);
+            try {
+                long told = untold;
+                if (told > 0) {
+                    untold = 0;
+                    calls.ask(() -> {
+                        entry.rule().got(told, view);
+                        return true;
+                    });
+                    remember(pos, view);
+                }
+                long want = calls.ask(() -> entry.rule().wants(view));
+                long most = entry.watts() * CONVERTER_MILLIS / 1_000;
+                if (want < 0 || want > most) {
+                    throw new DomainException("It may want 0 to " + most + " J, not " + want);
+                }
+                remember(pos, view);
+                wanted = want;
+            } finally {
+                CallSurroundings.end(view);
+            }
+        }
+
+        @Override
+        public Readout readout(Access access, Set<Face> closed) {
+            return Readout.simple(BlockKind.USER, type, access, closed, Readout.State.READY, 0, 0, entry.watts());
+        }
+
+        @Override
+        public Device device() {
+            return taking;
+        }
+
+        @Override
+        public SavedData data(Access access, Set<Face> closed) {
+            return MachineFormats.BATTERY.write(new MachineBlock<>(type, access, closed, untold));
+        }
+
+        @Override
+        public Removed<S> breakUp(BlockPos pos) {
+            return new Removed<>(List.of(), Optional.empty(), untold);
+        }
+
+        @Override
+        public boolean empty() {
+            return untold == 0;
         }
     }
 
@@ -2134,6 +2239,7 @@ public final class PlacedBlocks<S> {
             case CONVERTER -> converter(pos, type, saved, facing, host);
             case PIPE -> pipe(pos, type, saved, host);
             case TANK -> tank(pos, type, saved, host);
+            case USER -> user(pos, type, saved, host);
         };
         block.facing = facing;
         block.entry = entry;
@@ -2144,7 +2250,10 @@ public final class PlacedBlocks<S> {
         }
         blocks.put(pos, block);
         attach(pos, block);
-        if (kind == BlockKind.SOURCE || kind == BlockKind.MACHINE || kind == BlockKind.CONVERTER) {
+        if (kind == BlockKind.SOURCE
+                || kind == BlockKind.MACHINE
+                || kind == BlockKind.CONVERTER
+                || kind == BlockKind.USER) {
             working.put(pos, block);
         }
     }
@@ -2153,6 +2262,7 @@ public final class PlacedBlocks<S> {
         AddonList<?> list = switch (kind) {
             case LINE -> lists.lines();
             case STORE -> lists.stores();
+            case USER -> lists.users();
             case SOURCE -> lists.sources();
             case MACHINE -> lists.machines();
             case CONVERTER -> lists.converters();
@@ -2169,6 +2279,7 @@ public final class PlacedBlocks<S> {
             case LineType line -> line.kind();
             case StoreType store -> store.kind();
             case SourceType source -> source.kind();
+            case UserType user -> user.kind();
             case null, default -> null;
         };
         return kind == null ? null : lists.powerKinds().find(kind).orElse(null);
@@ -2929,7 +3040,7 @@ public final class PlacedBlocks<S> {
         unload(pos);
         PlayerId owner = old.access.owner();
         return switch (kind) {
-            case STORE ->
+            case STORE, USER ->
                 MachineItems.placed(MachineFormats.BATTERY, next, owner).saved();
             case SOURCE ->
                 MachineItems.placed(MachineFormats.GENERATOR, next, owner).saved();
@@ -3140,6 +3251,18 @@ public final class PlacedBlocks<S> {
                         type, entry.get(), new Battery(entry.get(), data.get().data()));
         Block<S> block = new Block<>(BlockKind.STORE, type, host, body, accessOf(data), closedOf(data), saved);
         block.grid = entry.map(store -> gridOf(store.kind())).orElse(grid);
+        return block;
+    }
+
+    private Block<S> user(BlockPos pos, String type, SavedData saved, BlockHost<S> host) {
+        // Saved as a battery is: the joules it took and was not yet told of.
+        Optional<MachineBlock<Long>> data = read(pos, BlockKind.USER, type, MachineFormats.BATTERY, saved, 0L);
+        Optional<UserType> entry = lists.users().find(type).filter(user -> stored(user.kind()));
+        Body<S> body = missing(pos, type, entry) || data.isEmpty()
+                ? new Off<>(BlockKind.USER, type, saved, why(entry), blank(MachineFormats.BATTERY, type, 0L))
+                : new UserBody(pos, type, entry.get(), data.get().data(), host);
+        Block<S> block = new Block<>(BlockKind.USER, type, host, body, accessOf(data), closedOf(data), saved);
+        block.grid = entry.map(user -> gridOf(user.kind())).orElse(grid);
         return block;
     }
 

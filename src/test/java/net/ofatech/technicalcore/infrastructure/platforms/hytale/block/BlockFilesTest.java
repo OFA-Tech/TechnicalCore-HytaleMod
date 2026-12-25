@@ -84,7 +84,12 @@ class BlockFilesTest {
                 BlockKind.TANK, lists.tanks());
         Map<String, OwnBlock> own = own();
 
-        assertThat(own.values()).extracting(OwnBlock::kind).containsOnly(BlockKind.values());
+        // We ship no user of power: what a lamp or a gate does is for addons.
+        assertThat(own.values())
+                .extracting(OwnBlock::kind)
+                .containsOnly(java.util.Arrays.stream(BlockKind.values())
+                        .filter(kind -> kind != BlockKind.USER)
+                        .toArray(BlockKind[]::new));
         own.forEach((id, block) -> {
             if (PARTS.contains(block.kind())) {
                 assertThat(block.type()).as(id).startsWith("technicalcore:");

@@ -1,0 +1,189 @@
+package net.ofatech.technicalcore.application.machine;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.function.LongSupplier;
+import net.ofatech.technicalcore.application.addon.AddonLists;
+import net.ofatech.technicalcore.application.event.DomainEventBus;
+import net.ofatech.technicalcore.application.machine.PlacedBlocksTest.Host;
+import net.ofatech.technicalcore.application.machine.PlacedBlocksTest.TextItems;
+import net.ofatech.technicalcore.domain.energy.PowerKind;
+import net.ofatech.technicalcore.domain.event.Subscription;
+import net.ofatech.technicalcore.domain.line.BlockPos;
+import net.ofatech.technicalcore.domain.line.Face;
+import net.ofatech.technicalcore.domain.machine.BlockKind;
+import net.ofatech.technicalcore.domain.machine.LineType;
+import net.ofatech.technicalcore.domain.machine.Readout;
+import net.ofatech.technicalcore.domain.machine.SourceType;
+import net.ofatech.technicalcore.domain.machine.UserType;
+import net.ofatech.technicalcore.domain.rule.BlockView;
+import net.ofatech.technicalcore.domain.rule.Share;
+import net.ofatech.technicalcore.domain.rule.UserRule;
+import net.ofatech.technicalcore.domain.save.SavedData;
+import net.ofatech.technicalcore.fakes.FakeClashes;
+import net.ofatech.technicalcore.fakes.RecordingLog;
+import org.junit.jupiter.api.Test;
+
+/** A 200 W source at 0, a cable at 1 and a block of an addon at 2 that uses the power. */
+class UserRuleTest {
+
+    private static final String MANA = "test:mana";
+
+    private final RecordingLog log = new RecordingLog();
+    private final AddonLists lists = new AddonLists(new FakeClashes(), log);
+    private final PlacedBlocks<String> blocks =
+            new PlacedBlocks<>("world", "", lists, new TextItems(), new DomainEventBus(log), log);
+    private final List<Long> got = new ArrayList<>();
+    private Subscription kind;
+
+    @Test
+    void aUserGetsWhatItWantsButNoMoreThanItsPower() {
+        build(50, () -> 50);
+
+        run(10_000);
+
+        assertThat(total()).isBetween(400L, 500L);
+    }
+
+    @Test
+    void aUserThatWantsNothingTakesNothing() {
+        build(50, () -> 0);
+
+        run(3_000);
+
+        assertThat(got).isEmpty();
+    }
+
+    @Test
+    void itGetsNoMoreThanItAskedFor() {
+        build(50, () -> 7);
+
+        run(5_500);
+
+        assertThat(got).isNotEmpty().allMatch(joules -> joules <= 7);
+    }
+
+    @Test
+    void wantingMoreThanItsPowerStopsOnlyThatBlock() {
+        build(50, () -> 51);
+
+        run(3_000);
+
+        assertThat(blocks.readout(at(2)).orElseThrow().state()).isEqualTo(Readout.State.FAILED);
+        assertThat(blocks.readout(at(1)).orElseThrow().state()).isNotEqualTo(Readout.State.FAILED);
+        assertThat(got).isEmpty();
+    }
+
+    @Test
+    void whatItWasNotYetToldIsKeptOverAReload() {
+        build(50, () -> 50);
+        run(1_500);
+        long told = total();
+
+        var saved = blocks.unload(at(2));
+        blocks.load(at(2), BlockKind.USER, "test:lamp", saved, Face.UP, new Host());
+        kind.close();
+        run(1_000);
+        kind = kind();
+        run(50);
+
+        // 1.5 s at 50 W, and the first ask after the reload happens at once.
+        assertThat(total()).isGreaterThan(told).isBetween(65L, 75L);
+    }
+
+    @Test
+    void anEnergyIsToldOnceEvenIfTheRuleThrows() {
+        build(50, new UserRule() {
+            @Override
+            public long wants(BlockView view) {
+                return 50;
+            }
+
+            @Override
+            public void got(long joules, BlockView view) {
+                got.add(joules);
+                throw new IllegalStateException("addon");
+            }
+        });
+
+        run(3_000);
+        blocks.resume(at(2));
+        run(50);
+
+        assertThat(got).hasSize(1);
+    }
+
+    @Test
+    void itMayRememberWhatItGot() {
+        build(50, new UserRule() {
+            @Override
+            public long wants(BlockView view) {
+                return 50;
+            }
+
+            @Override
+            public void got(long joules, BlockView view) {
+                long before = view.memory()
+                        .read()
+                        .map(data -> ((Number) data.values().get("Sum")).longValue())
+                        .orElse(0L);
+                view.memory().write(new SavedData(1, Map.of("Sum", before + joules)));
+                got.add(before + joules);
+            }
+        });
+        run(2_100);
+
+        var saved = blocks.unload(at(2));
+        blocks.load(at(2), BlockKind.USER, "test:lamp", saved, Face.UP, new Host());
+        long before = got.getLast();
+        run(2_100);
+
+        assertThat(got.getLast()).isGreaterThan(before);
+    }
+
+    private void build(long watts, LongSupplier wants) {
+        build(watts, new UserRule() {
+            @Override
+            public long wants(BlockView view) {
+                return wants.getAsLong();
+            }
+
+            @Override
+            public void got(long joules, BlockView view) {
+                got.add(joules);
+            }
+        });
+    }
+
+    private void build(long watts, UserRule rule) {
+        kind = kind();
+        lists.sources()
+                .add("test", "test:well", 0, () -> SourceType.of(MANA, 200).rule(view -> Share.FULL));
+        lists.lines().add("test", "test:vein", 0, () -> LineType.of(MANA, 100, 10_000));
+        lists.users().add("test", "test:lamp", 0, () -> UserType.of(MANA, watts, rule));
+        blocks.load(at(0), BlockKind.SOURCE, "test:well", null, Face.UP, new Host());
+        blocks.load(at(1), BlockKind.LINE, "test:vein", null, Face.UP, new Host());
+        blocks.load(at(2), BlockKind.USER, "test:lamp", null, Face.UP, new Host());
+    }
+
+    private Subscription kind() {
+        return lists.powerKinds().add("test", MANA, 0, () -> PowerKind.of("Mana", "J"));
+    }
+
+    private long total() {
+        return got.stream().mapToLong(Long::longValue).sum();
+    }
+
+    private void run(int millis) {
+        for (int i = 0; i < millis; i += 50) {
+            blocks.step(50);
+        }
+    }
+
+    private static BlockPos at(int x) {
+        return new BlockPos(x, 0, 0);
+    }
+}

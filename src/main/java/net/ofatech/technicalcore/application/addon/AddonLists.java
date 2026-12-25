@@ -27,6 +27,7 @@ import net.ofatech.technicalcore.domain.machine.RecipeType;
 import net.ofatech.technicalcore.domain.machine.SourceType;
 import net.ofatech.technicalcore.domain.machine.StoreType;
 import net.ofatech.technicalcore.domain.machine.UpgradeType;
+import net.ofatech.technicalcore.domain.machine.UserType;
 import net.ofatech.technicalcore.domain.pipe.ContentKind;
 import net.ofatech.technicalcore.domain.pipe.PipeType;
 import net.ofatech.technicalcore.domain.ports.system.Log;
@@ -52,6 +53,7 @@ public final class AddonLists {
     private final AddonList<MachineType> machines;
     private final AddonList<SourceType> sources;
     private final AddonList<StoreType> stores;
+    private final AddonList<UserType> users;
     private final AddonList<LineType> lines;
     private final AddonList<FuelType> fuels;
     private final AddonList<UpgradeType> upgrades;
@@ -78,6 +80,7 @@ public final class AddonLists {
         machines = list(MACHINES, "Machines", "machine");
         sources = list("sources", "Sources of power", "source");
         stores = list("stores", "Stores of power", "store");
+        users = list("users", "Users of power", "user");
         lines = list("lines", "Lines for power", "line");
         fuels = list(FUELS, "Fuels", "fuel");
         upgrades = list("upgrades", "Machine upgrades", "upgrade");
@@ -118,6 +121,10 @@ public final class AddonLists {
 
     public AddonList<SourceType> sources() {
         return sources;
+    }
+
+    public AddonList<UserType> users() {
+        return users;
     }
 
     public AddonList<StoreType> stores() {
