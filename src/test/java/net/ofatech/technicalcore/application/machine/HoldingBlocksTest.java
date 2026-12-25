@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -42,6 +43,8 @@ class HoldingBlocksTest {
 
     private static final String WATER = "sciencecore:water";
     private static final String STEAM = "sciencecore:steam";
+    private static final String SPEED = "TechnicalCore_Upgrade_Speed";
+    private static final String ENERGY = "TechnicalCore_Upgrade_Energy";
 
     /** Energy only, or nothing. The storage crate is Hytale's own container, and a pipe moves within one step. */
     private static final List<String> HOLDS_NOTHING = List.of(
@@ -120,6 +123,11 @@ class HoldingBlocksTest {
             assertThat(steady.holdings()).as("it did its work").isNotEqualTo(new World(holder).holdings());
         }
         assertThat(restarted.holdings()).isEqualTo(steady.holdings());
+        if (holder == Holder.electric_furnace) {
+            assertThat(restarted.blocks.remove(restarted.subject).orElseThrow().drops())
+                    .filteredOn(item -> !item.equals("ore"))
+                    .containsExactlyInAnyOrder(SPEED, ENERGY);
+        }
     }
 
     @ParameterizedTest
@@ -157,6 +165,11 @@ class HoldingBlocksTest {
                 case electric_furnace -> {
                     powered();
                     place(2, holder.kind, holder.type(), null).inputs.addAll(List.of("ore", "ore", "ore"));
+                    // Upgrades are items the machine holds too.
+                    List.of(SPEED, ENERGY)
+                            .forEach(item -> assertThat(blocks.addUpgrade(subject, item, purse())
+                                            .isSuccess())
+                                    .isTrue());
                 }
                 case block_breaker, block_placer -> {
                     powered();
@@ -193,6 +206,21 @@ class HoldingBlocksTest {
                             TankData.FORMAT.write(
                                     new MachineBlock<>(holder.type(), Access.NOBODY, new TankData(WATER, 5_000))));
             }
+        }
+
+        private static MachineActions.Purse<String> purse() {
+            return new MachineActions.Purse<>() {
+                @Override
+                public void give(String stack) {}
+
+                @Override
+                public void giveNew(String item) {}
+
+                @Override
+                public Optional<List<String>> take(Map<String, Integer> items) {
+                    return Optional.of(List.copyOf(items.keySet()));
+                }
+            };
         }
 
         private void powered() {
@@ -257,11 +285,8 @@ class HoldingBlocksTest {
             PlacedBlocksTest.Host host = host();
             switch (holder) {
                 case electric_furnace -> {
-                    assertThat(removed.drops()).as("a job was running").containsExactly("ore");
-                    assertThat(host.inputs.size()
-                                    + host.outputs.size()
-                                    + removed.drops().size())
-                            .isEqualTo(3);
+                    assertThat(removed.drops()).as("a job was running").containsExactlyInAnyOrder("ore", SPEED, ENERGY);
+                    assertThat(host.inputs.size() + host.outputs.size()).isEqualTo(2);
                 }
                 case block_breaker -> {
                     assertThat(host.outputs.size() + changer.world.size()).isEqualTo(1);

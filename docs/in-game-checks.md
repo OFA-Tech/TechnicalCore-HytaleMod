@@ -70,6 +70,7 @@ Rows 10, 6 and 21 could lose items or energy: do them first.
 
 | # | Guess | Steps | If it is wrong |
 |---|---|---|---|
+| 60 | The storage crate, which is Hytale's own container with no code of ours, keeps its 40 slots through a restart and drops each item once when broken, also while pipes move items in or out | Fill a crate with a pipe running into it and one out of it, restart, count, then break it mid-move and count again | Give the crate our own block data and add it to `HoldingBlocksTest` |
 | 10 | An area with our blocks unloads after being put to sleep first, and its blocks keep their data when it comes back | 2 | Correct `BlockSystems.Unloading` |
 | 6 | Battery and generator items keep their data in a chest, when dropped and after a restart | 8 | Batteries drop empty and the screen warns before breaking |
 | 21 | A pipe moves items between Hytale's chests and our machines, one step per move, with the slot filters on. A slot locked for players is locked for pipes, a machine takes only what it can use, and only its result slots are emptied. A chest whose loot was never rolled is left alone. Only `BlockContainer` and `HytaleBlockHost.beside` depend on it | Chest, pipe that pulls, pipe that pushes, second chest: count the items before and after, also with a double chest and with a full target. Put a furnace between two pipes. Break a pipe and leave the area while items move, then count again. The log has no error that names a pipe | Correct `BlockContainer.find` for the chest, or the slot question in `PipeSlots` |
