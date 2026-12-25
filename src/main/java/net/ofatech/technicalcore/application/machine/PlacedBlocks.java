@@ -1893,7 +1893,10 @@ public final class PlacedBlocks<S> {
                         new Tank(
                                 entry.get().kind(),
                                 entry.get().amount(),
-                                data.get().data()));
+                                data.get()
+                                        .data()
+                                        .priced(lists.energyValue(
+                                                data.get().data().content()))));
         return new Block<>(BlockKind.TANK, type, host, body, accessOf(data), closedOf(data), saved);
     }
 

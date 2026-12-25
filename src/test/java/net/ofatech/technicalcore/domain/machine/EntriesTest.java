@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.stream.Stream;
 import net.ofatech.technicalcore.domain.energy.PowerKind;
 import net.ofatech.technicalcore.domain.guard.DomainException;
+import net.ofatech.technicalcore.domain.liquid.ContentEnergy;
 import net.ofatech.technicalcore.domain.liquid.TankType;
 import net.ofatech.technicalcore.domain.pipe.ContentKind;
 import net.ofatech.technicalcore.domain.pipe.Filter;
@@ -34,6 +35,7 @@ class EntriesTest {
                 PipeType.class,
                 TankType.class,
                 ContentKind.class,
+                ContentEnergy.class,
                 PipeFace.class,
                 Filter.class);
     }

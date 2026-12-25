@@ -31,18 +31,22 @@ public final class Tank implements Container {
     }
 
     public void fill(String liquid, long millilitres) {
+        fill(liquid, millilitres, 0);
+    }
+
+    private void fill(String liquid, long millilitres, long worth) {
         Guard.inRange(millilitres, 1, room(), "millilitres");
         if (!accepts(liquid)) {
             throw new DomainException("A tank with " + data.content() + " cannot take " + liquid);
         }
-        data = new TankData(liquid, data.amount() + millilitres);
+        data = new TankData(liquid, data.amount() + millilitres, Math.max(data.worth(), worth));
     }
 
     public void drain(long millilitres) {
         Guard.inRange(millilitres, 1, data.amount(), "millilitres");
         data = millilitres == data.amount()
                 ? TankData.EMPTY
-                : new TankData(data.content(), data.amount() - millilitres);
+                : new TankData(data.content(), data.amount() - millilitres, data.worth());
     }
 
     @Override
@@ -73,7 +77,7 @@ public final class Tank implements Container {
         if (millilitres < 1 || !to.accepts(liquid)) {
             return 0;
         }
-        to.fill(liquid, millilitres);
+        to.fill(liquid, millilitres, data.worth());
         drain(millilitres);
         return millilitres;
     }

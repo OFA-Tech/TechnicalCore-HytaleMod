@@ -2,6 +2,7 @@ package net.ofatech.technicalcore.api;
 
 import java.util.Optional;
 import net.ofatech.technicalcore.domain.event.Subscription;
+import net.ofatech.technicalcore.domain.liquid.ContentEnergy;
 import net.ofatech.technicalcore.domain.liquid.TankType;
 import net.ofatech.technicalcore.domain.machine.FuelType;
 import net.ofatech.technicalcore.domain.machine.LineType;
@@ -75,6 +76,9 @@ public interface TechnicalCoreApi {
 
     /** @return the blocks that store a liquid */
     AddonList<TankType> tanks();
+
+    /** The energy a unit of a content carries, by content id, such as our steam. */
+    AddonList<ContentEnergy> contentEnergies();
 
     /** What tanks can hold and pipes can move. Items, liquids and gases are ours. */
     AddonList<ContentKind> contentKinds();

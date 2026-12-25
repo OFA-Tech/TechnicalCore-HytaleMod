@@ -7,7 +7,7 @@ API survives Hytale updates.
 
 | Type | Purpose |
 |---|---|
-| `TechnicalCoreApi` | entry point: `get()`, `find()`, `apiVersion()`, `events()`, `blocks()`, `guardPipes()` and the lists `machines()`, `sources()`, `stores()`, `lines()`, `fuels()`, `upgrades()`, `converters()`, `pipes()`, `tanks()`, `contentKinds()` |
+| `TechnicalCoreApi` | entry point: `get()`, `find()`, `apiVersion()`, `events()`, `blocks()`, `guardPipes()` and the lists `machines()`, `sources()`, `stores()`, `lines()`, `fuels()`, `upgrades()`, `converters()`, `pipes()`, `tanks()`, `contentKinds()`, `contentEnergies()` |
 | `TechnicalCoreEvents` | `subscribe(eventType, listener)` returning a closable `Subscription` |
 | `AddonList<T>` | a list other mods add entries to; a broken entry is skipped and named in the log |
 | `BlocksApi` | read a placed block, or change it for a player |
@@ -168,6 +168,17 @@ api.pipes().add("mymod", "mymod:gas_pipe", 0, () -> PipeType.carrying(ContentKin
 - A pipe moves a kind at the rate it names for it, and moves no kind it does not name. It never moves one kind into a
   container of another. Ours moves items, liquids and gases.
 - Buckets work only with liquid tanks.
+
+### Energy in a content
+
+A content that carries energy, such as steam, has one value in joules for each counted unit:
+`api.contentEnergies().add("mymod", "mymod:plasma", 0, () -> ContentEnergy.of(5_000))`. The list's entry id is the
+content id. Every block of ours uses that one value on both sides.
+
+- The first value read for a content stays until the server stops. Closing, replacing or outranking the entry works
+  after the next restart.
+- A tank saves the value its content was stored with. After a restart with a higher value the amount shrinks, so the
+  energy does not grow. With a lower value the amount stays. Without an entry the content keeps its old value.
 
 ## Reading and changing placed blocks
 

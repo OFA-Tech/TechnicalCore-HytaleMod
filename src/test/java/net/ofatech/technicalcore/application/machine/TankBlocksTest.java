@@ -14,9 +14,11 @@ import net.ofatech.technicalcore.application.machine.MachineActions.Purse;
 import net.ofatech.technicalcore.application.machine.MachineActions.Visitor;
 import net.ofatech.technicalcore.application.machine.PlacedBlocksTest.Host;
 import net.ofatech.technicalcore.application.machine.PlacedBlocksTest.TextItems;
+import net.ofatech.technicalcore.domain.event.Subscription;
 import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.line.Face;
 import net.ofatech.technicalcore.domain.liquid.Bucket;
+import net.ofatech.technicalcore.domain.liquid.ContentEnergy;
 import net.ofatech.technicalcore.domain.liquid.Contents;
 import net.ofatech.technicalcore.domain.liquid.TankData;
 import net.ofatech.technicalcore.domain.liquid.TankType;
@@ -164,6 +166,70 @@ class TankBlocksTest {
 
     private static SavedData gas(long grams) {
         return TankData.FORMAT.write(new MachineBlock<>("test:gas", Access.NOBODY, new TankData(WATER, grams)));
+    }
+
+    @Test
+    void steamKeepsItsEnergyValueUntilTheServerRestarts() {
+        Subscription ours = steamAt(2_000);
+        steamTank();
+        load(0, "test:gas", steam(1_000, 0));
+        run(50);
+        ours.close();
+        steamAt(9_000);
+        run(50);
+
+        assertThat(lists.energyValue(STEAM)).isEqualTo(2_000);
+        assertThat(millilitres(0)).isEqualTo(1_000);
+    }
+
+    @Test
+    void storedSteamNeverHoldsMoreEnergyAfterARestartWithAnotherValue() {
+        steamAt(4_000);
+        steamTank();
+        load(0, "test:gas", steam(1_000, 2_000));
+        load(1, "test:gas", steam(1_001, 8_000));
+        load(2, "test:gas", steam(1, 2_000));
+        load(3, "test:gas", steam(7, 4_000));
+
+        assertThat(millilitres(0)).isEqualTo(500);
+        assertThat(millilitres(1)).isEqualTo(1_001);
+        assertThat(millilitres(2)).isZero();
+        assertThat(millilitres(3)).isEqualTo(7);
+        assertThat(TankData.FORMAT.read(blocks.unload(at(1))).value().value().data())
+                .isEqualTo(new TankData(STEAM, 1_001, 4_000));
+    }
+
+    @Test
+    void steamNoModPricesKeepsTheValueItWasStoredWithAlsoInAnotherTank() {
+        steamTank();
+        lists.pipes().add("test", "test:gaspipe", 0, () -> PipeType.carrying(ContentKind.GASES, 500_000));
+        load(0, "test:gas", steam(1_000, 2_000));
+        load(2, "test:gas", null);
+        Host pipe = new Host();
+        blocks.load(at(1), BlockKind.PIPE, "test:gaspipe", null, null, pipe);
+        pipe.own.put(Face.WEST, at(0));
+        pipe.own.put(Face.EAST, at(2));
+        blocks.setPipeFace(at(1), Face.WEST, PipeFace.of(FaceMode.PULL, Filter.NONE));
+        blocks.setPipeFace(at(1), Face.EAST, PipeFace.of(FaceMode.PUSH, Filter.NONE));
+
+        run(5_000);
+
+        assertThat(TankData.FORMAT.read(blocks.unload(at(2))).value().value().data())
+                .isEqualTo(new TankData(STEAM, 1_000, 2_000));
+    }
+
+    private static final String STEAM = "test:steam";
+
+    private Subscription steamAt(long joules) {
+        return lists.contentEnergies().add("test", STEAM, 0, () -> ContentEnergy.of(joules));
+    }
+
+    private void steamTank() {
+        lists.tanks().add("test", "test:gas", 0, () -> TankType.of(ContentKind.GASES, 16_000));
+    }
+
+    private static SavedData steam(long grams, long worth) {
+        return TankData.FORMAT.write(new MachineBlock<>("test:gas", Access.NOBODY, new TankData(STEAM, grams, worth)));
     }
 
     @Test

@@ -1,9 +1,12 @@
 package net.ofatech.technicalcore.application.addon;
 
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import net.ofatech.controlcore.api.ClashesApi;
 import net.ofatech.controlcore.domain.model.text.Text;
 import net.ofatech.technicalcore.api.AddonList;
+import net.ofatech.technicalcore.domain.liquid.ContentEnergy;
 import net.ofatech.technicalcore.domain.liquid.TankType;
 import net.ofatech.technicalcore.domain.machine.FuelType;
 import net.ofatech.technicalcore.domain.machine.LineType;
@@ -32,6 +35,8 @@ public final class AddonLists {
     private final AddonList<PipeType> pipes;
     private final AddonList<TankType> tanks;
     private final AddonList<ContentKind> contentKinds;
+    private final AddonList<ContentEnergy> contentEnergies;
+    private final Map<String, Long> energyValues = new ConcurrentHashMap<>();
     private final PipeRules pipeRules;
 
     public AddonLists(ClashesApi clashes, Log log) {
@@ -47,6 +52,7 @@ public final class AddonLists {
         pipes = list("pipes", "Pipes", "pipe");
         tanks = list("tanks", "Tanks", "tank");
         contentKinds = list("contentKinds", "Kinds of contents", "content kind");
+        contentEnergies = list("contentEnergies", "Energy in contents", "content energy");
         pipeRules = new PipeRules(log);
     }
 
@@ -101,6 +107,21 @@ public final class AddonLists {
 
     public AddonList<ContentKind> contentKinds() {
         return contentKinds;
+    }
+
+    public AddonList<ContentEnergy> contentEnergies() {
+        return contentEnergies;
+    }
+
+    /** @return joules a unit of the content carries, fixed by the first answer, or 0 if nothing says */
+    public long energyValue(String content) {
+        if (content == null) {
+            return 0;
+        }
+        Long value = energyValues.computeIfAbsent(
+                content,
+                id -> contentEnergies.find(id).map(ContentEnergy::joules).orElse(null));
+        return value == null ? 0 : value;
     }
 
     public PipeRules pipeRules() {

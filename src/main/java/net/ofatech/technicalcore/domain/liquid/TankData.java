@@ -11,10 +11,11 @@ import net.ofatech.technicalcore.domain.save.SaveFormat;
  *
  * @param content id in the form {@code modid:name}, lower case, or null if the tank is empty. It is kept as it is when no
  *     installed mod knows it.
+ * @param worth joules one unit carried when it was stored, or 0 if it carries none that is known
  */
-public record TankData(String content, long amount) {
+public record TankData(String content, long amount, long worth) {
 
-    public static final TankData EMPTY = new TankData(null, 0);
+    public static final TankData EMPTY = new TankData(null, 0, 0);
 
     public static final SaveFormat<MachineBlock<TankData>> FORMAT = MachineFormats.format(
             (data, values) -> {
@@ -22,16 +23,41 @@ public record TankData(String content, long amount) {
                     values.put("Content", data.content);
                 }
                 values.put("Amount", data.amount);
+                if (data.worth > 0) {
+                    values.put("Worth", data.worth);
+                }
             },
-            values -> new TankData((String) values.get("Content"), ((Number) values.get("Amount")).longValue()));
+            values -> new TankData(
+                    (String) values.get("Content"),
+                    ((Number) values.get("Amount")).longValue(),
+                    values.get("Worth") instanceof Number worth ? worth.longValue() : 0));
+
+    public TankData(String content, long amount) {
+        this(content, amount, 0);
+    }
 
     public TankData {
+        if (worth < 0 || (content == null && worth != 0)) {
+            throw new DomainException("A tank cannot hold " + worth + " joules a unit of " + content);
+        }
         if (content == null ? amount != 0 : amount < 1) {
             throw new DomainException("A tank cannot hold " + amount + " of " + content);
         }
         if (content != null && !Id.FORM.matcher(content).matches()) {
             throw new DomainException("An id looks like modid:name in lower case, not " + content);
         }
+    }
+
+    /**
+     * @param now what a unit carries in this server run, or 0 if nothing says
+     * @return the same content with that value, and so little of it that it holds no more energy than before
+     */
+    public TankData priced(long now) {
+        if (content == null || now == 0 || now == worth) {
+            return this;
+        }
+        long kept = worth == 0 || now < worth ? amount : Math.multiplyExact(amount, worth) / now;
+        return kept == 0 ? EMPTY : new TankData(content, kept, now);
     }
 
     /** Apart, because {@link #EMPTY} is made before the other constants of the record. */
