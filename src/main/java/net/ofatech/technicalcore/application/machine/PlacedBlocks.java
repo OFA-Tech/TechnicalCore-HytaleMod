@@ -2375,25 +2375,29 @@ public final class PlacedBlocks<S> {
         resting.put(at, new Rest(clock + wait, wait));
     }
 
-    /** By the highest frame that is either theirs or ours. Code of neither, like the game's, counts for them. */
-    static boolean threwIn(Class<?> theirs, Throwable error) {
+    /**
+     * Whether another mod's code is anywhere between the throw and our pipe tick, which none of it calls. So a method
+     * its container inherits, a helper of its own, or our code called wrongly by it all count, and so does the game's.
+     */
+    private static boolean theirFault(Throwable error) {
         for (StackTraceElement frame : error.getStackTrace()) {
             String at = frame.getClassName();
-            if (at.equals(theirs.getName()) || at.startsWith(theirs.getName() + "$")) {
-                return true;
-            }
-            if (at.startsWith("net.ofatech.technicalcore.")) {
+            if (at.startsWith(PipeGrid.class.getName())) {
                 return false;
             }
+            if (!at.startsWith("net.ofatech.technicalcore.") && !at.startsWith("java.") && !at.startsWith("jdk.")) {
+                return true;
+            }
         }
-        return true;
+        // The JVM may leave the trace out, and then nobody can tell.
+        return error.getStackTrace().length == 0;
     }
 
     /** Whether what is there is another mod's, which then only drops out. Said once for each kind of error. */
     private boolean foreignFailed(BlockPos pipe, Face face, Throwable error) {
         Block<S> block = blocks.get(pipe);
         BlockHost.Neighbour found = block == null ? null : block.host.beside(face, this::forPipes);
-        if (found == null || found.ours() || !threwIn(found.container().getClass(), error)) {
+        if (found == null || found.ours() || !theirFault(error)) {
             return false;
         }
         rest(found.pos());

@@ -458,7 +458,7 @@ class PipeBlocksTest {
         @Override
         public int slots() {
             if (failing) {
-                throw new IllegalStateException("broken chest");
+                othermod.Foreign.fail("broken chest");
             }
             return items.size();
         }

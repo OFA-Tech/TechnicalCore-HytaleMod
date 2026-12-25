@@ -3,7 +3,6 @@ package net.ofatech.technicalcore.application.machine;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.EnumMap;
 import java.util.HashMap;
@@ -79,6 +78,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import othermod.Foreign;
 
 class PlacedBlocksTest {
 
@@ -2743,94 +2743,80 @@ class PlacedBlocksTest {
         assertThat(next.calls).isGreaterThanOrEqualTo(2);
     }
 
+    @ParameterizedTest
+    @CsvSource({"move, EAST", "wouldTake, WEST"})
+    void aForeignContainerThatMakesOurCodeThrowOnlyDropsOut(String method, Face side) {
+        addLate();
+        if (side == Face.EAST) {
+            block(2, null, 0);
+        } else {
+            washer(300, 100, List.of(tank(false, "test:mud", 1_000)));
+        }
+        Host host = side == Face.EAST ? pipe(1, 0, 2) : pipe(1, 0, 2, 10);
+        host.own.remove(side);
+        Foreign foreign = new Foreign(0);
+        foreign.breaks = method;
+        foreign.throwing = () -> new RecipeType.Result(ItemMatch.item("test:mud"), -1, 1_000);
+        host.beside.put(side, foreign);
+
+        run(30_000);
+
+        assertThat(blocks.problems()).isEmpty();
+        assertThat(foreign.calls).isBetween(1, 8);
+    }
+
     @Test
-    void aFaultOfOurOwnIsNotLaidOnTheNeighbour() {
-        String theirs = Foreign.class.getName();
-        String ours = "net.ofatech.technicalcore.Somewhere";
-        assertThat(PlacedBlocks.threwIn(Foreign.class, thrownIn(theirs, ours))).isTrue();
-        // Code of neither, which theirs called, is still theirs.
-        assertThat(PlacedBlocks.threwIn(Foreign.class, thrownIn("java.util.List", theirs + "$1")))
-                .isTrue();
-        assertThat(PlacedBlocks.threwIn(Foreign.class, thrownIn(ours, theirs))).isFalse();
+    void aThrowFromAClassTheForeignContainerInheritsFromOnlyDropsItOut() {
+        addLate();
+        block(2, null, 0);
+        Host host = pipe(1, 0, 2);
+        host.own.remove(Face.EAST);
+        host.beside.put(Face.EAST, new Foreign.Child());
+
+        run(30_000);
+
+        assertThat(blocks.problems()).isEmpty();
     }
 
-    private static Throwable thrownIn(String... classes) {
-        Throwable error = new IllegalStateException();
-        error.setStackTrace(Arrays.stream(classes)
-                .map(each -> new StackTraceElement(each, "method", null, 1))
-                .toArray(StackTraceElement[]::new));
-        return error;
+    @Test
+    void aFaultOfOurOwnStopsTheLineAlsoBesideAHealthyForeignContainer() {
+        addLate();
+        Host host = pipe(1, 0, 2);
+        host.own.remove(Face.EAST);
+        host.own.remove(Face.WEST);
+        // Stands for a container of ours that the grid does not know as a block, such as our view of a chest.
+        host.beside.put(Face.EAST, new OurFault());
+        host.beside.put(Face.WEST, new Foreign(100));
+
+        run(30_000);
+
+        assertThat(blocks.problems()).isNotEmpty();
     }
 
-    private static final class Foreign implements Container, net.ofatech.technicalcore.domain.liquid.Sink {
-        private final long reported;
-        /** The method that throws, or null. */
-        String breaks;
-        /** Whether it moves or takes before it throws. */
-        boolean after;
-
-        long offered;
-        long took;
-        int calls;
-
-        private void breakIn(String method) {
-            if (method.equals(breaks)) {
-                calls++;
-                throw new NoClassDefFoundError("test");
-            }
-        }
-
-        private Foreign(long reported) {
-            this.reported = reported;
-        }
-
-        @Override
-        public long receive(String content, long most, long worth) {
-            offered += most;
-            if (after) {
-                took += most;
-            }
-            breakIn("receive");
-            return reported;
-        }
-
-        @Override
-        public long wouldTake(String content, long most, long worth) {
-            breakIn("wouldTake");
-            return most;
-        }
-
+    private static final class OurFault implements Container {
         @Override
         public Object identity() {
-            breakIn("identity");
             return this;
         }
 
         @Override
         public String cargo() {
-            breakIn("cargo");
             return LIQUIDS;
         }
 
         @Override
         public int slots() {
-            breakIn("slots");
-            return breaks == null ? 0 : 1;
+            return 1;
         }
 
         @Override
         public String offered(int slot) {
-            breakIn("offered");
-            return breaks == null ? null : "test:water";
+            return "test:water";
         }
 
         @Override
         public long move(int slot, long most, Container into) {
-            if (after) {
-                took += ((net.ofatech.technicalcore.domain.liquid.Sink) into).receive("test:water", 100, 10);
-            }
-            breakIn("move");
-            return 0;
+            throw new IllegalStateException("test");
         }
     }
 
