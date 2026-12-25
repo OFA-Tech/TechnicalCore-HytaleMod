@@ -342,6 +342,47 @@ class PipeSlotsTest {
         }
     }
 
+    @Test
+    void nothingStartsThatIsNotNeededOrHasNoRoomLeftForTheRest() {
+        var alloy = recipe("alloy", bar(), only("coal"));
+        assertThat(starts(alloy, stack("iron_b", 1), 3, stack("iron_a", 1))).isFalse();
+
+        // More kinds than slots, although one gold stack would serve both.
+        var plate = recipe("plate", only("gold", 1), metal(1));
+        assertThat(starts(plate, stack("gold", 1), 1)).isFalse();
+        assertThat(starts(plate, stack("gold", 1), 2)).isTrue();
+
+        // The ingredient nothing is known for keeps a slot free.
+        var tags = recipe(
+                "tags",
+                new PipeRecipes.Need<>("wood", stack -> stack.id().equals("oak"), null, 1),
+                new PipeRecipes.Need<>("stone", stack -> stack.id().equals("slate"), null, 1));
+        assertThat(starts(tags, stack("oak", 1), 2, stack("dirt", 1))).isFalse();
+    }
+
+    @Test
+    void onlyAListedRecipeThatCanNeverRunThroughPipesIsWarnedAbout() {
+        RecordingLog log = new RecordingLog();
+        AddonLists lists = new AddonLists(new FakeClashes(), log);
+        List<PipeRecipes.Need<Stack>> needs = List.of(only("iron", 20));
+        for (String list : List.of(AddonLists.BENCH, AddonLists.RECIPES)) {
+            var recipe = new PipeRecipes.Candidate<Stack>(list, "test:" + list, () -> needs);
+            PipeRecipes.starts(lists, List.of(recipe), stack("iron", 1), List.of(), 2, items);
+        }
+
+        assertThat(log.lines).singleElement().asString().contains("test:recipes");
+    }
+
+    private boolean starts(PipeRecipes.Candidate<Stack> recipe, Stack offered, int inputs, Stack... present) {
+        return PipeRecipes.starts(
+                new AddonLists(new FakeClashes(), new RecordingLog()),
+                List.of(recipe),
+                offered,
+                List.of(present),
+                inputs,
+                items);
+    }
+
     private static PipeRecipes.Need<Stack> metal() {
         return new PipeRecipes.Need<>(
                 "metal", stack -> stack.id().equals("gold") || stack.id().equals("iron"), null, 1);
