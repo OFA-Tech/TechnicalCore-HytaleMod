@@ -184,6 +184,7 @@ lists.converters = Convertidores
 lists.pipes = Tuberías
 lists.tanks = Tanques
 lists.contentKinds = Tipos de contenido
+lists.powerKinds = Tipos de energía
 lists.contentEnergies = Energía de los contenidos
 contents.items = Objetos
 contents.liquids = Líquidos

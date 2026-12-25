@@ -1,6 +1,7 @@
 package net.ofatech.technicalcore.api;
 
 import java.util.Optional;
+import net.ofatech.technicalcore.domain.energy.PowerKind;
 import net.ofatech.technicalcore.domain.event.Subscription;
 import net.ofatech.technicalcore.domain.liquid.ContentEnergy;
 import net.ofatech.technicalcore.domain.liquid.TankType;
@@ -86,6 +87,9 @@ public interface TechnicalCoreApi {
 
     /** What tanks can hold and pipes can move. Items, liquids and gases are ours. */
     AddonList<ContentKind> contentKinds();
+
+    /** Kinds of power that addons add. Lines, stores and sources name them by their id. */
+    AddonList<PowerKind> powerKinds();
 
     /**
      * For protection mods. A pipe works while its owner is away, so no event of a player tells you what it does. Your

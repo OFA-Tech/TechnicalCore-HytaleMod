@@ -157,6 +157,8 @@ public final class PlacedBlocks<S> {
         private Face facing;
         /** Its entry in the addon lists when it was loaded, or null. */
         private Object entry;
+
+        private Object kindEntry;
         /** The same object as long as it is the same block for a player, also after its entry changed. */
         private Object identity = this;
 
@@ -2027,9 +2029,14 @@ public final class PlacedBlocks<S> {
     /** Measures how long addon code takes. */
     private final LongSupplier nanos;
 
+    private final RuleCalls calls;
+
     private final SaveFormat<MachineBlock<MachineData<S>>> machineFormat;
     private final PowerGrid grid = PowerGrid.electricity();
     private final PowerGrid heat = PowerGrid.heat();
+    /** The lines of each kind of power an addon added, made when a block first needs them. */
+    private final Map<String, PowerGrid> kinds = new LinkedHashMap<>();
+
     private final ShaftGrid shafts = new ShaftGrid();
     private final PipeGrid pipes = new PipeGrid();
     private final Map<BlockPos, Block<S>> blocks = new LinkedHashMap<>();
@@ -2079,6 +2086,7 @@ public final class PlacedBlocks<S> {
         this.events = events;
         this.log = log;
         this.nanos = nanos;
+        calls = new RuleCalls(nanos);
         machineFormat = MachineFormats.machine(items::write, items::read);
     }
 
@@ -2119,6 +2127,7 @@ public final class PlacedBlocks<S> {
         };
         block.facing = facing;
         block.entry = entry;
+        block.kindEntry = kindOf(entry);
         block.memory = saved == null ? null : saved.values().get("Memory");
         if (block.grid == null) {
             block.grid = grid;
@@ -2144,6 +2153,17 @@ public final class PlacedBlocks<S> {
         return list == null ? null : list.find(type).orElse(null);
     }
 
+    /** @return the added kind of power a list entry names, or null */
+    private Object kindOf(Object entry) {
+        String kind = switch (entry) {
+            case LineType line -> line.kind();
+            case StoreType store -> store.kind();
+            case SourceType source -> source.kind();
+            case null, default -> null;
+        };
+        return kind == null ? null : lists.powerKinds().find(kind).orElse(null);
+    }
+
     /** Loads the blocks again whose entry was added, replaced or taken out. A stopped one gets a new try that way. */
     private void followLists() {
         long now = lists.changes();
@@ -2155,7 +2175,8 @@ public final class PlacedBlocks<S> {
         for (Map.Entry<BlockPos, Block<S>> entry : List.copyOf(blocks.entrySet())) {
             Block<S> block = entry.getValue();
             // By identity: the same entry added again is a new try.
-            if (entryOf(block.kind, block.type) != block.entry) {
+            Object current = entryOf(block.kind, block.type);
+            if (current != block.entry || kindOf(current) != block.kindEntry) {
                 try {
                     loadAgain(entry.getKey(), block);
                 } catch (RuntimeException | LinkageError e) {
@@ -2201,6 +2222,7 @@ public final class PlacedBlocks<S> {
         off.facing = block.facing;
         // Its old entry, so the next change of the lists tries again.
         off.entry = block.entry;
+        off.kindEntry = block.kindEntry;
         off.grid = block.grid;
         // Kept for its identity and data even if the log fails right after.
         off.identity = block.identity;
@@ -2544,7 +2566,7 @@ public final class PlacedBlocks<S> {
             return true;
         }
         boolean resumed = false;
-        for (PowerGrid power : List.of(grid, heat)) {
+        for (PowerGrid power : powerGrids()) {
             Line cables = power.lines().lineAt(pos);
             if (cables != null && power.lines().status(cables).pausedBy() != null) {
                 power.lines().resume(cables);
@@ -2576,7 +2598,7 @@ public final class PlacedBlocks<S> {
                 problems.add(new Problem(pos, block.type, state, reason(block.stoppedBy)));
             }
         });
-        for (PowerGrid power : List.of(grid, heat)) {
+        for (PowerGrid power : powerGrids()) {
             for (Line line : power.lines().all()) {
                 LineStatus status = power.lines().status(line);
                 Readout.State state = stateOf(status);
@@ -2933,7 +2955,7 @@ public final class PlacedBlocks<S> {
                 save(entry.getKey(), block);
             }
         }
-        for (PowerGrid power : List.of(grid, heat)) {
+        for (PowerGrid power : powerGrids()) {
             for (Line line : power.step(millis)) {
                 paused(line, power.lines().status(line).pausedBy());
             }
@@ -3071,12 +3093,14 @@ public final class PlacedBlocks<S> {
 
     private Block<S> battery(BlockPos pos, String type, SavedData saved, BlockHost<S> host) {
         Optional<MachineBlock<Long>> data = read(pos, BlockKind.STORE, type, MachineFormats.BATTERY, saved, 0L);
-        Optional<StoreType> entry = lists.stores().find(type).filter(store -> electric(store.kind()));
+        Optional<StoreType> entry = lists.stores().find(type).filter(store -> stored(store.kind()));
         Body<S> body = missing(pos, type, entry) || data.isEmpty()
                 ? new Off<>(BlockKind.STORE, type, saved, why(entry), blank(MachineFormats.BATTERY, type, 0L))
                 : new BatteryBody<>(
                         type, entry.get(), new Battery(entry.get(), data.get().data()));
-        return new Block<>(BlockKind.STORE, type, host, body, accessOf(data), closedOf(data), saved);
+        Block<S> block = new Block<>(BlockKind.STORE, type, host, body, accessOf(data), closedOf(data), saved);
+        block.grid = entry.map(store -> gridOf(store.kind())).orElse(grid);
+        return block;
     }
 
     private Block<S> source(BlockPos pos, String type, SavedData saved, Face facing, BlockHost<S> host) {
@@ -3168,18 +3192,38 @@ public final class PlacedBlocks<S> {
                 memory(block.memory));
     }
 
-    /** Other kinds of power have no lines yet, so a block of one counts as missing its addon. */
     private static boolean electric(String kind) {
         return PowerKind.ELECTRICITY.equals(kind);
     }
 
     /** @return whether lines carry this kind of power */
-    private static boolean carried(String kind) {
-        return electric(kind) || PowerKind.HEAT.equals(kind);
+    private boolean carried(String kind) {
+        return stored(kind) || PowerKind.HEAT.equals(kind);
+    }
+
+    /** @return whether stores and users can hold this kind: heat rests only in its pipes */
+    private boolean stored(String kind) {
+        return electric(kind) || lists.powerKinds().find(kind).isPresent();
+    }
+
+    private List<PowerGrid> powerGrids() {
+        List<PowerGrid> all = new ArrayList<>(List.of(grid, heat));
+        all.addAll(kinds.values());
+        return all;
     }
 
     private PowerGrid gridOf(String kind) {
-        return PowerKind.HEAT.equals(kind) ? heat : grid;
+        if (PowerKind.HEAT.equals(kind)) {
+            return heat;
+        }
+        if (electric(kind)) {
+            return grid;
+        }
+        // Asked each time, so that a replaced kind shares by its new rule.
+        return kinds.computeIfAbsent(
+                kind,
+                id -> PowerGrid.of((load, stored, capacity, limit) -> calls.ask(
+                        () -> lists.powerKinds().find(id).orElseThrow().rule().share(load, stored, capacity, limit))));
     }
 
     private static <S> Block<S> part(BlockKind kind, String type, Part part, BlockHost<S> host) {

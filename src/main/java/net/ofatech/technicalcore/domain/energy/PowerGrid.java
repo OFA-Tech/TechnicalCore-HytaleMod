@@ -24,20 +24,29 @@ public final class PowerGrid {
     private final Map<Line, List<Device>> devicesOf = new HashMap<>();
 
     private final boolean heat;
+    /** An addon's rule, checked, or null for the ready-made sharing. */
+    private final LineRule rule;
+
     private long knownVersion;
     private Step last;
 
-    private PowerGrid(boolean heat) {
+    private PowerGrid(boolean heat, LineRule rule) {
         this.heat = heat;
+        this.rule = rule;
         lines = new EnergyLines(heat);
     }
 
     public static PowerGrid electricity() {
-        return new PowerGrid(false);
+        return new PowerGrid(false, null);
     }
 
     public static PowerGrid heat() {
-        return new PowerGrid(true);
+        return new PowerGrid(true, null);
+    }
+
+    /** The lines of an addon's kind. Each answer of the rule is checked before anything moves. */
+    public static PowerGrid of(LineRule rule) {
+        return new PowerGrid(false, rule);
     }
 
     public EnergyLines lines() {
@@ -140,10 +149,15 @@ public final class PowerGrid {
                     states.add(state);
                 }
             }
-            return new LineLoad(
+            LineLoad load = new LineLoad(
                     attached.stream().map(Device::demand).toList(),
                     attached.stream().map(Device::offer).toList(),
                     states);
+            if (rule == null) {
+                return load;
+            }
+            return (stored, capacity, limit) ->
+                    CheckedFlow.of(rule.share(load, stored, capacity, limit), load, stored, capacity, limit);
         }
 
         private Load heat(Line line, List<Device> attached) {

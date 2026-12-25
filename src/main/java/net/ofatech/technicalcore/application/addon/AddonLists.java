@@ -15,6 +15,7 @@ import java.util.stream.Stream;
 import net.ofatech.controlcore.api.ClashesApi;
 import net.ofatech.controlcore.domain.model.text.Text;
 import net.ofatech.technicalcore.api.AddonList;
+import net.ofatech.technicalcore.domain.energy.PowerKind;
 import net.ofatech.technicalcore.domain.liquid.ContentAmount;
 import net.ofatech.technicalcore.domain.liquid.ContentEnergy;
 import net.ofatech.technicalcore.domain.liquid.TankType;
@@ -59,6 +60,7 @@ public final class AddonLists {
     private final AddonList<PipeType> pipes;
     private final AddonList<TankType> tanks;
     private final AddonList<ContentKind> contentKinds;
+    private final AddonList<PowerKind> powerKinds;
     private final AddonList<ContentEnergy> contentEnergies;
     private final Map<String, Long> energyValues = new ConcurrentHashMap<>();
     /** Contents nothing priced, by the count of list changes at which that was seen. */
@@ -85,6 +87,7 @@ public final class AddonLists {
         tanks = list("tanks", "Tanks", "tank");
         contentKinds = list("contentKinds", "Kinds of contents", "content kind", true);
         contentEnergies = list("contentEnergies", "Energy in contents", "content energy");
+        powerKinds = list("powerKinds", "Kinds of power", "power kind", true);
         pipeRules = new PipeRules(log);
     }
 
@@ -249,6 +252,10 @@ public final class AddonLists {
 
     public AddonList<TankType> tanks() {
         return tanks;
+    }
+
+    public AddonList<PowerKind> powerKinds() {
+        return powerKinds;
     }
 
     public AddonList<ContentKind> contentKinds() {
