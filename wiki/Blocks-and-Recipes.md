@@ -1,0 +1,33 @@
+# Blocks and recipes
+
+All are crafted at the Workbench. *Not yet tested in game.*
+
+| Block or item | Ingredients | Makes |
+|---|---|---|
+| Battery | 6 Copper Bar, 4 Iron Bar | 1 |
+| Block Breaker | 1 Iron Pickaxe, 4 Copper Bar, 4 Iron Bar | 1 |
+| Block Placer | 1 Iron Bar, 4 Copper Bar, 4 Iron Bar | 1 |
+| Boiler | 4 Copper Bar, 10 Iron Bar | 1 |
+| Cable | 1 Copper Bar | 4 |
+| Converter | 8 Copper Bar, 6 Iron Bar | 1 |
+| Electric Furnace | 1 Furnace, 4 Copper Bar, 4 Iron Bar | 1 |
+| Electric Heater | 8 Copper Bar, 4 Iron Bar | 1 |
+| Engine | 4 Copper Bar, 8 Iron Bar | 1 |
+| Firebox | 4 Copper Bar, 6 Iron Bar | 1 |
+| Gearbox | 2 Copper Bar, 4 Iron Bar | 1 |
+| Large Gear | 3 Copper Bar, 1 Iron Bar | 1 |
+| Small Gear | 1 Copper Bar, 1 Iron Bar | 1 |
+| Generator | 8 Copper Bar, 4 Iron Bar | 1 |
+| Hand Crank | 6 Stick, 1 Copper Bar | 1 |
+| Heat Pipe | 2 Copper Bar | 4 |
+| Lava Collector | 4 Copper Bar, 6 Iron Bar | 1 |
+| Pipe | 1 Iron Bar | 4 |
+| Shaft | 1 Iron Bar | 4 |
+| Solar Panel | 6 Copper Bar, 4 Iron Bar | 1 |
+| Steam Engine | 6 Copper Bar, 8 Iron Bar | 1 |
+| Storage Crate | 12 Wood Trunk, 2 Iron Bar | 1 |
+| Tank | 8 Iron Bar | 1 |
+| Steam Turbine | 8 Copper Bar, 10 Iron Bar | 1 |
+| Speed Upgrade | 4 Copper Bar, 4 Iron Bar | 1 |
+| Water Wheel | 16 Stick, 2 Iron Bar | 1 |
+| Windmill | 16 Stick, 4 Linen Bolt, 2 Iron Bar | 1 |
