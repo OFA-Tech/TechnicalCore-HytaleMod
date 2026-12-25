@@ -327,6 +327,62 @@ class MachineTest {
         }
     }
 
+    @Test
+    void randomPlayWithChancesGivesExactlyWhatWasRolled() {
+        // Each job turns one ore into a sure "bar" and, if its one roll succeeds, one "slag" more.
+        int[] chances = {1, 500, 999};
+        for (long seed = 1; seed <= 500; seed++) {
+            Random random = new Random(seed);
+            FakeSlots items = new FakeSlots(6);
+            int jobs = 1;
+            Machine<String> machine = machine(0);
+            int[] expected = {0};
+            for (int step = 1; step <= 300; step++) {
+                switch (random.nextInt(9)) {
+                    case 0 -> {
+                        items.inputs.add("ore");
+                        expected[0]++;
+                    }
+                    case 1 -> expected[0] -= items.inputs.isEmpty() ? 0 : remove(items.inputs);
+                    case 2 -> expected[0] -= items.outputs.isEmpty() ? 0 : remove(items.outputs);
+                    case 3 -> machine.receive(random.nextLong(machine.demand() / 10 + 1));
+                    case 4 -> machine = new Machine<>(BUFFER, machine.data());
+                    case 5 -> jobs = 1 + random.nextInt(3);
+                    case 6 -> items.outputSlots = random.nextInt(8);
+                    case 7 -> {
+                        if (random.nextInt(10) == 0) {
+                            expected[0] -= machine.breakUp().drops().size();
+                            machine = machine(0);
+                        }
+                    }
+                    default -> {
+                        // The chance asked for is one of three; a roll of 0 always succeeds, 999 never.
+                        int chance = chances[random.nextInt(chances.length)];
+                        Recipe<String> next = random.nextBoolean()
+                                ? SMELT
+                                : new Recipe<>(
+                                        List.of("ore"),
+                                        List.of("bar", "slag"),
+                                        100,
+                                        List.of(1_000, chance),
+                                        new Recipe.Rank(1, 1, "slag"));
+                        machine.step(next, items, 1 + random.nextInt(80), jobs, () -> {
+                            boolean wins = random.nextBoolean();
+                            expected[0] += wins ? 1 : 0;
+                            return wins ? 0 : 999;
+                        });
+                    }
+                }
+                int inside = machine.data().jobs().stream()
+                        .mapToInt(job -> job.contents().size())
+                        .sum();
+                assertThat(items.inputs.size() + items.outputs.size() + inside)
+                        .as("items, seed %s, step %s", seed, step)
+                        .isEqualTo(expected[0]);
+            }
+        }
+    }
+
     private static int remove(List<String> from) {
         from.removeLast();
         return 1;
@@ -367,7 +423,11 @@ class MachineTest {
 
         @Override
         public boolean add(List<String> results) {
-            return fits(results) && outputs.addAll(results);
+            if (!fits(results)) {
+                return false;
+            }
+            outputs.addAll(results);
+            return true;
         }
     }
 

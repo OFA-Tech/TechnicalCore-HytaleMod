@@ -83,6 +83,13 @@ class ItemSlotsTest {
     }
 
     @Test
+    void aJobThatWonNothingIsDelivered() {
+        put(null, null, ore(64), coal(64));
+
+        assertThat(slots.add(List.of())).isTrue();
+    }
+
+    @Test
     void neverTakesFromTheOutputSlots() {
         put(null, null, ore(5), null);
 

@@ -154,6 +154,41 @@ class MachineFormatsTest {
                 .containsExactly(new Job<>(List.of("ore"), List.of("bar"), 100, 40));
     }
 
+    @Test
+    void aDamagedChanceListKeepsTheDataUntouched() {
+        SavedData good = MACHINE.write(new MachineBlock<>(
+                "a:b",
+                Access.NOBODY,
+                new MachineData<>(
+                        1,
+                        List.of(),
+                        List.of(),
+                        0,
+                        List.of(new Job<>(List.of("ore"), List.of("bar"), 100, 40, List.of(500))))));
+        assertThat(MACHINE.read(good).value().value().data().jobs().getFirst().chances())
+                .containsExactly(500);
+        @SuppressWarnings("unchecked")
+        Map<String, Object> job =
+                (Map<String, Object>) ((List<Object>) good.values().get("Jobs")).getFirst();
+
+        // wrong size, wrong type of entry, and paid in full but not rolled
+        for (Map<String, Object> damage : List.of(
+                Map.<String, Object>of("Chances", List.of(500, 500)),
+                Map.<String, Object>of("Chances", List.of("half")),
+                Map.<String, Object>of("Paid", 100L))) {
+            Map<String, Object> broken = new HashMap<>(job);
+            broken.putAll(damage);
+            Map<String, Object> values = new HashMap<>(good.values());
+            values.put("Jobs", List.of(broken));
+            SavedData saved = new SavedData(1, values);
+
+            assertThat(MACHINE.read(saved).value().error().code())
+                    .as("%s", damage)
+                    .isEqualTo("Save.Broken");
+            assertThat(MACHINE.read(saved).saved()).isEqualTo(saved);
+        }
+    }
+
     private static Job<String> job(long paid) {
         return new Job<>(List.of("ore"), List.of("bar"), 100, paid);
     }

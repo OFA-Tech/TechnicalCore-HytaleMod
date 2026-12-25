@@ -351,6 +351,103 @@ class RecipeListTest {
     }
 
     @Test
+    void aJobWhoseEveryRollFailsGivesNothingAndTheNextOneStarts() {
+        recipe(
+                "test:dice",
+                RecipeType.of("Press", 500, List.of(new Ingredient("rock", 1)), List.of(new Result("gem", 1, 1))));
+        rolled = 999;
+        host.inputs.addAll(List.of("rock", "rock"));
+
+        run(4_000);
+
+        assertThat(host.inputs).isEmpty();
+        assertThat(host.outputs).isEmpty();
+        assertThat(saved().jobs()).isEmpty();
+        assertThat(rolls).hasValue(2);
+    }
+
+    @Test
+    void aChanceUpgradePutInOrTakenOutDuringAJobChangesNothingForIt() {
+        lists.upgrades()
+                .add("test", "test:luck", 0, () -> UpgradeType.of("luck").change(UpgradeType.CHANCE, 100));
+        recipe("test:gems", gems());
+        rolled = 300;
+
+        host.inputs.add("rock");
+        run(500);
+        reloadWith(List.of("luck"));
+        run(2_000);
+        assertThat(host.outputs).containsExactly("sand");
+
+        blocks.remove(at);
+        host = load(powered(List.of("luck")));
+        host.inputs.add("rock");
+        run(500);
+        reloadWith(List.of());
+        run(2_000);
+        assertThat(host.outputs).containsExactly("sand", "gem");
+    }
+
+    @Test
+    void severalFinishedJobsWaitForRoomAcrossARestartAndAreGivenOnce() {
+        lists.upgrades()
+                .add("test", "test:jobs", 0, () -> UpgradeType.of("jobs").change(UpgradeType.JOBS, 1));
+        blocks.remove(at);
+        host = load(powered(List.of("jobs")));
+        recipe("test:sand", takes(new Ingredient("rock", 1)));
+        host.inputs.addAll(List.of("rock", "rock"));
+        run(100);
+        assertThat(saved().jobs()).hasSize(2);
+        host.full = true;
+        run(3_000);
+
+        SavedData data = blocks.unload(at);
+        restart();
+        host = load(data);
+        host.full = true;
+        run(1_000);
+        assertThat(host.outputs).isEmpty();
+        host.full = false;
+        run(1_000);
+
+        assertThat(host.outputs).containsExactly("sand", "sand");
+        assertThat(saved().jobs()).isEmpty();
+    }
+
+    @Test
+    void replacingTheMachinesEntryDuringJobsKeepsThemAndTheirPrice() {
+        recipe("test:sand", takes(new Ingredient("rock", 1)));
+        host.inputs.add("rock");
+        run(500);
+        var job = saved().jobs().getFirst();
+
+        lists.machines()
+                .add(
+                        "other",
+                        PRESS,
+                        1,
+                        () -> MachineType.of("Anvil", List.of(MachineType.Tier.of(100_000, 100, Map.of())), 1));
+        run(100);
+
+        assertThat(saved().jobs().getFirst().joules()).isEqualTo(job.joules());
+        run(10_000);
+        assertThat(host.outputs).containsExactly("sand");
+    }
+
+    /** Loads the machine again with other upgrades and the same jobs. */
+    private void reloadWith(List<String> upgrades) {
+        MachineBlock<MachineData<String>> block =
+                format.read(blocks.unload(at)).value().value();
+        MachineData<String> data = block.data();
+        List<String> outputs = host.outputs;
+        host = load(format.write(new MachineBlock<>(
+                PRESS,
+                block.access(),
+                new MachineData<>(data.tier(), upgrades, data.paidForTier(), data.energy(), data.jobs()))));
+        host.outputs.addAll(outputs);
+    }
+
+    @Test
     void aRecipeHasAsManyChancesAsResultsOrNone() {
         assertThatThrownBy(() ->
                         new Recipe<>(List.of("a"), List.of("b", "c"), 100, List.of(500), new Recipe.Rank(1, 1, "x")))

@@ -1958,7 +1958,11 @@ class PlacedBlocksTest {
 
         @Override
         public boolean add(List<String> results) {
-            return !full && outputs.addAll(results);
+            if (full) {
+                return false;
+            }
+            outputs.addAll(results);
+            return true;
         }
     }
 }
