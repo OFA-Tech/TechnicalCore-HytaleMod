@@ -462,3 +462,83 @@ Ideas only. No code, names, numbers or art are taken.
 **Read:** `research/coverage/tech.md`, its introduction and sections 5 to 7. The rows I rely on about our own code I checked in the code. For the other mods, Mekanism Generators in full, which leaves out fusion and the meltdown. For Create the notes on power sources. For Mekanism's heat, Ender IO, AE2, Extreme Reactors, Create New Age, Diesel Generators and Create Nuclear only the passages about power. Create Aeronautics only as far as the coverage file quotes its public pages.
 
 **Not checked:** whether Hytale's own bench recipes can hold liquids, and the coverage file's single rows about the other mods.
+
+## 18. Step 8 plan: machines that break and place blocks
+
+Plan only. Read in ControlCore 0.26's source and docs, not run. Where section 10 differs, this section counts: ControlCore 0.26 has claims, and a machine without a player is asked through an event that can be cancelled.
+
+### What ships
+
+Two electric blocks. The **block breaker** breaks the block it faces and keeps the drops in its output slots. The **block placer** puts a block from its input slot into the empty space it faces. Range 1, no filter, no hand tools.
+
+### Rights
+
+- The actor is always `BlockActor.machine(modId, owner of the block, position of the block)`. Trusted players of the machine do not count. A block without an owner changes nothing.
+- ControlCore asks in this order: its switch, its limit, the claims, the guards of other mods, the world's rules and the game's block events.
+- **Owner online and in the same world:** the machine may do what the owner may do by hand: unclaimed land, own claims, claims with build trust. Other protection mods hear the game's break or place event in the owner's name. An admin with admin mode on can therefore dig in others' claims.
+- **Owner offline or in another world:** only in claims the owner owns. Build trust in another claim is not enough, and nobody owns a server claim. Other mods can refuse through `blockChanges().guard`; a break also sends a damage event they can cancel. **A place sends no event**, so a protection mod without a guard cannot refuse it inside the owner's own claim.
+- **Claim's edge:** claims are whole chunks (32 by 32, all heights). Every cell of a large block must be allowed. The claims are asked again after the other mods.
+- A claim does not cover flowing liquids or falling blocks.
+
+### Never broken, never replaced
+
+- Any block with state: containers (also empty ones), our own blocks, cables and pipes, other mods' machines (`Blocks.HasContent`).
+- Blocks without gathering data and worlds that forbid breaking or placing. That this covers every unbreakable block is a guess.
+- Growing crops. ControlCore would allow them; we refuse, because farming is not part of this.
+- The placer only fills empty space and never replaces anything.
+- The placer refuses items with their own data (a filled tank would lose its contents) and blocks that have state (a chest or machine placed by nobody would have no owner).
+- **Not protected:** plain blocks a player or another mod built without state. Nothing tells them from natural ones. Only claims protect a building.
+
+### Thread and time
+
+- The machine step runs inside a tick system, where ControlCore answers `Blocks.WrongThread`. The step only notes that a machine is ready.
+- After the step, `world.execute` runs one method of one class, `BlockWork`, the only caller of `blockChanges()`. It checks that the machine is still the same block, loaded and on, and then works.
+- The port the domain sees has no Hytale types. The test fake refuses with `Blocks.WrongThread` while a step runs, and has the refusals of the real one.
+
+### Items and crashes
+
+Each change is one task on the world thread.
+
+- **Break:** pay the energy and save the machine. `prepareBreak`. Check that the preview fits the output. `finish`. Put the returned drops in the output slots. Only what `finish` returned is ours.
+- **Place:** take one item, pay the energy and save the machine. `place`. Refused: put the item back. An error or an unclear answer: the item is gone, and one log line says so.
+- **Full output:** the breaker asks only while at least 3 output slots are empty. Without that rule it would roll the drops again each second until a rare one fits.
+- **Unloaded chunk:** `Blocks.NotLoaded`; the machine waits. It never loads a chunk.
+- **Crash:** nothing of ours orders when Hytale writes chunks. If the machine and the target are written apart, a crash can lose or double what changed between the two writes. The plan limits the target to the machine's own chunk (question 1), which removes this if Hytale writes a chunk in one piece (a guess).
+- **Small loss that remains:** energy already paid for a change that throws, and a placed item whose outcome is unclear.
+
+### Energy and limits
+
+- Breaker: 1,000 J a block, at most 1,000 W, so 1 block a second. Placer: 200 J, at most 1 a second. Upgrades: energy only in this step.
+- A refused change keeps the paid work and does not charge it again.
+- Per machine: 1 change a second. Per world and tick: 8 tries, taken in turn so no machine starves. Whole server: 100 tries a second (setting). ControlCore's limits (64 per world and tick, 16 per owner) come on top and are shared with other mods.
+- `Blocks.Busy`: next tick. Any other refusal: wait 1, 2, 4, 8 and then up to 60 seconds; one log line until it works again.
+
+### Addons and History
+
+- A new list `diggers()` in the style of the others: an entry is a breaker or a placer with a power kind, watts, joules per change and an optional rule.
+- The rule gets the `BlockView` and answers "this offset" (at most 5 blocks each way, inside the own chunk) or "nothing, because". It never gets a handle to change blocks. The actor carries the addon's mod id, taken on trust.
+- Other mods refuse changes through ControlCore's guard. We add no guard of our own. A higher priority replaces our two entries as with every list.
+- **History: nothing per block.** ControlCore 0.26 has no way to record, and 0.27 allows 2,000 entries a day per mod. ControlCore records changes of its switches. Failures go to the server log.
+
+### What player and admin see
+
+- The machine screen says why it stands still: claimed land, owner away, turned off by an admin, another mod or the world refuses, the block holds something, output needs room, no energy, nothing to break, no room to place, busy. No claim names, three languages.
+- Switch: ControlCore's `controlcore:machines-change-blocks`, **on** by default, and `controlcore:machines-of-absent-players` = `own-claims`. We add only the server limit above.
+
+### Tests and order
+
+1. Port, fake and `BlockWork`: thread, refusals, items (no loss or doubling in a random run with refusals, throws, unloads and restarts).
+2. Breaker and placer with screens. 3. The addon list and rule. 4. Adapter and in-game rows: thread, offline owner, claim edge, another protection mod, blocks that fall or break when their support goes (possibly outside the claim), chunk writing, unbreakable blocks, crops.
+
+### Questions for the owner
+
+| # | Question | Recommendation |
+|---|---|---|
+| 1 | May a machine reach into another chunk? | No. It closes the crash case and costs one screen message at chunk edges |
+| 2 | Ship exactly a breaker and a placer, range 1, no filter? | Yes |
+| 3 | An own on/off switch besides ControlCore's? | No. Add it if admins ask |
+| 4 | May machines break growing crops? | No, until farming machines are designed |
+| 5 | May the breaker take everything a hand can, ores included, without a tool tier? | Yes, at 1,000 J a block; claims protect buildings |
+| 6 | Should History show block changes? | No |
+| 7 | May addon rules pick blocks up to 5 away? | Yes, inside the own chunk |
+| 8 | Is a place without an event, for an absent owner in the own claim, acceptable? | Yes; it is ControlCore's default and only touches the owner's land |
