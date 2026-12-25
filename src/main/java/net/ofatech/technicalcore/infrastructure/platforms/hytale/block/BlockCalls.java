@@ -10,6 +10,7 @@ import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
@@ -32,6 +33,8 @@ import net.ofatech.technicalcore.domain.structure.Shape;
 /** Other mods' calls. They take the same path as a click on the screen: {@link MachineActions}. */
 record BlockCalls(Supplier<Overview> worlds, HytaleItems items, Predicate<PlayerId> admins, Log log)
         implements BlocksApi {
+
+    private static final AtomicBoolean CLAIMS_FAILED = new AtomicBoolean();
 
     /** One change by a player who is there. */
     private interface Change {
@@ -60,7 +63,7 @@ record BlockCalls(Supplier<Overview> worlds, HytaleItems items, Predicate<Player
                     at,
                     BlockSystems.facing(section.getRotation(at.x(), at.y(), at.z())),
                     owner,
-                    new HytaleGround(grid, () -> 0, log)));
+                    new HytaleGround(grid, () -> 0, log, CLAIMS_FAILED)));
         });
     }
 

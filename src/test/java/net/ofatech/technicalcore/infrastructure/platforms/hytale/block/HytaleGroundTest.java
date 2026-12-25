@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.ports.system.Log;
 import net.ofatech.technicalcore.domain.structure.Site;
@@ -36,5 +37,20 @@ class HytaleGroundTest {
             throw new LinkageError("gone");
         });
         assertThat(warnings).hasSize(2);
+    }
+
+    @Test
+    void readersThatShareAFlagLogOnceTogether() {
+        List<Object> warnings = new ArrayList<>();
+        Log log = (Log) Proxy.newProxyInstance(
+                Log.class.getClassLoader(), new Class<?>[] {Log.class}, (proxy, method, args) -> warnings.add(args[0]));
+        AtomicBoolean failed = new AtomicBoolean();
+
+        for (int i = 0; i < 2; i++) {
+            new HytaleGround(null, () -> 0, log, failed).ask(new BlockPos(1, 2, 3), () -> {
+                throw new IllegalStateException("gone");
+            });
+        }
+        assertThat(warnings).hasSize(1);
     }
 }

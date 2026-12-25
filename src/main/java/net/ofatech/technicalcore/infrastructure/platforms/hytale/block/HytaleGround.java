@@ -1,6 +1,7 @@
 package net.ofatech.technicalcore.infrastructure.platforms.hytale.block;
 
 import com.hypixel.hytale.server.core.universe.world.storage.ChunkGrid;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.LongSupplier;
 import java.util.function.Supplier;
 import net.ofatech.controlcore.api.ControlCoreApi;
@@ -22,9 +23,15 @@ final class HytaleGround implements Ground {
 
     private final LongSupplier claimChanges;
     private final Log log;
-    private boolean failed;
+    private final AtomicBoolean failed;
 
     HytaleGround(ChunkGrid grid, LongSupplier claimChanges, Log log) {
+        this(grid, claimChanges, log, new AtomicBoolean());
+    }
+
+    /** @param failed shared by readers that are made anew for each question, so they log once together */
+    HytaleGround(ChunkGrid grid, LongSupplier claimChanges, Log log, AtomicBoolean failed) {
+        this.failed = failed;
         this.grid = grid;
         this.claimChanges = claimChanges;
         this.log = log;
@@ -61,11 +68,10 @@ final class HytaleGround implements Ground {
     Site.Land ask(BlockPos at, Supplier<Site.Land> question) {
         try {
             Site.Land land = question.get();
-            failed = false;
+            failed.set(false);
             return land;
         } catch (RuntimeException | LinkageError e) {
-            if (!failed) {
-                failed = true;
+            if (failed.compareAndSet(false, true)) {
                 log.warn("The claim at " + at + " cannot be asked, so the structure there waits: " + e);
             }
             return Site.Land.UNKNOWN;
