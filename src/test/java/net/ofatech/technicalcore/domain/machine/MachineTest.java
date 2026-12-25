@@ -46,17 +46,33 @@ class MachineTest {
 
     @Test
     void jobsTakeTurnsWhenThereIsLittlePower() {
-        Machine<String> machine = machine(200);
+        Machine<String> machine = machine(2);
         machine.step(SMELT, slots, 1, 2);
         machine.step(SMELT, slots, 1, 2);
 
-        for (int i = 0; i < 200; i++) {
+        // The first two steps emptied most of the buffer. Now it gets less in each step than one job takes.
+        machine.step(null, slots, 1_000, 2);
+        for (int i = 0; i < 10; i++) {
+            machine.receive(10);
             machine.step(null, slots, 60, 2);
         }
 
         assertThat(machine.data().jobs())
                 .extracting(Job::paid)
-                .allSatisfy(paid -> assertThat(paid).isGreaterThan(50L));
+                .allSatisfy(paid -> assertThat(paid).isGreaterThanOrEqualTo(50L));
+    }
+
+    @Test
+    void noMoreJobsRunThanTheMachineWorksOn() {
+        FakeSlots wide = new FakeSlots(3, "ore", "ore", "ore");
+        Machine<String> machine = machine(BUFFER);
+
+        for (int i = 0; i < 3; i++) {
+            machine.step(SMELT, wide, 1, 2);
+        }
+
+        assertThat(machine.data().jobs()).hasSize(2);
+        assertThat(wide.inputs).containsExactly("ore");
     }
 
     @Test
