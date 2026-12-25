@@ -11,6 +11,7 @@ import net.ofatech.technicalcore.domain.energy.SunStrength;
 import net.ofatech.technicalcore.domain.event.Subscription;
 import net.ofatech.technicalcore.domain.liquid.ContentEnergy;
 import net.ofatech.technicalcore.domain.liquid.TankType;
+import net.ofatech.technicalcore.domain.machine.DiggerType;
 import net.ofatech.technicalcore.domain.machine.FuelType;
 import net.ofatech.technicalcore.domain.machine.LineType;
 import net.ofatech.technicalcore.domain.machine.MachineType;
@@ -55,6 +56,11 @@ public final class TechnicalCoreApiService implements TechnicalCoreApi {
     @Override
     public AddonList<SourceType> sources() {
         return lists.sources();
+    }
+
+    @Override
+    public AddonList<DiggerType> diggers() {
+        return lists.diggers();
     }
 
     @Override

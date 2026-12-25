@@ -13,5 +13,6 @@ public enum BlockKind {
     CONVERTER,
     PIPE,
     TANK,
-    USER
+    USER,
+    DIGGER
 }

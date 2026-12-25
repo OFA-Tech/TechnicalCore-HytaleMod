@@ -12,8 +12,12 @@ import org.junit.jupiter.api.Test;
 class WorldBlocksTest {
 
     private final RecordingLog log = new RecordingLog();
-    private final WorldBlocks world =
-            new WorldBlocks(new AddonLists(new FakeClashes(), log), new HytaleItems(), new DomainEventBus(log), log);
+    private final WorldBlocks world = new WorldBlocks(
+            new AddonLists(new FakeClashes(), log),
+            new HytaleItems(),
+            new DomainEventBus(log),
+            log,
+            new net.ofatech.technicalcore.application.machine.ChangeLimit(System::nanoTime));
 
     @Test
     void aScreenThatFailsIsClosedAloneAndLoggedOnce() {

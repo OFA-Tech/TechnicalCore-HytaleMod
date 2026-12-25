@@ -19,6 +19,7 @@ import net.ofatech.controlcore.api.HubPagesApi;
 import net.ofatech.controlcore.api.MaterialsApi;
 import net.ofatech.technicalcore.api.BlocksApi;
 import net.ofatech.technicalcore.application.addon.AddonLists;
+import net.ofatech.technicalcore.application.machine.ChangeLimit;
 import net.ofatech.technicalcore.application.machine.MachineActions;
 import net.ofatech.technicalcore.domain.machine.Readout;
 import net.ofatech.technicalcore.domain.model.PlayerId;
@@ -81,8 +82,10 @@ public final class HytaleBlocks {
     /** @param events hears what happens to our blocks */
     public void register(EventPublisher events) {
         var blocks = plugin.getChunkStoreRegistry();
+        var limit = new ChangeLimit(System::nanoTime);
         var type = blocks.registerComponent(OwnBlock.class, COMPONENT, OwnBlock.CODEC);
-        var worldBlocks = blocks.registerResource(WorldBlocks.class, () -> new WorldBlocks(lists, items, events, log));
+        var worldBlocks =
+                blocks.registerResource(WorldBlocks.class, () -> new WorldBlocks(lists, items, events, log, limit));
         blocks.registerSystem(new BlockSystems.Presence(type, worldBlocks, lists, items, materials, log));
         blocks.registerSystem(new BlockSystems.Replaced(type, worldBlocks));
         blocks.registerSystem(new BlockSystems.ReplacedStored(type));

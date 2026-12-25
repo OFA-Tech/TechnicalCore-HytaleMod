@@ -19,7 +19,7 @@ hytaleTools {
     modDescription = "Throwaway checks for the TechnicalCore design. Never ship it."
     mainClass = "net.ofatech.technicalcore.probe.ProbePlugin"
     modCredits = "CaioMBA"
-    manifestDependencies = "Hytale:AssetModule=*,OFATech:ControlCore=>=0.25.0"
+    manifestDependencies = "Hytale:AssetModule=*,OFATech:ControlCore=>=0.26.0"
     includesPack = true
     patchline = "release"
 }
@@ -29,11 +29,11 @@ repositories {
 }
 
 dependencies {
-    compileOnly("net.ofatech:controlcore:0.25.0")
+    compileOnly("net.ofatech:controlcore:0.26.0")
     compileOnly("com.google.auto.service:auto-service-annotations:1.1.1")
     compileOnly("com.google.code.gson:gson:2.14.0")
-    vineImplementation("net.ofatech:controlcore:0.25.0")
-    testImplementation("net.ofatech:controlcore:0.25.0")
+    vineImplementation("net.ofatech:controlcore:0.26.0")
+    testImplementation("net.ofatech:controlcore:0.26.0")
     testImplementation(files(configurations.named("vineServerJar")))
     testImplementation(platform("org.junit:junit-bom:6.1.3"))
     testImplementation("org.junit.jupiter:junit-jupiter")

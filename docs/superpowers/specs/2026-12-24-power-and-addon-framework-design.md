@@ -574,3 +574,10 @@ So the breaker refuses a target when any block touching any of its cells, diagon
 2. `BlockWork` also asks `claims().at(...)` and goes on only in unclaimed land, the owner's claim, or a claim that trusts the owner to build. It misses trust that other mods give through `ClaimFriends`, so it refuses more than it should. Whether that reader gets the trust list is not checked.
 
 **0.27 against the plan's other statements:** nothing changes them. In the block code, 0.27 refuses on any error while asking other mods, not only runtime ones, and its text says a placement without a player body is not put to them through game events. Claims gain a limit on trusted players and a check on names. History is as written above.
+
+### Built, 2026-12-25
+
+The owner's answers are built as given: no reach into the next chunk, one breaker and one placer with no filter, no switch
+of our own, no History entry, no crops, containers, machines or blocks something may rest on. The machine itself asks
+whether its owner holds the claim of every cell before it asks ControlCore, so admin mode cannot widen where it works
+and ControlCore needs no change for this. Read and tested with fakes, not run in Hytale (in-game checks 52 and 53).

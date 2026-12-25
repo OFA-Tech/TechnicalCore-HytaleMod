@@ -46,6 +46,8 @@ class BlockFilesTest {
         assertThat(items.keySet())
                 .containsExactly(
                         "TechnicalCore_Battery",
+                        "TechnicalCore_Block_Breaker",
+                        "TechnicalCore_Block_Placer",
                         "TechnicalCore_Boiler",
                         "TechnicalCore_Cable",
                         "TechnicalCore_Converter",
@@ -81,7 +83,8 @@ class BlockFilesTest {
                 BlockKind.LINE, lists.lines(),
                 BlockKind.CONVERTER, lists.converters(),
                 BlockKind.PIPE, lists.pipes(),
-                BlockKind.TANK, lists.tanks());
+                BlockKind.TANK, lists.tanks(),
+                BlockKind.DIGGER, lists.diggers());
         Map<String, OwnBlock> own = own();
 
         // We ship no user of power: what a lamp or a gate does is for addons.

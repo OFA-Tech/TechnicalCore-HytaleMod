@@ -6,6 +6,7 @@ import net.ofatech.technicalcore.domain.energy.SunStrength;
 import net.ofatech.technicalcore.domain.event.Subscription;
 import net.ofatech.technicalcore.domain.liquid.ContentEnergy;
 import net.ofatech.technicalcore.domain.liquid.TankType;
+import net.ofatech.technicalcore.domain.machine.DiggerType;
 import net.ofatech.technicalcore.domain.machine.FuelType;
 import net.ofatech.technicalcore.domain.machine.LineType;
 import net.ofatech.technicalcore.domain.machine.MachineType;
@@ -62,6 +63,9 @@ public interface TechnicalCoreApi {
 
     /** Blocks of addons that use power. */
     AddonList<UserType> users();
+
+    /** Blocks that break or place one block at a time, only in claims their owner holds. */
+    AddonList<DiggerType> diggers();
 
     /** @return the blocks that store power, such as batteries */
     AddonList<StoreType> stores();

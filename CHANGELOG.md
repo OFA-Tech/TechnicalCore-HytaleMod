@@ -4,6 +4,10 @@
 
 ### Added
 
+- A block breaker and a block placer, electric, each reaching the one block its marked side points at. They work only in
+  land their owner has claimed, never break containers, machines, crops or a block something may rest on, and ask claims
+  and other mods through ControlCore. Addons can add their own (`diggers()`). Needs ControlCore 0.26.0. Not tested in the
+  game yet.
 - Admins reach the list of stopped lines and machines without a command: ControlCore's Mod Hub has a card for it,
   with **Resume** on each stopped place. Not tested in the game yet.
 - `Readout` lists each job of a machine, for other mods. Our screen still shows one bar for all of them.
@@ -67,4 +71,4 @@
 - A machine keeps no room for a recipe that never fits its output, and its screen says why it waits.
 - A repeating task goes on after any error, and logs a repeated one at most once a minute.
 - A machine with nothing to do does almost no work until something changes for it.
-- ControlCore 0.25.0 or newer is required.
+- ControlCore 0.26.0 or newer is required.

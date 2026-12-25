@@ -4192,6 +4192,21 @@ class PlacedBlocksTest {
         }
 
         @Override
+        public List<String> inputStacks() {
+            return List.copyOf(inputs);
+        }
+
+        @Override
+        public boolean returnItem(String item) {
+            return inputs.add(item);
+        }
+
+        @Override
+        public int freeOutputs() {
+            return full ? 0 : Math.max(0, room - outputs.size());
+        }
+
+        @Override
         public boolean useItem(String item) {
             return inputs.remove(item);
         }

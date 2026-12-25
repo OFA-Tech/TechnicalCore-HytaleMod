@@ -186,6 +186,37 @@ final class HytaleBlockHost implements BlockHost<ItemStack> {
     }
 
     @Override
+    public List<ItemStack> inputStacks() {
+        ItemContainer container = container();
+        List<ItemStack> stacks = new ArrayList<>();
+        for (short slot = 0; slot < inputs(container); slot++) {
+            ItemStack stack = container.getItemStack(slot);
+            if (!ItemStack.isEmpty(stack)) {
+                stacks.add(stack);
+            }
+        }
+        return stacks;
+    }
+
+    @Override
+    public boolean returnItem(ItemStack item) {
+        ItemContainer container = container();
+        Contents contents = new Contents(container);
+        // The inputs alone, taken as the outputs of a box with none, so the usual stacking rules hold.
+        return new ItemSlots<>(items, contents, 0, inputs(container)).add(List.of(item));
+    }
+
+    @Override
+    public int freeOutputs() {
+        ItemContainer container = container();
+        int free = 0;
+        for (short slot = (short) inputs(container); slot < container.getCapacity(); slot++) {
+            free += ItemStack.isEmpty(container.getItemStack(slot)) ? 1 : 0;
+        }
+        return free;
+    }
+
+    @Override
     public boolean useItem(String item) {
         ItemContainer container = container();
         for (short slot = 0; slot < inputs(container); slot++) {
@@ -267,8 +298,9 @@ final class HytaleBlockHost implements BlockHost<ItemStack> {
                 box,
                 inputs,
                 size,
-                stack -> own.kind() == BlockKind.SOURCE
-                        && lists.sourceTakes(own.type(), stack.getItemId(), () -> burnMillis(stack) > 0));
+                stack -> own.kind() == BlockKind.DIGGER
+                        || own.kind() == BlockKind.SOURCE
+                                && lists.sourceTakes(own.type(), stack.getItemId(), () -> burnMillis(stack) > 0));
     }
 
     /** The bench recipes and the listed ones, the same way. */

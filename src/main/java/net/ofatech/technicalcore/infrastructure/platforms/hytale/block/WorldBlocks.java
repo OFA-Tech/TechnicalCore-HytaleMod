@@ -11,7 +11,9 @@ import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import net.ofatech.controlcore.api.ControlCoreApi;
 import net.ofatech.technicalcore.application.addon.AddonLists;
+import net.ofatech.technicalcore.application.machine.ChangeLimit;
 import net.ofatech.technicalcore.application.machine.PipeRecipes;
 import net.ofatech.technicalcore.application.machine.PlacedBlocks;
 import net.ofatech.technicalcore.domain.line.BlockPos;
@@ -82,7 +84,10 @@ final class WorldBlocks implements Resource<ChunkStore> {
     private double millis;
     private double sinceRefresh;
 
-    WorldBlocks(AddonLists lists, HytaleItems items, EventPublisher events, Log log) {
+    private final ChangeLimit limit;
+
+    WorldBlocks(AddonLists lists, HytaleItems items, EventPublisher events, Log log, ChangeLimit limit) {
+        this.limit = limit;
         this.lists = lists;
         this.items = items;
         this.events = events;
@@ -169,9 +174,24 @@ final class WorldBlocks implements Resource<ChunkStore> {
             if (whole > 0) {
                 grid.blocks.step(whole);
                 grid.visuals.tick(grid.blocks.shafts().lines());
+                // Things that move have no claims of their own yet, so their machines change no blocks.
+                if (grid.chunks.isMainChunkGrid()) {
+                    changeAfterTick(grid);
+                }
             }
         }
         grids.keySet().removeIf(ChunkGrid::isDisposed);
+    }
+
+    /** Hytale lets no block with a state come or go inside a tick, so the changes are handed over. */
+    private void changeAfterTick(Grid grid) {
+        var world = grid.chunks.getWorld();
+        world.execute(() -> grid.blocks.changeBlocks(
+                new HytaleBlockChanger(
+                        world,
+                        ControlCoreApi.get().blockChanges(),
+                        ControlCoreApi.get().claims()),
+                limit.tick()));
     }
 
     List<Overview.Entry> problems() {
@@ -196,6 +216,6 @@ final class WorldBlocks implements Resource<ChunkStore> {
 
     @Override
     public Resource<ChunkStore> clone() {
-        return new WorldBlocks(lists, items, events, log);
+        return new WorldBlocks(lists, items, events, log, limit);
     }
 }

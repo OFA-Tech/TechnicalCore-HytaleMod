@@ -9,11 +9,11 @@ play yet.
 
 - Hytale server **0.8.3** (`>=0.8.0 <0.9.0`), Java 25, Gradle 9.8.1 and
   [`com.azuredoom.hytale-tools`](https://github.com/AzureDoom/Hytale-Gradle-Plugin)
-- Needs ControlCore 0.25.0 or newer on the server
+- Needs ControlCore 0.26.0 or newer on the server
 
 ## Building
 
-The build takes ControlCore from a sibling checkout at `../ControlCore-HytaleMod` (0.25.0 or later; its tag `v0.25.0` does not exist yet).
+The build takes ControlCore from a sibling checkout at `../ControlCore-HytaleMod` (0.26.0 or later; its tag `v0.26.0` does not exist yet).
 
 ```bash
 ./gradlew build -Pstrict         # what CI runs: compile, test, architecture rules, warnings as errors

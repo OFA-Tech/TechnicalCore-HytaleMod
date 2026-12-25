@@ -79,6 +79,21 @@ public interface BlockHost<S> {
         return Set.of();
     }
 
+    /** @return the stacks a placer may take from, in slot order */
+    default List<S> inputStacks() {
+        return List.of();
+    }
+
+    /** @return whether an item just taken from the inputs is back in them */
+    default boolean returnItem(S stack) {
+        return false;
+    }
+
+    /** @return how many output slots hold nothing */
+    default int freeOutputs() {
+        return 0;
+    }
+
     /**
      * Uses up one item from its input slots.
      *

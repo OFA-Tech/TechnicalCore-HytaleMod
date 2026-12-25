@@ -115,7 +115,7 @@ class OwnBlocksTest {
     @Test
     void everyValueASettingAllowsMakesAWorkingBlock() {
         new OwnBlocks(lists, settings.api).setup(null);
-        assertThat(settings.registered).hasSize(33);
+        assertThat(settings.registered).hasSize(35);
 
         for (boolean highest : new boolean[] {false, true}) {
             settings.registered.forEach((id, definition) -> settings.values.put(id, limit(definition, highest)));
@@ -129,6 +129,7 @@ class OwnBlocksTest {
             assertThat(fresh.lines().all()).hasSize(2);
             assertThat(fresh.stores().all()).hasSize(1);
             assertThat(fresh.machines().all()).hasSize(1);
+            assertThat(fresh.diggers().all()).hasSize(2);
             assertThat(fresh.converters().all()).hasSize(5);
             assertThat(fresh.pipes().all()).hasSize(1);
             assertThat(fresh.tanks().all()).hasSize(1);

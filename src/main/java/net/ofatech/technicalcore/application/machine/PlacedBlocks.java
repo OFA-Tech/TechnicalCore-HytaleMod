@@ -18,6 +18,7 @@ import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
+import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 import java.util.function.IntSupplier;
 import java.util.function.LongSupplier;
@@ -59,6 +60,7 @@ import net.ofatech.technicalcore.domain.machine.Access;
 import net.ofatech.technicalcore.domain.machine.Battery;
 import net.ofatech.technicalcore.domain.machine.BlockAddress;
 import net.ofatech.technicalcore.domain.machine.BlockKind;
+import net.ofatech.technicalcore.domain.machine.DiggerType;
 import net.ofatech.technicalcore.domain.machine.Generator;
 import net.ofatech.technicalcore.domain.machine.GeneratorData;
 import net.ofatech.technicalcore.domain.machine.ItemMatch;
@@ -94,6 +96,7 @@ import net.ofatech.technicalcore.domain.pipe.PipeSave;
 import net.ofatech.technicalcore.domain.pipe.PipeType;
 import net.ofatech.technicalcore.domain.pipe.PipeUse;
 import net.ofatech.technicalcore.domain.ports.event.EventPublisher;
+import net.ofatech.technicalcore.domain.ports.game.BlockChanger;
 import net.ofatech.technicalcore.domain.ports.system.Log;
 import net.ofatech.technicalcore.domain.result.Error;
 import net.ofatech.technicalcore.domain.result.Result;
@@ -108,6 +111,7 @@ import net.ofatech.technicalcore.domain.rotation.ShaftGrid;
 import net.ofatech.technicalcore.domain.rotation.ShaftLines;
 import net.ofatech.technicalcore.domain.rotation.ShareMotor;
 import net.ofatech.technicalcore.domain.rule.BlockView;
+import net.ofatech.technicalcore.domain.rule.DiggerRule;
 import net.ofatech.technicalcore.domain.rule.Finish;
 import net.ofatech.technicalcore.domain.rule.Fuel;
 import net.ofatech.technicalcore.domain.rule.JobView;
@@ -2446,6 +2450,7 @@ public final class PlacedBlocks<S> {
                     case PIPE -> pipe(pos, type, saved, host);
                     case TANK -> tank(pos, type, saved, host);
                     case USER -> user(pos, type, saved, host);
+                    case DIGGER -> digger(pos, type, saved, host);
                 };
         block.facing = facing;
         block.entry = entry;
@@ -2461,7 +2466,8 @@ public final class PlacedBlocks<S> {
         if (kind == BlockKind.SOURCE
                 || kind == BlockKind.MACHINE
                 || kind == BlockKind.CONVERTER
-                || kind == BlockKind.USER) {
+                || kind == BlockKind.USER
+                || kind == BlockKind.DIGGER) {
             working.put(pos, block);
         }
     }
@@ -2475,6 +2481,7 @@ public final class PlacedBlocks<S> {
             case StoreType store -> store.kind();
             case SourceType source -> source.kind();
             case UserType user -> user.kind();
+            case DiggerType digger -> digger.kind();
             case MachineType machine -> machine.power();
             case ConverterType converter ->
                 converter.to() == null ? converter.kind() : converter.kind() + ">" + converter.to();
@@ -2528,6 +2535,7 @@ public final class PlacedBlocks<S> {
             case LINE -> lists.lines();
             case STORE -> lists.stores();
             case USER -> lists.users();
+            case DIGGER -> lists.diggers();
             case SOURCE -> lists.sources();
             case MACHINE -> lists.machines();
             case CONVERTER -> lists.converters();
@@ -2545,6 +2553,7 @@ public final class PlacedBlocks<S> {
             case StoreType store -> List.of(store.kind());
             case SourceType source -> List.of(source.kind());
             case UserType user -> List.of(user.kind());
+            case DiggerType digger -> List.of(digger.kind());
             case MachineType machine -> List.of(machine.power());
             case ConverterType converter -> Arrays.asList(converter.kind(), converter.to());
             case null, default -> List.of();
@@ -3381,7 +3390,7 @@ public final class PlacedBlocks<S> {
         unload(pos);
         PlayerId owner = old.access.owner();
         return switch (kind) {
-            case STORE, USER ->
+            case STORE, USER, DIGGER ->
                 MachineItems.placed(MachineFormats.BATTERY, next, owner).saved();
             case SOURCE ->
                 MachineItems.placed(MachineFormats.GENERATOR, next, owner).saved();
@@ -3640,6 +3649,309 @@ public final class PlacedBlocks<S> {
         Block<S> block = new Block<>(BlockKind.USER, type, host, body, accessOf(data), closedOf(data), saved);
         block.grid = entry.map(user -> gridOf(user.kind())).orElse(grid);
         return block;
+    }
+
+    private Block<S> digger(BlockPos pos, String type, SavedData saved, BlockHost<S> host) {
+        // Saved as a battery is: the joules it holds.
+        Optional<MachineBlock<Long>> data = read(pos, BlockKind.DIGGER, type, MachineFormats.BATTERY, saved, 0L);
+        Optional<DiggerType> entry = lists.diggers().find(type).filter(digger -> stored(digger.kind()));
+        Body<S> body = missing(pos, type, entry) || data.isEmpty()
+                ? new Off<>(BlockKind.DIGGER, type, saved, why(entry), blank(MachineFormats.BATTERY, type, 0L))
+                : new DiggerBody(pos, type, entry.get(), data.get().data(), host);
+        Block<S> block = new Block<>(BlockKind.DIGGER, type, host, body, accessOf(data), closedOf(data), saved);
+        block.grid = entry.map(digger -> gridOf(digger.kind())).orElse(grid);
+        return block;
+    }
+
+    /**
+     * Makes the block changes our breakers and placers are ready for. Call it on the world's thread outside the step,
+     * because a block cannot be changed inside one.
+     *
+     * @param room asked once before each change; false leaves the rest for later
+     */
+    @SuppressWarnings("unchecked")
+    public void changeBlocks(BlockChanger<S> changer, BooleanSupplier room) {
+        for (Map.Entry<BlockPos, Block<S>> entry : List.copyOf(working.entrySet())) {
+            Block<S> block = entry.getValue();
+            if (block.stoppedBy != null || !(block.body instanceof PlacedBlocks<?>.DiggerBody digger)) {
+                continue;
+            }
+            if (((PlacedBlocks<S>.DiggerBody) digger).change(changer, block, room)) {
+                save(entry.getKey(), block);
+            }
+        }
+    }
+
+    private static String modOf(String type) {
+        return type.substring(0, Math.max(0, type.indexOf(':')));
+    }
+
+    /** Breaks or places one block in front of it, or where its rule says, at most once a second. */
+    private final class DiggerBody implements Body<S> {
+        private static final int MILLIS = 1_000;
+        private static final int LONGEST_WAIT = 60_000;
+        /** Output slots a break needs free, so that a rare drop is never rolled again. */
+        private static final int DROP_SLOTS = 3;
+
+        private final BlockPos pos;
+        private final String type;
+        private final DiggerType entry;
+        private final BlockHost<S> host;
+        private final RuleCalls calls = new RuleCalls(nanos);
+        private long energy;
+        private long allowed;
+        private long allowedRest;
+        private int untilNext = MILLIS;
+        private int wait = MILLIS;
+        private boolean ready;
+        private DiggerRule.Dig dig;
+        private String reason = "";
+
+        private final Device taking = new Device() {
+            @Override
+            public long demand() {
+                return Math.min(entry.joules() - Math.min(energy, entry.joules()), allowed);
+            }
+
+            @Override
+            public void receive(long joules) {
+                energy += joules;
+                allowed -= joules;
+            }
+        };
+
+        private DiggerBody(BlockPos pos, String type, DiggerType entry, long energy, BlockHost<S> host) {
+            this.pos = pos;
+            this.type = type;
+            this.entry = entry;
+            this.energy = energy;
+            this.host = host;
+        }
+
+        @Override
+        public boolean step(Step step) {
+            long thousandths = entry.watts() * step.millis() + allowedRest;
+            allowed = thousandths / 1_000;
+            allowedRest = thousandths % 1_000;
+            untilNext = Math.max(0, untilNext - step.millis());
+            if (!ready && untilNext == 0 && energy >= entry.joules()) {
+                entry.rule().ifPresent(this::ask);
+                ready = true;
+            }
+            return false;
+        }
+
+        private void ask(DiggerRule rule) {
+            BlockView view = view(pos, host);
+            try {
+                dig = calls.ask(() -> rule.choose(view));
+                int reach = DiggerRule.REACH;
+                if (dig == null
+                        || Math.abs(dig.x()) > reach
+                        || Math.abs(dig.y()) > reach
+                        || Math.abs(dig.z()) > reach
+                        || dig.because().isEmpty() && dig.x() == 0 && dig.y() == 0 && dig.z() == 0) {
+                    throw new DomainException("A digger rule names a place at most " + reach + " blocks away");
+                }
+                remember(pos, view);
+            } finally {
+                CallSurroundings.end(view);
+            }
+        }
+
+        /** @return whether something worth saving changed */
+        private boolean change(BlockChanger<S> changer, Block<S> block, BooleanSupplier room) {
+            if (!ready) {
+                return false;
+            }
+            PlayerId owner = block.access.owner();
+            if (owner == null) {
+                return idle("technicalcore.reason.no_owner");
+            }
+            if (dig != null && !dig.because().isEmpty()) {
+                reason = dig.because();
+                again(MILLIS);
+                return false;
+            }
+            BlockPos at = dig == null
+                    ? pos.next(block.facing)
+                    : new BlockPos(pos.x() + dig.x(), pos.y() + dig.y(), pos.z() + dig.z());
+            try {
+                return entry.action() == DiggerType.Action.BREAK
+                        ? breakAt(changer, owner, at, room)
+                        : placeAt(changer, owner, at, room);
+            } catch (RuntimeException | LinkageError e) {
+                // What happened is unknown, so nothing is given back.
+                log.error(type + " at " + pos + " could not tell whether the block at " + at + " changed", e);
+                energy -= Math.min(energy, entry.joules());
+                refused(at);
+                return true;
+            }
+        }
+
+        /** @return why this machine may not touch these places, or null */
+        private String barred(BlockChanger<S> changer, PlayerId owner, Set<BlockPos> cells) {
+            for (BlockPos cell : cells) {
+                if (cell.x() >> 5 != pos.x() >> 5 || cell.z() >> 5 != pos.z() >> 5) {
+                    return "technicalcore.reason.other_chunk";
+                }
+                if (!changer.owns(owner, cell)) {
+                    return "technicalcore.reason.not_your_claim";
+                }
+            }
+            return null;
+        }
+
+        private boolean breakAt(BlockChanger<S> changer, PlayerId owner, BlockPos at, BooleanSupplier room) {
+            // The claim and the chunk come first, so that nothing is even read elsewhere.
+            String barred = barred(changer, owner, Set.of(at));
+            if (barred != null) {
+                return idle(barred);
+            }
+            BlockChanger.Look look = changer.look(at);
+            String why = switch (look.spot()) {
+                case EMPTY -> "technicalcore.reason.nothing_there";
+                case KEPT -> "technicalcore.reason.kept_block";
+                case SUPPORTS -> "technicalcore.reason.supports_block";
+                case NOT_LOADED -> "technicalcore.reason.not_loaded";
+                case BLOCK -> barred(changer, owner, look.cells());
+            };
+            if (why != null) {
+                return idle(why);
+            }
+            if (host.freeOutputs() < DROP_SLOTS) {
+                return idle("technicalcore.reason.no_room");
+            }
+            if (!room.getAsBoolean()) {
+                return false;
+            }
+            Result<BlockChanger.Break<S>> prepared = changer.prepareBreak(modOf(type), owner, pos, at);
+            if (prepared.isFailure()) {
+                refused(at);
+                return false;
+            }
+            if (!host.slots().fits(prepared.value().preview())) {
+                return idle("technicalcore.reason.no_room");
+            }
+            Result<List<S>> broken = prepared.value().finish();
+            if (broken.isFailure()) {
+                refused(at);
+                return false;
+            }
+            done();
+            if (!host.slots().add(broken.value())) {
+                log.warn(type + " at " + pos + " lost the drops of " + at + ": they did not fit");
+            }
+            return true;
+        }
+
+        private boolean placeAt(BlockChanger<S> changer, PlayerId owner, BlockPos at, BooleanSupplier room) {
+            String barred = barred(changer, owner, Set.of(at));
+            if (barred != null) {
+                return idle(barred);
+            }
+            S item = null;
+            String block = null;
+            for (S stack : host.inputStacks()) {
+                Optional<String> found = changer.placeable(stack);
+                if (found.isPresent()) {
+                    item = items.withCount(stack, 1);
+                    block = found.get();
+                    break;
+                }
+            }
+            if (item == null) {
+                return idle("technicalcore.reason.nothing_to_place");
+            }
+            for (BlockPos cell : changer.cells(at, block)) {
+                String why = barred(changer, owner, Set.of(cell));
+                if (why == null) {
+                    BlockChanger.Spot spot = changer.look(cell).spot();
+                    why = spot == BlockChanger.Spot.EMPTY
+                            ? null
+                            : spot == BlockChanger.Spot.NOT_LOADED
+                                    ? "technicalcore.reason.not_loaded"
+                                    : "technicalcore.reason.occupied";
+                }
+                if (why != null) {
+                    return idle(why);
+                }
+            }
+            if (!room.getAsBoolean() || !host.slots().take(List.of(item))) {
+                return false;
+            }
+            Result<Void> placed = changer.place(modOf(type), owner, pos, at, block);
+            if (placed.isFailure()) {
+                if (!host.returnItem(item)) {
+                    log.warn(type + " at " + pos + " lost an item it could not place at " + at);
+                }
+                refused(at);
+                return false;
+            }
+            done();
+            return true;
+        }
+
+        private boolean idle(String why) {
+            reason = why;
+            again(MILLIS);
+            return false;
+        }
+
+        private void refused(BlockPos at) {
+            if (!reason.equals("technicalcore.reason.refused")) {
+                log.info("The block change of " + type + " at " + pos + " was refused at " + at);
+                reason = "technicalcore.reason.refused";
+            }
+            wait = Math.min(wait * 2, LONGEST_WAIT);
+            again(wait);
+        }
+
+        private void done() {
+            energy -= Math.min(energy, entry.joules());
+            reason = "";
+            wait = MILLIS;
+            again(MILLIS);
+        }
+
+        private void again(int millis) {
+            ready = false;
+            untilNext = millis;
+        }
+
+        @Override
+        public Readout readout(Access access, Set<Face> closed) {
+            return Readout.simple(
+                            BlockKind.DIGGER,
+                            type,
+                            access,
+                            closed,
+                            Readout.State.READY,
+                            energy,
+                            entry.joules(),
+                            entry.watts())
+                    .withReason(reason);
+        }
+
+        @Override
+        public Device device() {
+            return taking;
+        }
+
+        @Override
+        public SavedData data(Access access, Set<Face> closed) {
+            return MachineFormats.BATTERY.write(new MachineBlock<>(type, access, closed, energy));
+        }
+
+        @Override
+        public Removed<S> breakUp(BlockPos pos) {
+            return new Removed<>(List.of(), Optional.empty(), energy);
+        }
+
+        @Override
+        public boolean empty() {
+            return energy == 0;
+        }
     }
 
     private Block<S> source(BlockPos pos, String type, SavedData saved, Face facing, BlockHost<S> host) {

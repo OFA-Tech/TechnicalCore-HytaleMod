@@ -22,6 +22,7 @@ import net.ofatech.technicalcore.domain.guard.DomainException;
 import net.ofatech.technicalcore.domain.liquid.ContentAmount;
 import net.ofatech.technicalcore.domain.liquid.ContentEnergy;
 import net.ofatech.technicalcore.domain.liquid.TankType;
+import net.ofatech.technicalcore.domain.machine.DiggerType;
 import net.ofatech.technicalcore.domain.machine.FuelType;
 import net.ofatech.technicalcore.domain.machine.ItemMatch;
 import net.ofatech.technicalcore.domain.machine.LineType;
@@ -57,6 +58,7 @@ public final class AddonLists {
     private final AddonList<SourceType> sources;
     private final AddonList<StoreType> stores;
     private final AddonList<UserType> users;
+    private final AddonList<DiggerType> diggers;
     private final AddonList<LineType> lines;
     private final AddonList<FuelType> fuels;
     private final AddonList<UpgradeType> upgrades;
@@ -89,6 +91,7 @@ public final class AddonLists {
         sources = list("sources", "Sources of power", "source");
         stores = list("stores", "Stores of power", "store");
         users = list("users", "Users of power", "user");
+        diggers = list("diggers", "Breakers and placers", "digger");
         lines = list("lines", "Lines for power", "line");
         fuels = list(FUELS, "Fuels", "fuel");
         upgrades = list("upgrades", "Machine upgrades", "upgrade");
@@ -130,6 +133,10 @@ public final class AddonLists {
 
     public AddonList<SourceType> sources() {
         return sources;
+    }
+
+    public AddonList<DiggerType> diggers() {
+        return diggers;
     }
 
     public AddonList<UserType> users() {

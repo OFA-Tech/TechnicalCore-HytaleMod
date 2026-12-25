@@ -1,0 +1,205 @@
+package net.ofatech.technicalcore.infrastructure.platforms.hytale.block;
+
+import com.hypixel.hytale.math.util.ChunkUtil;
+import com.hypixel.hytale.server.core.asset.type.blockhitbox.BlockBoundingBoxes;
+import com.hypixel.hytale.server.core.asset.type.blocktype.config.BlockType;
+import com.hypixel.hytale.server.core.asset.type.item.config.Item;
+import com.hypixel.hytale.server.core.inventory.ItemStack;
+import com.hypixel.hytale.server.core.universe.world.World;
+import com.hypixel.hytale.server.core.universe.world.chunk.section.BlockComponentSection;
+import com.hypixel.hytale.server.core.universe.world.chunk.section.BlockSection;
+import com.hypixel.hytale.server.core.util.FillerBlockUtil;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import net.ofatech.controlcore.api.BlockBreak;
+import net.ofatech.controlcore.api.BlockChangesApi;
+import net.ofatech.controlcore.api.ClaimsApi;
+import net.ofatech.controlcore.domain.model.block.BlockActor;
+import net.ofatech.controlcore.domain.model.block.BlockDrop;
+import net.ofatech.controlcore.domain.model.block.BlockSpot;
+import net.ofatech.controlcore.domain.model.claim.ChunkSpot;
+import net.ofatech.technicalcore.domain.line.BlockPos;
+import net.ofatech.technicalcore.domain.model.PlayerId;
+import net.ofatech.technicalcore.domain.ports.game.BlockChanger;
+import net.ofatech.technicalcore.domain.result.Error;
+import net.ofatech.technicalcore.domain.result.Result;
+
+/**
+ * Our only way to change a block of the world. Every change goes through ControlCore, which asks claims and other mods.
+ */
+final class HytaleBlockChanger implements BlockChanger<ItemStack> {
+
+    private final World world;
+    private final BlockChangesApi changes;
+    private final ClaimsApi claims;
+
+    HytaleBlockChanger(World world, BlockChangesApi changes, ClaimsApi claims) {
+        this.world = world;
+        this.changes = changes;
+        this.claims = claims;
+    }
+
+    @Override
+    public Look look(BlockPos at) {
+        BlockSection section = section(at);
+        if (section == null) {
+            return new Look(Spot.NOT_LOADED, Set.of());
+        }
+        if (section.get(at.x(), at.y(), at.z()) == BlockType.EMPTY_ID) {
+            return new Look(Spot.EMPTY, Set.of(at));
+        }
+        int filler = section.getFiller(at.x(), at.y(), at.z());
+        BlockPos origin = new BlockPos(
+                at.x() - FillerBlockUtil.unpackX(filler),
+                at.y() - FillerBlockUtil.unpackY(filler),
+                at.z() - FillerBlockUtil.unpackZ(filler));
+        BlockSection home = section(origin);
+        BlockType type = home == null ? null : type(home, origin);
+        if (type == null) {
+            return new Look(Spot.NOT_LOADED, Set.of());
+        }
+        Set<BlockPos> cells = cells(origin, type, home.getRotationIndex(origin.x(), origin.y(), origin.z()));
+        if (kept(type, origin)) {
+            return new Look(Spot.KEPT, cells);
+        }
+        return new Look(carries(cells) ? Spot.SUPPORTS : Spot.BLOCK, cells);
+    }
+
+    /** Containers, machines and crops all have a state of their own, and some blocks can never be broken. */
+    private boolean kept(BlockType type, BlockPos origin) {
+        var gathering = type.getGathering();
+        if (gathering == null
+                || type.getFarming() != null
+                || type.getBlockEntity() != null
+                || gathering.getBreaking() != null
+                        && "Unbreakable".equals(gathering.getBreaking().getGatherType())) {
+            return true;
+        }
+        var ref = world.getChunkStore().getChunkSectionReferenceAtBlock(origin.x(), origin.y(), origin.z());
+        BlockComponentSection states = ref.getStore().getComponent(ref, BlockComponentSection.getComponentType());
+        int index = ChunkUtil.indexBlock(origin.x(), origin.y(), origin.z());
+        return states != null && (states.getBlockReference(index) != null || states.getBlockHolder(index) != null);
+    }
+
+    /** Whether a block touching these, corners included, needs support and so may be resting on one of them. */
+    private boolean carries(Set<BlockPos> cells) {
+        for (BlockPos cell : cells) {
+            for (int x = -1; x <= 1; x++) {
+                for (int y = -1; y <= 1; y++) {
+                    for (int z = -1; z <= 1; z++) {
+                        BlockPos near = new BlockPos(cell.x() + x, cell.y() + y, cell.z() + z);
+                        if (cells.contains(near)) {
+                            continue;
+                        }
+                        BlockSection section = section(near);
+                        BlockType type = section == null ? null : type(section, near);
+                        if (type == null || type.hasSupport()) {
+                            return true;
+                        }
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    @Override
+    public boolean owns(PlayerId owner, BlockPos at) {
+        ChunkSpot chunk = ChunkSpot.ofBlock(world.getName(), at.x(), at.z());
+        return claims.of(their(owner)).stream().anyMatch(claim -> claim.chunks().contains(chunk));
+    }
+
+    @Override
+    public Result<Break<ItemStack>> prepareBreak(String modId, PlayerId owner, BlockPos machine, BlockPos at) {
+        var prepared = changes.prepareBreak(actor(modId, owner, machine), spot(at));
+        if (prepared.isFailure()) {
+            return refused(prepared.error().code());
+        }
+        BlockBreak found = prepared.value();
+        return Result.success(new Break<>() {
+            @Override
+            public List<ItemStack> preview() {
+                return stacks(found.preview());
+            }
+
+            @Override
+            public Result<List<ItemStack>> finish() {
+                var done = found.finish();
+                return done.isFailure() ? refused(done.error().code()) : Result.success(stacks(done.value()));
+            }
+        });
+    }
+
+    @Override
+    @SuppressWarnings("deprecation") // the game offers no other way to see an item's own data
+    public Optional<String> placeable(ItemStack stack) {
+        // An item with data of its own would lose it, and a block with a state needs more than being set.
+        if (stack.getMetadata() != null || stack.getDurability() != stack.getMaxDurability()) {
+            return Optional.empty();
+        }
+        String id = stack.getItem().getBlockId();
+        BlockType type = stack.getItem().hasBlockType() && id != null
+                ? BlockType.getAssetMap().getAsset(id)
+                : null;
+        return type == null || type.getBlockEntity() != null || type.getFarming() != null
+                ? Optional.empty()
+                : Optional.of(id);
+    }
+
+    @Override
+    public Set<BlockPos> cells(BlockPos at, String blockId) {
+        BlockType type = BlockType.getAssetMap().getAsset(blockId);
+        return type == null ? Set.of(at) : cells(at, type, 0);
+    }
+
+    @Override
+    public Result<Void> place(String modId, PlayerId owner, BlockPos machine, BlockPos at, String blockId) {
+        var placed = changes.place(actor(modId, owner, machine), spot(at), blockId, 0);
+        return placed.isFailure() ? refused(placed.error().code()) : Result.success();
+    }
+
+    private static <T> Result<T> refused(String code) {
+        return Result.failure(Error.conflict(code, "ControlCore refused the block change"));
+    }
+
+    private static List<ItemStack> stacks(List<BlockDrop> drops) {
+        return drops.stream()
+                .filter(drop -> Item.getAssetMap().getAsset(drop.itemId()) != null && drop.amount() > 0)
+                .map(drop -> new ItemStack(drop.itemId(), drop.amount()))
+                .toList();
+    }
+
+    private BlockActor actor(String modId, PlayerId owner, BlockPos machine) {
+        return BlockActor.machine(modId, Optional.of(their(owner)), spot(machine));
+    }
+
+    private static net.ofatech.controlcore.domain.model.PlayerId their(PlayerId id) {
+        return net.ofatech.controlcore.domain.model.PlayerId.of(id.value());
+    }
+
+    private BlockSpot spot(BlockPos at) {
+        return new BlockSpot(world.getName(), at.x(), at.y(), at.z());
+    }
+
+    private BlockSection section(BlockPos at) {
+        var ref = world.getChunkStore().getChunkSectionReferenceAtBlock(at.x(), at.y(), at.z());
+        return ref == null || !ref.isValid() ? null : ref.getStore().getComponent(ref, BlockSection.getComponentType());
+    }
+
+    private static BlockType type(BlockSection section, BlockPos at) {
+        return BlockType.getAssetMap().getAsset(section.get(at.x(), at.y(), at.z()));
+    }
+
+    private static Set<BlockPos> cells(BlockPos at, BlockType type, int rotation) {
+        BlockBoundingBoxes boxes = BlockBoundingBoxes.getAssetMap().getAsset(type.getHitboxTypeIndex());
+        if (boxes == null) {
+            return Set.of(at);
+        }
+        Set<BlockPos> cells = new HashSet<>();
+        FillerBlockUtil.forEachFillerBlock(
+                boxes.get(rotation), (x, y, z) -> cells.add(new BlockPos(at.x() + x, at.y() + y, at.z() + z)));
+        return cells;
+    }
+}

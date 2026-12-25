@@ -15,6 +15,7 @@ import net.ofatech.technicalcore.domain.energy.PowerKind;
 import net.ofatech.technicalcore.domain.event.Subscription;
 import net.ofatech.technicalcore.domain.liquid.ContentEnergy;
 import net.ofatech.technicalcore.domain.liquid.TankType;
+import net.ofatech.technicalcore.domain.machine.DiggerType;
 import net.ofatech.technicalcore.domain.machine.LineType;
 import net.ofatech.technicalcore.domain.machine.MachineType;
 import net.ofatech.technicalcore.domain.machine.SourceType;
@@ -122,6 +123,8 @@ public final class OwnBlocks implements FeatureModule {
         int turbineForce = number("turbine-force", 1_500, (int) Engine.MAX_FORCE, "Steam turbine: force (J per turn)");
         int turbineSpeed =
                 number("turbine-speed", 60, LineSpeed.MAX_RPM, "Steam turbine: top speed (turns per minute)");
+        int breakerWatts = number("breaker-watts", 1_000, MOST, "Block breaker: power (W)");
+        int placerWatts = number("placer-watts", 500, MOST, "Block placer: power (W)");
         int speedPercent = number("speed-percent", 50, 1_000, "Speed upgrade: extra speed (%)");
 
         added.add(lists.sources()
@@ -131,6 +134,18 @@ public final class OwnBlocks implements FeatureModule {
         added.add(lists.stores()
                 .add(MOD, MOD + ":battery", 0, () -> StoreType.of(PowerKind.ELECTRICITY, batteryJoules, batteryWatts)));
         added.add(lists.machines().add(MOD, MOD + ":electric_furnace", 0, () -> furnace(furnaceWatts)));
+        added.add(lists.diggers()
+                .add(
+                        MOD,
+                        MOD + ":block_breaker",
+                        0,
+                        () -> DiggerType.of(DiggerType.Action.BREAK, PowerKind.ELECTRICITY, breakerWatts, 1_000)));
+        added.add(lists.diggers()
+                .add(
+                        MOD,
+                        MOD + ":block_placer",
+                        0,
+                        () -> DiggerType.of(DiggerType.Action.PLACE, PowerKind.ELECTRICITY, placerWatts, 200)));
         added.add(lists.sources().add(MOD, MOD + ":engine", 0, () -> SourceType.turning(engineForce, engineSpeed)));
         added.add(lists.sources()
                 .add(
