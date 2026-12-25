@@ -126,6 +126,10 @@ public final class OwnBlocks implements FeatureModule {
         int breakerWatts = number("breaker-watts", 1_000, MOST, "Block breaker: power (W)");
         int placerWatts = number("placer-watts", 500, MOST, "Block placer: power (W)");
         int speedPercent = number("speed-percent", 50, 1_000, "Speed upgrade: extra speed (%)");
+        int energyPercent = number("energy-percent", 20, 50, "Energy upgrade: energy saved (%)");
+        int capacityPercent = number("capacity-percent", 100, 1_000, "Capacity upgrade: extra room (%)");
+        int chancePercent = number("chance-percent", 20, 1_000, "Chance upgrade: better chances (%)");
+        int jobsAdded = number("jobs-added", 1, MachineType.Tier.MAX_JOBS - 1, "Jobs upgrade: extra jobs at once");
 
         added.add(lists.sources()
                 .add(MOD, MOD + ":generator", 0, () -> SourceType.of(PowerKind.ELECTRICITY, generatorWatts)));
@@ -223,6 +227,19 @@ public final class OwnBlocks implements FeatureModule {
                 lists.tanks().add(MOD, MOD + ":tank", 0, () -> TankType.of(ContentKind.LIQUIDS, tankLitres * 1_000L)));
         added.add(lists.upgrades()
                 .add(MOD, MOD + ":speed", 0, () -> UpgradeType.of("TechnicalCore_Upgrade_Speed", speedPercent)));
+        added.add(upgrade("energy", "Energy", UpgradeType.ENERGY, -energyPercent));
+        added.add(upgrade("capacity", "Capacity", UpgradeType.CAPACITY, capacityPercent));
+        added.add(upgrade("chance", "Chance", UpgradeType.CHANCE, chancePercent));
+        added.add(upgrade("jobs", "Jobs", UpgradeType.JOBS, jobsAdded));
+    }
+
+    private Subscription upgrade(String id, String item, String value, int by) {
+        return lists.upgrades()
+                .add(
+                        MOD,
+                        MOD + ":" + id,
+                        0,
+                        () -> UpgradeType.of("TechnicalCore_Upgrade_" + item).change(value, by));
     }
 
     private int number(String key, int byDefault, int most, String name) {
@@ -267,7 +284,7 @@ public final class OwnBlocks implements FeatureModule {
                                 buffer(2 * watts),
                                 2 * watts,
                                 Map.of("Ingredient_Bar_Copper", 5, "Ingredient_Bar_Iron", 5))),
-                1);
+                2);
     }
 
     private Subscription content(String id, String key, String unit, long perUnit) {

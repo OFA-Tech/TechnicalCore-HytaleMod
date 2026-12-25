@@ -33,6 +33,26 @@ class OwnBlocksTest {
     private final FakeSettings settings = new FakeSettings();
     private final AddonLists lists = new AddonLists(new FakeClashes(), new RecordingLog());
 
+    private static UpgradeType upgrade(String name, String value, int by) {
+        return UpgradeType.of("TechnicalCore_Upgrade_" + name).change(value, by);
+    }
+
+    @Test
+    void theUpgradesStartAtTheirAgreedStrengthsAndTheFurnaceTakesTwo() {
+        new OwnBlocks(lists, settings.api).setup(null);
+
+        assertThat(lists.upgrades().find("technicalcore:energy")).contains(upgrade("Energy", UpgradeType.ENERGY, -20));
+        assertThat(lists.upgrades().find("technicalcore:capacity"))
+                .contains(upgrade("Capacity", UpgradeType.CAPACITY, 100));
+        assertThat(lists.upgrades().find("technicalcore:chance")).contains(upgrade("Chance", UpgradeType.CHANCE, 20));
+        assertThat(lists.upgrades().find("technicalcore:jobs")).contains(upgrade("Jobs", UpgradeType.JOBS, 1));
+        assertThat(lists.machines()
+                        .find("technicalcore:electric_furnace")
+                        .orElseThrow()
+                        .upgradeSlots())
+                .isEqualTo(2);
+    }
+
     @Test
     void adminsChangeTheNumbersOfOurBlocks() {
         settings.values.put("technicalcore:generator-watts", 2_500);
@@ -42,6 +62,10 @@ class OwnBlocksTest {
         settings.values.put("technicalcore:battery-watts", 10);
         settings.values.put("technicalcore:furnace-watts", 3_000);
         settings.values.put("technicalcore:speed-percent", 75);
+        settings.values.put("technicalcore:energy-percent", 30);
+        settings.values.put("technicalcore:capacity-percent", 250);
+        settings.values.put("technicalcore:chance-percent", 40);
+        settings.values.put("technicalcore:jobs-added", 3);
         settings.values.put("technicalcore:engine-force", 3_000);
         settings.values.put("technicalcore:engine-speed", 120);
         settings.values.put("technicalcore:converter-force", 11);
@@ -74,6 +98,11 @@ class OwnBlocksTest {
         assertThat(furnace.tier(2).capacity()).isEqualTo(6_000);
         assertThat(lists.upgrades().find("technicalcore:speed"))
                 .contains(UpgradeType.of("TechnicalCore_Upgrade_Speed", 75));
+        assertThat(lists.upgrades().find("technicalcore:energy")).contains(upgrade("Energy", UpgradeType.ENERGY, -30));
+        assertThat(lists.upgrades().find("technicalcore:capacity"))
+                .contains(upgrade("Capacity", UpgradeType.CAPACITY, 250));
+        assertThat(lists.upgrades().find("technicalcore:chance")).contains(upgrade("Chance", UpgradeType.CHANCE, 40));
+        assertThat(lists.upgrades().find("technicalcore:jobs")).contains(upgrade("Jobs", UpgradeType.JOBS, 3));
         assertThat(lists.sources().find("technicalcore:engine"))
                 .contains(SourceType.turning(3_000, 120).capacity(6_000));
         assertThat(lists.converters().find("technicalcore:converter")).contains(ConverterType.of(1_000, 11, 12));
@@ -115,7 +144,7 @@ class OwnBlocksTest {
     @Test
     void everyValueASettingAllowsMakesAWorkingBlock() {
         new OwnBlocks(lists, settings.api).setup(null);
-        assertThat(settings.registered).hasSize(35);
+        assertThat(settings.registered).hasSize(39);
 
         for (boolean highest : new boolean[] {false, true}) {
             settings.registered.forEach((id, definition) -> settings.values.put(id, limit(definition, highest)));

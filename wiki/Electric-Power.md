@@ -11,9 +11,17 @@
 | Battery | Stores 1,000,000 J. Takes or gives 2,000 W. Keeps its charge as an item |
 | Electric furnace | Makes what Hytale's furnace makes. Uses 500 W, or 1,000 W at tier 2 |
 | Speed upgrade | 50 % faster, and uses more power |
+| Energy upgrade | 20 % less energy for each job |
+| Capacity upgrade | 100 % more room for energy and in tanks |
+| Chance upgrade | 20 % better chances. Has no crafting recipe yet |
+| Jobs upgrade | 1 more job at once |
 | Storage crate | 40 slots for items |
 
 Place blocks next to each other, or join them with cables. A line with more power than its weakest cable can carry
 is limited to it.
 
-The furnace has one upgrade slot. Tier 2 costs 5 copper bars and 5 iron bars.
+The furnace has two upgrade slots. Tier 2 costs 5 copper bars and 5 iron bars.
+
+A running job keeps the price and chances it started with when an upgrade comes out. After a capacity upgrade
+is taken out, what is above the size stays until it is used, and nothing more goes in. Breaking the machine
+loses its energy and what is in its tanks, above the size or not.

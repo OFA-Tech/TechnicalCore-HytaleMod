@@ -40,3 +40,7 @@ column says otherwise, a change works **after the next restart**.
 | Block breaker: power (W) | `breaker-watts` | 1,000 | After a restart |
 | Block placer: power (W) | `placer-watts` | 500 | After a restart |
 | Speed upgrade: extra speed (%) | `speed-percent` | 50 | After a restart |
+| Energy upgrade: energy saved (%) | `energy-percent` | 20 | After a restart |
+| Capacity upgrade: extra room (%) | `capacity-percent` | 100 | After a restart |
+| Chance upgrade: better chances (%) | `chance-percent` | 20 | After a restart |
+| Jobs upgrade: extra jobs at once | `jobs-added` | 1 | After a restart |

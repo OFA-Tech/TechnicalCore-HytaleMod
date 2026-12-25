@@ -69,6 +69,10 @@ class BlockFilesTest {
                         "TechnicalCore_Storage_Crate",
                         "TechnicalCore_Tank",
                         "TechnicalCore_Turbine",
+                        "TechnicalCore_Upgrade_Capacity",
+                        "TechnicalCore_Upgrade_Chance",
+                        "TechnicalCore_Upgrade_Energy",
+                        "TechnicalCore_Upgrade_Jobs",
                         "TechnicalCore_Upgrade_Speed",
                         "TechnicalCore_Water_Wheel",
                         "TechnicalCore_Windmill");
@@ -292,12 +296,28 @@ class BlockFilesTest {
     }
 
     @Test
-    void theUpgradeItemIsTheOneTheCodeExpects() {
-        assertThat(items)
-                .containsKey(lists.upgrades()
-                        .find("technicalcore:speed")
-                        .orElseThrow()
-                        .item());
+    void theUpgradeItemsAreTheOnesTheCodeExpects() {
+        for (String upgrade : List.of("speed", "energy", "capacity", "chance", "jobs")) {
+            assertThat(items)
+                    .containsKey(lists.upgrades()
+                            .find("technicalcore:" + upgrade)
+                            .orElseThrow()
+                            .item());
+        }
+    }
+
+    @Test
+    void theUpgradesLookDifferentAndOnlyTheChanceOneCannotBeCrafted() {
+        Map<String, BsonDocument> upgrades = items.entrySet().stream()
+                .filter(item -> item.getKey().startsWith("TechnicalCore_Upgrade_"))
+                .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
+
+        assertThat(upgrades.values())
+                .extracting(item -> item.getString("Icon").getValue())
+                .doesNotHaveDuplicates();
+        // No recipe of ours has a chance result yet, so a crafted chance upgrade would do nothing.
+        upgrades.forEach(
+                (id, item) -> assertThat(item.containsKey("Recipe")).as(id).isEqualTo(!id.endsWith("_Chance")));
     }
 
     @Test

@@ -28,6 +28,11 @@ All are crafted at the Workbench. *Not yet tested in game.*
 | Storage Crate | 12 Wood Trunk, 2 Iron Bar | 1 |
 | Tank | 8 Iron Bar | 1 |
 | Steam Turbine | 8 Copper Bar, 10 Iron Bar | 1 |
+| Capacity Upgrade | 4 Copper Bar, 4 Iron Bar | 1 |
+| Energy Upgrade | 4 Copper Bar, 4 Iron Bar | 1 |
+| Jobs Upgrade | 4 Copper Bar, 4 Iron Bar | 1 |
 | Speed Upgrade | 4 Copper Bar, 4 Iron Bar | 1 |
 | Water Wheel | 16 Stick, 2 Iron Bar | 1 |
 | Windmill | 16 Stick, 4 Linen Bolt, 2 Iron Bar | 1 |
+
+The Chance Upgrade has no recipe yet: no recipe of TechnicalCore leaves a result to chance.

@@ -4,6 +4,8 @@
 
 ### Added
 
+- Upgrades for energy, capacity, chance and jobs, next to the speed one, with their settings. The
+  electric furnace now takes two upgrades. The chance upgrade has no crafting recipe yet.
 - Machines of many blocks, for other mods: a machine can need blocks around it, pauses while they are not all there, and
   its screen lists what is missing. Mods can also ask what stands around any block (`checkShape`). Saves of machines are
   new, so an older version refuses them. The example addon's kiln now needs a brick floor and a brick at each side. Not

@@ -1,0 +1,12 @@
+{
+  "TranslationProperties": {
+    "Name": "technicalcore.items.TechnicalCore_Upgrade_Chance.name",
+    "Description": "technicalcore.items.TechnicalCore_Upgrade_Chance.description"
+  },
+  "MaxStack": 50,
+  "Icon": "Icons/ItemsGenerated/Ingredient_Crystal_Fragments_Purple.png",
+  "Categories": [
+    "Items"
+  ],
+  "PlayerAnimationsId": "Item"
+}

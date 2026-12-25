@@ -132,7 +132,7 @@ class ModRuntimeTest {
         assertThat(furnace.bench()).isEqualTo("Furnace");
         assertThat(furnace.tier(1).watts()).isEqualTo(500);
         assertThat(furnace.tiers()).hasSize(2);
-        assertThat(furnace.upgradeSlots()).isEqualTo(1);
+        assertThat(furnace.upgradeSlots()).isEqualTo(2);
         assertThat(api.upgrades().find("technicalcore:speed")).isPresent();
     }
 

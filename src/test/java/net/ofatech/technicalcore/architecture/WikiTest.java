@@ -150,6 +150,9 @@ class WikiTest {
                 JsonObject recipe = JsonParser.parseString(Files.readString(file))
                         .getAsJsonObject()
                         .getAsJsonObject("Recipe");
+                if (recipe == null) {
+                    continue;
+                }
                 List<String> inputs = new ArrayList<>();
                 recipe.getAsJsonArray("Input").forEach(element -> {
                     JsonObject input = element.getAsJsonObject();
@@ -203,7 +206,11 @@ class WikiTest {
                 "Stores " + set.apply("battery-joules") + " J",
                 set.apply("battery-watts") + " W. Keeps",
                 "Uses " + set.apply("furnace-watts") + " W",
-                set.apply("speed-percent") + " % faster");
+                set.apply("speed-percent") + " % faster",
+                set.apply("energy-percent") + " % less energy",
+                set.apply("capacity-percent") + " % more room",
+                set.apply("chance-percent") + " % better chances",
+                set.apply("jobs-added") + " more job at once");
         says(
                 "Turning-Power",
                 "Force " + set.apply("engine-force") + " J per turn, " + set.apply("engine-speed") + " turns",

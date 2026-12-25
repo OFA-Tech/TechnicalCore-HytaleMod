@@ -1561,6 +1561,81 @@ class PlacedBlocksTest {
     }
 
     @Test
+    void stackedEnergyUpgradesNeverMakeAJobFree() {
+        lists.upgrades()
+                .add("test", "test:saver", 0, () -> UpgradeType.of("saver").change(UpgradeType.ENERGY, -20));
+        Host furnace = load(0, BlockKind.MACHINE, FURNACE, furnaceWith(1_000, Collections.nCopies(10, "saver")));
+        furnace.inputs.add("ore");
+        run(50);
+
+        assertThat(readout(0).jobJoules()).isEqualTo(50);
+    }
+
+    @Test
+    void aBufferAboveItsSizeSurvivesUpgradesGoingInAndOutAndARestart() {
+        addBiggerTanks();
+        load(0, BlockKind.MACHINE, FURNACE, furnaceWith(2_000, List.of("big")));
+        run(50);
+
+        for (int i = 0; i < 20; i++) {
+            blocks.removeUpgrade(at(0), 0, pocket());
+            run(50);
+            blocks.addUpgrade(at(0), "big", pocket());
+            run(50);
+        }
+        assertThat(readout(0).energy()).isEqualTo(2_000);
+        blocks.removeUpgrade(at(0), 0, pocket());
+        load(1, BlockKind.MACHINE, FURNACE, blocks.unload(at(0)));
+        run(50);
+
+        assertThat(readout(1).energy()).isEqualTo(2_000);
+        assertThat(readout(1).capacity()).isEqualTo(1_000);
+    }
+
+    @Test
+    void aTankAboveItsSizeSurvivesUpgradesGoingInAndOutAndARestart() {
+        addBiggerTanks();
+        addLate();
+        addWasher(1_000, 100);
+        Host host =
+                load(0, BlockKind.MACHINE, WASHER, washer(List.of("big"), List.of(tank(true, "test:water", 1_800))));
+
+        for (int i = 0; i < 20; i++) {
+            blocks.removeUpgrade(at(0), 0, pocket());
+            run(50);
+            blocks.addUpgrade(at(0), "big", pocket());
+            run(50);
+        }
+        assertThat(tanksOf(host)).isEqualTo(List.of(tank(true, "test:water", 1_800)));
+        blocks.removeUpgrade(at(0), 0, pocket());
+        Host again = load(1, BlockKind.MACHINE, WASHER, blocks.unload(at(0)));
+        run(50);
+        // A job uses the tank above its size: it takes its 40 and leaves the rest.
+        lists.contentEnergies().add("test", "test:water", 0, () -> ContentEnergy.of(10));
+        lists.contentEnergies().add("test", "test:mud", 0, () -> ContentEnergy.of(20));
+        addWashing("technicalcore", "technicalcore:wash", List.of(new RecipeType.Ingredient("dirt", 1)), 40);
+        again.inputs.add("dirt");
+        run(50);
+
+        assertThat(tanksOf(again).getFirst()).isEqualTo(tank(true, "test:water", 1_760));
+    }
+
+    @Test
+    void breakingAMachineAboveItsSizeGivesNothingExtra() {
+        addBiggerTanks();
+        load(0, BlockKind.MACHINE, FURNACE, furnaceWith(2_000, List.of("big")));
+        run(50);
+        blocks.removeUpgrade(at(0), 0, pocket());
+        run(50);
+
+        var removed = blocks.remove(at(0)).orElseThrow();
+
+        assertThat(removed.drops()).isEmpty();
+        assertThat(removed.item()).isEmpty();
+        assertThat(removed.energyLost()).isEqualTo(2_000);
+    }
+
+    @Test
     void aMachineSlowedBelowOneWattStillWorks() {
         lists.machines()
                 .add(

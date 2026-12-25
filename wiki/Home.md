@@ -19,7 +19,7 @@ from different mods work together. It is built on [ControlCore](https://github.c
 
 | Area | What there is |
 |---|---|
-| [Electric power](Electric-Power) | Generator, solar panel, cable, battery, electric furnace, speed upgrade, storage crate |
+| [Electric power](Electric-Power) | Generator, solar panel, cable, battery, electric furnace, upgrades, storage crate |
 | [Turning power](Turning-Power) | Shafts, gears, engines, windmill, water wheel, hand crank, converter |
 | [Heat and steam](Heat-and-Steam) | Firebox, lava collector, electric heater, heat pipe, boiler, steam engine, steam turbine |
 | [Pipes and tanks](Pipes-and-Tanks) | Pipes for items, liquids and gases, and a liquid tank |

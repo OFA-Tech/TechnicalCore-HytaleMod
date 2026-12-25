@@ -62,7 +62,8 @@ class EnergyLoopTest {
     private static final String LIQUIDS = ContentKind.LIQUIDS;
     private static final List<String> CONTENTS = List.of("test:water", "test:mud", "test:oil");
     private static final List<String> ITEMS = List.of("dirt", "sand", "clay");
-    private static final List<String> UPGRADES = List.of("cheap", "dear", "many", "big", "lucky", "fast");
+    private static final List<String> UPGRADES =
+            List.of("cheap", "dear", "many", "big", "lucky", "fast", "saver", "another", "roomy", "likely", "quick");
     private static final int MACHINES = 3;
     private static final int TANK = 3;
     /** Where the hosts of the heat line are, after the tank and its four pipes. */
@@ -278,6 +279,12 @@ class EnergyLoopTest {
         upgrade(lists, "big", UpgradeType.CAPACITY, 200);
         upgrade(lists, "lucky", UpgradeType.CHANCE, 50);
         upgrade(lists, "fast", UpgradeType.SPEED, 100);
+        // The strengths our own five start with.
+        upgrade(lists, "saver", UpgradeType.ENERGY, -20);
+        upgrade(lists, "another", UpgradeType.JOBS, 1);
+        upgrade(lists, "roomy", UpgradeType.CAPACITY, 100);
+        upgrade(lists, "likely", UpgradeType.CHANCE, 20);
+        upgrade(lists, "quick", UpgradeType.SPEED, 50);
         for (int i = 0; i < MACHINES; i++) {
             int in = i;
             int out = (i + 1) % MACHINES;
