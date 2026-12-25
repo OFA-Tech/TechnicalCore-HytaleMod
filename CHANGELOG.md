@@ -48,7 +48,6 @@
 - Recipes and fuels another mod adds can name items by id, material and form, tag or resource type, and a result
   can name a material. Not tested in the game yet. For mod authors: `RecipeType.Ingredient` and
   `RecipeType.Result` have `what()` instead of `item()`, and `FuelType.item()` is now `what()`.
-- Machines are saved in format 3. An older version of the mod keeps such a machine switched off, with its data.
 - Machine tanks, and recipes that take and pour liquids and gases; not tested in the game yet. Other mods can add
   such recipes; TechnicalCore ships none yet. A recipe that would give more energy than it takes does not run. Breaking a machine loses the liquids and gases in its tanks and
   running jobs, and its screen says so.
@@ -65,4 +64,5 @@
 - A container of another mod that throws is left out alone and no longer pauses the pipe line.
 - A machine keeps no room for a recipe that never fits its output, and its screen says why it waits.
 - A repeating task goes on after any error, and logs a repeated one at most once a minute.
+- A machine with nothing to do does almost no work until something changes for it.
 - ControlCore 0.25.0 or newer is required.
