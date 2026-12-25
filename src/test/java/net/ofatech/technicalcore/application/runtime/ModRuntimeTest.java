@@ -34,7 +34,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 class ModRuntimeTest {
 
     private final FakePlatform platform = new FakePlatform();
-    private final ModRuntime runtime = new ModRuntime(platform, ModRuntimeTest.class.getClassLoader());
+    private long nanos;
+    private final ModRuntime runtime = new ModRuntime(platform, ModRuntimeTest.class.getClassLoader(), () -> nanos);
 
     @AfterEach
     void shutDown() {
@@ -270,9 +271,9 @@ class ModRuntimeTest {
 
         platform.scheduler.runAll();
         platform.scheduler.runAll();
-        platform.clock.now = platform.clock.now.plusSeconds(59);
+        nanos += 59_000_000_000L;
         platform.scheduler.runAll();
-        platform.clock.now = platform.clock.now.plusSeconds(1);
+        nanos += 1_000_000_000L;
         platform.scheduler.runAll();
         platform.scheduler.runAll();
 

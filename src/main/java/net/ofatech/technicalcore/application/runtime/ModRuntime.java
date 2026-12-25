@@ -1,14 +1,12 @@
 package net.ofatech.technicalcore.application.runtime;
 
-import java.time.Duration;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
+import java.util.function.LongSupplier;
 import java.util.function.Supplier;
 import net.ofatech.technicalcore.api.TechnicalCoreApi;
 import net.ofatech.technicalcore.api.TechnicalCoreApiProvider;
@@ -22,6 +20,7 @@ import net.ofatech.technicalcore.application.component.TaskSchedule;
 import net.ofatech.technicalcore.application.event.DomainEventBus;
 import net.ofatech.technicalcore.domain.event.DomainEvent;
 import net.ofatech.technicalcore.domain.event.Subscription;
+import net.ofatech.technicalcore.domain.guard.RepeatedFailure;
 import net.ofatech.technicalcore.domain.ports.command.CommandRegistrar;
 import net.ofatech.technicalcore.domain.ports.event.EventPublisher;
 import net.ofatech.technicalcore.domain.ports.game.Scheduler;
@@ -31,7 +30,6 @@ import net.ofatech.technicalcore.domain.ports.platform.Capabilities;
 import net.ofatech.technicalcore.domain.ports.platform.CapabilityBinder;
 import net.ofatech.technicalcore.domain.ports.platform.ModPlatform;
 import net.ofatech.technicalcore.domain.ports.platform.Platform;
-import net.ofatech.technicalcore.domain.ports.system.Clock;
 import net.ofatech.technicalcore.domain.ports.system.Log;
 import net.ofatech.technicalcore.domain.rule.RuleCalls;
 
@@ -44,6 +42,7 @@ public final class ModRuntime {
     private final Platform platform;
     private final ComponentIndex index;
     private final Injector injector;
+    private final LongSupplier nanos;
     private final CapabilityRegistry capabilities = new CapabilityRegistry();
     final List<Subscription> subscriptions = new ArrayList<>();
     private final List<FeatureModule> modules = new ArrayList<>();
@@ -57,6 +56,11 @@ public final class ModRuntime {
     private TechnicalCoreApi api;
 
     public ModRuntime(Platform platform, ClassLoader classLoader) {
+        this(platform, classLoader, System::nanoTime);
+    }
+
+    ModRuntime(Platform platform, ClassLoader classLoader, LongSupplier nanos) {
+        this.nanos = nanos;
         this.platform = platform;
         this.index = new ComponentIndex(classLoader);
         this.injector = new Injector(index);
@@ -206,22 +210,13 @@ public final class ModRuntime {
 
     /** Like {@link #guarded}, but only the first failure is written in full, then at most one line a minute. */
     private Runnable repeated(String action, Runnable work) {
-        Clock clock = injector.get(Clock.class);
-        AtomicReference<Instant> written = new AtomicReference<>();
+        RepeatedFailure failures = new RepeatedFailure(nanos);
         return () -> {
             try {
                 work.run();
             } catch (RuntimeException | Error e) {
                 RuleCalls.rethrowIfTheMachines(e);
-                Instant now = clock.now();
-                if (written.get() == null) {
-                    log.error("Failed to " + action, e);
-                } else if (!now.isBefore(written.get().plus(Duration.ofMinutes(1)))) {
-                    log.warn("Still failing to " + action + ": " + e);
-                } else {
-                    return;
-                }
-                written.set(now);
+                failures.log(log, action, e);
             }
         };
     }
