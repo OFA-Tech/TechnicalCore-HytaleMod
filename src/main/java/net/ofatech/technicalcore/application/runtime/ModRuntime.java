@@ -164,24 +164,26 @@ public final class ModRuntime {
 
     private void bindModPlatform(Class<? extends ModPlatform> type, ModLookup mods) {
         ModPlatform descriptor;
+        String modId;
         try {
             descriptor = injector.get(type);
-        } catch (RuntimeException e) {
+            modId = descriptor.modId();
+        } catch (LinkageError | RuntimeException e) {
             log.error("Could not create mod platform " + type.getName(), e);
             return;
         }
-        if (!mods.isLoaded(descriptor.modId())) {
-            log.debug(descriptor.modId() + " is not installed; " + type.getSimpleName() + " stays inactive");
+        if (!mods.isLoaded(modId)) {
+            log.debug(modId + " is not installed; " + type.getSimpleName() + " stays inactive");
             return;
         }
         StagedBinding binding = new StagedBinding();
         try {
             descriptor.bind(binding);
             binding.commit();
-            log.info("Integrated with " + descriptor.modId());
+            log.info("Integrated with " + modId);
         } catch (LinkageError | RuntimeException e) {
             binding.rollback();
-            log.error("Integration with " + descriptor.modId() + " failed; it stays inactive", e);
+            log.error("Integration with " + modId + " failed; it stays inactive", e);
         }
     }
 
