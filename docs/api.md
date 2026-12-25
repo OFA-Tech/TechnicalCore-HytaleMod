@@ -108,15 +108,16 @@ api.recipes().add("mymod", "mymod:sifting", 0, () -> RecipeType.of(
 - When several recipes fit, the one with more ingredients is made, then the one that names more exact items (a
   bench recipe may not), then the lower id.
 - A recipe has at most 16 ingredients.
-- Pipes give each item one input slot. A pipe starts a new one only if, with the item in it, some recipe the machine
-  can run would still fit: the item serves an ingredient nothing in the slots serves yet, and the slots left are
-  enough for the other missing ones. So two bars that serve the same ingredient, or the first items of two recipes,
-  never block each other. A stack that already lies there is always filled up. Bench recipes and listed ones follow
-  the same rule.
-- Pipes bring nothing for a recipe that needs more of one item than a stack holds, or more different ingredients
-  than the machine has input slots. Ingredients the same stack would serve are counted together. A player can still
-  fill such a recipe by hand if it fits. The log names the recipe once. They also bring nothing for a recipe with a
-  result that has no item.
+- Pipes give each item one input slot. A pipe starts a new one only if the recipe could then be made from one full
+  stack of each item known there: the offered one, those in the slots and the items the recipe names (an ingredient by
+  item, or by material with its linked item). So 40 gold and 40 of any metal at 64 to a stack take gold only once a
+  second metal is known, and two bars that serve the same ingredient never block each other. An ingredient that no
+  known item serves (some tags and resource types) is given a slot of its own. A stack that already lies there is
+  always filled up. Bench recipes and listed ones follow the same rule.
+- Pipes bring nothing for a recipe with more different ingredients than the machine has input slots, or with one
+  ingredient above what a stack holds (the same ingredient listed twice is added up). A player can still fill such a
+  recipe by hand if it fits. The log names a listed recipe once. Pipes also bring nothing for a recipe with a result
+  that has no item.
 - A recipe or fuel that causes an error is skipped and logged once; the others go on.
 - A recipe with a result the game does not know is left out.
 - The upgrade value `technicalcore:chance` raises every chance that is not certain, in percent of the chance.

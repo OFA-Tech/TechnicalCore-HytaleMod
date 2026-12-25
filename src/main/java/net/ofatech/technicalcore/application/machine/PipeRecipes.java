@@ -4,14 +4,13 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
-import java.util.stream.Stream;
 import net.ofatech.technicalcore.application.addon.AddonLists;
 
 /**
@@ -38,7 +37,7 @@ public final class PipeRecipes {
 
     /**
      * The candidates of each machine type, built once until cleared. The game does not say when its own recipes
-     * change, so they are kept for one pipe pass only.
+     * change, so they are cleared once per world tick.
      */
     public static final class Kept<S> {
         private final Map<String, List<Candidate<S>>> kept = new HashMap<>();
@@ -56,7 +55,9 @@ public final class PipeRecipes {
             List<List<Need<S>>> needs = new ArrayList<>(1);
             return new Candidate<>(candidate.list(), candidate.id(), () -> {
                 if (needs.isEmpty()) {
-                    needs.add(candidate.needs().get());
+                    // Stays if building throws, so a broken recipe is not built again until the next clear.
+                    needs.add(null);
+                    needs.set(0, candidate.needs().get());
                 }
                 return needs.getFirst();
             });
@@ -91,45 +92,126 @@ public final class PipeRecipes {
                         .orElse(false));
     }
 
+    /**
+     * Whether the recipe could be made from one full stack of each item known here: the offered one, those that lie
+     * there and the samples. An ingredient that none of them serves gets a slot of its own.
+     */
     private static <S> boolean fits(
             AddonLists lists, Candidate<S> recipe, S offered, List<S> present, int inputs, ItemStacks<S> items) {
         List<Need<S>> needs = recipe.needs().get();
         if (needs == null) {
             return false;
         }
-        Map<Object, Predicate<S>> kinds = new LinkedHashMap<>();
-        needs.forEach(need -> kinds.putIfAbsent(need.kind(), need.matches()));
-        List<Predicate<S>> wanted = List.copyOf(kinds.values());
-        List<S> with = Stream.concat(present.stream(), Stream.of(offered)).toList();
-        int served = served(wanted, with);
-        if (served == served(wanted, present)) {
+        boolean[] takesOffered = new boolean[needs.size()];
+        boolean useful = false;
+        for (int i = 0; i < takesOffered.length; i++) {
+            takesOffered[i] = needs.get(i).matches().test(offered);
+            useful |= takesOffered[i];
+        }
+        if (!useful) {
             return false;
         }
-        if (!runsThroughPipes(needs, offered, inputs, items)) {
-            lists.warnOnce(
-                    recipe.list(),
-                    recipe.id(),
-                    "pipes",
-                    "Recipe " + recipe.id() + " cannot run through pipes: it needs more input slots, or more of one "
-                            + "item than a stack holds. Players can still fill the slots by hand");
-            return false;
-        }
-        return wanted.size() - served <= inputs - present.size() - 1;
-    }
 
-    /** @return how many of the ingredients can each have a stack of their own */
-    private static <S> int served(List<Predicate<S>> wanted, List<S> stacks) {
-        boolean[][] fits = new boolean[wanted.size()][stacks.size()];
-        for (int need = 0; need < wanted.size(); need++) {
-            for (int i = 0; i < stacks.size(); i++) {
-                fits[need][i] = wanted.get(need).test(stacks.get(i));
+        // Equal kinds are one ingredient with their counts added up.
+        Map<Object, Integer> counts = new LinkedHashMap<>();
+        Map<Object, Integer> first = new HashMap<>();
+        for (int i = 0; i < needs.size(); i++) {
+            counts.merge(needs.get(i).kind(), needs.get(i).count(), Integer::sum);
+            first.putIfAbsent(needs.get(i).kind(), i);
+        }
+        List<S> known = new ArrayList<>(present);
+        known.add(offered);
+        Set<String> ids = new HashSet<>();
+        known.forEach(stack -> ids.add(items.id(stack)));
+        for (Need<S> need : needs) {
+            if (need.sample() != null && ids.add(items.id(need.sample()))) {
+                known.add(need.sample());
             }
         }
-        int[] holder = new int[stacks.size()];
+        int own = present.size();
+        boolean[][] takes = new boolean[counts.size()][known.size()];
+        int[] total = new int[counts.size()];
+        int kind = 0;
+        for (var wanted : counts.entrySet()) {
+            int need = first.get(wanted.getKey());
+            total[kind] = wanted.getValue();
+            for (int i = 0; i < known.size(); i++) {
+                takes[kind][i] = i == own
+                        ? takesOffered[need]
+                        : needs.get(need).matches().test(known.get(i));
+            }
+            kind++;
+        }
+
+        // One full stack of each, and the ingredients they have to cover.
+        Map<S, Integer> column = new IdentityHashMap<>();
+        List<S> full = new ArrayList<>();
+        for (S stack : known) {
+            S filled = items.withCount(stack, items.maxCount(stack));
+            column.put(filled, full.size());
+            full.add(filled);
+        }
+        List<ItemSlots.Need<S>> covered = new ArrayList<>();
+        boolean aboveAStack = false;
+        int unknown = 0;
+        for (int k = 0; k < total.length; k++) {
+            int largest = 0;
+            for (int i = 0; i < known.size(); i++) {
+                if (takes[k][i]) {
+                    largest = Math.max(largest, items.maxCount(known.get(i)));
+                }
+            }
+            if (largest == 0) {
+                unknown++;
+            } else {
+                boolean[] row = takes[k];
+                covered.add(new ItemSlots.Need<>(stack -> row[column.get(stack)], total[k]));
+                aboveAStack |= total[k] > largest;
+            }
+        }
+        if (counts.size() > inputs || aboveAStack) {
+            // The game's own recipes are nobody's to change.
+            if (recipe.list().equals(AddonLists.RECIPES)) {
+                lists.warnOnce(
+                        recipe.list(),
+                        recipe.id(),
+                        "pipes",
+                        "Recipe " + recipe.id() + " cannot run through pipes: it needs more input slots, or more of "
+                                + "one item than a stack holds. Players can still fill the slots by hand");
+            }
+            return false;
+        }
+
+        // Also useful: an ingredient more gets a stack of its own, for a player's stack that is not full.
+        boolean another = served(takes, own + 1) > served(takes, own);
+        int spare = inputs - own - 1 - unknown;
+        List<S> samples = full.subList(own + 1, full.size());
+        for (int chosen = 0; spare >= 0 && chosen < 1 << samples.size(); chosen++) {
+            if (Integer.bitCount(chosen) > spare) {
+                continue;
+            }
+            List<S> with = new ArrayList<>(full.subList(0, own));
+            for (int i = 0; i < samples.size(); i++) {
+                if ((chosen & 1 << i) != 0) {
+                    with.add(samples.get(i));
+                }
+            }
+            List<S> without = List.copyOf(with);
+            with.add(full.get(own));
+            if (ItemSlots.covers(items, covered, with) && (another || !ItemSlots.covers(items, covered, without))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** @return how many of the ingredients can each have one of the first {@code stacks} stacks of their own */
+    private static int served(boolean[][] takes, int stacks) {
+        int[] holder = new int[stacks];
         Arrays.fill(holder, -1);
         int served = 0;
-        for (int need = 0; need < wanted.size(); need++) {
-            if (give(need, fits, holder, new boolean[stacks.size()])) {
+        for (int need = 0; need < takes.length; need++) {
+            if (give(need, takes, holder, new boolean[stacks])) {
                 served++;
             }
         }
@@ -137,30 +219,16 @@ public final class PipeRecipes {
     }
 
     /** Gives the ingredient a stack, moving earlier ones to other stacks where that helps. */
-    private static boolean give(int need, boolean[][] fits, int[] holder, boolean[] seen) {
+    private static boolean give(int need, boolean[][] takes, int[] holder, boolean[] seen) {
         for (int i = 0; i < holder.length; i++) {
-            if (fits[need][i] && !seen[i]) {
+            if (takes[need][i] && !seen[i]) {
                 seen[i] = true;
-                if (holder[i] < 0 || give(holder[i], fits, holder, seen)) {
+                if (holder[i] < 0 || give(holder[i], takes, holder, seen)) {
                     holder[i] = need;
                     return true;
                 }
             }
         }
         return false;
-    }
-
-    /** Every ingredient that one stack would serve is counted against that stack; in doubt it does not run. */
-    private static <S> boolean runsThroughPipes(List<Need<S>> needs, S offered, int inputs, ItemStacks<S> items) {
-        Set<Object> kinds = new HashSet<>();
-        needs.forEach(need -> kinds.add(need.kind()));
-        return kinds.size() <= inputs
-                && Stream.concat(Stream.of(offered), needs.stream().map(Need::sample))
-                        .filter(Objects::nonNull)
-                        .allMatch(stack -> needs.stream()
-                                        .filter(need -> need.matches().test(stack))
-                                        .mapToInt(Need::count)
-                                        .sum()
-                                <= items.maxCount(stack));
     }
 }

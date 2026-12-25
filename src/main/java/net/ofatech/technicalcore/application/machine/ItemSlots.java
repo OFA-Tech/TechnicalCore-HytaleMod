@@ -42,7 +42,8 @@ public final class ItemSlots<S> implements Slots<S> {
     /**
      * Finds the real items for a recipe and leaves them where they are.
      *
-     * @param needs the most exact ones first, because each takes the first items that match
+     * @param needs the most exact ones first, because each takes the first items that match and moves to others only
+     *     when a later one needs them
      * @return the items, or empty if some are missing
      */
     public Optional<List<S>> pick(List<Need<S>> needs) {
@@ -80,6 +81,13 @@ public final class ItemSlots<S> implements Slots<S> {
         }
         commit(inputs, filled);
         return true;
+    }
+
+    /** @return whether these stacks are enough for every need together */
+    static <S> boolean covers(ItemStacks<S> items, List<Need<S>> needs, List<S> stacks) {
+        return new ItemSlots<S>(items, null, 0, 0)
+                .pick(new ArrayList<>(stacks), needs)
+                .isPresent();
     }
 
     /**

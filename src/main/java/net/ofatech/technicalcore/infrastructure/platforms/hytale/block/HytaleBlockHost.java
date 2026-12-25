@@ -95,11 +95,11 @@ final class HytaleBlockHost implements BlockHost<ItemStack> {
             return null;
         }
         return recipes(type)
-                .filter(recipe -> lists.attempt("bench", recipe.getId(), () -> rank(recipe))
+                .filter(recipe -> lists.attempt(AddonLists.BENCH, recipe.getId(), () -> rank(recipe))
                         .isPresent())
                 .sorted(Comparator.comparing(HytaleBlockHost::rank))
                 .map(recipe -> lists.attempt(
-                                "bench",
+                                AddonLists.BENCH,
                                 recipe.getId(),
                                 () -> fill(recipe, slots, type.tier(1).watts()))
                         .orElse(null))
@@ -218,7 +218,10 @@ final class HytaleBlockHost implements BlockHost<ItemStack> {
         return around;
     }
 
-    /** @return whether the block has a use for the item, so a pipe never clogs its input slots */
+    /**
+     * @param inputs how many of the slots are input slots
+     * @return the block as a pipe sees it: it takes only what it has a use for, so a pipe never clogs the inputs
+     */
     private PipeSlots<ItemStack> pipeSide(OwnBlock own, PipeBox box, int inputs, int size) {
         MachineType machine = own.kind() == BlockKind.MACHINE
                 ? lists.machines().find(own.type()).orElse(null)
@@ -248,15 +251,16 @@ final class HytaleBlockHost implements BlockHost<ItemStack> {
     private List<PipeRecipes.Candidate<ItemStack>> candidates(MachineType type) {
         return Stream.concat(
                         recipes(type)
-                                .map(recipe -> new PipeRecipes.Candidate<ItemStack>("bench", recipe.getId(), () -> {
-                                    if (CraftingManager.getOutputItemStacks(recipe)
-                                            .isEmpty()) {
-                                        return null;
-                                    }
-                                    return Stream.of(recipe.getInput())
-                                            .map(HytaleBlockHost::pipeNeed)
-                                            .toList();
-                                })),
+                                .map(recipe ->
+                                        new PipeRecipes.Candidate<ItemStack>(AddonLists.BENCH, recipe.getId(), () -> {
+                                            if (CraftingManager.getOutputItemStacks(recipe)
+                                                    .isEmpty()) {
+                                                return null;
+                                            }
+                                            return Stream.of(recipe.getInput())
+                                                    .map(HytaleBlockHost::pipeNeed)
+                                                    .toList();
+                                        })),
                         ListedRecipes.candidates(lists, type, this::matches, this).stream())
                 .toList();
     }
@@ -271,13 +275,15 @@ final class HytaleBlockHost implements BlockHost<ItemStack> {
     private Stream<CraftingRecipe> recipes(MachineType type) {
         return CraftingPlugin.getBenchRecipes(BenchType.Processing, type.bench()).stream()
                 .filter(recipe -> lists.attempt(
-                                "bench", recipe.getId(), () -> !recipe.isRestrictedByBenchTierLevel(type.bench(), 1))
+                                AddonLists.BENCH,
+                                recipe.getId(),
+                                () -> !recipe.isRestrictedByBenchTierLevel(type.bench(), 1))
                         .orElse(false));
     }
 
     private long burnMillis(ItemStack stack) {
         return lists.attempt(
-                        "items",
+                        AddonLists.ITEMS,
                         stack.getItemId(),
                         () -> lists.burnMillis(subject(stack), stack.getItem().getFuelQuality()))
                 .orElse(0L);

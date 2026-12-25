@@ -72,6 +72,21 @@ class WorldBlocksTest {
         assertThat(opened.refreshes).isEqualTo(1);
     }
 
+    @Test
+    void everyTickForgetsWhatPipesKept() {
+        var built = new java.util.concurrent.atomic.AtomicInteger();
+
+        for (int tick = 0; tick < 2; tick++) {
+            world.pipeRecipes().get("press", () -> {
+                built.incrementAndGet();
+                return java.util.List.of();
+            });
+            world.tick(0.05f);
+        }
+
+        assertThat(built).hasValue(2);
+    }
+
     private static final class Screen implements WorldBlocks.Viewer {
         private final int x;
         private Throwable failure;

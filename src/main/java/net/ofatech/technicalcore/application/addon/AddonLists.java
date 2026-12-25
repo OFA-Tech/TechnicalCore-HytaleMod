@@ -32,6 +32,13 @@ import net.ofatech.technicalcore.domain.rule.RuleCalls;
 /** Everything other mods can add to. */
 public final class AddonLists {
 
+    /** The names of the lists, and of the game's own things, in warnings. */
+    public static final String RECIPES = "recipes";
+
+    public static final String FUELS = "fuels";
+    public static final String BENCH = "bench";
+    public static final String ITEMS = "items";
+
     private final ClashesApi clashes;
     private final Log log;
     private final Set<String> warned = ConcurrentHashMap.newKeySet();
@@ -65,9 +72,9 @@ public final class AddonLists {
         sources = list("sources", "Sources of power", "source");
         stores = list("stores", "Stores of power", "store");
         lines = list("lines", "Lines for power", "line");
-        fuels = list("fuels", "Fuels", "fuel");
+        fuels = list(FUELS, "Fuels", "fuel");
         upgrades = list("upgrades", "Machine upgrades", "upgrade");
-        recipes = list("recipes", "Recipes", "recipe");
+        recipes = list(RECIPES, "Recipes", "recipe");
         converters = list("converters", "Converters", "converter");
         pipes = list("pipes", "Pipes", "pipe");
         tanks = list("tanks", "Tanks", "tank");
@@ -125,7 +132,7 @@ public final class AddonLists {
     public Optional<FuelType> fuel(ItemMatch.Subject item) {
         return rankedFuels().stream()
                 .filter(fuel -> attempt(
-                                "fuels",
+                                FUELS,
                                 fuel.getKey(),
                                 () -> fuel.getValue().what().matches(item))
                         .orElse(false))
@@ -174,7 +181,8 @@ public final class AddonLists {
 
     public void skip(String list, String id, Throwable e) {
         RuleCalls.rethrowIfTheMachines(e);
-        warnOnce(list, id, "skipped", "Skipped " + id + ": " + e.getMessage());
+        // Another kind of error of the same entry is news.
+        warnOnce(list, id, "skipped " + e.getClass().getName(), "Skipped " + list + " " + id + ": " + e.getMessage());
     }
 
     /** @return how long this item burns, a listed fuel before the game's own, 0 if it is none */

@@ -461,8 +461,24 @@ class RecipeListTest {
         return RecipeType.of("Press", 500, List.of(ingredients), List.of(new Result("sand", 1, 1_000)));
     }
 
-    private boolean pipeBrings(String offered, int inputs) {
+    private boolean pipeBrings(String offered, int inputs, String... present) {
+        // A stack of more than one is written "id*n".
         ItemStacks<String> stacks = new TextItems() {
+            @Override
+            public String id(String stack) {
+                return stack.split("\\*")[0];
+            }
+
+            @Override
+            public int count(String stack) {
+                return stack.contains("*") ? Integer.parseInt(stack.split("\\*")[1]) : 1;
+            }
+
+            @Override
+            public String withCount(String stack, int count) {
+                return id(stack) + "*" + count;
+            }
+
             @Override
             public int maxCount(String stack) {
                 return 64;
@@ -473,10 +489,10 @@ class RecipeListTest {
                 ListedRecipes.candidates(
                         lists,
                         lists.machines().find(PRESS).orElseThrow(),
-                        (what, stack) -> what.matches(facts(stack)),
+                        (what, stack) -> what.matches(facts(stacks.id(stack))),
                         host),
                 offered,
-                List.of(),
+                List.of(present),
                 inputs,
                 stacks);
     }
@@ -493,7 +509,7 @@ class RecipeListTest {
     }
 
     @Test
-    void pipesCountEveryIngredientThatTheSameStackWouldServe() {
+    void pipesBringNothingThatOneStackOfTheOnlyKnownItemCannotCover() {
         host.preferred.put("controlcore:iron plate", "plate_a");
         recipe(
                 "test:exact",
@@ -570,6 +586,57 @@ class RecipeListTest {
         lists.warnOnce("recipes", "test:x", "one", "first");
 
         assertThat(log.lines.stream().filter("WARN first"::equals)).hasSize(3);
+    }
+
+    @Test
+    void anotherKindOfErrorOfTheSameEntryIsLoggedToo() {
+        lists.skip("recipes", "test:x", new IllegalStateException("first"));
+        lists.skip("recipes", "test:x", new IllegalStateException("first"));
+        lists.skip("recipes", "test:x", new IllegalArgumentException("second"));
+
+        assertThat(log.lines).hasSize(2).allMatch(line -> line.contains("recipes test:x"));
+    }
+
+    @Test
+    void aChangedFuelIsWarnedAboutAgain() {
+        Subscription coal = fuel("test", "test:coal", 1, ItemMatch.item("coal"), 9);
+        lists.skip("fuels", "test:coal", new IllegalStateException("broken"));
+        coal.close();
+        fuel("test", "test:coal", 1, ItemMatch.item("coal"), 9);
+        lists.skip("fuels", "test:coal", new IllegalStateException("broken"));
+
+        assertThat(log.lines).hasSize(2);
+    }
+
+    @Test
+    void aRecipeThatThrowsIsNotBuiltAgainUntilCleared() {
+        PipeRecipes.Kept<String> kept = new PipeRecipes.Kept<>();
+        AtomicInteger asked = new AtomicInteger();
+        Supplier<List<PipeRecipes.Candidate<String>>> make =
+                () -> List.of(new PipeRecipes.Candidate<>("recipes", "test:x", () -> {
+                    asked.incrementAndGet();
+                    throw new IllegalStateException("broken");
+                }));
+
+        var needs = kept.get("press", make).getFirst().needs();
+        assertThatThrownBy(needs::get).isInstanceOf(IllegalStateException.class);
+        assertThat(needs.get()).isNull();
+        assertThat(asked).hasValue(1);
+    }
+
+    @Test
+    void realIngredientsCountStacksThatLieThereAndOverlaps() {
+        host.preferred.put("controlcore:iron plate", "plate_a");
+        recipe(
+                "test:mix",
+                takes(
+                        new Ingredient("plate_a", 40),
+                        new Ingredient(ItemMatch.material("controlcore:iron", "plate"), 40)));
+
+        assertThat(pipeBrings("plate_a", 2)).isFalse();
+        assertThat(pipeBrings("plate_b", 2)).isTrue();
+        assertThat(pipeBrings("plate_a", 2, "plate_b")).isTrue();
+        assertThat(pipeBrings("plate_a", 2, "rock")).isFalse();
     }
 
     @Test
