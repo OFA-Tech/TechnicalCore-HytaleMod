@@ -248,6 +248,24 @@ class BoilerTest {
     }
 
     @Test
+    void anEngineWhoseEntryBecomesAPlainConverterKeepsItsSteam() {
+        load(0, BlockKind.CONVERTER, "test:engine", data("test:engine", engine(steam(100))));
+        lists.converters().add("test", "test:engine", 1, () -> ConverterType.of(1_000, 6_000, 60));
+        run(100);
+
+        assertThat(readout(0).reason()).isEqualTo("technicalcore.converter.shapeChanged");
+        assertThat(saved(0).gas()).isEqualTo(steam(100));
+    }
+
+    @Test
+    void aValueAddedLaterIsSeen() {
+        assertThat(lists.energyValue("test:late")).isZero();
+        lists.contentEnergies().add("test", "test:late", 0, () -> ContentEnergy.of(5));
+
+        assertThat(lists.energyValue("test:late")).isEqualTo(5);
+    }
+
+    @Test
     void aBoilerWhoseGasNothingPricesSaysSo() {
         lists.converters()
                 .add(
