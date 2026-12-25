@@ -1986,7 +1986,7 @@ class PlacedBlocksTest {
     void theLargestPouredContentGetsTheLargestTank() {
         MachineType two = furnace(500)
                 .tanks(List.of(
-                        new MachineType.TankSlot(false, LIQUIDS, 1_000), new MachineType.TankSlot(false, LIQUIDS, 10)));
+                        new MachineType.TankSlot(false, LIQUIDS, 10), new MachineType.TankSlot(false, LIQUIDS, 1_000)));
         var made = List.of(new ContentAmount(LIQUIDS, "test:oil", 10), new ContentAmount(LIQUIDS, "test:mud", 1_000));
 
         assertThat(ListedRecipes.couldPour(
