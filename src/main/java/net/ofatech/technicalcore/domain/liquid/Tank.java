@@ -44,6 +44,10 @@ public final class Tank implements Container, Sink {
         return data;
     }
 
+    public long capacity() {
+        return capacity;
+    }
+
     public long room() {
         return Math.max(0, capacity - data.amount());
     }

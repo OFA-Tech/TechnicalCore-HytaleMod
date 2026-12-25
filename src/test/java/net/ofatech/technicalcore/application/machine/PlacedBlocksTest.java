@@ -33,6 +33,7 @@ import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.line.Face;
 import net.ofatech.technicalcore.domain.liquid.ContentAmount;
 import net.ofatech.technicalcore.domain.liquid.ContentEnergy;
+import net.ofatech.technicalcore.domain.liquid.Contents;
 import net.ofatech.technicalcore.domain.liquid.TankData;
 import net.ofatech.technicalcore.domain.liquid.TankType;
 import net.ofatech.technicalcore.domain.machine.Access;
@@ -51,6 +52,7 @@ import net.ofatech.technicalcore.domain.machine.Slots;
 import net.ofatech.technicalcore.domain.machine.SourceType;
 import net.ofatech.technicalcore.domain.machine.StoreType;
 import net.ofatech.technicalcore.domain.machine.Surroundings;
+import net.ofatech.technicalcore.domain.machine.TankLine;
 import net.ofatech.technicalcore.domain.machine.UpgradeType;
 import net.ofatech.technicalcore.domain.model.PlayerId;
 import net.ofatech.technicalcore.domain.pipe.Container;
@@ -2566,6 +2568,51 @@ class PlacedBlocksTest {
 
         assertThat(inTanks(machine.saved)).isEqualTo(3_000);
         assertThat(amountOf(source.saved)).isZero();
+    }
+
+    private static TankLine line(boolean input, String content, long amount, long capacity) {
+        return new TankLine(input, new Contents(LIQUIDS, content, amount, capacity, "", 1));
+    }
+
+    private List<TankLine> linesOf(int x) {
+        return blocks.readout(at(x)).orElseThrow().tanks();
+    }
+
+    @Test
+    void aMachineShowsItsTanksInputsFirstAlsoTheEmptyOnes() {
+        washer(300, 100, List.of(tank(false, "test:mud", 30)));
+
+        assertThat(linesOf(0)).containsExactly(line(true, null, 0, 300), line(false, "test:mud", 30, 100));
+    }
+
+    @Test
+    void theSizeShownCountsTheUpgradesInside() {
+        addLate();
+        addWasher(300, 100);
+        lists.upgrades().add("test", "test:big", 0, () -> UpgradeType.of("big").change(UpgradeType.CAPACITY, 100));
+        load(0, BlockKind.MACHINE, WASHER, washer(List.of("big"), List.of()));
+
+        assertThat(linesOf(0)).extracting(line -> line.contents().capacity()).containsExactly(600L, 200L);
+    }
+
+    @Test
+    void aMachineWithoutItsEntryStillShowsWhatItsTanksHold() {
+        load(0, BlockKind.MACHINE, WASHER, washer(List.of(), List.of(tank(false, "test:mud", 30))));
+
+        assertThat(linesOf(0)).extracting(line -> line.contents().content()).containsExactly("test:mud");
+        assertThat(linesOf(0)).extracting(line -> line.contents().capacity()).containsExactly(0L);
+    }
+
+    @Test
+    void lookingAtTheTanksChangesNothing() {
+        Host host = washer(300, 100, List.of(tank(false, "test:mud", 30)));
+        blocks.saveAll();
+        int saves = host.saves;
+
+        linesOf(0);
+        blocks.saveAll();
+
+        assertThat(host.saves).isEqualTo(saves);
     }
 
     @Test

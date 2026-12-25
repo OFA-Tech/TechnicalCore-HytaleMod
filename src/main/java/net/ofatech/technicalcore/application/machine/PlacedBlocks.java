@@ -72,6 +72,7 @@ import net.ofatech.technicalcore.domain.machine.RecipeType;
 import net.ofatech.technicalcore.domain.machine.Slots;
 import net.ofatech.technicalcore.domain.machine.SourceType;
 import net.ofatech.technicalcore.domain.machine.StoreType;
+import net.ofatech.technicalcore.domain.machine.TankLine;
 import net.ofatech.technicalcore.domain.machine.Turning;
 import net.ofatech.technicalcore.domain.machine.UpgradeType;
 import net.ofatech.technicalcore.domain.model.PlayerId;
@@ -1091,6 +1092,21 @@ public final class PlacedBlocks<S> {
         }
     }
 
+    private Contents contents(String kind, TankData data, long capacity) {
+        Optional<ContentKind> shown = lists.contentKinds().find(kind);
+        return new Contents(
+                kind,
+                data.content(),
+                data.amount(),
+                capacity,
+                shown.map(ContentKind::unit).orElse(""),
+                shown.map(ContentKind::perUnit).orElse(1L));
+    }
+
+    private TankLine line(boolean input, String kind, TankData data, long capacity) {
+        return new TankLine(input, contents(kind, data, capacity));
+    }
+
     private final class TankBody implements Body<S> {
         private final String type;
         private final TankType entry;
@@ -1114,16 +1130,8 @@ public final class PlacedBlocks<S> {
 
         @Override
         public Readout readout(Access access, Set<Face> closed) {
-            TankData data = tank.data();
-            Optional<ContentKind> shown = lists.contentKinds().find(tank.cargo());
             return Readout.simple(BlockKind.TANK, type, access, closed, Readout.State.READY, 0, 0, 0)
-                    .withContents(new Contents(
-                            tank.cargo(),
-                            data.content(),
-                            data.amount(),
-                            entry.amount(),
-                            shown.map(ContentKind::unit).orElse(""),
-                            shown.map(ContentKind::perUnit).orElse(1L)));
+                    .withContents(contents(tank.cargo(), tank.data(), entry.amount()));
         }
 
         @Override
@@ -1441,8 +1449,23 @@ public final class PlacedBlocks<S> {
                             null,
                             false,
                             chances(data),
-                            losesContents(data))
+                            losesContents(data),
+                            lines(data))
                     .withReason(reason(data));
+        }
+
+        private List<TankLine> lines(MachineData<S> data) {
+            if (entry == null || misfit) {
+                return data.tanks().stream()
+                        .map(tank -> line(tank.input(), tank.kind(), tank.data(), 0))
+                        .toList();
+            }
+            MachineTanks tanks = tanks();
+            return Stream.concat(
+                            tanks.inputs().stream().map(tank -> line(true, tank.cargo(), tank.data(), tank.capacity())),
+                            tanks.outputs().stream()
+                                    .map(tank -> line(false, tank.cargo(), tank.data(), tank.capacity())))
+                    .toList();
         }
 
         private String reason(MachineData<S> data) {

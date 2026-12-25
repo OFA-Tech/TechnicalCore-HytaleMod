@@ -89,7 +89,8 @@ trust.
 - `MachineType.tanks(...)` declares tanks. Pipes fill the input tanks and empty the output tanks (see Liquids and
   gases in recipes).
   Breaking such a machine gives back its items, those of running jobs included. Only the liquids and gases in its
-  tanks and running jobs are lost, and its screen says so. Tanks, boilers and steam engines keep theirs.
+  tanks and running jobs are lost, and its screen says so. It also shows each tank: input or output, content, amount and
+  size. A content no installed mod lists is shown as unknown, with its id. Tanks, boilers and steam engines keep theirs.
   A `CAPACITY` upgrade makes them larger. A block whose entry loses the tank of something saved stays off and keeps it.
 
 ## Recipes with chance results

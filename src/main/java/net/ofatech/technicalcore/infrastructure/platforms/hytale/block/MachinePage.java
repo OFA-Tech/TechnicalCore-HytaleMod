@@ -36,6 +36,7 @@ import net.ofatech.technicalcore.domain.line.Face;
 import net.ofatech.technicalcore.domain.liquid.Contents;
 import net.ofatech.technicalcore.domain.machine.BlockKind;
 import net.ofatech.technicalcore.domain.machine.Readout;
+import net.ofatech.technicalcore.domain.machine.TankLine;
 import net.ofatech.technicalcore.domain.machine.Turning;
 import net.ofatech.technicalcore.domain.machine.UpgradeType;
 import net.ofatech.technicalcore.domain.model.PlayerId;
@@ -52,6 +53,7 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
 
     private static final String LAYOUT = "Pages/TechnicalCore/Machine.ui";
     private static final String UPGRADE_LAYOUT = "Pages/TechnicalCore/Upgrade.ui";
+    private static final String TANK_LAYOUT = "Pages/TechnicalCore/Tank.ui";
     private static final String BLOCK_GRID = "#BlockGrid";
     private static final String BAG_GRID = "#BagGrid";
     // Must match InventorySectionId in the layout: this is how a drop says which grid the item came from.
@@ -303,6 +305,7 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
         drawChances(commands, now);
         drawTurning(commands, now);
         drawContents(commands, now);
+        drawTanks(commands, now);
         if (heatPipe(now)) {
             commands.set("#Power.Visible", false);
         }
@@ -416,6 +419,34 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
         drawContent(commands, "#Liquid", now.contents());
         drawContent(commands, "#Made", now.made());
         commands.set("#Buckets.Visible", now.showsBuckets());
+    }
+
+    private void drawTanks(UICommandBuilder commands, Readout now) {
+        commands.clear("#Tanks");
+        for (int i = 0; i < now.tanks().size(); i++) {
+            TankLine line = now.tanks().get(i);
+            Contents contents = line.contents();
+            String row = "#Tanks[" + i + "]";
+            commands.append("#Tanks", TANK_LAYOUT);
+            Message text = Message.translation(line.textKey())
+                    .param("capacity", Contents.shown(contents.capacity(), contents.perUnit()))
+                    .param("unit", contents.unit());
+            if (contents.content() != null) {
+                text = text.param("content", content(contents.content()))
+                        .param("amount", Contents.shown(contents.amount(), contents.perUnit()));
+            }
+            commands.set(row + " #Text.TextSpans", text);
+            commands.set(row + " #Over.Visible", line.over());
+            commands.set(row + " #Bar.Value", share(contents.amount(), contents.capacity()));
+        }
+    }
+
+    /** A content whose mod is gone is named as unknown, with its id. */
+    private Message content(String id) {
+        var listed = materials.find(id);
+        return listed.isPresent()
+                ? Messages.material(id, listed)
+                : Message.translation("technicalcore.ui.unknownContent").param("id", id);
     }
 
     private void drawContent(UICommandBuilder commands, String row, Contents contents) {

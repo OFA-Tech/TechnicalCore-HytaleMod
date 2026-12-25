@@ -75,6 +75,10 @@ $C.@PageOverlay {
         @Anchor = (Bottom: 8);
       }
 
+      Group #Tanks {
+        LayoutMode: Top;
+      }
+
       Group #Buckets {
         LayoutMode: Left;
         Anchor: (Height: 40);

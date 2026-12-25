@@ -1,0 +1,20 @@
+$C = "../../Common.ui";
+
+Group {
+  LayoutMode: Top;
+
+  Label #Text {
+    Style: (...$C.@DefaultLabelStyle, FontSize: 14, VerticalAlignment: Center, Wrap: true);
+    Anchor: (Height: 22);
+  }
+
+  Label #Over {
+    Text: %technicalcore.ui.tankOver;
+    Style: (...$C.@DefaultLabelStyle, FontSize: 13, Wrap: true);
+    Anchor: (Height: 20);
+  }
+
+  $C.@ProgressBar #Bar {
+    @Anchor = (Bottom: 8);
+  }
+}
