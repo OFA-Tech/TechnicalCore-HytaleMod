@@ -427,6 +427,7 @@ class PipeGridTest {
             }
             total = world.total();
             List<BlockPos> pipes = new ArrayList<>();
+            Set<BlockPos> away = new HashSet<>();
             for (int step = 0; step < 300; step++) {
                 BlockPos pos = randomPos(random);
                 if (pipes.remove(pos)) {
@@ -447,7 +448,14 @@ class PipeGridTest {
                             faces);
                     pipes.add(pos);
                 }
-                assertThat(world.grid.step(random.nextInt(1, 2_000), world::find))
+                // An unloaded chest is one the pipes do not find.
+                BlockPos unloaded = randomPos(random);
+                if (!away.remove(unloaded) && world.chests.containsKey(unloaded)) {
+                    away.add(unloaded);
+                }
+                assertThat(world.grid.step(
+                                random.nextInt(1, 2_000),
+                                (pipe, face) -> away.contains(pipe.next(face)) ? null : world.find(pipe, face)))
                         .as("seed %s, step %s", seed, step)
                         .isEmpty();
                 assertThat(world.total()).as("seed %s, step %s", seed, step).isEqualTo(total);

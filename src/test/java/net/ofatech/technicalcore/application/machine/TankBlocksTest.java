@@ -7,6 +7,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Random;
 import java.util.UUID;
 import net.ofatech.technicalcore.application.addon.AddonLists;
 import net.ofatech.technicalcore.application.event.DomainEventBus;
@@ -553,5 +554,105 @@ class TankBlocksTest {
         public void giveNew(String item) {
             items.add(item);
         }
+    }
+
+    @Test
+    void liquidLinesCutJoinedAndUnloadedNeverMakeOrLoseALitre() {
+        int moved = 0;
+        for (long seed = 1; seed <= 100; seed++) {
+            Random random = new Random(seed);
+            PlacedBlocks<String> world =
+                    new PlacedBlocks<>("world", "", lists, new TextItems(), new DomainEventBus(log), log);
+            Host[] hosts = new Host[7];
+            SavedData[] away = new SavedData[7];
+            long total = 0;
+            for (int x = 0; x < 7; x++) {
+                hosts[x] = new Host();
+                if (x % 2 == 0) {
+                    long amount = random.nextInt(4) * 1_000_000L;
+                    total += amount;
+                    world.load(at(x), BlockKind.TANK, TANK, amount == 0 ? null : water(amount), Face.UP, hosts[x]);
+                } else {
+                    liquidPipe(world, hosts[x], x, random);
+                }
+            }
+            for (int step = 1; step <= 200; step++) {
+                int x = random.nextInt(7);
+                boolean tank = x % 2 == 0;
+                BlockKind kind = tank ? BlockKind.TANK : BlockKind.PIPE;
+                String type = tank ? TANK : "test:pipe";
+                if (away[x] != null) {
+                    hosts[x] = reloaded(hosts[x]);
+                    world.load(at(x), kind, type, away[x], Face.UP, hosts[x]);
+                    away[x] = null;
+                } else if (random.nextInt(3) == 0) {
+                    SavedData data = world.unload(at(x));
+                    away[x] = data == null ? hosts[x].saved : data;
+                } else if (random.nextInt(4) == 0) {
+                    // Cut: the block is broken, and put back with what its item keeps.
+                    var item = world.remove(at(x)).orElseThrow().item();
+                    hosts[x] = reloaded(hosts[x]);
+                    if (tank) {
+                        SavedData placed = item.map(kept -> world.replace(at(x), kind, type, kept))
+                                .orElse(null);
+                        world.load(at(x), kind, type, placed, Face.UP, hosts[x]);
+                    } else {
+                        liquidPipe(world, hosts[x], x, random);
+                    }
+                }
+                long before = away[2] == null
+                        ? world.readout(at(2)).orElseThrow().contents().amount()
+                        : -1;
+                world.step(1 + random.nextInt(500));
+                long now = 0;
+                for (int tankAt = 0; tankAt < 7; tankAt += 2) {
+                    now += away[tankAt] == null
+                            ? world.readout(at(tankAt)).orElseThrow().contents().amount()
+                            : TankData.FORMAT
+                                    .read(away[tankAt])
+                                    .value()
+                                    .value()
+                                    .data()
+                                    .amount();
+                }
+                assertThat(now).as("seed %s, step %s", seed, step).isEqualTo(total);
+                if (before >= 0 && world.readout(at(2)).orElseThrow().contents().amount() != before) {
+                    moved++;
+                }
+            }
+            assertThat(world.problems()).as("seed %s", seed).isEmpty();
+        }
+        assertThat(moved).isGreaterThan(500);
+    }
+
+    private static Host reloaded(Host old) {
+        Host host = new Host();
+        host.own.putAll(old.own);
+        host.saved = old.saved;
+        return host;
+    }
+
+    private void liquidPipe(PlacedBlocks<String> world, Host host, int x, Random random) {
+        host.own.put(Face.WEST, at(x - 1));
+        host.own.put(Face.EAST, at(x + 1));
+        world.load(at(x), BlockKind.PIPE, "test:pipe", null, Face.UP, host);
+        for (Face face : List.of(Face.WEST, Face.EAST)) {
+            FaceMode mode = random.nextBoolean() ? FaceMode.PULL : FaceMode.PUSH;
+            world.setPipeFace(at(x), face, PipeFace.of(mode, Filter.NONE));
+        }
+    }
+
+    @Test
+    void replacingOrOutrankingTheValueOfSteamChangesNothingUntilARestart() {
+        steamAt(2_000);
+        steamTank();
+        load(0, "test:gas", steam(1_000, 2_000));
+        run(50);
+        steamAt(9_000);
+        lists.contentEnergies().add("other", STEAM, 10, () -> ContentEnergy.of(7_000));
+        run(50);
+
+        assertThat(lists.energyValue(STEAM)).isEqualTo(2_000);
+        assertThat(millilitres(0)).isEqualTo(1_000);
     }
 }

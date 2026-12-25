@@ -4251,4 +4251,54 @@ class PlacedBlocksTest {
             return true;
         }
     }
+
+    @Test
+    void electricAndHeatLinesAreCutJoinedUnloadedAndRestartedWithoutLoss() {
+        lists.lines().add("test", "test:warm", 0, () -> LineType.of(PowerKind.HEAT, 1_000, 10_000));
+        for (String type : List.of(CABLE, "test:warm")) {
+            blocks = fresh();
+            SavedData first = type.equals(CABLE) ? cable(300) : heated(100_000);
+            SavedData second = type.equals(CABLE) ? cable(100) : heated(100_000);
+            load(0, BlockKind.LINE, type, first);
+            load(1, BlockKind.LINE, type, second);
+            run(50);
+            long whole = blocks.readout(at(0)).orElseThrow().energy();
+            // Only the air may take heat, and in these few steps less than a hundredth.
+            long least = type.equals(CABLE) ? whole : whole - whole / 100;
+
+            blocks.setFace(at(0), Face.EAST, false);
+            run(50);
+            long cut = blocks.readout(at(0)).orElseThrow().energy()
+                    + blocks.readout(at(1)).orElseThrow().energy();
+            assertThat(cut).as("%s cut", type).isBetween(least, whole);
+            blocks.setFace(at(0), Face.EAST, true);
+            run(50);
+            assertThat(blocks.readout(at(0)).orElseThrow().energy())
+                    .as("%s joined", type)
+                    .isBetween(least, whole);
+
+            // One end leaves with its share, and the other keeps only its own.
+            SavedData one = blocks.unload(at(0));
+            run(50);
+            assertThat(blocks.readout(at(1)).orElseThrow().energy())
+                    .as("%s half away", type)
+                    .isBetween(least / 4, whole * 3 / 4);
+            load(0, BlockKind.LINE, type, one);
+            run(50);
+            assertThat(blocks.readout(at(0)).orElseThrow().energy())
+                    .as("%s back", type)
+                    .isBetween(least, whole);
+
+            one = blocks.unload(at(0));
+            SavedData other = blocks.unload(at(1));
+            blocks = fresh();
+            load(0, BlockKind.LINE, type, one);
+            load(1, BlockKind.LINE, type, other);
+            run(50);
+            assertThat(blocks.readout(at(0)).orElseThrow().energy())
+                    .as("%s restarted", type)
+                    .isBetween(least, whole);
+            assertThat(whole).isPositive();
+        }
+    }
 }

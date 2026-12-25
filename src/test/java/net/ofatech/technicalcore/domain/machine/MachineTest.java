@@ -985,4 +985,91 @@ class MachineTest {
     private static <S> List<Job<S>> one(Job<S> job) {
         return job == null ? List.of() : List.of(job);
     }
+
+    @Test
+    void severalJobsWithChancesAndContentsAddUpAlsoWhenTheMachineBreaks() {
+        int[] chances = {1, 500, 999};
+        int[] most = {0};
+        int brokenWhileRunning = 0;
+        for (long seed = 1; seed <= 300; seed++) {
+            Random random = new Random(seed);
+            FakeSlots items = new FakeSlots(6);
+            Tank in = tank(TankData.EMPTY);
+            Tank out = tank(TankData.EMPTY);
+            Machine<String> machine = machine(0);
+            int jobs = 1;
+            int[] ore = {0};
+            long filled = 0;
+            long poured = 0;
+            for (int step = 1; step <= 400; step++) {
+                switch (random.nextInt(9)) {
+                    case 0 -> {
+                        items.inputs.add("ore");
+                        ore[0]++;
+                    }
+                    case 1 -> {
+                        if (in.room() >= 50) {
+                            in.fill(WATER, 50, 0);
+                            filled += 50;
+                        }
+                    }
+                    case 2 -> {
+                        long amount = out.data().amount();
+                        if (amount > 0) {
+                            out.drain(amount);
+                        }
+                        poured += amount;
+                    }
+                    case 3 -> machine = new Machine<>(BUFFER, machine.data());
+                    case 4 -> jobs = 1 + random.nextInt(3);
+                    case 5 -> items.outputSlots = random.nextInt(8);
+                    case 6 -> {
+                        if (random.nextInt(8) == 0) {
+                            brokenWhileRunning += machine.data().jobs().isEmpty() ? 0 : 1;
+                            // What a broken job would have poured is lost, and nothing else is.
+                            poured += machine.data().jobs().stream()
+                                    .flatMap(job -> job.made().stream())
+                                    .mapToLong(made -> made.data().amount())
+                                    .sum();
+                            ore[0] -= machine.breakUp().drops().size();
+                            machine = machine(0);
+                        }
+                    }
+                    default -> {
+                        int chance = chances[random.nextInt(chances.length)];
+                        Recipe<String> next = new Recipe<>(
+                                List.of("ore"),
+                                List.of("bar", "slag"),
+                                100,
+                                List.of(1_000, chance),
+                                new Recipe.Rank(0, 0, ""),
+                                List.of(new ContentAmount(LIQUIDS, WATER, 50)),
+                                List.of(new MachineTanks.Output(LIQUIDS, new TankData(STEAM, 10))));
+                        machine.step(next, items, tanks(in, out), 1 + random.nextInt(80), jobs, () -> {
+                            boolean wins = random.nextBoolean();
+                            ore[0] += wins ? 1 : 0;
+                            return wins ? 0 : 999;
+                        });
+                    }
+                }
+                most[0] = Math.max(most[0], machine.data().jobs().size());
+                int inside = machine.data().jobs().stream()
+                        .mapToInt(job -> job.contents().size())
+                        .sum();
+                long running = machine.data().jobs().stream()
+                        .flatMap(job -> job.made().stream())
+                        .mapToLong(made -> made.data().amount())
+                        .sum();
+                assertThat(items.inputs.size() + items.outputs.size() + inside)
+                        .as("items, seed %s, step %s", seed, step)
+                        .isEqualTo(ore[0]);
+                // Every 50 of water taken is 10 of steam, waiting, poured or lost.
+                assertThat(out.data().amount() + running + poured)
+                        .as("millilitres, seed %s, step %s", seed, step)
+                        .isEqualTo((filled - in.data().amount()) / 5);
+            }
+        }
+        assertThat(most[0]).isEqualTo(3);
+        assertThat(brokenWhileRunning).isGreaterThan(50);
+    }
 }

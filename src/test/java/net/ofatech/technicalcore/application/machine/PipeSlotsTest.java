@@ -879,4 +879,13 @@ class PipeSlotsTest {
             return Arrays.toString(slots);
         }
     }
+
+    @Test
+    void aMovedItemKeepsItsData() {
+        Box from = new Box(stack("cell#full", 1));
+        Box to = new Box((Stack) null);
+
+        assertThat(chest(from).move(0, 1, chest(to))).isEqualTo(1);
+        assertThat(to.slots).containsExactly(stack("cell#full", 1));
+    }
 }
