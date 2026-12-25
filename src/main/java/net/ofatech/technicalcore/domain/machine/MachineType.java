@@ -5,6 +5,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import net.ofatech.technicalcore.domain.energy.Cable;
+import net.ofatech.technicalcore.domain.energy.PowerKind;
 import net.ofatech.technicalcore.domain.guard.DomainException;
 import net.ofatech.technicalcore.domain.guard.Guard;
 import net.ofatech.technicalcore.domain.liquid.TankData;
@@ -17,6 +18,7 @@ public final class MachineType {
     private final int upgradeSlots;
     private final List<TankSlot> tanks;
     private final MachineRule rule;
+    private final String power;
 
     /** One tank of a machine: recipes take from an input and fill an output. */
     public record TankSlot(boolean input, String kind, long capacity) {
@@ -97,7 +99,9 @@ public final class MachineType {
         }
     }
 
-    private MachineType(String bench, List<Tier> tiers, int upgradeSlots, List<TankSlot> tanks, MachineRule rule) {
+    private MachineType(
+            String bench, List<Tier> tiers, int upgradeSlots, List<TankSlot> tanks, MachineRule rule, String power) {
+        this.power = power;
         this.rule = rule;
         Guard.notBlank(bench, "bench");
         tiers = List.copyOf(tiers);
@@ -118,18 +122,34 @@ public final class MachineType {
      * @param upgradeSlots how many upgrades fit in it
      */
     public static MachineType of(String bench, List<Tier> tiers, int upgradeSlots) {
-        return new MachineType(bench, tiers, upgradeSlots, List.of(), null);
+        return new MachineType(bench, tiers, upgradeSlots, List.of(), null, PowerKind.ELECTRICITY);
     }
 
     /** @return the same machine with these tanks */
     public MachineType tanks(List<TankSlot> slots) {
-        return new MachineType(bench, tiers, upgradeSlots, slots, rule);
+        return new MachineType(bench, tiers, upgradeSlots, slots, rule, power);
     }
 
     /** @return the same machine with its own code */
     public MachineType rule(MachineRule code) {
         Guard.notNull(code, "rule");
-        return new MachineType(bench, tiers, upgradeSlots, tanks, code);
+        return new MachineType(bench, tiers, upgradeSlots, tanks, code, power);
+    }
+
+    /**
+     * @param kind electricity or a kind that an addon added. The power of an addon kind pays for items only: what
+     *     such a machine pours into its tanks holds no more energy than what it took from them.
+     */
+    public MachineType power(String kind) {
+        Guard.notBlank(kind, "kind");
+        if (PowerKind.HEAT.equals(kind) || PowerKind.ROTATION.equals(kind)) {
+            throw new DomainException("Machines use electricity or the kinds of addons, not " + kind);
+        }
+        return new MachineType(bench, tiers, upgradeSlots, tanks, rule, kind);
+    }
+
+    public String power() {
+        return power;
     }
 
     public Optional<MachineRule> rule() {
@@ -169,12 +189,13 @@ public final class MachineType {
                 && type.tiers.equals(tiers)
                 && type.upgradeSlots == upgradeSlots
                 && type.tanks.equals(tanks)
-                && Objects.equals(type.rule, rule);
+                && Objects.equals(type.rule, rule)
+                && type.power.equals(power);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(bench, tiers, upgradeSlots, tanks, rule);
+        return Objects.hash(bench, tiers, upgradeSlots, tanks, rule, power);
     }
 
     @Override

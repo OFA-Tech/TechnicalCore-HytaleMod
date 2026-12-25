@@ -32,6 +32,8 @@ public final class Machine<S> implements Device {
     private MachineData<S> data;
     private boolean broken;
 
+    private boolean paysContents = true;
+
     /** @param capacity joules its own buffer holds */
     public Machine(long capacity, MachineData<S> data) {
         this(capacity, false, data);
@@ -131,7 +133,7 @@ public final class Machine<S> implements Device {
             OptionalLong energyIn = tanks.energyOf(next.used());
             if (!room(next, slots, tanks)) {
                 full = true;
-            } else if (energyIn.isPresent() && covers(energyIn.getAsLong(), next.joules(), next.made())) {
+            } else if (energyIn.isPresent() && covers(energyIn.getAsLong(), counted(next.joules()), next.made())) {
                 // Built first: a job that cannot be made must not cost its ingredients.
                 Job<S> job = new Job<>(
                         next.ingredients(),
@@ -141,7 +143,7 @@ public final class Machine<S> implements Device {
                         next.chances(),
                         next.used(),
                         next.made(),
-                        spare(energyIn.getAsLong(), next.joules(), next.made()),
+                        spare(energyIn.getAsLong(), counted(next.joules()), next.made()),
                         false);
                 Runnable undo = tanks.snapshot();
                 boolean taken = false;
@@ -241,6 +243,15 @@ public final class Machine<S> implements Device {
             }
         }
         return given;
+    }
+
+    /** Says that the power this machine pays does not count as energy in what it pours out. */
+    public void powerPaysNoContents() {
+        paysContents = false;
+    }
+
+    private long counted(long joules) {
+        return paysContents ? joules : 0;
     }
 
     /** An energy too large to count pays for nothing. */

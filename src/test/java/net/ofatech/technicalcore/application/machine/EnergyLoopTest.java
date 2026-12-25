@@ -15,6 +15,7 @@ import net.ofatech.technicalcore.application.addon.AddonLists;
 import net.ofatech.technicalcore.application.event.DomainEventBus;
 import net.ofatech.technicalcore.application.machine.PlacedBlocksTest.Host;
 import net.ofatech.technicalcore.application.machine.PlacedBlocksTest.TextItems;
+import net.ofatech.technicalcore.domain.energy.PowerKind;
 import net.ofatech.technicalcore.domain.event.JobFinished;
 import net.ofatech.technicalcore.domain.event.JobStarted;
 import net.ofatech.technicalcore.domain.line.BlockPos;
@@ -49,7 +50,8 @@ import org.junit.jupiter.api.Test;
  * Random play with liquid recipes in a loop of machines, pipes and a tank. Energy is the worth of what lies in tanks,
  * the buffers and the power paid into running jobs. The test notes by itself what each running job took, so it never
  * believes the leftover a job has saved: that one must agree with its note. The sum in sight must never be above what
- * there was, with what running jobs had taken, when the round began.
+ * there was, with what running jobs had taken, when the round began. In every other round trip the machines run on a
+ * kind of power of an addon, which pays for no contents: then the contents alone must never grow.
  */
 class EnergyLoopTest {
 
@@ -64,6 +66,7 @@ class EnergyLoopTest {
     private PlacedBlocks<String> blocks;
     private final Map<Integer, Host> hosts = new HashMap<>();
     private long[] values;
+    private boolean mana;
     /** The test's own account of the jobs of each machine, in the order they are saved. */
     private final Map<Integer, List<Account>> accounts = new HashMap<>();
 
@@ -86,6 +89,7 @@ class EnergyLoopTest {
     void energyNeverGrows() {
         for (long seed = 0; seed < 60; seed++) {
             random = new Random(seed);
+            mana = seed % 2 == 1;
             hosts.clear();
             accounts.clear();
             for (int round = 0; round < 15; round++) {
@@ -124,6 +128,7 @@ class EnergyLoopTest {
         }
         restart();
         long most = energy() + taken();
+        long contents = contents() + taken();
         for (int op = 0; op < 60; op++) {
             String done = play();
             blocks.saveAll();
@@ -134,9 +139,15 @@ class EnergyLoopTest {
             assertThat(now)
                     .as("seed %s round %s op %s: %s", seed, round, op, done)
                     .isLessThanOrEqualTo(most);
+            if (mana) {
+                assertThat(contents())
+                        .as("contents, seed %s round %s op %s: %s", seed, round, op, done)
+                        .isLessThanOrEqualTo(contents);
+            }
             // With no job running nothing is out of sight.
             if (hosts.values().stream().noneMatch(EnergyLoopTest::busy)) {
                 most = now;
+                contents = contents();
             }
         }
     }
@@ -213,6 +224,7 @@ class EnergyLoopTest {
         DomainEventBus bus = new DomainEventBus(log);
         bus.subscribe(JobStarted.class, event -> startedNow.add(event.at().pos()));
         bus.subscribe(JobFinished.class, event -> finished++);
+        lists.powerKinds().add("test", "test:mana", 0, () -> PowerKind.of("Mana", "J"));
         lists.machines()
                 .add(
                         "test",
@@ -222,6 +234,7 @@ class EnergyLoopTest {
                                 .tanks(List.of(
                                         new MachineType.TankSlot(true, LIQUIDS, 400),
                                         new MachineType.TankSlot(false, LIQUIDS, 200)))
+                                .power(mana ? "test:mana" : PowerKind.ELECTRICITY)
                                 .rule(rule()));
         lists.tanks().add("test", "test:tank", 0, () -> TankType.of(LIQUIDS, 1_000));
         for (int i = 0; i < CONTENTS.size(); i++) {
@@ -408,20 +421,23 @@ class EnergyLoopTest {
             long taken = before.taken();
             now.add(new Account(kind, paid, taken));
             if (!Boolean.TRUE.equals(job.get("Finished"))) {
-                long left = number(job, "Joules") + taken - made(job);
+                long left = counted(job) + taken - made(job);
                 assertThat(number(job, "Spare")).as("saved leftover of %s", job).isEqualTo(left);
                 compared++;
             } else {
-                assertThat(made(job) - number(job, "Joules"))
-                        .as("given by %s", job)
-                        .isLessThanOrEqualTo(taken);
+                assertThat(made(job) - counted(job)).as("given by %s", job).isLessThanOrEqualTo(taken);
             }
         }
         accounts.put(x, now);
     }
 
-    private static boolean saysLeft(Map<?, ?> job, long taken) {
-        return number(job, "Spare") == number(job, "Joules") + taken - made(job);
+    private boolean saysLeft(Map<?, ?> job, long taken) {
+        return number(job, "Spare") == counted(job) + taken - made(job);
+    }
+
+    /** What of the power a job pays may come out again in contents. */
+    private long counted(Map<?, ?> job) {
+        return mana ? 0 : number(job, "Joules");
     }
 
     private static boolean goesOn(Account account, Object kind, long paid) {
@@ -480,6 +496,21 @@ class EnergyLoopTest {
                 sum += jobs.stream()
                         .mapToLong(job -> number((Map<?, ?>) job, "Paid"))
                         .sum();
+            }
+        }
+        return sum;
+    }
+
+    /** The energy in every tank. */
+    private long contents() {
+        long sum = 0;
+        for (Host host : hosts.values()) {
+            if (host.saved == null) {
+                continue;
+            }
+            sum += worth(host.saved.values());
+            if (host.saved.values().get("Tanks") instanceof List<?> tanks) {
+                sum += tanks.stream().mapToLong(tank -> worth((Map<?, ?>) tank)).sum();
             }
         }
         return sum;

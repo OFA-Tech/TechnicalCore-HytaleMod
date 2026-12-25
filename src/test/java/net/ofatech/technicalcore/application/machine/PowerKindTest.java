@@ -3,6 +3,8 @@ package net.ofatech.technicalcore.application.machine;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import net.ofatech.technicalcore.application.addon.AddonLists;
 import net.ofatech.technicalcore.application.event.DomainEventBus;
@@ -15,16 +17,26 @@ import net.ofatech.technicalcore.domain.event.Subscription;
 import net.ofatech.technicalcore.domain.guard.DomainException;
 import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.line.Face;
+import net.ofatech.technicalcore.domain.liquid.ContentAmount;
+import net.ofatech.technicalcore.domain.liquid.ContentEnergy;
 import net.ofatech.technicalcore.domain.machine.Access;
 import net.ofatech.technicalcore.domain.machine.BlockKind;
 import net.ofatech.technicalcore.domain.machine.LineType;
 import net.ofatech.technicalcore.domain.machine.MachineBlock;
+import net.ofatech.technicalcore.domain.machine.MachineType;
 import net.ofatech.technicalcore.domain.machine.Readout;
+import net.ofatech.technicalcore.domain.machine.RecipeType;
 import net.ofatech.technicalcore.domain.machine.SourceType;
 import net.ofatech.technicalcore.domain.machine.StoreType;
+import net.ofatech.technicalcore.domain.pipe.ContentKind;
 import net.ofatech.technicalcore.domain.rotation.ConverterData;
 import net.ofatech.technicalcore.domain.rotation.ConverterSave;
 import net.ofatech.technicalcore.domain.rotation.ConverterType;
+import net.ofatech.technicalcore.domain.rule.Finish;
+import net.ofatech.technicalcore.domain.rule.JobView;
+import net.ofatech.technicalcore.domain.rule.MachineRule;
+import net.ofatech.technicalcore.domain.rule.MachineView;
+import net.ofatech.technicalcore.domain.rule.Next;
 import net.ofatech.technicalcore.domain.rule.Share;
 import net.ofatech.technicalcore.fakes.FakeClashes;
 import net.ofatech.technicalcore.fakes.RecordingLog;
@@ -35,6 +47,7 @@ class PowerKindTest {
 
     private static final String MANA = "test:mana";
     private static final String AURA = "test:aura";
+    private static final BlockPos PRESS = new BlockPos(1, 1, 0);
 
     private final RecordingLog log = new RecordingLog();
     private final AddonLists lists = new AddonLists(new FakeClashes(), log);
@@ -140,6 +153,17 @@ class PowerKindTest {
     }
 
     @Test
+    void aPlacedConverterFollowsAsSoonAsOneOfItsKindsGoes() {
+        Subscription aura = convert();
+        run(1_000);
+
+        aura.close();
+        run(50);
+
+        assertThat(blocks.readout(at(2)).orElseThrow().state()).isEqualTo(Readout.State.TYPE_MISSING);
+    }
+
+    @Test
     void aHeaterCanRunOnAnAddonKind() {
         kind(LineRule.likeElectricity());
         build();
@@ -198,6 +222,100 @@ class PowerKindTest {
                 .isInstanceOf(DomainException.class);
     }
 
+    @Test
+    void aMachineRunsOnAnAddonKind() {
+        kind(LineRule.likeElectricity());
+        build();
+        Host host = press(press().power(MANA), null);
+
+        run(10_000);
+
+        assertThat(host.outputs).contains("bar");
+    }
+
+    @Test
+    void aMachineWithoutItsKindStaysOffAndKeepsWhatItHas() {
+        Subscription mana = kind(LineRule.likeElectricity());
+        build();
+        Host host = press(press().power(MANA), null);
+        run(1_000);
+
+        mana.close();
+        run(10_000);
+
+        assertThat(blocks.readout(PRESS).orElseThrow().state()).isEqualTo(Readout.State.TYPE_MISSING);
+        assertThat(host.outputs).isEmpty();
+    }
+
+    @Test
+    void thePowerOfAnAddonKindPaysForNoContents() {
+        kind(LineRule.likeElectricity());
+        build();
+        lists.contentEnergies().add("test", "test:mud", 0, () -> ContentEnergy.of(1));
+        Host host = press(press().power(MANA), new ContentAmount(ContentKind.LIQUIDS, "test:mud", 1));
+
+        run(10_000);
+
+        assertThat(blocks.readout(PRESS).orElseThrow().reason()).isEqualTo("technicalcore.machine.tooMuchEnergy");
+        assertThat(host.outputs).isEmpty();
+    }
+
+    @Test
+    void norForContentsThatARuleAdds() {
+        kind(LineRule.likeElectricity());
+        build();
+        lists.contentEnergies().add("test", "test:mud", 0, () -> ContentEnergy.of(1));
+        Host host = press(
+                press().power(MANA).rule(new MachineRule() {
+                    @Override
+                    public Next next(MachineView view) {
+                        return Next.usual();
+                    }
+
+                    @Override
+                    public Finish finish(MachineView view, JobView job) {
+                        return Finish.add(List.of(), List.of(new ContentAmount(ContentKind.LIQUIDS, "test:mud", 1)));
+                    }
+                }),
+                null);
+
+        run(10_000);
+
+        assertThat(blocks.readout(PRESS).orElseThrow().state()).isEqualTo(Readout.State.FAILED);
+        assertThat(host.outputs).isEmpty();
+    }
+
+    @Test
+    void noMachineRunsOnHeatOrRotation() {
+        assertThatThrownBy(() -> press().power(PowerKind.HEAT)).isInstanceOf(DomainException.class);
+        assertThatThrownBy(() -> press().power(PowerKind.ROTATION)).isInstanceOf(DomainException.class);
+    }
+
+    private static MachineType press() {
+        return MachineType.of("Press", List.of(MachineType.Tier.of(1_000, 100, Map.of())), 0)
+                .tanks(List.of(new MachineType.TankSlot(false, ContentKind.LIQUIDS, 100)));
+    }
+
+    /** A press beside the cable, with dirt in it and one recipe. */
+    private Host press(MachineType type, ContentAmount made) {
+        lists.machines().add("test", "test:press", 0, () -> type);
+        lists.recipes()
+                .add(
+                        "test",
+                        "test:pressing",
+                        0,
+                        () -> new RecipeType(
+                                "Press",
+                                100,
+                                List.of(new RecipeType.Ingredient("dirt", 1)),
+                                List.of(new RecipeType.Result("bar", 1, 1_000)),
+                                List.of(),
+                                made == null ? List.of() : List.of(made)));
+        Host host = new Host();
+        host.inputs.add("dirt");
+        blocks.load(PRESS, BlockKind.MACHINE, "test:press", null, Face.UP, host);
+        return host;
+    }
     /** A mana well and cable, a converter at 2, and an aura cable and store behind it. */
     private Subscription convert() {
         kind(LineRule.likeElectricity());

@@ -1,6 +1,7 @@
 package net.ofatech.technicalcore.application.machine;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.EnumSet;
@@ -1695,7 +1696,8 @@ public final class PlacedBlocks<S> {
             if (energyIn.isEmpty()) {
                 return "technicalcore.machine.tooMuchEnergy";
             }
-            if (!Machine.covers(energyIn.getAsLong(), price(recipe.joules()), made(recipe))) {
+            if (!Machine.covers(
+                    energyIn.getAsLong(), electric(entry.power()) ? price(recipe.joules()) : 0, made(recipe))) {
                 lists.warnOnce(
                         AddonLists.RECIPES,
                         id,
@@ -2272,18 +2274,21 @@ public final class PlacedBlocks<S> {
         return list == null ? null : list.find(type).orElse(null);
     }
 
-    /** @return the added kind of power a list entry names, or null */
+    /** @return the added kinds of power a list entry names, with null for each that is not one */
     private Object kindOf(Object entry) {
-        String kind = switch (entry) {
-            case LineType line -> line.kind();
-            case StoreType store -> store.kind();
-            case SourceType source -> source.kind();
-            case UserType user -> user.kind();
-            case null, default -> null;
+        List<String> named = switch (entry) {
+            case LineType line -> List.of(line.kind());
+            case StoreType store -> List.of(store.kind());
+            case SourceType source -> List.of(source.kind());
+            case UserType user -> List.of(user.kind());
+            case MachineType machine -> List.of(machine.power());
+            case ConverterType converter -> Arrays.asList(converter.kind(), converter.to());
+            case null, default -> List.of();
         };
-        return kind == null ? null : lists.powerKinds().find(kind).orElse(null);
+        return named.stream()
+                .map(kind -> kind == null ? null : lists.powerKinds().find(kind).orElse(null))
+                .toList();
     }
-
     /** Loads the blocks again whose entry was added, replaced or taken out. A stopped one gets a new try that way. */
     private void followLists() {
         long now = lists.changes();
@@ -2296,7 +2301,7 @@ public final class PlacedBlocks<S> {
             Block<S> block = entry.getValue();
             // By identity: the same entry added again is a new try.
             Object current = entryOf(block.kind, block.type);
-            if (current != block.entry || kindOf(current) != block.kindEntry) {
+            if (current != block.entry || !Objects.equals(kindOf(current), block.kindEntry)) {
                 try {
                     loadAgain(entry.getKey(), block);
                 } catch (RuntimeException | LinkageError e) {
@@ -3494,7 +3499,7 @@ public final class PlacedBlocks<S> {
                 machineFormat,
                 saved,
                 new MachineData<>(1, List.of(), List.of(), 0, List.of()));
-        Optional<MachineType> entry = lists.machines().find(type);
+        Optional<MachineType> entry = lists.machines().find(type).filter(found -> stored(found.power()));
         boolean missing = missing(pos, type, entry);
         Body<S> body = new Off<>(BlockKind.MACHINE, type, saved, why(entry), null);
         if (data.isPresent()) {
@@ -3513,10 +3518,15 @@ public final class PlacedBlocks<S> {
                     off
                             ? Machine.withoutType(inside)
                             : new Machine<>(entry.get().tier(inside.tier()).capacity(), inside));
+            if (!off && !electric(entry.get().power())) {
+                machine.machine.powerPaysNoContents();
+            }
             machine.misfit = misfit;
             body = machine;
         }
-        return new Block<>(BlockKind.MACHINE, type, host, body, accessOf(data), closedOf(data), saved);
+        Block<S> block = new Block<>(BlockKind.MACHINE, type, host, body, accessOf(data), closedOf(data), saved);
+        block.grid = entry.map(found -> gridOf(found.power())).orElse(grid);
+        return block;
     }
 
     private static <S> boolean fits(MachineType entry, MachineData<S> data) {
