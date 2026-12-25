@@ -337,7 +337,7 @@ class PipeSlotsTest {
     }
 
     /** Stacks as high as each item says. */
-    private final class Limited implements ItemStacks<Stack> {
+    private class Limited implements ItemStacks<Stack> {
         private final Map<String, Integer> limits;
 
         private Limited(Map<String, Integer> limits) {
@@ -440,6 +440,46 @@ class PipeSlotsTest {
         assertThat(log.lines).filteredOn(line -> line.contains("kinds")).hasSize(2);
         assertThat(log.lines).filteredOn(line -> line.contains("high")).hasSize(2);
         assertThat(log.lines).filteredOn(line -> line.contains("test:mill")).hasSize(2);
+    }
+
+    @Test
+    void oneIngredientIsNeverSplitOverTwoItems() {
+        // A stack holds 10. Gold and iron together would do, but the rule asks for one stack of one of them.
+        var plate = recipe("plate", metal(12), only("gold", 1));
+        assertThat(starts(plate, stack("gold", 1), 3, stack("iron", 1))).isFalse();
+    }
+
+    @Test
+    void ingredientsThatNeedMoreSlotsThanAreFreeAreGivenUpAtOnce() {
+        AtomicInteger counted = new AtomicInteger();
+        ItemStacks<Stack> counting = new Limited(new HashMap<>()) {
+            @Override
+            public int maxCount(Stack stack) {
+                return 10;
+            }
+
+            @Override
+            public int count(Stack stack) {
+                counted.incrementAndGet();
+                return stack.count();
+            }
+        };
+        List<PipeRecipes.Need<Stack>> needs = new ArrayList<>();
+        for (int i = 0; i < 16; i++) {
+            needs.add(only("in" + i, 1));
+        }
+        var recipe = new PipeRecipes.Candidate<Stack>("recipes", "test:wide", () -> needs);
+        // Every need is exact, so only the dirt in one slot keeps 16 kinds from fitting 16 slots.
+        assertThat(PipeRecipes.starts(
+                        new AddonLists(new FakeClashes(), new RecordingLog()),
+                        "test:machine",
+                        List.of(recipe),
+                        stack("in0", 1),
+                        List.of(stack("dirt", 1)),
+                        16,
+                        counting))
+                .isFalse();
+        assertThat(counted.get()).isLessThan(200);
     }
 
     private boolean starts(PipeRecipes.Candidate<Stack> recipe, Stack offered, int inputs, Stack... present) {
