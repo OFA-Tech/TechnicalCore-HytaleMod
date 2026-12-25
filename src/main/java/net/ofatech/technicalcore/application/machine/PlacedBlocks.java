@@ -39,6 +39,7 @@ import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.line.Face;
 import net.ofatech.technicalcore.domain.line.Line;
 import net.ofatech.technicalcore.domain.liquid.Bucket;
+import net.ofatech.technicalcore.domain.liquid.ContentAmount;
 import net.ofatech.technicalcore.domain.liquid.Contents;
 import net.ofatech.technicalcore.domain.liquid.MachineTanks;
 import net.ofatech.technicalcore.domain.liquid.Tank;
@@ -196,6 +197,11 @@ public final class PlacedBlocks<S> {
         /** @return what a pipe set this way sees in it */
         default Container beside(FaceMode mode, Container found) {
             return found;
+        }
+
+        /** @return how large the tanks are now, in percent, for what a pipe brings */
+        default long tankPercent() {
+            return 100;
         }
 
         /** @return the tank buckets fill and empty, or null */
@@ -1132,6 +1138,9 @@ public final class PlacedBlocks<S> {
         /** Whether a listed recipe has its ingredients but a result has no item. */
         private boolean noResult;
 
+        /** Whether a listed recipe has its ingredients but the tanks are too small for it as they are. */
+        private boolean tooSmall;
+
         /** Why a job waits for a tank, as a text key, or empty. */
         private String waits = "";
 
@@ -1192,6 +1201,11 @@ public final class PlacedBlocks<S> {
             return started > 0 || slots.delivered > 0 || waiting() > waiting;
         }
 
+        @Override
+        public long tankPercent() {
+            return entry == null ? 100 : percent(UpgradeType.CAPACITY);
+        }
+
         private MachineTanks tanks() {
             List<Tank> in = new ArrayList<>();
             List<Tank> out = new ArrayList<>();
@@ -1203,8 +1217,7 @@ public final class PlacedBlocks<S> {
                         .map(MachineTanks.Stored::data)
                         .findFirst()
                         .orElse(TankData.EMPTY);
-                long capacity = Math.clamp(slot.capacity() * percent(UpgradeType.CAPACITY) / 100, 1, TankData.MOST);
-                side.add(new Tank(slot.kind(), capacity, held));
+                side.add(new Tank(slot.kind(), ListedRecipes.capacity(slot, percent(UpgradeType.CAPACITY)), held));
             }
             return new MachineTanks(in, out, lists::energyValue);
         }
@@ -1217,6 +1230,9 @@ public final class PlacedBlocks<S> {
                 made.addAll(job.made());
                 if (job.done() && !tanks.fits(job.made())) {
                     if (!tanks.couldHold(job.made())) {
+                        if (ListedRecipes.couldPour(entry, job.made(), ListedRecipes.LARGEST_PERCENT)) {
+                            return "technicalcore.machine.tankTooSmall";
+                        }
                         if (reported.add("noTank " + pos)) {
                             log.warn(type + " at " + pos
                                     + ": a finished job waits, no output tank of this machine can hold what it made");
@@ -1294,7 +1310,10 @@ public final class PlacedBlocks<S> {
             if (misfit) {
                 return "technicalcore.machine.shapeChanged";
             }
-            return noResult && data.jobs().isEmpty() ? "technicalcore.machine.noResult" : waits;
+            if (data.jobs().isEmpty() && (noResult || tooSmall)) {
+                return noResult ? "technicalcore.machine.noResult" : "technicalcore.machine.tankTooSmall";
+            }
+            return waits;
         }
 
         private Map<String, Integer> chances(MachineData<S> data) {
@@ -1331,6 +1350,7 @@ public final class PlacedBlocks<S> {
         private Recipe<S> recipe() {
             Recipe<S> best = host.nextRecipe(entry);
             noResult = false;
+            tooSmall = false;
             for (var listed : lists.recipes().all().entrySet()) {
                 RecipeType type = listed.getValue();
                 int exact = (int) type.ingredients().stream()
@@ -1342,12 +1362,19 @@ public final class PlacedBlocks<S> {
                         exact + type.used().size(),
                         listed.getKey());
                 if (!type.bench().equals(entry.bench())
-                        || !ListedRecipes.hasTanksFor(entry, type)
-                        || best != null && best.rank().compareTo(rank) <= 0) {
+                        || !ListedRecipes.hasTanksFor(entry, type, ListedRecipes.LARGEST_PERCENT)) {
+                    continue;
+                }
+                boolean small = !ListedRecipes.hasTanksFor(entry, type, percent(UpgradeType.CAPACITY));
+                // A recipe that does not fit only matters while there is nothing else to run.
+                if (best != null && (small || best.rank().compareTo(rank) <= 0)) {
                     continue;
                 }
                 try {
-                    if (!type.used().isEmpty() && tanks().energyOf(type.used()).isEmpty()) {
+                    if (small
+                            ? !holds(type.used())
+                            : !type.used().isEmpty()
+                                    && tanks().energyOf(type.used()).isEmpty()) {
                         continue;
                     }
                     // The slots answer nothing while they are empty, and a recipe may need nothing from them.
@@ -1358,6 +1385,10 @@ public final class PlacedBlocks<S> {
                                             ingredient -> ingredient.what().by()))
                                     .toList());
                     if (taken.isEmpty()) {
+                        continue;
+                    }
+                    if (small) {
+                        tooSmall = true;
                         continue;
                     }
                     List<S> results = ListedRecipes.results(type, host);
@@ -1381,7 +1412,17 @@ public final class PlacedBlocks<S> {
                 }
             }
             noResult &= best == null;
+            tooSmall &= best == null;
             return best;
+        }
+
+        /** @return whether the input tanks have some of each, however much */
+        private boolean holds(List<ContentAmount> used) {
+            return used.stream()
+                    .allMatch(wanted -> machine.data().tanks().stream()
+                            .anyMatch(tank -> tank.input()
+                                    && tank.kind().equals(wanted.kind())
+                                    && wanted.content().equals(tank.data().content())));
         }
 
         /** The job keeps this price, so taking the upgrade out later changes nothing for it. */
@@ -1687,7 +1728,7 @@ public final class PlacedBlocks<S> {
     /** What a pipe may use beside it. A private block of ours serves only pipes of its owner. */
     private Container beside(BlockPos pos, Face face) {
         Block<S> pipe = blocks.get(pos);
-        BlockHost.Neighbour found = pipe.host.beside(face);
+        BlockHost.Neighbour found = pipe.host.beside(face, this::tankPercent);
         if (found == null
                 || !allows(
                         pipe, found, ((PipeBody<S>) pipe.body).save.face(face).mode())) {
@@ -1708,6 +1749,11 @@ public final class PlacedBlocks<S> {
         return there.body.beside(((PipeBody<S>) pipe.body).save.face(face).mode(), found.container());
     }
 
+    private long tankPercent(BlockPos pos) {
+        Block<S> block = blocks.get(pos);
+        return block == null ? 100 : block.body.tankPercent();
+    }
+
     private boolean allows(Block<S> pipe, BlockHost.Neighbour found, FaceMode mode) {
         PipeUse use = new PipeUse(pipe.access.owner(), address(found.pos()));
         return lists.pipeRules().allows(use, found.ours(), mode == FaceMode.PULL);
@@ -1716,7 +1762,7 @@ public final class PlacedBlocks<S> {
     /** @return false if the admin or a protection mod keeps this pipe away from the block that is there now */
     boolean mayTouch(BlockPos pos, Face face, FaceMode mode) {
         Block<S> pipe = blocks.get(pos);
-        BlockHost.Neighbour found = pipe.host.beside(face);
+        BlockHost.Neighbour found = pipe.host.beside(face, this::tankPercent);
         return found == null || allows(pipe, found, mode);
     }
 

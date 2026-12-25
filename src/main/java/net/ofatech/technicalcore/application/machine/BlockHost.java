@@ -3,6 +3,7 @@ package net.ofatech.technicalcore.application.machine;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.ToLongFunction;
 import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.line.Face;
 import net.ofatech.technicalcore.domain.machine.MachineType;
@@ -82,7 +83,7 @@ public interface BlockHost<S> {
      *
      * @return the block beside this face, or null if there is none a pipe can use now
      */
-    Neighbour beside(Face face);
+    Neighbour beside(Face face, ToLongFunction<BlockPos> tankPercent);
 
     /** Only asked of a block with addon code. */
     Surroundings around();

@@ -471,8 +471,8 @@ class RecipeListTest {
         };
 
         for (int pass = 1; pass <= 2; pass++) {
-            assertThat(kept.get(lists, "press", make)).isEmpty();
-            assertThat(kept.get(lists, "press", make)).isEmpty();
+            assertThat(kept.get(lists, "press", 100, make)).isEmpty();
+            assertThat(kept.get(lists, "press", 100, make)).isEmpty();
             assertThat(built).hasValue(pass);
             kept.clear();
         }
@@ -489,12 +489,12 @@ class RecipeListTest {
         Supplier<MachineType> mill =
                 () -> MachineType.of("Mill", List.of(MachineType.Tier.of(100_000, 500, Map.of())), 1);
         Subscription first = lists.machines().add("test", "test:mill", 0, mill::get);
-        kept.get(lists, "test:mill", make);
+        kept.get(lists, "test:mill", 100, make);
 
         first.close();
         lists.machines().add("test", "test:mill", 0, mill::get);
         kept.clear();
-        kept.get(lists, "test:mill", make);
+        kept.get(lists, "test:mill", 100, make);
 
         assertThat(log.lines.stream().filter(line -> line.contains("broken bench")))
                 .hasSize(2);
@@ -512,15 +512,15 @@ class RecipeListTest {
 
         for (int pass = 1; pass <= 2; pass++) {
             for (int again = 0; again < 2; again++) {
-                assertThat(kept.starts(lists, "press", recipes, "rock", List.of(), 2, stacks))
+                assertThat(kept.starts(lists, "press", 100, recipes, "rock", List.of(), 2, stacks))
                         .isTrue();
-                assertThat(kept.starts(lists, "press", recipes, "coal", List.of(), 2, stacks))
+                assertThat(kept.starts(lists, "press", 100, recipes, "coal", List.of(), 2, stacks))
                         .isFalse();
-                assertThat(kept.starts(lists, "press", recipes, "rock", List.of("coal"), 2, stacks))
+                assertThat(kept.starts(lists, "press", 100, recipes, "rock", List.of("coal"), 2, stacks))
                         .isTrue();
-                assertThat(kept.starts(lists, "press", recipes, "rock", List.of("coal"), 1, stacks))
+                assertThat(kept.starts(lists, "press", 100, recipes, "rock", List.of("coal"), 1, stacks))
                         .isFalse();
-                assertThat(kept.starts(lists, "mill", recipes, "rock", List.of(), 2, stacks))
+                assertThat(kept.starts(lists, "mill", 100, recipes, "rock", List.of(), 2, stacks))
                         .isTrue();
             }
             assertThat(asked).hasValue(5 * pass);
@@ -558,7 +558,8 @@ class RecipeListTest {
                         lists,
                         lists.machines().find(PRESS).orElseThrow(),
                         (what, stack) -> what.matches(facts(stacks.id(stack))),
-                        host),
+                        host,
+                        100),
                 offered,
                 List.of(present),
                 inputs,
@@ -686,7 +687,7 @@ class RecipeListTest {
                     throw new IllegalStateException("broken");
                 }));
 
-        var needs = kept.get(lists, "press", make).getFirst().needs();
+        var needs = kept.get(lists, "press", 100, make).getFirst().needs();
         assertThatThrownBy(needs::get).isInstanceOf(IllegalStateException.class);
         assertThat(needs.get()).isNull();
         assertThat(asked).hasValue(1);
@@ -771,8 +772,8 @@ class RecipeListTest {
         };
 
         for (int pass = 1; pass <= 2; pass++) {
-            kept.get(lists, "press", make).getFirst().needs().get();
-            kept.get(lists, "press", make).getFirst().needs().get();
+            kept.get(lists, "press", 100, make).getFirst().needs().get();
+            kept.get(lists, "press", 100, make).getFirst().needs().get();
 
             assertThat(built).hasValue(pass);
             assertThat(asked).hasValue(pass);

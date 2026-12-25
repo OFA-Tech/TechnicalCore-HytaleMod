@@ -93,6 +93,7 @@ ui.items = Objetos dentro
 ui.yourItems = Tus objetos
 machine.noResult = Un resultado no tiene objeto: define el objeto preferido del material
 machine.tankFull = Un tanque de salida está lleno
+machine.tankTooSmall = Un tanque es demasiado pequeño para esta receta
 machine.noTank = Ningún tanque de salida puede contener lo que hizo un trabajo
 machine.shapeChanged = El addon cambió los tanques, por eso esta máquina queda apagada
 ui.chance = Probabilidad: {chances}

@@ -46,13 +46,14 @@ public final class PipeRecipes {
      * next tick is soon enough.
      */
     public static final class Kept<S> {
-        private final Map<String, List<Candidate<S>>> kept = new HashMap<>();
+        private final Map<List<Object>, List<Candidate<S>>> kept = new HashMap<>();
         private final Map<List<Object>, Boolean> answers = new HashMap<>();
 
         /** A machine type whose recipes cannot be listed gets none until cleared, and costs no other pipe. */
-        public List<Candidate<S>> get(AddonLists lists, String type, Supplier<List<Candidate<S>>> make) {
+        public List<Candidate<S>> get(
+                AddonLists lists, String type, long tankPercent, Supplier<List<Candidate<S>>> make) {
             return kept.computeIfAbsent(
-                    type,
+                    List.of(type, tankPercent),
                     key -> lists.attempt(
                                     AddonLists.MACHINES,
                                     type,
@@ -67,6 +68,7 @@ public final class PipeRecipes {
         public boolean starts(
                 AddonLists lists,
                 String type,
+                long tankPercent,
                 List<Candidate<S>> recipes,
                 S offered,
                 List<S> present,
@@ -75,6 +77,7 @@ public final class PipeRecipes {
             // Whole stacks of one, because a recipe may tell apart two stacks of one item by their data.
             List<Object> question = List.of(
                     type,
+                    tankPercent,
                     inputs,
                     items.withCount(offered, 1),
                     present.stream().map(stack -> items.withCount(stack, 1)).toList());

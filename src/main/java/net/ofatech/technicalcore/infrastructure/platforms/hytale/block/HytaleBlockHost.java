@@ -21,6 +21,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.function.ToLongFunction;
 import java.util.stream.Stream;
 import net.ofatech.controlcore.api.MaterialsApi;
 import net.ofatech.technicalcore.application.addon.AddonLists;
@@ -30,6 +31,7 @@ import net.ofatech.technicalcore.application.machine.ListedRecipes;
 import net.ofatech.technicalcore.application.machine.PipeRecipes;
 import net.ofatech.technicalcore.application.machine.PipeSlots;
 import net.ofatech.technicalcore.domain.energy.Cable;
+import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.line.Face;
 import net.ofatech.technicalcore.domain.machine.BlockKind;
 import net.ofatech.technicalcore.domain.machine.ItemFacts;
@@ -197,7 +199,7 @@ final class HytaleBlockHost implements BlockHost<ItemStack> {
     }
 
     @Override
-    public Neighbour beside(Face face) {
+    public Neighbour beside(Face face, ToLongFunction<BlockPos> tankPercent) {
         BlockContainer found = neighbours.apply(face);
         if (found == null) {
             return null;
@@ -210,7 +212,10 @@ final class HytaleBlockHost implements BlockHost<ItemStack> {
         OwnBlock own = found.own();
         return own == null
                 ? new Neighbour(PipeSlots.chest(items, box, size), found.pos(), false)
-                : new Neighbour(pipeSide(own, box, Math.min(own.inputs(), size), size), found.pos(), true);
+                : new Neighbour(
+                        pipeSide(own, box, Math.min(own.inputs(), size), size, tankPercent.applyAsLong(found.pos())),
+                        found.pos(),
+                        true);
     }
 
     @Override
@@ -222,21 +227,22 @@ final class HytaleBlockHost implements BlockHost<ItemStack> {
      * @param inputs how many of the slots are input slots
      * @return the block as a pipe sees it: it takes only what it has a use for, so a pipe never clogs the inputs
      */
-    private PipeSlots<ItemStack> pipeSide(OwnBlock own, PipeBox box, int inputs, int size) {
+    private PipeSlots<ItemStack> pipeSide(OwnBlock own, PipeBox box, int inputs, int size, long percent) {
         MachineType machine = own.kind() == BlockKind.MACHINE
                 ? lists.machines().find(own.type()).orElse(null)
                 : null;
         if (own.kind() == BlockKind.MACHINE) {
             var recipes = machine == null
                     ? List.<PipeRecipes.Candidate<ItemStack>>of()
-                    : pipeRecipes.get(lists, own.type(), () -> candidates(machine));
+                    : pipeRecipes.get(lists, own.type(), percent, () -> candidates(machine, percent));
             return PipeSlots.machine(
                     items,
                     box,
                     inputs,
                     size,
                     stack -> PipeRecipes.takes(lists, recipes, stack),
-                    (stack, present) -> pipeRecipes.starts(lists, own.type(), recipes, stack, present, inputs, items));
+                    (stack, present) ->
+                            pipeRecipes.starts(lists, own.type(), percent, recipes, stack, present, inputs, items));
         }
         return PipeSlots.machine(
                 items,
@@ -248,7 +254,7 @@ final class HytaleBlockHost implements BlockHost<ItemStack> {
     }
 
     /** The bench recipes and the listed ones, the same way. */
-    private List<PipeRecipes.Candidate<ItemStack>> candidates(MachineType type) {
+    private List<PipeRecipes.Candidate<ItemStack>> candidates(MachineType type, long percent) {
         return Stream.concat(
                         recipes(type)
                                 .map(recipe ->
@@ -261,7 +267,7 @@ final class HytaleBlockHost implements BlockHost<ItemStack> {
                                                     .map(HytaleBlockHost::pipeNeed)
                                                     .toList();
                                         })),
-                        ListedRecipes.candidates(lists, type, this::matches, this).stream())
+                        ListedRecipes.candidates(lists, type, this::matches, this, percent).stream())
                 .toList();
     }
 

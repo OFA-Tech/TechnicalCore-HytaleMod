@@ -173,7 +173,7 @@ class PipeSlotsTest {
                     stack -> true,
                     (stack, present) -> kept == null
                             ? PipeRecipes.starts(lists, "test:machine", candidates, stack, present, inputs, limited)
-                            : kept.starts(lists, "test:machine", candidates, stack, present, inputs, limited));
+                            : kept.starts(lists, "test:machine", 100, candidates, stack, present, inputs, limited));
             // Everything the recipes name a sample of is there, and maybe more.
             boolean endless = random.nextBoolean();
             List<Stack> offered = order.stream()
@@ -486,14 +486,22 @@ class PipeSlotsTest {
         var stacks = new Limited(new HashMap<>());
         AddonLists lists = new AddonLists(new FakeClashes(), new RecordingLog());
 
-        assertThat(kept.starts(lists, "test:machine", recipes, stack("cell#full", 1), List.of(), 2, stacks))
+        assertThat(kept.starts(lists, "test:machine", 100, recipes, stack("cell#full", 1), List.of(), 2, stacks))
                 .isFalse();
-        assertThat(kept.starts(lists, "test:machine", recipes, stack("cell", 1), List.of(), 2, stacks))
+        assertThat(kept.starts(lists, "test:machine", 100, recipes, stack("cell", 1), List.of(), 2, stacks))
                 .isTrue();
         assertThat(kept.starts(
-                        lists, "test:machine", recipes, stack("coal", 1), List.of(stack("cell#full", 1)), 2, stacks))
+                        lists,
+                        "test:machine",
+                        100,
+                        recipes,
+                        stack("coal", 1),
+                        List.of(stack("cell#full", 1)),
+                        2,
+                        stacks))
                 .isFalse();
-        assertThat(kept.starts(lists, "test:machine", recipes, stack("coal", 1), List.of(stack("cell", 1)), 2, stacks))
+        assertThat(kept.starts(
+                        lists, "test:machine", 100, recipes, stack("coal", 1), List.of(stack("cell", 1)), 2, stacks))
                 .isTrue();
     }
 

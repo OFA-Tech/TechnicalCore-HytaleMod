@@ -14,6 +14,7 @@ import java.util.UUID;
 import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.function.ToLongFunction;
 import net.ofatech.technicalcore.application.addon.AddonLists;
 import net.ofatech.technicalcore.application.event.DomainEventBus;
 import net.ofatech.technicalcore.domain.energy.CableData;
@@ -1466,7 +1467,7 @@ class PlacedBlocksTest {
 
             @Override
             public Optional<List<String>> take(Map<String, Integer> items) {
-                return Optional.of(List.of());
+                return Optional.of(List.copyOf(items.keySet()));
             }
         };
     }
@@ -1913,7 +1914,7 @@ class PlacedBlocksTest {
 
         assertThat(host.outputs).containsExactly("bar");
         MachineType furnace = lists.machines().find(FURNACE).orElseThrow();
-        assertThat(ListedRecipes.candidates(lists, furnace, (what, stack) -> true, host))
+        assertThat(ListedRecipes.candidates(lists, furnace, (what, stack) -> true, host, 100))
                 .isEmpty();
     }
 
@@ -1956,7 +1957,7 @@ class PlacedBlocksTest {
         var oil = new ContentAmount(LIQUIDS, "test:oil", 1);
         List<RecipeType.Result> none = List.of();
         BiFunction<List<ContentAmount>, List<ContentAmount>, Boolean> runs = (used, made) ->
-                ListedRecipes.hasTanksFor(machine, new RecipeType("Furnace", 500, List.of(), none, used, made));
+                ListedRecipes.hasTanksFor(machine, new RecipeType("Furnace", 500, List.of(), none, used, made), 1_000);
 
         assertThat(runs.apply(List.of(water), List.of(oil))).isTrue();
         assertThat(runs.apply(List.of(water, oil), List.of(oil))).isFalse();
@@ -1965,6 +1966,93 @@ class PlacedBlocksTest {
                 .isFalse();
         // The larger tank is on the input side only.
         assertThat(runs.apply(List.of(oil), List.of(water))).isFalse();
+    }
+
+    private void addBiggerTanks() {
+        lists.upgrades().add("test", "test:big", 0, () -> UpgradeType.of("big").change(UpgradeType.CAPACITY, 100));
+    }
+
+    @Test
+    void aRecipeThatNeedsALargerTankThanNowHidesNoOtherRecipe() {
+        addWasher(1_000, 20);
+        var ore = new RecipeType.Ingredient("ore", 1);
+        addWashing("technicalcore", "technicalcore:wash", List.of(ore, ore), 40);
+        Host host = load(0, BlockKind.MACHINE, WASHER, washer(List.of(), List.of(tank(true, "test:water", 40))));
+        host.inputs.addAll(List.of("ore", "ore"));
+
+        run(10_000);
+
+        assertThat(host.outputs).containsExactly("bar", "bar");
+        assertThat((List<?>) host.saved.values().get("Tanks")).isEqualTo(List.of(tank(true, "test:water", 40)));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        // The output tank is too small, then the input tank.
+        "1000, 20, 40",
+        "30, 1000, 30"
+    })
+    void aRecipeThatOnlyNeedsALargerTankSaysSoUntilOneIsThere(long in, long out, long water) {
+        addBiggerTanks();
+        addWasher(in, out);
+        addWashing("technicalcore", "technicalcore:wash", List.of(new RecipeType.Ingredient("dirt", 1)), 40);
+        Host host = load(0, BlockKind.MACHINE, WASHER, washer(List.of(), List.of(tank(true, "test:water", water))));
+        host.inputs.add("dirt");
+
+        run(5_000);
+
+        assertThat(host.inputs).containsExactly("dirt");
+        assertThat(blocks.readout(at(0)).orElseThrow().reason()).isEqualTo("technicalcore.machine.tankTooSmall");
+    }
+
+    @Test
+    void anUpgradeThatMakesTheTankLargeEnoughLetsTheRecipeRun() {
+        addBiggerTanks();
+        addWasher(1_000, 20);
+        addWashing("technicalcore", "technicalcore:wash", List.of(new RecipeType.Ingredient("dirt", 1)), 40);
+        Host host = load(0, BlockKind.MACHINE, WASHER, washer(List.of("big"), List.of(tank(true, "test:water", 40))));
+        host.inputs.add("dirt");
+
+        run(5_000);
+
+        assertThat(host.outputs).containsExactly("bar");
+    }
+
+    @Test
+    void aJobWhoseTankUpgradeIsTakenOutWaitsAndLosesNothing() {
+        addBiggerTanks();
+        addWasher(1_000, 20);
+        addWashing("technicalcore", "technicalcore:wash", List.of(new RecipeType.Ingredient("dirt", 1)), 40);
+        Host host = load(0, BlockKind.MACHINE, WASHER, washer(List.of("big"), List.of(tank(true, "test:water", 40))));
+        host.inputs.add("dirt");
+        run(100);
+        blocks.removeUpgrade(at(0), 0, pocket());
+
+        run(5_000);
+
+        assertThat(host.outputs).isEmpty();
+        assertThat((List<?>) host.saved.values().get("Jobs")).hasSize(1);
+        assertThat(blocks.readout(at(0)).orElseThrow().reason()).isEqualTo("technicalcore.machine.tankTooSmall");
+        assertThat(blocks.addUpgrade(at(0), "big", pocket()).isSuccess()).isTrue();
+        run(5_000);
+        assertThat(host.outputs).containsExactly("bar");
+    }
+
+    @Test
+    void pipesJudgeARecipeByTheTanksAsTheyAre() {
+        addWasher(1_000, 20);
+        addWashing("technicalcore", "technicalcore:wash", List.of(new RecipeType.Ingredient("dirt", 1)), 40);
+        MachineType washer = lists.machines().find(WASHER).orElseThrow();
+        Host host = new Host();
+
+        assertThat(ListedRecipes.candidates(lists, washer, (what, stack) -> true, host, 100))
+                .isEmpty();
+        assertThat(ListedRecipes.candidates(lists, washer, (what, stack) -> true, host, 200))
+                .hasSize(1);
+        var kept = new PipeRecipes.Kept<String>();
+        var one = new PipeRecipes.Candidate<String>("recipes", "test:one", List::of);
+        assertThat(kept.get(lists, WASHER, 100, List::of)).isEmpty();
+        assertThat(kept.get(lists, WASHER, 200, () -> List.of(one))).hasSize(1);
     }
 
     @Test
@@ -2284,8 +2372,13 @@ class PlacedBlocksTest {
         /** Where every container is that is not ours. */
         static final BlockPos CHEST = new BlockPos(9, 9, 9);
 
+        long tankPercent;
+
         @Override
-        public Neighbour beside(Face face) {
+        public Neighbour beside(Face face, ToLongFunction<BlockPos> percent) {
+            if (own.containsKey(face)) {
+                tankPercent = percent.applyAsLong(own.get(face));
+            }
             Container container = beside.get(face);
             BlockPos ours = own.get(face);
             if (container == null && ours == null) {

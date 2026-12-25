@@ -83,6 +83,7 @@ class WorldBlocksTest {
                                     new net.ofatech.technicalcore.fakes.FakeClashes(),
                                     new net.ofatech.technicalcore.fakes.RecordingLog()),
                             "press",
+                            100,
                             () -> {
                                 built.incrementAndGet();
                                 return java.util.List.of();
