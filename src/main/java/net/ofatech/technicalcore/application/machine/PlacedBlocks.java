@@ -171,6 +171,11 @@ public final class PlacedBlocks<S> {
             return null;
         }
 
+        /** @return the highest temperature it can bring a heat line to, or 0 if it makes no heat */
+        default int topCelsius() {
+            return 0;
+        }
+
         /** @return how it connects to shafts, or null */
         default Part part() {
             return null;
@@ -346,6 +351,11 @@ public final class PlacedBlocks<S> {
             share.step(step.millis());
             device.make(step.millis(), share.last());
             return false;
+        }
+
+        @Override
+        public int topCelsius() {
+            return entry.celsius();
         }
 
         @Override
@@ -677,6 +687,11 @@ public final class PlacedBlocks<S> {
         }
 
         @Override
+        public int topCelsius() {
+            return entry.celsius();
+        }
+
+        @Override
         public SavedData data(Access access, Set<Face> closed) {
             return ConverterSave.FORMAT.write(
                     new MachineBlock<>(type, access, closed, new ConverterSave(false, converter.data())));
@@ -820,6 +835,7 @@ public final class PlacedBlocks<S> {
                     Map.of(),
                     null,
                     "",
+                    null,
                     null);
         }
 
@@ -1208,6 +1224,10 @@ public final class PlacedBlocks<S> {
             return Optional.empty();
         }
         Readout readout = own(block);
+        int top = block.body.topCelsius();
+        if (top > 0) {
+            readout = readout.withHeat(celsiusBeside(pos), top);
+        }
         Line line = block.body.part() == null ? null : shafts.lines().lineAt(pos);
         // A line has no speed between a change and the next step.
         LineSpeed speed = line == null ? null : shafts.lines().speed(line);
@@ -1216,6 +1236,15 @@ public final class PlacedBlocks<S> {
         }
         Turning turning = new Turning(shafts.lines().speedOf(pos), speed.force(), speed.load(), speed.at());
         return Optional.of(readout.withTurning(turningState(pos, readout.state(), stateOf(line, speed)), turning));
+    }
+
+    /** @return the temperature of the hottest heat line connected here, or null if there is none */
+    private Integer celsiusBeside(BlockPos pos) {
+        return heat.linesAt(pos).stream()
+                .map(heat.lines()::status)
+                .map(line -> (int) HeatLoad.celsius(line.stored(), line.capacity()))
+                .max(Integer::compare)
+                .orElse(null);
     }
 
     /** @return what the block says about itself, without its line */

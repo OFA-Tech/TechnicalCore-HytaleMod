@@ -14,7 +14,8 @@
 - Power without fuel, not tested in the game yet: a solar panel, windmill, water wheel and hand crank. Their models are
   placeholders.
 - Heat, not tested in the game yet: a heat pipe, a firebox that burns fuel, a lava collector and
-  an electric heater. Nothing takes heat out of a pipe yet.
+  an electric heater. Nothing takes heat out of a pipe yet. Use a heat pipe to see its
+  temperature; the heat blocks show it too, and the highest they reach.
 - Pipes for items, not tested in the game yet: each side of a pipe joins other pipes, pulls, pushes or is closed, with
   a filter of up to 9 items. They work with Hytale's chests and our machines. Admins can stop pipes from taking items
   out of chests, and protection mods can refuse every move.

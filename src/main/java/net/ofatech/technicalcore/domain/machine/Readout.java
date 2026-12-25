@@ -24,7 +24,8 @@ import net.ofatech.technicalcore.domain.pipe.PipeFace;
  * @param pipe the faces of a pipe that differ from {@link PipeFace#CONNECT}, empty for every other block
  * @param contents what is in a tank, or null for every other block
  * @param reason key of the text that says why an addon's block gives nothing, or empty
- * @param celsius how warm a heat line is, or null for every other block
+ * @param celsius how warm the heat line is that this is, or that it is beside, or null
+ * @param topCelsius the highest a block that makes heat can bring its line to, or null for every other block
  */
 public record Readout(
         BlockKind kind,
@@ -46,7 +47,8 @@ public record Readout(
         Map<Face, PipeFace> pipe,
         Contents contents,
         String reason,
-        Integer celsius) {
+        Integer celsius,
+        Integer topCelsius) {
 
     /** Which way a converter works. */
     public enum Mode {
@@ -120,7 +122,7 @@ public record Readout(
             long watts) {
         return new Readout(
                 kind, type, access, closed, state, energy, capacity, watts, 0, 0, 0, Map.of(), List.of(), 0, null, null,
-                Map.of(), null, "", null);
+                Map.of(), null, "", null, null);
     }
 
     public Readout withState(State other) {
@@ -148,7 +150,37 @@ public record Readout(
                 pipe,
                 contents,
                 reason,
-                celsius);
+                celsius,
+                topCelsius);
+    }
+
+    /**
+     * @param degrees of the heat line beside it, or null if there is none
+     * @param top the highest it can bring a line to
+     */
+    public Readout withHeat(Integer degrees, int top) {
+        return new Readout(
+                kind,
+                type,
+                access,
+                closed,
+                state,
+                energy,
+                capacity,
+                watts,
+                paidJoules,
+                jobJoules,
+                tier,
+                nextPrice,
+                upgrades,
+                upgradeSlots,
+                mode,
+                turning,
+                pipe,
+                contents,
+                reason,
+                degrees,
+                top);
     }
 
     /** A warm pipe is never full, so it has no capacity to show. */
@@ -173,7 +205,8 @@ public record Readout(
                 pipe,
                 contents,
                 reason,
-                degrees);
+                degrees,
+                topCelsius);
     }
 
     public Readout withMode(Mode other) {
@@ -218,6 +251,7 @@ public record Readout(
                 faces,
                 inside,
                 why,
-                celsius);
+                celsius,
+                topCelsius);
     }
 }

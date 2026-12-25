@@ -112,7 +112,7 @@ class BlockFilesTest {
     void everyBlockOfOursExceptTheCableOpensOurPage() {
         own().forEach((id, block) -> {
             BsonDocument interactions = blockType(id).getDocument("Interactions", new BsonDocument());
-            if (block.kind() == BlockKind.LINE) {
+            if (id.equals("TechnicalCore_Cable")) {
                 assertThat(interactions).as(id).isEmpty();
                 return;
             }

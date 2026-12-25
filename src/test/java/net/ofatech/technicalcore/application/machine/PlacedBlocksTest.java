@@ -549,6 +549,59 @@ class PlacedBlocksTest {
     }
 
     @Test
+    void aHeatSourceShowsItsLinesTemperatureAndTheHighestItReaches() {
+        heaterParts();
+        Host firebox = load(0, BlockKind.SOURCE, "test:firebox", null);
+        firebox.fuel = 100;
+        run(100);
+        assertThat(readout(0).celsius()).isNull();
+        assertThat(readout(0).topCelsius()).isEqualTo(100);
+
+        load(1, BlockKind.LINE, "test:heatpipe", null);
+        run(1_000);
+
+        assertThat(readout(0).celsius()).isEqualTo(readout(1).celsius()).isGreaterThan(20);
+        assertThat(readout(0).capacity()).isPositive();
+        assertThat(readout(1).topCelsius()).isNull();
+
+        blocks.setFace(at(0), Face.EAST, false);
+        assertThat(readout(0).celsius()).isNull();
+        blocks.setFace(at(0), Face.EAST, true);
+        blocks.setFace(at(1), Face.WEST, false);
+        assertThat(readout(0).celsius()).isNull();
+    }
+
+    @Test
+    void aHeatSourceBetweenTwoLinesShowsTheHotterOne() {
+        heaterParts();
+        load(0, BlockKind.LINE, "test:heatpipe", heated(2_000));
+        load(1, BlockKind.SOURCE, "test:firebox", null);
+        load(2, BlockKind.LINE, "test:heatpipe", heated(8_000));
+        run(50);
+
+        assertThat(readout(1).celsius())
+                .isEqualTo(readout(2).celsius())
+                .isGreaterThan(readout(0).celsius());
+    }
+
+    @Test
+    void aHeaterShowsTheTemperatureOfItsHeatLine() {
+        heaterParts();
+        load(0, BlockKind.STORE, BATTERY, chargedBattery(50_000));
+        load(1, BlockKind.LINE, CABLE, null);
+        load(2, BlockKind.CONVERTER, "test:heater", null);
+        load(3, BlockKind.LINE, "test:heatpipe", null);
+        run(5_000);
+
+        assertThat(readout(2).celsius()).isEqualTo(readout(3).celsius()).isGreaterThan(20);
+        assertThat(readout(2).topCelsius()).isPositive();
+    }
+
+    private Readout readout(int x) {
+        return blocks.readout(at(x)).orElseThrow();
+    }
+
+    @Test
     void aBrokenHeaterWarmsItsPipeNoFurther() {
         heaterParts();
         load(0, BlockKind.STORE, BATTERY, chargedBattery(50_000));

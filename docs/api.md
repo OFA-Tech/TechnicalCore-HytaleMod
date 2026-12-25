@@ -139,7 +139,10 @@ api.sources().add("mymod", "mymod:burner", 0, () -> SourceType.of("technicalcore
 A heat pipe is a line: `LineType.of(PowerKind.HEAT, joulesPerDegree, watts).loses(milliwatts)`, where `loses` is what one
 pipe gives the air each second for each degree it is warmer than the air. A heat source is
 `SourceType.heating(watts, celsius)`: it burns fuel unless you give it a rule, and gives only while its line is colder
-than `celsius`. Nothing takes heat out of a line yet. The readout of a heat pipe has the temperature in `celsius()`, the line's
+than `celsius`. Nothing takes heat out of a line yet. The readout of a block that makes heat
+has the highest it reaches in `topCelsius()`, and in
+`celsius()` the temperature of the hottest line connected to it, or null without one. The readout of a heat pipe has
+the temperature in `celsius()`, the line's
 joules in `energy()` and a `capacity()` of 0, because a warm pipe is never full. Temperatures are whole degrees. Saved
 heat is whole joules, so sharing it out can leave one pipe warmer than the line by at most 1 degree divided by its
 joules per degree.

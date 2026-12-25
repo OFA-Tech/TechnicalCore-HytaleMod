@@ -172,6 +172,9 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
             return Result.success();
         }
         Readout seen = shown.readout();
+        if (heatPipe(seen)) {
+            return Result.success();
+        }
         return switch (event.action) {
             case "Face" -> {
                 for (Face face : Face.values()) {
@@ -283,23 +286,18 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
         commands.set(
                 "#State.TextSpans",
                 Message.translation(now.reason().isEmpty() ? "technicalcore.state." + now.state() : now.reason()));
-        Integer celsius = now.celsius();
-        commands.set(
-                "#Energy.TextSpans",
-                celsius == null
-                        ? Message.translation("technicalcore.ui.energy")
-                                .param("energy", now.energy())
-                                .param("capacity", now.capacity())
-                        : Message.translation("technicalcore.ui.temperature").param("celsius", celsius.intValue()));
-        commands.set("#EnergyBar.Visible", celsius == null);
-        commands.set("#EnergyBar.Value", share(now.energy(), now.capacity()));
+        drawEnergy(commands, now);
         commands.set(
                 "#Power.TextSpans",
                 Message.translation("technicalcore.ui.power").param("watts", now.watts()));
+        commands.set("#Cooling.Visible", heatPipe(now));
         commands.set("#JobBar.Visible", now.jobJoules() > 0);
         commands.set("#JobBar.Value", share(now.paidJoules(), now.jobJoules()));
         drawTurning(commands, now);
         drawContents(commands, now.contents());
+        if (heatPipe(now)) {
+            commands.set("#Power.Visible", false);
+        }
         commands.set(
                 "#Press.Visible",
                 now.kind() == BlockKind.SOURCE
@@ -307,8 +305,8 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
                                 .find(now.type())
                                 .filter(source -> source.pressMillis() > 0)
                                 .isPresent());
-        // A source that turns a shaft connects to no cable.
-        boolean faces = now.kind() != BlockKind.SOURCE || now.turning() == null;
+        // A source that turns a shaft connects to no cable, and a heat pipe's screen only shows.
+        boolean faces = (now.kind() != BlockKind.SOURCE || now.turning() == null) && !heatPipe(now);
         commands.set("#FacesA.Visible", faces);
         commands.set("#FacesB.Visible", faces);
         for (Face face : Face.values()) {
@@ -321,9 +319,40 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
                 "#Private.TextSpans",
                 Message.translation(
                         now.access().closed() ? "technicalcore.ui.makePublic" : "technicalcore.ui.makePrivate"));
+        commands.set("#Private.Visible", !heatPipe(now));
         commands.set("#Tier.Visible", now.tier() > 0);
         commands.set("#Tier.Disabled", now.nextPrice().isEmpty());
         commands.set("#Tier.TextSpans", tier(now));
+    }
+
+    private static boolean heatPipe(Readout readout) {
+        return readout.kind() == BlockKind.LINE && readout.celsius() != null;
+    }
+
+    /** A block with heat shows its temperature in place of the energy in it. */
+    private static void drawEnergy(UICommandBuilder commands, Readout now) {
+        Integer celsius = now.celsius();
+        Integer top = now.topCelsius();
+        Message text;
+        float bar = 0;
+        if (top != null && celsius != null) {
+            text = Message.translation("technicalcore.ui.temperatureOf")
+                    .param("celsius", celsius.intValue())
+                    .param("top", top.intValue());
+            bar = share(celsius, top);
+        } else if (top != null) {
+            text = Message.translation("technicalcore.ui.noHeatPipe").param("top", top.intValue());
+        } else if (celsius != null) {
+            text = Message.translation("technicalcore.ui.temperature").param("celsius", celsius.intValue());
+        } else {
+            text = Message.translation("technicalcore.ui.energy")
+                    .param("energy", now.energy())
+                    .param("capacity", now.capacity());
+            bar = share(now.energy(), now.capacity());
+        }
+        commands.set("#Energy.TextSpans", text);
+        commands.set("#EnergyBar.Visible", !heatPipe(now));
+        commands.set("#EnergyBar.Value", bar);
     }
 
     private static void drawTurning(UICommandBuilder commands, Readout now) {
@@ -417,7 +446,7 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
     }
 
     private static float share(long part, long whole) {
-        return whole <= 0 ? 0 : (float) ((double) part / whole);
+        return whole <= 0 ? 0 : (float) Math.min(1, (double) part / whole);
     }
 
     private static int number(String text) {

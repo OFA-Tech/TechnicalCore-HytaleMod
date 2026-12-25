@@ -45,6 +45,12 @@ $C.@PageOverlay {
         Anchor: (Height: 22);
       }
 
+      Label #Cooling {
+        Text: %technicalcore.ui.cooling;
+        Style: (...$C.@DefaultLabelStyle, FontSize: 13, Wrap: true);
+        Anchor: (Height: 22);
+      }
+
       Label #Liquid {
         Style: @TextStyle;
         Anchor: (Height: 22);

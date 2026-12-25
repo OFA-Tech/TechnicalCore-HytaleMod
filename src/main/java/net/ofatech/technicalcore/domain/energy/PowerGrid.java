@@ -86,6 +86,22 @@ public final class PowerGrid {
         }
     }
 
+    /** @return the lines an attached device is connected to */
+    public List<Line> linesAt(BlockPos pos) {
+        Attached device = devices.get(pos);
+        List<Line> found = new ArrayList<>();
+        if (device != null) {
+            for (Face face : device.open()) {
+                BlockPos next = pos.next(face);
+                Line line = lines.lineAt(next);
+                if (line != null && lines.openFaces(next).contains(face.opposite())) {
+                    found.add(line);
+                }
+            }
+        }
+        return found;
+    }
+
     private List<Device> find(Line line) {
         Map<BlockPos, Device> found = new LinkedHashMap<>();
         for (BlockPos cable : line.members().stream().sorted().toList()) {

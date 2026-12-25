@@ -23,6 +23,19 @@
     "HitboxType": "Beam",
     "VariantRotation": "Pipe",
     "IgnoreSupportWhenPlaced": true,
+    "InteractionHint": "server.interactionHints.openDoor",
+    "Interactions": {
+      "Use": {
+        "Interactions": [
+          {
+            "Type": "OpenCustomUI",
+            "Page": {
+              "Id": "TechnicalCore_Machine"
+            }
+          }
+        ]
+      }
+    },
     "Gathering": {
       "Breaking": {
         "GatherType": "Rocks",
