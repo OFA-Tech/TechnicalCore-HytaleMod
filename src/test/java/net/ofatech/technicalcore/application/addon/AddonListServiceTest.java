@@ -97,4 +97,23 @@ class AddonListServiceTest {
 
         assertThat(list.find("mymod:crusher")).contains("original");
     }
+
+    @Test
+    void anotherErrorOfTheSameClassIsWrittenButOnlyAFewOfThem() {
+        RecordingLog log = new RecordingLog();
+        var lists = new net.ofatech.technicalcore.application.addon.AddonLists(new FakeClashes(), log);
+
+        lists.skip("recipes", "test:r", new IllegalStateException("first"));
+        lists.skip("recipes", "test:r", new IllegalStateException("first"));
+        lists.skip("recipes", "test:r", new IllegalStateException("second"));
+        assertThat(log.lines).hasSize(2);
+
+        for (int i = 0; i < 100; i++) {
+            lists.skip("recipes", "test:r", new IllegalStateException("at " + i));
+        }
+        assertThat(log.lines).hasSize(5);
+
+        lists.skip("recipes", "test:long", new IllegalStateException("x".repeat(5_000)));
+        assertThat(log.lines.getLast()).hasSizeLessThan(300);
+    }
 }

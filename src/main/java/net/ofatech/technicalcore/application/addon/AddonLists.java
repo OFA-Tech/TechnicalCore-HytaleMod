@@ -246,8 +246,15 @@ public final class AddonLists {
 
     public void skip(String list, String id, Throwable e) {
         RuleCalls.rethrowIfTheMachines(e);
-        // Another kind of error of the same entry is news.
-        warnOnce(list, id, "skipped " + e.getClass().getName(), "Skipped " + list + " " + id + ": " + e.getMessage());
+        // Another error of the same entry is news, but a message can differ every time, so only a few are written.
+        String message = String.valueOf(e.getMessage());
+        message = message.substring(0, Math.min(message.length(), 200));
+        String kind = "skipped " + e.getClass().getName() + " " + message;
+        String skipped = key(list, id) + "skipped ";
+        if (!warned.contains(key(list, id) + kind)
+                && warned.stream().filter(k -> k.startsWith(skipped)).count() < 5) {
+            warnOnce(list, id, kind, "Skipped " + list + " " + id + ": " + message);
+        }
     }
 
     /** @return how long this item burns, a listed fuel before the game's own, 0 if it is none */
