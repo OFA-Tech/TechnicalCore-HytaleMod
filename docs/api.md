@@ -116,7 +116,8 @@ api.recipes().add("mymod", "mymod:sifting", 0, () -> RecipeType.of(
 - A recipe has at most 16 ingredients.
 - While the results of the best recipe have no room, the next one starts instead, but only if it takes none of the same
   items and none of the same contents. This holds for bench recipes too. When none can start, the screen says the
-  output is full.
+  output is full. Once something is taken out of the outputs, nothing starts instead for a minute of loaded time, so the
+  room is kept for the best recipe. An output emptied less often than that may never make room for it.
 - Pipes give each item one input slot. A pipe starts a new one only if the recipe could then be made from one full
   stack of each item known there: the offered one, those in the slots and the items the recipe names (an ingredient by
   item, or by material with its linked item). So 40 gold and 40 of any metal at 64 to a stack take gold only once a
