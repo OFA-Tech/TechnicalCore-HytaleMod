@@ -2,6 +2,8 @@ package net.ofatech.technicalcore.domain.rotation;
 
 import java.util.Optional;
 import net.ofatech.technicalcore.domain.energy.HeatLoad;
+import net.ofatech.technicalcore.domain.energy.PowerKind;
+import net.ofatech.technicalcore.domain.guard.DomainException;
 import net.ofatech.technicalcore.domain.guard.Guard;
 import net.ofatech.technicalcore.domain.line.Face;
 import net.ofatech.technicalcore.domain.rule.ConverterRule;
@@ -22,9 +24,11 @@ public final class ConverterType {
             String liquid,
             String gas,
             long liquidAmount,
-            long gasAmount) {
+            long gasAmount,
+            String from,
+            String to) {
 
-        private Values with(int newKept, ConverterRule newRule) {
+        private Values with(int newKept, ConverterRule newRule, String newFrom) {
             return new Values(
                     capacity,
                     force,
@@ -36,7 +40,9 @@ public final class ConverterType {
                     liquid,
                     gas,
                     liquidAmount,
-                    gasAmount);
+                    gasAmount,
+                    newFrom,
+                    to);
         }
     }
 
@@ -45,7 +51,7 @@ public final class ConverterType {
     private ConverterType(Values values) {
         Guard.inRange(values.capacity, 1, Engine.MAX_FORCE, "capacity");
         Guard.inRange(values.kept, 1, 1_000, "kept");
-        if (values.celsius == 0) {
+        if (values.celsius == 0 && values.to == null) {
             new Engine(1, values.force, values.topSpeed);
         }
         this.values = values;
@@ -59,7 +65,8 @@ public final class ConverterType {
      * @param topSpeed turns per minute it can turn a shaft with
      */
     public static ConverterType of(long capacity, long force, int topSpeed) {
-        return new ConverterType(new Values(capacity, force, topSpeed, KEPT, null, 0, 0, null, null, 0, 0));
+        return new ConverterType(
+                new Values(capacity, force, topSpeed, KEPT, null, 0, 0, null, null, 0, 0, PowerKind.ELECTRICITY, null));
     }
 
     /**
@@ -72,8 +79,20 @@ public final class ConverterType {
     public static ConverterType heating(long watts, int celsius) {
         Guard.inRange(watts, 1, Engine.MAX_FORCE, "watts");
         Guard.inRange(celsius, HeatLoad.AIR + 1, 100_000, "celsius");
-        return new ConverterType(
-                new Values(Math.max(1_000, watts / 2), 0, 0, 1_000, null, watts, celsius, null, null, 0, 0));
+        return new ConverterType(new Values(
+                Math.max(1_000, watts / 2),
+                0,
+                0,
+                1_000,
+                null,
+                watts,
+                celsius,
+                null,
+                null,
+                0,
+                0,
+                PowerKind.ELECTRICITY,
+                null));
     }
 
     /**
@@ -95,8 +114,20 @@ public final class ConverterType {
         Guard.inRange(celsius, HeatLoad.AIR + 1, 100_000, "celsius");
         Guard.inRange(liquidAmount, 1, Engine.MAX_FORCE, "liquidAmount");
         Guard.inRange(gasAmount, 1, Engine.MAX_FORCE, "gasAmount");
-        return new ConverterType(
-                new Values(1, 0, 0, 1_000, null, watts, celsius, liquid, gas, liquidAmount, gasAmount));
+        return new ConverterType(new Values(
+                1,
+                0,
+                0,
+                1_000,
+                null,
+                watts,
+                celsius,
+                liquid,
+                gas,
+                liquidAmount,
+                gasAmount,
+                PowerKind.ELECTRICITY,
+                null));
     }
 
     /**
@@ -111,18 +142,64 @@ public final class ConverterType {
         Guard.inRange(gasAmount, 1, Engine.MAX_FORCE, "gasAmount");
         long watts = FuelEngine.watts(new Engine(1, force, topSpeed));
         long buffer = Math.clamp(watts / 2, 1_000, Engine.MAX_FORCE);
-        return new ConverterType(new Values(buffer, force, topSpeed, KEPT, null, 0, 0, null, gas, 0, gasAmount));
+        return new ConverterType(new Values(
+                buffer, force, topSpeed, KEPT, null, 0, 0, null, gas, 0, gasAmount, PowerKind.ELECTRICITY, null));
+    }
+
+    /**
+     * One that takes power of one kind from a line and gives another kind to a line, never the other way round. It keeps
+     * 90% unless {@link #kept} says otherwise. Its buffer holds half a second of its power.
+     *
+     * @param from electricity or a kind that an addon added
+     * @param to another such kind
+     * @param watts the power it takes at most
+     */
+    public static ConverterType between(String from, String to, long watts) {
+        stored(from);
+        stored(to);
+        Guard.inRange(watts, 1, Engine.MAX_FORCE, "watts");
+        if (from.equals(to)) {
+            throw new DomainException("A converter needs two different kinds, not " + from + " twice");
+        }
+        return new ConverterType(
+                new Values(Math.max(1_000, watts / 2), 0, 0, KEPT, null, watts, 0, null, null, 0, 0, from, to));
+    }
+
+    /** @param kind what a heater or a shaft converter takes or gives instead of electricity */
+    public ConverterType kind(String kind) {
+        stored(kind);
+        if (values.to != null || values.gas != null) {
+            throw new DomainException("This converter has no electric side to replace");
+        }
+        return new ConverterType(values.with(values.kept, values.rule, kind));
+    }
+
+    private static void stored(String kind) {
+        Guard.notBlank(kind, "kind");
+        if (PowerKind.HEAT.equals(kind) || PowerKind.ROTATION.equals(kind)) {
+            throw new DomainException("Only electricity and the kinds of addons are converted this way, not " + kind);
+        }
+    }
+
+    /** @return the kind on its electric side, or what it takes if it gives {@link #to} */
+    public String kind() {
+        return values.from;
+    }
+
+    /** @return the kind a converter between two lines gives, or null */
+    public String to() {
+        return values.to;
     }
 
     /** @param thousandths how much of the energy is left after converting, 1 to 1,000 */
     public ConverterType kept(int thousandths) {
-        return new ConverterType(values.with(thousandths, values.rule));
+        return new ConverterType(values.with(thousandths, values.rule, values.from));
     }
 
     /** @param rule slows it down */
     public ConverterType rule(ConverterRule rule) {
         Guard.notNull(rule, "rule");
-        return new ConverterType(values.with(values.kept, rule));
+        return new ConverterType(values.with(values.kept, rule, values.from));
     }
 
     /** @return the content id a boiler boils, or null */
@@ -170,7 +247,9 @@ public final class ConverterType {
 
     /** @return the power at its top speed, or what a heater takes */
     public long watts() {
-        return values.celsius == 0 ? FuelEngine.watts(new Engine(1, values.force, values.topSpeed)) : values.heatWatts;
+        return values.celsius == 0 && values.to == null
+                ? FuelEngine.watts(new Engine(1, values.force, values.topSpeed))
+                : values.heatWatts;
     }
 
     public Engine engine(Face facing) {

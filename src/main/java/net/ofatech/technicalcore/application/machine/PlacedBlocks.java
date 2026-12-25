@@ -145,6 +145,8 @@ public final class PlacedBlocks<S> {
         private Access access;
         /** The lines its device or cable is on. */
         private PowerGrid grid;
+        /** Where its second device is, such as the line it gives to. */
+        private PowerGrid second;
         /** The faces that connect to no cable. */
         private Set<Face> closed;
 
@@ -199,7 +201,7 @@ public final class PlacedBlocks<S> {
         }
 
         /** @return what it gives to a line of heat on top of its device, or null */
-        default Device warms() {
+        default Device second() {
             return null;
         }
 
@@ -997,12 +999,12 @@ public final class PlacedBlocks<S> {
         }
     }
 
-    /** Takes electricity from its cables and warms its heat pipes. */
+    /** Takes power from one line and gives it to another: heat pipes, or lines of another kind. */
     private static final class HeaterBody<S> implements Body<S> {
         private final String type;
         private final ConverterType entry;
         private final Converter converter;
-        private final Device warming;
+        private final Device given;
         /** What its rule says, or null if it has none. */
         private final AskedShare share;
 
@@ -1011,7 +1013,7 @@ public final class PlacedBlocks<S> {
             this.entry = entry;
             this.share = share;
             converter = new Converter(entry.capacity(), entry.force(), entry.kept(), saved);
-            warming = converter.warming(entry.celsius());
+            given = entry.to() == null ? converter.warming(entry.celsius()) : converter.supply();
         }
 
         @Override
@@ -1050,8 +1052,8 @@ public final class PlacedBlocks<S> {
         }
 
         @Override
-        public Device warms() {
-            return warming;
+        public Device second() {
+            return given;
         }
 
         @Override
@@ -2242,8 +2244,8 @@ public final class PlacedBlocks<S> {
         if (block.body.device() != null) {
             block.grid.attach(pos, block.body.device(), cableFaces(block));
         }
-        if (block.body.warms() != null) {
-            heat.attach(pos, block.body.warms(), cableFaces(block));
+        if (block.body.second() != null) {
+            block.second.attach(pos, block.body.second(), cableFaces(block));
         }
         if (block.body.part() != null) {
             shafts.add(pos, block.body.part());
@@ -2258,8 +2260,8 @@ public final class PlacedBlocks<S> {
         if (block.body.device() != null) {
             block.grid.detach(pos);
         }
-        if (block.body.warms() != null) {
-            heat.detach(pos);
+        if (block.body.second() != null) {
+            block.second.detach(pos);
         }
         if (block.body.part() != null) {
             shafts.remove(pos);
@@ -2858,8 +2860,8 @@ public final class PlacedBlocks<S> {
         } else if (block.body.device() != null) {
             block.grid.setFaces(pos, cableFaces(block));
         }
-        if (block.body.warms() != null) {
-            heat.setFaces(pos, cableFaces(block));
+        if (block.body.second() != null) {
+            block.second.setFaces(pos, cableFaces(block));
         }
         save(pos, block);
         return true;
@@ -3271,7 +3273,9 @@ public final class PlacedBlocks<S> {
     private Block<S> converter(BlockPos pos, String type, SavedData saved, Face facing, BlockHost<S> host) {
         Optional<MachineBlock<ConverterSave>> data =
                 read(pos, BlockKind.CONVERTER, type, ConverterSave.FORMAT, saved, ConverterSave.NEW);
-        Optional<ConverterType> entry = lists.converters().find(type);
+        Optional<ConverterType> entry = lists.converters()
+                .find(type)
+                .filter(converter -> stored(converter.kind()) && (converter.to() == null || stored(converter.to())));
         Body<S> body;
         if (missing(pos, type, entry) || data.isEmpty()) {
             body = new Off<>(
@@ -3289,7 +3293,12 @@ public final class PlacedBlocks<S> {
             body = converterBody(pos, type, entry.get(), facing, data.get().data(), host);
         }
         Block<S> block = new Block<>(BlockKind.CONVERTER, type, host, body, accessOf(data), closedOf(data), saved);
-        block.grid = body.neededCelsius() > 0 ? heat : grid;
+        block.grid = body.neededCelsius() > 0
+                ? heat
+                : entry.map(known -> gridOf(known.kind())).orElse(grid);
+        if (body.second() != null) {
+            block.second = entry.get().to() == null ? heat : gridOf(entry.get().to());
+        }
         return block;
     }
 
@@ -3322,7 +3331,7 @@ public final class PlacedBlocks<S> {
                     ? new BoilerBody(type, entry, saved, share)
                     : new SteamEngineBody(type, entry, facing, saved, share);
         }
-        return entry.celsius() > 0
+        return entry.celsius() > 0 || entry.to() != null
                 ? new HeaterBody<>(type, entry, saved.data(), share)
                 : new ConverterBody<>(type, entry, facing, saved, share);
     }

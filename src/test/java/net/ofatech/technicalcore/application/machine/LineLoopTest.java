@@ -21,6 +21,7 @@ import net.ofatech.technicalcore.domain.machine.BlockKind;
 import net.ofatech.technicalcore.domain.machine.LineType;
 import net.ofatech.technicalcore.domain.machine.SourceType;
 import net.ofatech.technicalcore.domain.machine.StoreType;
+import net.ofatech.technicalcore.domain.rotation.ConverterType;
 import net.ofatech.technicalcore.domain.rule.BlockView;
 import net.ofatech.technicalcore.domain.rule.Fuel;
 import net.ofatech.technicalcore.domain.rule.Share;
@@ -32,7 +33,8 @@ import org.junit.jupiter.api.Test;
 /**
  * Random play with the lines of two addon kinds, whose rules often try to get more out than went in: lines are cut and
  * joined, blocks leave and come back, the server restarts and an addon goes missing. In thousandths of a joule, the
- * energy of a kind in buffers, lines and fires still burning never grows by more than the fuel that was taken.
+ * energy in buffers, lines and fires still burning never grows by more than the fuel that was taken. Each kind is
+ * counted on its own, unless the seed places converters between them: then both are counted together.
  */
 class LineLoopTest {
 
@@ -43,6 +45,7 @@ class LineLoopTest {
     private static final long FUEL_JOULES = 200;
 
     private Random random;
+    private boolean converting;
     private PlacedBlocks<String> blocks;
     /** What is placed at a cell: its kind and role, and whether its area is loaded. */
     private final Map<Integer, Cell> cells = new HashMap<>();
@@ -65,13 +68,15 @@ class LineLoopTest {
     private final long[] added = new long[KINDS.size()];
     private int cheats;
     private int burned;
+    private int converted;
     private long fuelTaken;
     private int takenOutCharged;
 
     @Test
     void anAddonKindNeverGainsEnergy() {
-        for (long seed = 0; seed < 100; seed++) {
+        for (long seed = 0; seed < 200; seed++) {
             random = new Random(seed);
+            converting = seed % 2 == 1;
             cells.clear();
             blocks = null;
             missing = -1;
@@ -86,8 +91,18 @@ class LineLoopTest {
                 String done = play();
                 blocks.saveAll();
                 long[] now = energy();
+                long[] left = fuel();
+                if (converting) {
+                    // One sum for both kinds, at index 0.
+                    fuel = new long[] {fuel[0] + fuel[1], 0};
+                    added[0] += added[1];
+                    added[1] = 0;
+                    left = new long[] {left[0] + left[1], 0};
+                    now = new long[] {now[0] + now[1], 0};
+                    most = new long[] {most[0] + most[1], 0};
+                }
                 for (int kind = 0; kind < KINDS.size(); kind++) {
-                    long taken = fuel[kind] + added[kind] - fuel()[kind];
+                    long taken = fuel[kind] + added[kind] - left[kind];
                     // A block that was broken took its fuel slots with it.
                     most[kind] += done.startsWith("broke") ? 0 : taken * FUEL_JOULES * 1_000;
                     fuelTaken += done.startsWith("broke") ? 0 : taken;
@@ -99,6 +114,7 @@ class LineLoopTest {
             }
         }
         assertThat(burned).isGreaterThan(1_000);
+        assertThat(converted).isGreaterThan(500);
         assertThat(takenOutCharged).isGreaterThan(300);
         assertThat(fuelTaken).isGreaterThan(500);
         assertThat(logged("Paused the line")).isGreaterThan(500);
@@ -169,7 +185,11 @@ class LineLoopTest {
     }
 
     private void place(int x) {
-        cells.put(x, new Cell(random.nextInt(KINDS.size()), ROLES.get(random.nextInt(ROLES.size()))));
+        cells.put(
+                x,
+                new Cell(
+                        random.nextInt(KINDS.size()),
+                        converting && random.nextInt(4) == 0 ? "prism" : ROLES.get(random.nextInt(ROLES.size()))));
         load(x);
     }
 
@@ -178,6 +198,7 @@ class LineLoopTest {
         BlockKind kind = switch (cell.role) {
             case "well" -> BlockKind.SOURCE;
             case "vein" -> BlockKind.LINE;
+            case "prism" -> BlockKind.CONVERTER;
             default -> BlockKind.STORE;
         };
         String type = KINDS.get(cell.kind) + "_" + cell.role;
@@ -207,6 +228,16 @@ class LineLoopTest {
                             () -> SourceType.of(kind, WATTS).burner(burner()));
             lists.lines().add("test", kind + "_vein", 0, () -> LineType.of(kind, 100, 10_000));
             lists.stores().add("test", kind + "_gem", 0, () -> StoreType.of(kind, 500, 10_000));
+            // Keeps everything, so that any gain of the pair shows in the sum.
+            String other = KINDS.get(1 - i);
+            lists.converters()
+                    .add(
+                            "test",
+                            kind + "_prism",
+                            0,
+                            () -> ConverterType.between(kind, other, WATTS)
+                                    .kept(1_000)
+                                    .rule(view -> Share.of(random.nextInt(1_001))));
         }
         blocks = new PlacedBlocks<>("world", "", lists, new TextItems(), new DomainEventBus(log), log);
         cells.forEach((x, cell) -> {
@@ -279,6 +310,7 @@ class LineLoopTest {
         long[] sum = new long[KINDS.size()];
         cells.values().forEach(cell -> sum[cell.kind] += held(cell));
         burned += sum[0] + sum[1] > 0 ? 1 : 0;
+        converted += cells.values().stream().anyMatch(cell -> cell.role.equals("prism") && held(cell) > 0) ? 1 : 0;
         return sum;
     }
 
@@ -287,7 +319,10 @@ class LineLoopTest {
             return 0;
         }
         Map<String, Object> saved = cell.host.saved.values();
-        return 1_000 * number(saved, "Energy") + number(saved, "Millijoules") + WATTS * number(saved, "BurnMillis");
+        return 1_000 * number(saved, "Energy")
+                + number(saved, "Millijoules")
+                + number(saved, "Thousandths")
+                + WATTS * number(saved, "BurnMillis");
     }
 
     private static long number(Map<String, Object> saved, String key) {

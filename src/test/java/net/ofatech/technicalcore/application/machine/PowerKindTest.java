@@ -1,7 +1,9 @@
 package net.ofatech.technicalcore.application.machine;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.util.Set;
 import net.ofatech.technicalcore.application.addon.AddonLists;
 import net.ofatech.technicalcore.application.event.DomainEventBus;
 import net.ofatech.technicalcore.application.machine.PlacedBlocksTest.Host;
@@ -10,13 +12,19 @@ import net.ofatech.technicalcore.domain.energy.LineFlow;
 import net.ofatech.technicalcore.domain.energy.LineRule;
 import net.ofatech.technicalcore.domain.energy.PowerKind;
 import net.ofatech.technicalcore.domain.event.Subscription;
+import net.ofatech.technicalcore.domain.guard.DomainException;
 import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.line.Face;
+import net.ofatech.technicalcore.domain.machine.Access;
 import net.ofatech.technicalcore.domain.machine.BlockKind;
 import net.ofatech.technicalcore.domain.machine.LineType;
+import net.ofatech.technicalcore.domain.machine.MachineBlock;
 import net.ofatech.technicalcore.domain.machine.Readout;
 import net.ofatech.technicalcore.domain.machine.SourceType;
 import net.ofatech.technicalcore.domain.machine.StoreType;
+import net.ofatech.technicalcore.domain.rotation.ConverterData;
+import net.ofatech.technicalcore.domain.rotation.ConverterSave;
+import net.ofatech.technicalcore.domain.rotation.ConverterType;
 import net.ofatech.technicalcore.domain.rule.Share;
 import net.ofatech.technicalcore.fakes.FakeClashes;
 import net.ofatech.technicalcore.fakes.RecordingLog;
@@ -26,6 +34,7 @@ import org.junit.jupiter.api.Test;
 class PowerKindTest {
 
     private static final String MANA = "test:mana";
+    private static final String AURA = "test:aura";
 
     private final RecordingLog log = new RecordingLog();
     private final AddonLists lists = new AddonLists(new FakeClashes(), log);
@@ -102,6 +111,109 @@ class PowerKindTest {
         run(1_000);
 
         assertThat(blocks.readout(at(1)).orElseThrow().state()).isEqualTo(Readout.State.FAILED);
+    }
+
+    @Test
+    void aConverterTakesOneKindAndGivesAnotherWithTheLoss() {
+        convert();
+        run(10_000);
+
+        long aura = energy(4) + energy(3) + energy(2);
+        assertThat(energy(4)).isPositive();
+        // At most 200 W for 10 s went in, of which 90% is left.
+        assertThat(aura).isLessThanOrEqualTo(1_800);
+    }
+
+    @Test
+    void aConverterWithoutOneOfItsKindsStaysOffAndKeepsItsBuffer() {
+        Subscription aura = convert();
+        run(1_000);
+        var saved = blocks.unload(at(2));
+        aura.close();
+        Host host = new Host();
+        blocks.load(at(2), BlockKind.CONVERTER, "test:prism", saved, Face.UP, host);
+
+        run(1_000);
+
+        assertThat(blocks.readout(at(2)).orElseThrow().state()).isEqualTo(Readout.State.TYPE_MISSING);
+        assertThat(blocks.unload(at(2))).isEqualTo(saved);
+    }
+
+    @Test
+    void aHeaterCanRunOnAnAddonKind() {
+        kind(LineRule.likeElectricity());
+        build();
+        lists.lines().add("test", "test:pipe", 0, () -> LineType.of(PowerKind.HEAT, 10_000, 10_000));
+        lists.converters()
+                .add(
+                        "test",
+                        "test:kiln",
+                        0,
+                        () -> ConverterType.heating(1_000, 100).kind(MANA));
+        blocks.load(new BlockPos(1, 1, 0), BlockKind.CONVERTER, "test:kiln", null, Face.UP, new Host());
+        blocks.load(new BlockPos(1, 2, 0), BlockKind.LINE, "test:pipe", null, Face.UP, new Host());
+
+        run(2_000);
+
+        assertThat(blocks.readout(new BlockPos(1, 2, 0)).orElseThrow().energy()).isPositive();
+    }
+
+    @Test
+    void aShaftConverterCanUseAnAddonKind() {
+        kind(LineRule.likeElectricity());
+        build();
+        lists.converters()
+                .add(
+                        "test",
+                        "test:motor",
+                        0,
+                        () -> ConverterType.of(1_000, 10, 60).kind(MANA));
+        blocks.load(
+                new BlockPos(1, 1, 0),
+                BlockKind.CONVERTER,
+                "test:motor",
+                ConverterSave.FORMAT.write(new MachineBlock<>(
+                        "test:motor", Access.NOBODY, Set.of(), new ConverterSave(true, new ConverterData(0, 0)))),
+                Face.UP,
+                new Host());
+
+        run(1_000);
+
+        assertThat(blocks.readout(new BlockPos(1, 1, 0)).orElseThrow().energy()).isPositive();
+    }
+
+    @Test
+    void onlyKindsThatStoresCanHoldAreConvertedOneIntoAnother() {
+        assertThatThrownBy(() -> ConverterType.between(MANA, MANA, 100)).isInstanceOf(DomainException.class);
+        assertThatThrownBy(() -> ConverterType.between(MANA, PowerKind.HEAT, 100))
+                .isInstanceOf(DomainException.class);
+        assertThatThrownBy(() -> ConverterType.between(PowerKind.ROTATION, MANA, 100))
+                .isInstanceOf(DomainException.class);
+        assertThatThrownBy(() -> ConverterType.heating(100, 100).kind(PowerKind.HEAT))
+                .isInstanceOf(DomainException.class);
+        assertThatThrownBy(
+                        () -> ConverterType.expanding("test:steam", 100, 10, 60).kind(MANA))
+                .isInstanceOf(DomainException.class);
+        assertThatThrownBy(() -> ConverterType.between(MANA, AURA, 100).kind(MANA))
+                .isInstanceOf(DomainException.class);
+    }
+
+    /** A mana well and cable, a converter at 2, and an aura cable and store behind it. */
+    private Subscription convert() {
+        kind(LineRule.likeElectricity());
+        Subscription aura = lists.powerKinds().add("test", AURA, 0, () -> PowerKind.of("Aura", "J"));
+        lists.sources()
+                .add("test", "test:well", 0, () -> SourceType.of(MANA, 200).rule(view -> Share.FULL));
+        lists.lines().add("test", "test:vein", 0, () -> LineType.of(MANA, 100, 10_000));
+        lists.lines().add("test", "test:ray", 0, () -> LineType.of(AURA, 100, 10_000));
+        lists.stores().add("test", "test:orb", 0, () -> StoreType.of(AURA, 100_000, 10_000));
+        lists.converters().add("test", "test:prism", 0, () -> ConverterType.between(MANA, AURA, 1_000));
+        blocks.load(at(0), BlockKind.SOURCE, "test:well", null, Face.UP, new Host());
+        blocks.load(at(1), BlockKind.LINE, "test:vein", null, Face.UP, new Host());
+        blocks.load(at(2), BlockKind.CONVERTER, "test:prism", null, Face.UP, new Host());
+        blocks.load(at(3), BlockKind.LINE, "test:ray", null, Face.UP, new Host());
+        blocks.load(at(4), BlockKind.STORE, "test:orb", null, Face.UP, new Host());
+        return aura;
     }
 
     private Subscription kind(LineRule rule) {
