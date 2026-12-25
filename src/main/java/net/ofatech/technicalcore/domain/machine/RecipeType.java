@@ -1,6 +1,8 @@
 package net.ofatech.technicalcore.domain.machine;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import net.ofatech.technicalcore.domain.energy.Cable;
 import net.ofatech.technicalcore.domain.guard.DomainException;
 import net.ofatech.technicalcore.domain.guard.Guard;
@@ -62,14 +64,26 @@ public record RecipeType(
         Guard.inRange(joules, 1, Cable.MAX, "joules");
         ingredients = List.copyOf(ingredients);
         results = List.copyOf(results);
-        used = List.copyOf(used);
-        made = List.copyOf(made);
         Guard.inRange(ingredients.size(), 0, MAX_INGREDIENTS, "ingredients");
         Guard.inRange(used.size(), 0, MAX_INGREDIENTS, "used");
         Guard.inRange(made.size(), 0, MAX_INGREDIENTS, "made");
+        // Once each, so that no reader has to add up.
+        used = merged(used);
+        made = merged(made);
         if (ingredients.isEmpty() && used.isEmpty() || results.isEmpty() && made.isEmpty()) {
             throw new DomainException("A recipe needs ingredients and results");
         }
+    }
+
+    private static List<ContentAmount> merged(List<ContentAmount> amounts) {
+        Map<List<String>, ContentAmount> once = new LinkedHashMap<>();
+        for (ContentAmount amount : amounts) {
+            once.merge(
+                    List.of(amount.kind(), amount.content()),
+                    amount,
+                    (one, more) -> new ContentAmount(one.kind(), one.content(), one.amount() + more.amount()));
+        }
+        return List.copyOf(once.values());
     }
 
     public RecipeType(String bench, long joules, List<Ingredient> ingredients, List<Result> results) {
