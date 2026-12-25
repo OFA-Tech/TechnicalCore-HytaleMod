@@ -215,6 +215,14 @@ A new list, `recipes()`, holds recipes that Hytale's benches cannot: `Recipe` ge
 - **Fuels** can be named in the same four ways. The more exact entry wins, then the usual clash rule, and all of them win over Hytale's own burn time.
 - Pipes use the same match, so they bring exactly what a machine can use.
 
+**Recipes with heat (settled by the lead session, 2026-12-25):**
+
+- A machine type can run on heat, fed by the heat pipes beside it. Rotation stays refused. One energy check for all: such a machine puts no more energy into its tanks and into fuel it makes than it takes.
+- A recipe can name the lowest temperature it needs. The job pays joules of heat only while the line is above it, read and paid in one step on the same line. Below it the job keeps its progress and the screen says "too cold" with the temperature needed.
+- Given-off heat goes into the heat pipes beside the machine, only when the job finishes. The finished job and the heat still to give are saved together, so it is given once.
+- The recipe states how hot that heat is: at most 600 °C, and for a recipe that takes heat not hotter than its lowest temperature. Anything else is refused when the recipe is added.
+- With no heat pipe, or no room on the line, the rest is lost and the screen says so. This is the only exception to "everything must fit", and it is for heat only. The recipe view shows the most a job gives off.
+
 **The energy check of a job:**
 
 - **In:** the energy of all contents that go in, plus all power paid, of every kind.
