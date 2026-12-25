@@ -204,7 +204,7 @@ class RenameAndShapeTest {
         /** Whether this shape has a place for everything the other one filled. */
         boolean holds(Shape other) {
             ConverterSave save = other.filled();
-            boolean buffer = !save.data().equals(new ConverterData(0, 0));
+            boolean buffer = save.data().energy() > 0;
             return !(this == BOILER && buffer)
                     && !(this != BOILER && !save.liquid().equals(TankData.EMPTY))
                     && !(this != BOILER && this != ENGINE && !save.gas().equals(TankData.EMPTY))
@@ -233,6 +233,32 @@ class RenameAndShapeTest {
                     assertThat(state()).as(name).isEqualTo(Readout.State.UNREADABLE);
                     assertThat(blocks.unload(at)).as(name).isEqualTo(full);
                 }
+            }
+        }
+    }
+
+    @Test
+    void lessThanOneJouleInABufferIsDroppedByAShapeChangeAndOneJouleIsNot() {
+        for (int joules : List.of(0, 1)) {
+            String type = "test:border" + joules;
+            lists.converters().add("test", type, 0, Shape.CONVERTER::entry);
+            ConverterSave left = new ConverterSave(false, new ConverterData(joules, 999));
+            SavedData data = ConverterSave.FORMAT.write(new MachineBlock<>(type, OWNED, left));
+            load(BlockKind.CONVERTER, type, data);
+            lists.converters().add("test", type, 1, Shape.BOILER::entry);
+            blocks.step(50);
+
+            if (joules == 0) {
+                assertThat(state()).isNotEqualTo(Readout.State.UNREADABLE);
+                assertThat(ConverterSave.FORMAT
+                                .read(blocks.unload(at))
+                                .value()
+                                .value()
+                                .data())
+                        .isEqualTo(ConverterSave.NEW);
+            } else {
+                assertThat(state()).isEqualTo(Readout.State.UNREADABLE);
+                assertThat(blocks.unload(at)).isEqualTo(data);
             }
         }
     }

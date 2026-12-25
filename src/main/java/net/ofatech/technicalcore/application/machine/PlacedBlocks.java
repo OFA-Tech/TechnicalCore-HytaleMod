@@ -2305,9 +2305,7 @@ public final class PlacedBlocks<S> {
     /** Whether this shape has a place for everything saved, so that nothing is erased at the next save. */
     private static boolean fits(ConverterType entry, ConverterSave save) {
         boolean boiler = entry.gas() != null && entry.celsius() > 0;
-        if (boiler
-                ? !save.data().equals(new ConverterData(0, 0))
-                : !save.liquid().equals(TankData.EMPTY)) {
+        if (boiler ? save.data().energy() > 0 : !save.liquid().equals(TankData.EMPTY)) {
             return false;
         }
         return entry.gas() != null || save.gas().equals(TankData.EMPTY) && save.joules() == 0;

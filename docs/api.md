@@ -214,7 +214,7 @@ A placed block or item saved under a type that no entry has any more is taken ov
 owner and access, if it has everything that kind of block saves; anything else in it is dropped at the next save.
 Otherwise it stays unreadable. While the old type still has an entry of the same kind, data saved under it stays
 unreadable too, and only admins may use the block, its owner included. So when you rename a type, take the old id
-out: if a mod adds the old and the new id together, renamed blocks stay off.
+out: if a mod adds the old and the new id together, renamed blocks stay off. A block that takes over data without a place for fuel already burning loses that fuel.
 
 ## Reading and changing placed blocks
 
