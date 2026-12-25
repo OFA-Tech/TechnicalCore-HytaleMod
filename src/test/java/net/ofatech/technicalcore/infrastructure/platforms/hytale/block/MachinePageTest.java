@@ -16,7 +16,7 @@ import net.ofatech.technicalcore.domain.machine.Readout;
 import net.ofatech.technicalcore.domain.pipe.ContentKind;
 import org.junit.jupiter.api.Test;
 
-/** What the status line of a machine says while it waits for an ingredient. */
+/** What the status line of a machine says while it waits. A plain item needs the game's item list: in-game check 54. */
 class MachinePageTest {
 
     private static final String KEY = "technicalcore.machine.missingIngredient";
@@ -27,12 +27,6 @@ class MachinePageTest {
             (proxy, method, args) -> Optional.of(
                     Material.compound("test:oil", net.ofatech.controlcore.domain.model.text.Text.of("Oil"))));
     private final MachinePage page = new MachinePage(null, null, null, materials, null, null, null);
-
-    @Test
-    void anItemIsNamedByItsIdWhileTheGameDoesNotKnowIt() {
-        assertThat(item(Readout.Missing.of(ItemMatch.item("Ingredient_Bar_Iron"))).rawText)
-                .isEqualTo("Ingredient_Bar_Iron");
-    }
 
     @Test
     void aResourceTypeIsShownByItsIdWithSpaces() {
