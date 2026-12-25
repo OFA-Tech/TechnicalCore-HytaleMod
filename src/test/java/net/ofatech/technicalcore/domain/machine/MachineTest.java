@@ -834,7 +834,7 @@ class MachineTest {
         var format = MachineFormats.<String>machine(item -> item, item -> (String) item);
         var block = new MachineBlock<>("test:washer", Access.NOBODY, java.util.Set.of(), data(0, null));
 
-        assertThat(format.write(block).version()).isEqualTo(6);
+        assertThat(format.write(block).version()).isEqualTo(7);
     }
 
     @Test

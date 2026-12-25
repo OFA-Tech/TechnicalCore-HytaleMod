@@ -4,6 +4,9 @@
 
 ### Added
 
+- Each face of a machine can let items, liquids and gases in, out, both ways or not at all, and have its power and
+  heat on or off (heat of a heat machine also in or out only). Saves of machines are new, so an older version refuses
+  them. Not tested in the game yet.
 - Recipes can ask for a temperature and give heat off, and an addon's machine can run on the heat of a pipe beside it.
   Saves of machines holding heat are new, so an older version refuses them. Not tested in the game yet.
 - Other mods can add kinds of power of their own, converters between them, machines that run on them and blocks that

@@ -11,6 +11,7 @@ import net.ofatech.technicalcore.domain.liquid.Bucket;
 import net.ofatech.technicalcore.domain.machine.Access;
 import net.ofatech.technicalcore.domain.machine.BlockKind;
 import net.ofatech.technicalcore.domain.machine.Readout;
+import net.ofatech.technicalcore.domain.machine.SideMode;
 import net.ofatech.technicalcore.domain.model.PlayerId;
 import net.ofatech.technicalcore.domain.pipe.FaceMode;
 import net.ofatech.technicalcore.domain.pipe.PipeFace;
@@ -65,6 +66,10 @@ public final class MachineActions<S> {
 
     public Result<Void> setFace(Visitor visitor, Face face, boolean open) {
         return change(visitor, () -> blocks.setFace(pos, face, open) ? Result.success() : off());
+    }
+
+    public Result<Void> setSide(Visitor visitor, Face face, String channel, SideMode mode) {
+        return change(visitor, () -> blocks.setSide(pos, face, channel, mode) ? Result.success() : off());
     }
 
     public Result<Void> setPrivate(Visitor visitor, boolean closed) {

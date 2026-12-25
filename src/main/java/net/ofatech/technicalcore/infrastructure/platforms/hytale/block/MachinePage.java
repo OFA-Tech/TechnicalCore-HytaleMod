@@ -31,15 +31,18 @@ import net.ofatech.technicalcore.application.machine.MachineActions.Visitor;
 import net.ofatech.technicalcore.application.machine.SlotMove;
 import net.ofatech.technicalcore.application.machine.SlotMove.Side;
 import net.ofatech.technicalcore.domain.energy.HeatLoad;
+import net.ofatech.technicalcore.domain.energy.PowerKind;
 import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.line.Face;
 import net.ofatech.technicalcore.domain.liquid.Contents;
 import net.ofatech.technicalcore.domain.machine.BlockKind;
 import net.ofatech.technicalcore.domain.machine.Readout;
+import net.ofatech.technicalcore.domain.machine.SideMode;
 import net.ofatech.technicalcore.domain.machine.TankLine;
 import net.ofatech.technicalcore.domain.machine.Turning;
 import net.ofatech.technicalcore.domain.machine.UpgradeType;
 import net.ofatech.technicalcore.domain.model.PlayerId;
+import net.ofatech.technicalcore.domain.pipe.ContentKind;
 import net.ofatech.technicalcore.domain.ports.system.Log;
 import net.ofatech.technicalcore.domain.result.Result;
 import net.ofatech.technicalcore.domain.rotation.LineSpeed;
@@ -80,6 +83,8 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
     private final Predicate<PlayerId> admins;
     private final Log log;
     private Shown shown;
+    /** Which channel the face buttons of a machine set. */
+    private int channel;
 
     MachinePage(
             PlayerRef player,
@@ -111,6 +116,7 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
         for (Face face : Face.values()) {
             click(events, "#Face" + face, "Face", face.name());
         }
+        click(events, "#Channel", "Channel", "");
         click(events, "#Private", "Private", "");
         click(events, "#Tier", "Tier", "");
         click(events, "#Mode", "Mode", "");
@@ -183,9 +189,21 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
             case "Face" -> {
                 for (Face face : Face.values()) {
                     if (face.name().equals(event.value)) {
+                        if (!seen.sides().isEmpty()) {
+                            Readout.Channel set = selected(seen);
+                            yield actions.setSide(
+                                    visitor,
+                                    face,
+                                    set.id(),
+                                    set.faces().get(face).next(set.oneWay()));
+                        }
                         yield actions.setFace(visitor, face, seen.closed().contains(face));
                     }
                 }
+                yield Result.success();
+            }
+            case "Channel" -> {
+                channel++;
                 yield Result.success();
             }
             case "Private" -> actions.setPrivate(visitor, !seen.access().closed());
@@ -289,6 +307,22 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
         return true;
     }
 
+    private Readout.Channel selected(Readout now) {
+        return now.sides().get(channel % now.sides().size());
+    }
+
+    private Message channelName(String id) {
+        return Message.translation(
+                switch (id) {
+                    case ContentKind.ITEMS -> "technicalcore.ui.channelItems";
+                    case ContentKind.LIQUIDS -> "technicalcore.ui.channelLiquids";
+                    case ContentKind.GASES -> "technicalcore.ui.channelGases";
+                    case PowerKind.ELECTRICITY -> "technicalcore.ui.channelElectricity";
+                    case PowerKind.HEAT -> "technicalcore.ui.channelHeat";
+                    default -> lists.powerKinds().find(id).map(PowerKind::name).orElse(id);
+                });
+    }
+
     private void drawReadout(UICommandBuilder commands, Readout now) {
         Message state =
                 Message.translation(now.reason().isEmpty() ? "technicalcore.state." + now.state() : now.reason());
@@ -328,8 +362,25 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
         boolean faces = now.facesChange() && !heatPipe(now);
         commands.set("#FacesA.Visible", faces);
         commands.set("#FacesB.Visible", faces);
+        commands.set("#ChannelRow.Visible", faces && !now.sides().isEmpty());
+        if (!now.sides().isEmpty()) {
+            commands.set(
+                    "#Channel.TextSpans",
+                    Message.translation("technicalcore.ui.channel")
+                            .param("channel", channelName(selected(now).id())));
+        }
         for (Face face : Face.values()) {
             String text = now.closed().contains(face) ? "technicalcore.ui.closed" : "technicalcore.ui.open";
+            if (!now.sides().isEmpty()) {
+                Readout.Channel set = selected(now);
+                SideMode mode = set.faces().get(face);
+                text = switch (mode) {
+                    case OFF -> "technicalcore.ui.sideOff";
+                    case IN -> set.oneWay() ? "technicalcore.ui.sideOn" : "technicalcore.ui.sideIn";
+                    case OUT -> set.oneWay() ? "technicalcore.ui.sideOn" : "technicalcore.ui.sideOut";
+                    case BOTH -> set.oneWay() ? "technicalcore.ui.sideOn" : "technicalcore.ui.sideBoth";
+                };
+            }
             commands.set(
                     "#Face" + face + ".TextSpans",
                     Message.translation(text).param("face", Message.translation("technicalcore.ui.face." + face)));

@@ -493,6 +493,9 @@ api.blocks().setFace(player.id(), at, Face.UP, false).thenAccept(done -> done.on
 - `read` also shows private blocks. Check `readout.access()` before you show one to a player.
 - A change acts for a player and passes the same checks as a click on the screen: in the same world, within
   7 blocks, the owner or an admin, and paid with what the player carries.
+- A player can set each face of a machine apart for each thing that crosses it: items, liquids, gases, its power and
+  heat. `readout.sides()` says what each face lets through. `setFace` still opens or closes a whole face and forgets
+  what was set on it.
 - `press` turns a hand crank. It is the one change that everyone who may use the block can make.
 - `setMode` names the direction you want, so calling it twice is safe.
 - `setPipeFace` replaces the whole setting of one face: its mode and its filter. To pull or push, the player must

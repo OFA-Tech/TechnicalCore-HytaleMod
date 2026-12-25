@@ -73,6 +73,7 @@ Each row is a guess from the 0.8.3 source. "Steps" are the numbered checks in `t
 | 47 | A rule that waits or answers none shows its text on the machine screen, and a rule that throws stops only its own machine with one log line, on the thread of its world | A test addon with such a rule in two worlds | Correct `MachinePage` or `MachineBody.step` |
 | 48 | The mana crystal, vein and press work only at night, the screen says why by day, and a pipe fills the press with water | Build them from the example addon, look by day and by night | Correct the example's assets or `BlockView.around().daylight()` |
 | 49 | The example kiln makes charcoal only above 200 °C, says "too cold" with that number below it, gives heat back into its pipe, and says heat is being lost when the pipe is taken away as it finishes | Build it from the example addon with a firebox and heat pipes, then break the pipes | Correct the example's assets, `MachineBody` or `MachinePage` |
+| 50 | The machine screen's sides button changes what the six face buttons set, and each setting holds after a restart: a pipe on an "out" face only takes, on an "in" face only gives, and a cable on an "off" face powers nothing | Put a pipe and a cable on a machine, step through the settings, restart | Correct `MachinePage` or `Machine.ui` |
 
 ## Who can remove a private machine
 

@@ -152,6 +152,13 @@ $C.@PageOverlay {
         Anchor: (Height: 40);
       }
 
+      Group #ChannelRow {
+        LayoutMode: Left;
+        Anchor: (Height: 40);
+
+        $C.@SmallSecondaryTextButton #Channel { @Text = ""; }
+      }
+
       Group #FacesA {
         LayoutMode: Left;
         Anchor: (Height: 40);

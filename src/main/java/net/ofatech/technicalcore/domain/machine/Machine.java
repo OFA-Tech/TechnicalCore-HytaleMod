@@ -2,7 +2,9 @@ package net.ofatech.technicalcore.domain.machine;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.concurrent.ThreadLocalRandom;
@@ -11,6 +13,7 @@ import java.util.function.Predicate;
 import java.util.function.UnaryOperator;
 import net.ofatech.technicalcore.domain.energy.Device;
 import net.ofatech.technicalcore.domain.guard.DomainException;
+import net.ofatech.technicalcore.domain.line.Face;
 import net.ofatech.technicalcore.domain.liquid.MachineTanks;
 
 /**
@@ -56,6 +59,32 @@ public final class Machine<S> implements Device {
 
     public MachineData<S> data() {
         return data;
+    }
+
+    /** @param mode what the face lets through on the channel, or null to leave it to the face being closed or not */
+    public void setSide(String channel, Face face, SideMode mode) {
+        Map<String, Map<Face, SideMode>> sides = new HashMap<>(data.sides());
+        Map<Face, SideMode> faces = new HashMap<>(sides.getOrDefault(channel, Map.of()));
+        if (mode == null) {
+            faces.remove(face);
+        } else {
+            faces.put(face, mode);
+        }
+        if (faces.isEmpty()) {
+            sides.remove(channel);
+        } else {
+            sides.put(channel, Map.copyOf(faces));
+        }
+        data = new MachineData<>(
+                data.tier(),
+                data.upgrades(),
+                data.paidForTier(),
+                data.energy(),
+                data.jobs(),
+                data.tanks(),
+                data.heat(),
+                data.heatCelsius(),
+                sides);
     }
 
     @Override
@@ -353,7 +382,8 @@ public final class Machine<S> implements Device {
                 data.jobs(),
                 data.tanks(),
                 heat,
-                heat == 0 ? 0 : celsius);
+                heat == 0 ? 0 : celsius,
+                data.sides());
     }
 
     private void give(RecipeHeat given) {
@@ -443,7 +473,8 @@ public final class Machine<S> implements Device {
                 data.jobs(),
                 data.tanks(),
                 data.heat(),
-                data.heatCelsius());
+                data.heatCelsius(),
+                data.sides());
         capacity = newCapacity;
     }
 
@@ -467,7 +498,8 @@ public final class Machine<S> implements Device {
                 data.jobs(),
                 data.tanks(),
                 data.heat(),
-                data.heatCelsius());
+                data.heatCelsius(),
+                data.sides());
     }
 
     private void change(long energy, List<Job<S>> jobs) {
@@ -479,7 +511,8 @@ public final class Machine<S> implements Device {
                 jobs,
                 data.tanks(),
                 data.heat(),
-                data.heatCelsius());
+                data.heatCelsius(),
+                data.sides());
     }
 
     /** What a pipe moved in or out of the tanks. */
@@ -498,6 +531,7 @@ public final class Machine<S> implements Device {
                 jobs,
                 tanks.none() ? data.tanks() : tanks.stored(),
                 data.heat(),
-                data.heatCelsius());
+                data.heatCelsius(),
+                data.sides());
     }
 }

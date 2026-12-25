@@ -55,8 +55,9 @@ public final class MachineFormats {
                 // Version 2 may hold contents in a job, version 3 in tanks, version 4 a memory and finished jobs. An
                 // older jar would drop them, so it reads them as too new. Version 5 names the kind of power, version 6
                 // may
-                // hold heat.
+                // hold heat, version 7 sides.
                 List.of(
+                        UnaryOperator.identity(),
                         UnaryOperator.identity(),
                         UnaryOperator.identity(),
                         UnaryOperator.identity(),
@@ -81,6 +82,9 @@ public final class MachineFormats {
                         values.put("Heat", data.heat());
                         values.put("HeatAt", data.heatCelsius());
                     }
+                    if (!data.sides().isEmpty()) {
+                        values.put("Sides", sides(data.sides()));
+                    }
                 },
                 values -> new MachineData<>(
                         Math.toIntExact(number(values, "Tier")),
@@ -90,7 +94,32 @@ public final class MachineFormats {
                         jobs(values, readItem),
                         contents(values, "Tanks", MachineFormats::tank),
                         values.get("Heat") == null ? 0 : number(values, "Heat"),
-                        values.get("HeatAt") == null ? 0 : Math.toIntExact(number(values, "HeatAt"))));
+                        values.get("HeatAt") == null ? 0 : Math.toIntExact(number(values, "HeatAt")),
+                        readSides((Map<?, ?>) values.get("Sides"))));
+    }
+
+    private static Map<String, Object> sides(Map<String, Map<Face, SideMode>> sides) {
+        Map<String, Object> saved = new HashMap<>();
+        sides.forEach((channel, faces) -> {
+            Map<String, Object> modes = new HashMap<>();
+            faces.forEach((face, mode) -> modes.put(face.name(), mode.name()));
+            saved.put(channel, modes);
+        });
+        return saved;
+    }
+
+    private static Map<String, Map<Face, SideMode>> readSides(Map<?, ?> saved) {
+        Map<String, Map<Face, SideMode>> sides = new HashMap<>();
+        if (saved != null) {
+            saved.forEach((channel, faces) -> sides.put(
+                    (String) channel,
+                    ((Map<?, ?>) faces)
+                            .entrySet().stream()
+                                    .collect(Collectors.toMap(
+                                            face -> Face.valueOf((String) face.getKey()),
+                                            face -> SideMode.valueOf((String) face.getValue())))));
+        }
+        return sides;
     }
 
     private static <S> Map<String, Object> job(Job<S> job, Function<S, Object> writeItem) {

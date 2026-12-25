@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -75,6 +76,7 @@ import net.ofatech.technicalcore.domain.machine.Readout;
 import net.ofatech.technicalcore.domain.machine.Recipe;
 import net.ofatech.technicalcore.domain.machine.RecipeHeat;
 import net.ofatech.technicalcore.domain.machine.RecipeType;
+import net.ofatech.technicalcore.domain.machine.SideMode;
 import net.ofatech.technicalcore.domain.machine.Slots;
 import net.ofatech.technicalcore.domain.machine.SourceType;
 import net.ofatech.technicalcore.domain.machine.StoreType;
@@ -2009,8 +2011,33 @@ public final class PlacedBlocks<S> {
                             lines(data),
                             data.jobs().stream()
                                     .mapToLong(job -> job.heat().gives())
-                                    .sum())
+                                    .sum(),
+                            sides(closed))
                     .withReason(reason(data));
+        }
+
+        /** What can cross a side of it, and what each face lets through now. */
+        private List<Readout.Channel> sides(Set<Face> closed) {
+            if (entry == null) {
+                return List.of();
+            }
+            Map<String, Boolean> channels = new LinkedHashMap<>();
+            channels.put(ContentKind.ITEMS, false);
+            entry.tanks().forEach(tank -> channels.put(tank.kind(), false));
+            channels.put(entry.power(), !heats());
+            // Any machine can give the heat of a recipe off; only one that runs on heat also takes it.
+            channels.putIfAbsent(PowerKind.HEAT, true);
+            return channels.entrySet().stream()
+                    .map(channel -> {
+                        Map<Face, SideMode> set = machine.data().sides().getOrDefault(channel.getKey(), Map.of());
+                        Map<Face, SideMode> faces = new EnumMap<>(Face.class);
+                        for (Face face : Face.values()) {
+                            faces.put(
+                                    face, set.getOrDefault(face, closed.contains(face) ? SideMode.OFF : SideMode.BOTH));
+                        }
+                        return new Readout.Channel(channel.getKey(), channel.getValue(), faces);
+                    })
+                    .toList();
         }
 
         private List<TankLine> lines(MachineData<S> data) {
@@ -2543,10 +2570,18 @@ public final class PlacedBlocks<S> {
 
     private void attach(BlockPos pos, Block<S> block) {
         if (block.body.device() != null) {
-            block.grid.attach(pos, block.body.device(), cableFaces(block));
+            block.grid.attach(
+                    pos,
+                    block.body.device(),
+                    cableFaces(block, powerChannel(block), SideMode::in),
+                    cableFaces(block, powerChannel(block), SideMode::out));
         }
         if (block.body.second() != null) {
-            block.second.attach(pos, block.body.second(), cableFaces(block));
+            block.second.attach(
+                    pos,
+                    block.body.second(),
+                    cableFaces(block, PowerKind.HEAT, SideMode::in),
+                    cableFaces(block, PowerKind.HEAT, SideMode::out));
         }
         if (block.body.part() != null) {
             shafts.add(pos, block.body.part());
@@ -2591,7 +2626,12 @@ public final class PlacedBlocks<S> {
                     : found.container();
         }
         Block<S> there = blocks.get(found.pos());
-        if (there == null || there.body instanceof Off<S> || there.closed.contains(face.opposite())) {
+        if (there == null || there.body instanceof Off<S>) {
+            return null;
+        }
+        FaceMode mode = ((PipeBody<S>) pipe.body).save.face(face).mode();
+        SideMode side = side(there, cargo, face.opposite());
+        if (mode == FaceMode.PULL ? !side.out() : mode == FaceMode.PUSH ? !side.in() : side == SideMode.OFF) {
             return null;
         }
         PlayerId owner = pipe.access.owner();
@@ -2599,7 +2639,7 @@ public final class PlacedBlocks<S> {
         if (!allowed) {
             return null;
         }
-        return there.body.beside(((PipeBody<S>) pipe.body).save.face(face).mode(), cargo, found.container());
+        return there.body.beside(mode, cargo, found.container());
     }
 
     /** Another mod's tank, counted only between nothing and what it was offered, so it cannot make or lose any. */
@@ -2754,12 +2794,39 @@ public final class PlacedBlocks<S> {
         save(pos, block);
     }
 
-    private static Set<Face> cableFaces(Block<?> block) {
-        Set<Face> open = open(block.closed);
-        if (block.body instanceof ConverterBody<?> converter) {
-            open.remove(converter.facing);
+    /** A face set by name keeps that; any other is off if it is closed and lets everything through if not. */
+    private SideMode side(Block<S> block, String channel, Face face) {
+        if (block.body instanceof MachineBody machine) {
+            SideMode set = machine.machine
+                    .data()
+                    .sides()
+                    .getOrDefault(channel, Map.of())
+                    .get(face);
+            if (set != null) {
+                return set;
+            }
         }
-        return open;
+        return block.closed.contains(face) ? SideMode.OFF : SideMode.BOTH;
+    }
+
+    private Set<Face> cableFaces(Block<S> block, String channel, Predicate<SideMode> way) {
+        Set<Face> faces = EnumSet.noneOf(Face.class);
+        for (Face face : Face.values()) {
+            if (way.test(side(block, channel, face))) {
+                faces.add(face);
+            }
+        }
+        if (block.body instanceof ConverterBody<?> converter) {
+            faces.remove(converter.facing);
+        }
+        return faces;
+    }
+
+    /** The channel of its own lines; only a machine can set one apart from another. */
+    private String powerChannel(Block<S> block) {
+        return block.body instanceof MachineBody machine && machine.entry != null
+                ? machine.entry.power()
+                : PowerKind.HEAT;
     }
 
     /**
@@ -3156,16 +3223,45 @@ public final class PlacedBlocks<S> {
             closed.add(face);
         }
         block.closed = Set.copyOf(closed);
+        // The whole face was opened or closed, so what was set on it by name no longer holds.
+        if (block.body instanceof MachineBody machine) {
+            List.copyOf(machine.machine.data().sides().keySet())
+                    .forEach(channel -> machine.machine.setSide(channel, face, null));
+        }
+        facesChanged(pos, block);
+        return true;
+    }
+
+    /** @return whether there is a working machine here with that channel */
+    public boolean setSide(BlockPos pos, Face face, String channel, SideMode mode) {
+        Block<S> block = blocks.get(pos);
+        if (block == null
+                || !(block.body instanceof MachineBody machine)
+                || machine.sides(block.closed).stream()
+                        .noneMatch(found -> found.id().equals(channel))) {
+            return false;
+        }
+        machine.machine.setSide(channel, face, mode);
+        facesChanged(pos, block);
+        return true;
+    }
+
+    private void facesChanged(BlockPos pos, Block<S> block) {
         if (block.kind == BlockKind.LINE) {
             block.grid.lines().setFaces(pos, open(block.closed));
         } else if (block.body.device() != null) {
-            block.grid.setFaces(pos, cableFaces(block));
+            block.grid.setFaces(
+                    pos,
+                    cableFaces(block, powerChannel(block), SideMode::in),
+                    cableFaces(block, powerChannel(block), SideMode::out));
         }
         if (block.body.second() != null) {
-            block.second.setFaces(pos, cableFaces(block));
+            block.second.setFaces(
+                    pos,
+                    cableFaces(block, PowerKind.HEAT, SideMode::in),
+                    cableFaces(block, PowerKind.HEAT, SideMode::out));
         }
         save(pos, block);
-        return true;
     }
 
     /**
