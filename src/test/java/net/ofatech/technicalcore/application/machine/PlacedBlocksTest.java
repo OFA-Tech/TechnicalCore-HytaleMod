@@ -12,6 +12,7 @@ import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import net.ofatech.technicalcore.application.addon.AddonLists;
 import net.ofatech.technicalcore.application.event.DomainEventBus;
 import net.ofatech.technicalcore.domain.energy.CableData;
@@ -371,6 +372,86 @@ class PlacedBlocksTest {
 
         assertThat(burner.inputs).containsExactly("rod");
         assertThat(blocks.readout(at(0)).orElseThrow().state()).isEqualTo(Readout.State.FAILED);
+    }
+
+    @Test
+    void aBurnerWhoseNextFuelBreaksStopsAlone() {
+        List<Supplier<Optional<Fuel>>> broken = List.of(
+                () -> {
+                    throw new IllegalStateException("broken addon");
+                },
+                () -> {
+                    throw new NoSuchMethodError("broken addon");
+                },
+                () -> null,
+                () -> Optional.of(Fuel.item("rod", 0)));
+        for (Supplier<Optional<Fuel>> next : broken) {
+            fuel = next;
+            stopsAlone(1_000);
+        }
+    }
+
+    @Test
+    void aBurnerWhoseNextFuelIsSlowFiveTimesStopsAlone() {
+        fuel = () -> {
+            try {
+                Thread.sleep(15);
+            } catch (InterruptedException e) {
+                throw new IllegalStateException(e);
+            }
+            return Optional.empty();
+        };
+        stopsAlone(30_000);
+    }
+
+    private Supplier<Optional<Fuel>> fuel;
+
+    private void stopsAlone(int millis) {
+        if (lists.sources().find("test:burner").isEmpty()) {
+            rodBurner(view -> fuel.get());
+        }
+        blocks = fresh();
+        Host burner = load(0, BlockKind.SOURCE, "test:burner", null);
+        burner.inputs.add("rod");
+        Host fine = load(5, BlockKind.SOURCE, GENERATOR, null);
+        fine.fuel = 100;
+
+        run(millis);
+
+        assertThat(blocks.readout(at(0)).orElseThrow().state()).isEqualTo(Readout.State.FAILED);
+        assertThat(blocks.readout(at(5)).orElseThrow().state()).isNotEqualTo(Readout.State.FAILED);
+        assertThat(energyAt(5)).isPositive();
+        assertThat(burner.inputs).containsExactly("rod");
+    }
+
+    @Test
+    void aFuelThatIsNotThereIsAskedForOnlyEveryFiveSeconds() {
+        int[] asked = {0};
+        rodBurner(view -> {
+            asked[0]++;
+            return Optional.of(Fuel.item("uranium", 3_000));
+        });
+        load(0, BlockKind.SOURCE, "test:burner", null).inputs.add("rod");
+
+        run(4_900);
+        assertThat(asked[0]).isEqualTo(1);
+        run(200);
+        assertThat(asked[0]).isEqualTo(2);
+    }
+
+    @Test
+    void aBurnSavedAndLoadedInTheMiddleMakesExactlyTheFuelsJoules() {
+        rodBurner(view -> view.items().contains("rod") ? Optional.of(Fuel.item("rod", 3_000)) : Optional.empty());
+        load(0, BlockKind.SOURCE, "test:burner", null).inputs.add("rod");
+        run(2_350);
+        assertThat(energyAt(0)).isBetween(1L, 2_999L);
+
+        SavedData away = blocks.unload(at(0));
+        blocks = fresh();
+        load(0, BlockKind.SOURCE, "test:burner", away);
+        run(20_000);
+
+        assertThat(energyAt(0)).isEqualTo(3_000);
     }
 
     @Test

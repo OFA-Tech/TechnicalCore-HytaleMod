@@ -7,6 +7,9 @@ import java.util.List;
 import java.util.Map;
 import net.ofatech.technicalcore.domain.energy.PowerKind;
 import net.ofatech.technicalcore.domain.guard.DomainException;
+import net.ofatech.technicalcore.domain.rule.Fuel;
+import net.ofatech.technicalcore.domain.rule.Share;
+import net.ofatech.technicalcore.domain.rule.SourceRule;
 import org.junit.jupiter.api.Test;
 
 class TypesTest {
@@ -74,6 +77,38 @@ class TypesTest {
         refused(() -> FuelType.of(" ", 60_000));
         refused(() -> FuelType.of("Oil_Bucket", 0));
         refused(() -> FuelType.of("Oil_Bucket", Long.MAX_VALUE));
+    }
+
+    @Test
+    void aPipeBringsABurnerOnlyTheFuelsItsEntryNames() {
+        SourceRule rule = view -> Share.FULL;
+        SourceType burner = SourceType.of(PowerKind.ELECTRICITY, 1_000).burner(rule);
+        assertThat(burner.takes("Wood", () -> true)).isFalse();
+
+        SourceType rods = burner.fuelItems("mymod_rod").capacity(5_000);
+        assertThat(rods.takes("mymod_rod", () -> false)).isTrue();
+        assertThat(rods.takes("Wood", () -> true)).isFalse();
+
+        SourceType plain = SourceType.of(PowerKind.ELECTRICITY, 1_000);
+        assertThat(plain.takes("Wood", () -> true)).isTrue();
+        assertThat(plain.takes("Stone", () -> false)).isFalse();
+        assertThat(plain.rule(rule).takes("Wood", () -> true)).isFalse();
+        assertThat(SourceType.turnedByHand(200, 30, 2_000).takes("Wood", () -> true))
+                .isFalse();
+
+        refused(() -> plain.fuelItems("mymod_rod"));
+        refused(() -> burner.fuelItems(" "));
+        refused(() -> burner.fuelItems());
+    }
+
+    @Test
+    void aFuelNamesAnItemAndSomeJoules() {
+        assertThat(Fuel.item("rod", 1).joules()).isEqualTo(1);
+        assertThat(Fuel.item("rod", 1_000_000_000_000L).joules()).isEqualTo(1_000_000_000_000L);
+        refused(() -> Fuel.item("rod", 0));
+        refused(() -> Fuel.item("rod", 1_000_000_000_001L));
+        refused(() -> Fuel.item(" ", 1_000));
+        refused(() -> Fuel.item(null, 1_000));
     }
 
     @Test

@@ -124,8 +124,14 @@ api.sources().add("mymod", "mymod:burner", 0, () -> SourceType.of("technicalcore
 
 - `burner` burns what `nextFuel` names instead of Hytale's fuel. `heating` and `turning` sources can use it too.
 - We take one of that item out of the input slots and make exactly those joules from it. `view.items()` has the ids of
-  what is in the slots.
+  what is in the input slots.
 - A fuel must burn for at least a second at the source's power, or the block stops.
+- Name what it burns with `.burner(rule).fuelItems("mymod_rod")`, so that pipes bring those. Without this a pipe
+  brings a burner nothing.
+- A new fuel may be asked for as soon as the last one is burnt, at least 1 second apart. The 5 seconds between
+  calls hold for `share` and for a `nextFuel` that had nothing.
+- A fuel's container, such as a bucket, is not given back yet.
+- The item is matched by its id only, so a damaged or charged one burns like any other.
 - A share below 1,000 makes the fire burn slower. Nothing is wasted.
 
 ## Heat lines

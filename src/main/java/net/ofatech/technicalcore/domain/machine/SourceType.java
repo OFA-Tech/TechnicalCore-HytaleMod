@@ -1,6 +1,9 @@
 package net.ofatech.technicalcore.domain.machine;
 
+import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.function.BooleanSupplier;
 import net.ofatech.technicalcore.domain.energy.Cable;
 import net.ofatech.technicalcore.domain.energy.HeatLoad;
 import net.ofatech.technicalcore.domain.energy.PowerKind;
@@ -27,7 +30,8 @@ public final class SourceType {
             int pressMillis,
             SourceRule rule,
             int celsius,
-            boolean burns) {}
+            boolean burns,
+            Set<String> fuelItems) {}
 
     private final Values values;
 
@@ -52,7 +56,7 @@ public final class SourceType {
         if (PowerKind.HEAT.equals(kind)) {
             throw new DomainException("A source of heat needs a temperature");
         }
-        return new SourceType(new Values(kind, Math.max(1_000, watts), watts, 0, 0, 0, null, 0, false));
+        return new SourceType(new Values(kind, Math.max(1_000, watts), watts, 0, 0, 0, null, 0, false, Set.of()));
     }
 
     /**
@@ -61,7 +65,8 @@ public final class SourceType {
      */
     public static SourceType heating(long watts, int celsius) {
         Guard.inRange(celsius, HeatLoad.AIR + 1, 100_000, "celsius");
-        return new SourceType(new Values(PowerKind.HEAT, Math.max(1_000, watts), watts, 0, 0, 0, null, celsius, false));
+        return new SourceType(
+                new Values(PowerKind.HEAT, Math.max(1_000, watts), watts, 0, 0, 0, null, celsius, false, Set.of()));
     }
 
     /**
@@ -71,7 +76,8 @@ public final class SourceType {
     public static SourceType turning(long force, int topSpeed) {
         long watts = FuelEngine.watts(new Engine(1, force, topSpeed));
         long capacity = Math.min(Engine.MAX_FORCE, Math.max(1_000, watts));
-        return new SourceType(new Values(PowerKind.ROTATION, capacity, watts, force, topSpeed, 0, null, 0, false));
+        return new SourceType(
+                new Values(PowerKind.ROTATION, capacity, watts, force, topSpeed, 0, null, 0, false, Set.of()));
     }
 
     /**
@@ -84,7 +90,7 @@ public final class SourceType {
         Guard.inRange(pressMillis, 1, 60_000, "pressMillis");
         Values turning = turning(force, topSpeed).values;
         return new SourceType(new Values(
-                turning.kind, turning.capacity, turning.watts, force, topSpeed, pressMillis, null, 0, false));
+                turning.kind, turning.capacity, turning.watts, force, topSpeed, pressMillis, null, 0, false, Set.of()));
     }
 
     /**
@@ -101,7 +107,8 @@ public final class SourceType {
                 values.pressMillis,
                 values.rule,
                 values.celsius,
-                values.burns));
+                values.burns,
+                values.fuelItems));
     }
 
     /** @param rule decides how much it gives. It burns no fuel then, and one that turns a shaft has no buffer. */
@@ -131,7 +138,44 @@ public final class SourceType {
                 0,
                 rule,
                 values.celsius,
-                burns));
+                burns,
+                Set.of()));
+    }
+
+    /**
+     * @param items ids of the items a {@link #burner} burns, so that a pipe brings only those. Without them a pipe
+     *     brings it nothing.
+     */
+    public SourceType fuelItems(String... items) {
+        if (!values.burns) {
+            throw new DomainException("Only a burner names the items it burns: call burner first");
+        }
+        Guard.inRange(items.length, 1, 1_000, "items");
+        for (String item : items) {
+            Guard.notBlank(item, "item");
+        }
+        return new SourceType(new Values(
+                values.kind,
+                values.capacity,
+                values.watts,
+                values.force,
+                values.topSpeed,
+                values.pressMillis,
+                values.rule,
+                values.celsius,
+                values.burns,
+                Set.copyOf(List.of(items))));
+    }
+
+    /**
+     * @param hytaleFuel whether the item is one of the fuels every plain source burns
+     * @return whether a pipe may bring it the item
+     */
+    public boolean takes(String item, BooleanSupplier hytaleFuel) {
+        if (values.burns) {
+            return values.fuelItems.contains(item);
+        }
+        return values.rule == null && values.pressMillis == 0 && hytaleFuel.getAsBoolean();
     }
 
     public Optional<SourceRule> rule() {

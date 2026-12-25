@@ -69,7 +69,7 @@ final class HytaleBlockHost implements BlockHost<ItemStack> {
     @Override
     public ItemSlots<ItemStack> slots() {
         ItemContainer container = container();
-        int inputs = Math.min(block.inputs(), container.getCapacity());
+        int inputs = inputs(container);
         return new ItemSlots<>(items, new Contents(container), inputs, container.getCapacity() - inputs);
     }
 
@@ -92,7 +92,7 @@ final class HytaleBlockHost implements BlockHost<ItemStack> {
         Set<String> ids = new HashSet<>();
         if (block != null) {
             ItemContainer container = block.getItemContainer();
-            for (short slot = 0; slot < container.getCapacity(); slot++) {
+            for (short slot = 0; slot < inputs(container); slot++) {
                 ItemStack stack = container.getItemStack(slot);
                 if (!ItemStack.isEmpty(stack)) {
                     ids.add(stack.getItemId());
@@ -105,7 +105,7 @@ final class HytaleBlockHost implements BlockHost<ItemStack> {
     @Override
     public boolean useItem(String item) {
         ItemContainer container = container();
-        for (short slot = 0; slot < container.getCapacity(); slot++) {
+        for (short slot = 0; slot < inputs(container); slot++) {
             ItemStack stack = container.getItemStack(slot);
             if (!ItemStack.isEmpty(stack) && stack.getItemId().equals(item)) {
                 container.setItemStackForSlot(slot, stack.withQuantity(stack.getQuantity() - 1), false);
@@ -157,7 +157,11 @@ final class HytaleBlockHost implements BlockHost<ItemStack> {
     /** @return whether the block has a use for the item, so a pipe never clogs its input slots */
     private boolean uses(OwnBlock own, ItemStack stack) {
         return switch (own.kind()) {
-            case SOURCE -> burnMillis(stack) > 0;
+            case SOURCE ->
+                lists.sources()
+                        .find(own.type())
+                        .map(type -> type.takes(stack.getItemId(), () -> burnMillis(stack) > 0))
+                        .orElse(false);
             case MACHINE ->
                 lists.machines().find(own.type()).stream()
                         .flatMap(HytaleBlockHost::recipes)
@@ -206,6 +210,10 @@ final class HytaleBlockHost implements BlockHost<ItemStack> {
         return new ItemSlots.Need<>(
                 stack -> exact == null ? CraftingManager.matches(material, stack) : exact.isEquivalentType(stack),
                 material.getQuantity());
+    }
+
+    private int inputs(ItemContainer container) {
+        return Math.min(block.inputs(), container.getCapacity());
     }
 
     private ItemContainer container() {

@@ -206,6 +206,35 @@ class HeatGridTest {
         assertThat(lines.lossRest(lines.lineAt(at(1)))).isEqualTo(1_300_000);
     }
 
+    @Test
+    void aCutLineOwesTheAirWhatItOwedOnceOnly() {
+        for (int x = 1; x <= 3; x++) {
+            pipe(x, 0, 100);
+        }
+        steps(1);
+        EnergyLines lines = grid.lines();
+        lines.lossRest(lines.lineAt(at(1)), 700_000);
+
+        lines.breakCable(at(2));
+        lines.update();
+
+        assertThat(lines.lossRest(lines.lineAt(at(1))) + lines.lossRest(lines.lineAt(at(3))))
+                .isEqualTo(700_000);
+    }
+
+    @Test
+    void aLineThatIsAsColdAsTheAirStillOwesWhatItOwed() {
+        pipe(1, 0, 100);
+        steps(1);
+        EnergyLines lines = grid.lines();
+        lines.lossRest(lines.lineAt(at(1)), 700_000);
+
+        steps(20);
+
+        assertThat(lines.total()).isZero();
+        assertThat(lines.lossRest(lines.lineAt(at(1)))).isEqualTo(700_000);
+    }
+
     private void pipe(int x, long share, long milliwattsLost) {
         grid.lines().add(at(x), new Cable(PER_DEGREE, 10_000, milliwattsLost), ALL, share);
     }

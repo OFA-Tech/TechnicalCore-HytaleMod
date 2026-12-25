@@ -1,3 +1,5 @@
+import java.time.Duration
+
 plugins {
     java
     `maven-publish`
@@ -105,6 +107,8 @@ tasks.named<Jar>("sourcesJar") {
 
 tasks.test {
     useJUnitPlatform()
+    // A broken rule may loop or wait for ever; the run then fails instead of hanging.
+    timeout.set(Duration.ofMinutes(3))
 }
 
 // The run directory holds the server's log lock files (run/logs/*.lck), which Windows will not let Gradle
