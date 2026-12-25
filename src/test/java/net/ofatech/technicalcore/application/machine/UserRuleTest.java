@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.LongSupplier;
 import net.ofatech.technicalcore.application.addon.AddonLists;
 import net.ofatech.technicalcore.application.event.DomainEventBus;
@@ -16,8 +17,11 @@ import net.ofatech.technicalcore.domain.event.Subscription;
 import net.ofatech.technicalcore.domain.guard.DomainException;
 import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.line.Face;
+import net.ofatech.technicalcore.domain.machine.Access;
 import net.ofatech.technicalcore.domain.machine.BlockKind;
 import net.ofatech.technicalcore.domain.machine.LineType;
+import net.ofatech.technicalcore.domain.machine.MachineBlock;
+import net.ofatech.technicalcore.domain.machine.MachineFormats;
 import net.ofatech.technicalcore.domain.machine.Readout;
 import net.ofatech.technicalcore.domain.machine.SourceType;
 import net.ofatech.technicalcore.domain.machine.UserType;
@@ -163,6 +167,102 @@ class UserRuleTest {
 
         assertThatThrownBy(() -> UserType.of(PowerKind.HEAT, 10, none)).isInstanceOf(DomainException.class);
         assertThatThrownBy(() -> UserType.of(PowerKind.ROTATION, 10, none)).isInstanceOf(DomainException.class);
+    }
+
+    @Test
+    void wantingLessThanNothingStopsOnlyThatBlock() {
+        build(50, () -> -1);
+
+        run(3_000);
+
+        assertThat(blocks.readout(at(2)).orElseThrow().state()).isEqualTo(Readout.State.FAILED);
+        assertThat(blocks.readout(at(1)).orElseThrow().state()).isNotEqualTo(Readout.State.FAILED);
+    }
+
+    @Test
+    void aUserWithoutItsKindStaysOff() {
+        build(50, () -> 50);
+        run(1_000);
+
+        kind.close();
+        run(50);
+
+        assertThat(blocks.readout(at(2)).orElseThrow().state()).isEqualTo(Readout.State.TYPE_MISSING);
+    }
+
+    @Test
+    void theViewItKeepsIsClosedWhenTheCallEnds() {
+        List<BlockView> views = new ArrayList<>();
+        build(50, new UserRule() {
+            @Override
+            public long wants(BlockView view) {
+                views.add(view);
+                return 0;
+            }
+
+            @Override
+            public void got(long joules, BlockView view) {}
+        });
+
+        run(50);
+
+        assertThatThrownBy(() -> views.getFirst().around().daylight()).hasMessageContaining("only during the call");
+    }
+
+    @Test
+    void whatItRemembersWhileSayingWhatItWantsStays() {
+        build(50, new UserRule() {
+            @Override
+            public long wants(BlockView view) {
+                long asked = view.memory()
+                        .read()
+                        .map(data -> ((Number) data.values().get("Asked")).longValue())
+                        .orElse(0L);
+                view.memory().write(new SavedData(1, Map.of("Asked", asked + 1)));
+                got.add(asked);
+                return 0;
+            }
+
+            @Override
+            public void got(long joules, BlockView view) {}
+        });
+
+        run(2_100);
+
+        assertThat(got.getLast()).isPositive();
+    }
+
+    @Test
+    void whatItRemembersOfWhatItGotStaysThoughItsNextAnswerThrows() {
+        build(50, new UserRule() {
+            @Override
+            public long wants(BlockView view) {
+                if (!got.isEmpty()) {
+                    throw new IllegalStateException("addon");
+                }
+                return 50;
+            }
+
+            @Override
+            public void got(long joules, BlockView view) {
+                view.memory().write(new SavedData(1, Map.of("Sum", joules)));
+                got.add(joules);
+            }
+        });
+
+        run(3_000);
+
+        assertThat(blocks.unload(at(2)).values()).containsKey("Memory");
+    }
+
+    @Test
+    void whatItTookAndWasNotToldOfIsNotLostUnseen() {
+        build(50, () -> 50);
+        run(1_500);
+        var next = MachineFormats.BATTERY.write(new MachineBlock<>("test:lamp", Access.NOBODY, Set.of(), 0L));
+
+        assertThat(blocks.replace(at(2), BlockKind.USER, "test:lamp", next)).isSameAs(next);
+        assertThat(blocks.remove(at(2)).orElseThrow().energyLost()).isPositive();
     }
 
     private void build(long watts, LongSupplier wants) {

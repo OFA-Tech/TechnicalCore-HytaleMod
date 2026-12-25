@@ -139,6 +139,16 @@ class PowerKindTest {
     }
 
     @Test
+    void aConverterTakesNoMoreThanItsPower() {
+        convert(50);
+
+        run(10_000);
+
+        // At most 50 W for 10 s went in, of which 90% is left.
+        assertThat(energy(4) + energy(3) + energy(2)).isPositive().isLessThanOrEqualTo(450);
+    }
+
+    @Test
     void aConverterWithoutOneOfItsKindsStaysOffAndKeepsItsBuffer() {
         Subscription aura = convert();
         run(1_000);
@@ -358,6 +368,10 @@ class PowerKindTest {
     }
     /** A mana well and cable, a converter at 2, and an aura cable and store behind it. */
     private Subscription convert() {
+        return convert(1_000);
+    }
+
+    private Subscription convert(long watts) {
         kind(LineRule.likeElectricity());
         Subscription aura = lists.powerKinds().add("test", AURA, 0, () -> PowerKind.of("Aura", "J"));
         lists.sources()
@@ -365,7 +379,7 @@ class PowerKindTest {
         lists.lines().add("test", "test:vein", 0, () -> LineType.of(MANA, 100, 10_000));
         lists.lines().add("test", "test:ray", 0, () -> LineType.of(AURA, 100, 10_000));
         lists.stores().add("test", "test:orb", 0, () -> StoreType.of(AURA, 100_000, 10_000));
-        lists.converters().add("test", "test:prism", 0, () -> ConverterType.between(MANA, AURA, 1_000));
+        lists.converters().add("test", "test:prism", 0, () -> ConverterType.between(MANA, AURA, watts));
         blocks.load(at(0), BlockKind.SOURCE, "test:well", null, Face.UP, new Host());
         blocks.load(at(1), BlockKind.LINE, "test:vein", null, Face.UP, new Host());
         blocks.load(at(2), BlockKind.CONVERTER, "test:prism", null, Face.UP, new Host());
