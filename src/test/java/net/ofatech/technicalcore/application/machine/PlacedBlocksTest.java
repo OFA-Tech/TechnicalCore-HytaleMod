@@ -40,6 +40,7 @@ import net.ofatech.technicalcore.domain.machine.Access;
 import net.ofatech.technicalcore.domain.machine.BlockAddress;
 import net.ofatech.technicalcore.domain.machine.BlockKind;
 import net.ofatech.technicalcore.domain.machine.GeneratorData;
+import net.ofatech.technicalcore.domain.machine.ItemMatch;
 import net.ofatech.technicalcore.domain.machine.LineType;
 import net.ofatech.technicalcore.domain.machine.MachineBlock;
 import net.ofatech.technicalcore.domain.machine.MachineFormats;
@@ -2396,6 +2397,93 @@ class PlacedBlocksTest {
         assertThat(amount(2)).isEqualTo(left);
     }
 
+    private Host pipe;
+
+    /** A washer that takes dirt and water into a plate, with a pipe beside it. */
+    private Host plates() {
+        Host host = washer(1_000, 1_000, List.of());
+        lists.addOwnRecipe(
+                "technicalcore:plate",
+                0,
+                new RecipeType(
+                        "Furnace",
+                        500,
+                        List.of(new RecipeType.Ingredient("dirt", 1)),
+                        List.of(new RecipeType.Result(ItemMatch.material("iron", "plate"), 1, 1_000)),
+                        List.of(new ContentAmount(LIQUIDS, "test:water", 40)),
+                        List.of()));
+        host.preferred.put("iron plate", "test:plate");
+        pipe = load(1, BlockKind.PIPE, "late:pipe", null);
+        pipe.own.put(Face.EAST, at(0));
+        blocks.setPipeFace(at(1), Face.EAST, PipeFace.of(FaceMode.PUSH, Filter.NONE));
+        return host;
+    }
+
+    private net.ofatech.technicalcore.domain.liquid.Sink tankSide() {
+        blocks.mayTouch(at(1), Face.EAST, FaceMode.PUSH);
+        return (net.ofatech.technicalcore.domain.liquid.Sink) blocks.beside(at(1), Face.EAST, LIQUIDS);
+    }
+
+    private Set<String> refusedToPipes() {
+        blocks.mayTouch(at(1), Face.EAST, FaceMode.PUSH);
+        return pipe.tanks.refused();
+    }
+
+    @Test
+    void whatPipesAreToldIsAskedOnceInATickAndAgainInTheNext() {
+        // A step too short for a joule leaves the machine as it is, so only the new tick can tell.
+        Host host = plates();
+        host.lookups = 0;
+
+        Set<String> first = refusedToPipes();
+
+        assertThat(refusedToPipes()).isEqualTo(first);
+        assertThat(host.lookups).isEqualTo(1);
+        blocks.step(1);
+        refusedToPipes();
+        assertThat(host.lookups).isEqualTo(2);
+    }
+
+    @Test
+    void whetherALiquidMayGoInIsAskedOnceInATickAndAgainInTheNext() {
+        Host host = plates();
+        var side = tankSide();
+        host.lookups = 0;
+
+        // A full tank takes nothing, so nothing changes between the questions.
+        side.receive("test:water", 1_000, 10);
+        blocks.step(50);
+        host.lookups = 0;
+        assertThat(side.receive("test:water", 10, 10)).isZero();
+        assertThat(side.receive("test:water", 10, 10)).isZero();
+        assertThat(host.lookups).isEqualTo(1);
+        blocks.step(50);
+        side.receive("test:water", 10, 10);
+        assertThat(host.lookups).isGreaterThan(1);
+    }
+
+    @Test
+    void aChangeOfTheTanksWithinATickIsAnsweredAnew() {
+        plates();
+        assertThat(refusedToPipes()).contains("technicalcore:plate");
+
+        assertThat(tankSide().receive("test:water", 40, 10)).isEqualTo(40);
+
+        assertThat(refusedToPipes()).doesNotContain("technicalcore:plate");
+    }
+
+    @Test
+    void theSameLiquidAtAnotherWorthIsAnsweredAnew() {
+        washer(1_000, 1_000, List.of());
+        pipe = load(1, BlockKind.PIPE, "late:pipe", null);
+        pipe.own.put(Face.EAST, at(0));
+        blocks.setPipeFace(at(1), Face.EAST, PipeFace.of(FaceMode.PUSH, Filter.NONE));
+        var side = tankSide();
+
+        assertThat(side.receive("test:water", 40, 0)).isZero();
+        assertThat(side.receive("test:water", 40, 10)).isEqualTo(40);
+    }
+
     private Host water(int x, long amount, long worth) {
         return load(
                 x,
@@ -3419,10 +3507,13 @@ class PlacedBlocksTest {
         /** The preferred item of "material form". */
         final Map<String, String> preferred = new HashMap<>();
 
+        int lookups;
+
         List<RecipeType.Ingredient> asked;
 
         @Override
         public Optional<String> preferred(String material, String form) {
+            lookups++;
             return Optional.ofNullable(preferred.get(material + " " + form));
         }
 

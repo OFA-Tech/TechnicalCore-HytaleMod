@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -1151,6 +1152,8 @@ public final class PlacedBlocks<S> {
     }
 
     /** Its {@code entry} is null if the addon is gone. */
+    private long ticks;
+
     /** See {@code MachineBody.hold}. */
     private static final int HOLD_MILLIS = 60_000;
 
@@ -1160,6 +1163,16 @@ public final class PlacedBlocks<S> {
 
         /** Why a job waits for a tank, as a text key, or empty. */
         private String waits = "";
+
+        /**
+         * What pipes were told, kept for the tick because every question looks at every recipe. It is dropped as soon
+         * as anything saved changes: tanks, jobs or upgrades.
+         */
+        private long answeredTick;
+
+        private MachineData<S> answeredData;
+        private BlockHost.Tanks toldPipes;
+        private final Map<List<Object>, List<RecipeType>> wanted = new HashMap<>();
 
         /** Items and millilitres in the outputs after the last step, to tell when something was taken out. */
         private long stored;
@@ -1244,6 +1257,10 @@ public final class PlacedBlocks<S> {
             if (entry == null || misfit) {
                 return new BlockHost.Tanks(100, lists.runnableRecipes().keySet());
             }
+            forget();
+            if (toldPipes != null) {
+                return toldPipes;
+            }
             MachineTanks tanks = tanks();
             Set<String> refused = lists.runnableRecipes().entrySet().stream()
                     .filter(listed -> !runs(
@@ -1252,7 +1269,17 @@ public final class PlacedBlocks<S> {
                             () -> tanks.energyOf(listed.getValue().used())))
                     .map(Map.Entry::getKey)
                     .collect(Collectors.toSet());
-            return new BlockHost.Tanks(percent(UpgradeType.CAPACITY), refused);
+            toldPipes = new BlockHost.Tanks(percent(UpgradeType.CAPACITY), refused);
+            return toldPipes;
+        }
+
+        private void forget() {
+            if (answeredTick != ticks || answeredData != machine.data()) {
+                answeredTick = ticks;
+                answeredData = machine.data();
+                toldPipes = null;
+                wanted.clear();
+            }
         }
 
         @Override
@@ -1271,9 +1298,16 @@ public final class PlacedBlocks<S> {
                     input,
                     this::tanks,
                     machine::keep,
-                    (content, worth, tank, inputs) -> wanted(cargo, content, worth, inputs)
+                    (content, worth, tank, inputs) -> kept(cargo, content, worth, inputs).stream()
                             .anyMatch(recipe ->
                                     tank.data().content() != null || fitsBeside(recipe, content, tank, inputs)));
+        }
+
+        private List<RecipeType> kept(String kind, String content, long worth, List<Tank> inputs) {
+            forget();
+            return wanted.computeIfAbsent(
+                    List.of(kind, content, worth),
+                    key -> wanted(kind, content, worth, inputs).toList());
         }
 
         /** @return the recipes with this liquid that the machine runs once it is there at {@code worth} */
@@ -1961,7 +1995,7 @@ public final class PlacedBlocks<S> {
     }
 
     /** What a pipe may use beside it. A private block of ours serves only pipes of its owner. */
-    private Container beside(BlockPos pos, Face face, String cargo) {
+    Container beside(BlockPos pos, Face face, String cargo) {
         Block<S> pipe = blocks.get(pos);
         BlockHost.Neighbour found = pipe.host.beside(face, this::forPipes);
         if (found == null
@@ -2541,6 +2575,7 @@ public final class PlacedBlocks<S> {
 
     /** Runs every block and line for one step. A block that fails is stopped alone; the others go on. */
     public void step(int millis) {
+        ticks++;
         followLists();
         last = last == null ? Step.first(millis) : last.next(millis);
         for (Map.Entry<BlockPos, Block<S>> entry : List.copyOf(working.entrySet())) {

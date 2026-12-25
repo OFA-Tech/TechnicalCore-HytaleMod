@@ -444,9 +444,10 @@ class PipeSlotsTest {
         Set<String> served = new HashSet<>();
 
         for (int tick = 0; tick < 100 && served.size() < 2; tick++) {
+            // Another size of tank each tick, as upgrades or what lies in them make it.
             for (String id : List.of("x", "y")) {
                 steps.clear();
-                if (kept.starts(lists, "test:machine", 100, recipes, stack(id, 1), List.of(), 9, items, steps::add)) {
+                if (kept.starts(lists, "test:machine", tick, recipes, stack(id, 1), List.of(), 9, items, steps::add)) {
                     served.add(id);
                 }
                 assertThat(steps.stream().mapToInt(each -> each).sum()).isLessThanOrEqualTo(PipeRecipes.QUESTION_STEPS);
