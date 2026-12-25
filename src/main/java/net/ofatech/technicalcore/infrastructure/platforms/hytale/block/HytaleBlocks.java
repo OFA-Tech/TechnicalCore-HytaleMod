@@ -79,7 +79,7 @@ public final class HytaleBlocks {
 
     /** @return what other mods can do with placed blocks; it works once {@link #register} was called */
     public BlocksApi api() {
-        return new BlockCalls(() -> overview, items, admins);
+        return new BlockCalls(() -> overview, items, admins, log);
     }
 
     /** @param events hears what happens to our blocks */

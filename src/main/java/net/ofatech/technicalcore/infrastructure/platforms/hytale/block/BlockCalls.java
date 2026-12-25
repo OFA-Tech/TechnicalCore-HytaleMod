@@ -7,6 +7,8 @@ import com.hypixel.hytale.server.core.universe.PlayerRef;
 import com.hypixel.hytale.server.core.universe.Universe;
 import com.hypixel.hytale.server.core.universe.world.World;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
+import java.util.List;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -15,16 +17,21 @@ import net.ofatech.technicalcore.api.BlocksApi;
 import net.ofatech.technicalcore.application.machine.MachineActions;
 import net.ofatech.technicalcore.application.machine.MachineActions.Visitor;
 import net.ofatech.technicalcore.application.machine.PlacedBlocks;
+import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.line.Face;
 import net.ofatech.technicalcore.domain.machine.BlockAddress;
 import net.ofatech.technicalcore.domain.machine.Readout;
 import net.ofatech.technicalcore.domain.model.PlayerId;
 import net.ofatech.technicalcore.domain.pipe.PipeFace;
+import net.ofatech.technicalcore.domain.ports.system.Log;
 import net.ofatech.technicalcore.domain.result.Error;
 import net.ofatech.technicalcore.domain.result.Result;
+import net.ofatech.technicalcore.domain.structure.Check;
+import net.ofatech.technicalcore.domain.structure.Shape;
 
 /** Other mods' calls. They take the same path as a click on the screen: {@link MachineActions}. */
-record BlockCalls(Supplier<Overview> worlds, HytaleItems items, Predicate<PlayerId> admins) implements BlocksApi {
+record BlockCalls(Supplier<Overview> worlds, HytaleItems items, Predicate<PlayerId> admins, Log log)
+        implements BlocksApi {
 
     /** One change by a player who is there. */
     private interface Change {
@@ -37,6 +44,24 @@ record BlockCalls(Supplier<Overview> worlds, HytaleItems items, Predicate<Player
                 at,
                 world -> blocks ->
                         blocks.readout(at.pos()).map(Result::success).orElseGet(() -> Result.failure(gone())));
+    }
+
+    @Override
+    public CompletableFuture<Result<Check>> checkShape(BlockAddress main, PlayerId owner, Shape shape) {
+        BlockPos at = main.pos();
+        return ask(main, world -> blocks -> {
+            var grid = world.getChunkStore();
+            var section = BlockContainer.section(grid, at);
+            if (section == null) {
+                return Result.success(new Check(Check.State.CANNOT_TELL, Set.of(), List.of(), List.of(at)));
+            }
+            return Result.success(blocks.check(
+                    shape,
+                    at,
+                    BlockSystems.facing(section.getRotation(at.x(), at.y(), at.z())),
+                    owner,
+                    new HytaleGround(grid, () -> 0, log)));
+        });
     }
 
     @Override

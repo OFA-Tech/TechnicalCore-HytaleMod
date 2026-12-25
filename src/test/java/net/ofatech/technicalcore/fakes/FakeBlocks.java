@@ -9,12 +9,19 @@ import net.ofatech.technicalcore.domain.model.PlayerId;
 import net.ofatech.technicalcore.domain.pipe.PipeFace;
 import net.ofatech.technicalcore.domain.result.Error;
 import net.ofatech.technicalcore.domain.result.Result;
+import net.ofatech.technicalcore.domain.structure.Check;
+import net.ofatech.technicalcore.domain.structure.Shape;
 
 /** A server without any of our blocks. */
 public final class FakeBlocks implements BlocksApi {
 
     @Override
     public CompletableFuture<Result<Readout>> read(BlockAddress at) {
+        return gone();
+    }
+
+    @Override
+    public CompletableFuture<Result<Check>> checkShape(BlockAddress main, PlayerId owner, Shape shape) {
         return gone();
     }
 

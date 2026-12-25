@@ -22,10 +22,12 @@ import net.ofatech.technicalcore.domain.machine.SourceType;
 import net.ofatech.technicalcore.domain.model.PlayerId;
 import net.ofatech.technicalcore.domain.rule.Share;
 import net.ofatech.technicalcore.domain.save.SavedData;
+import net.ofatech.technicalcore.domain.structure.Check;
 import net.ofatech.technicalcore.domain.structure.Ground;
 import net.ofatech.technicalcore.domain.structure.Offset;
 import net.ofatech.technicalcore.domain.structure.Part;
 import net.ofatech.technicalcore.domain.structure.Pattern;
+import net.ofatech.technicalcore.domain.structure.Shape;
 import net.ofatech.technicalcore.domain.structure.Site;
 import net.ofatech.technicalcore.domain.structure.Wrong;
 import net.ofatech.technicalcore.fakes.FakeClashes;
@@ -289,6 +291,22 @@ class StructureMachineTest {
 
         assertThat(readout(MAIN).reason()).isEqualTo("technicalcore.structure.incomplete");
         assertThat(host.inputs).containsExactly("dirt");
+    }
+
+    @Test
+    void anotherModsCheckSeesTakenPlacesAndTakesNone() {
+        world.blocks.put(CASING, "casing");
+        Shape shape = new Pattern(List.of(new Part(new Offset(0, 0, 1), Set.of("casing"))));
+        assertThat(blocks.check(shape, OTHER, Face.WEST, null, world).state()).isEqualTo(Check.State.COMPLETE);
+
+        press(MAIN, Face.EAST);
+        run(2_000);
+
+        assertThat(readout(MAIN).reason()).isEmpty();
+        assertThat(blocks.check(shape, OTHER, Face.WEST, null, world).wrong())
+                .extracting(Wrong::why)
+                .containsExactly(Wrong.Why.TAKEN);
+        assertThat(blocks.check(shape, MAIN, Face.EAST, null, world).state()).isEqualTo(Check.State.COMPLETE);
     }
 
     @Test

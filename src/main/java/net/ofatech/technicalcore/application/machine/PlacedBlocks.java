@@ -128,6 +128,7 @@ import net.ofatech.technicalcore.domain.structure.Check;
 import net.ofatech.technicalcore.domain.structure.Ground;
 import net.ofatech.technicalcore.domain.structure.Holdings;
 import net.ofatech.technicalcore.domain.structure.Pattern;
+import net.ofatech.technicalcore.domain.structure.Shape;
 import net.ofatech.technicalcore.domain.structure.Site;
 import net.ofatech.technicalcore.domain.structure.Wrong;
 
@@ -1519,7 +1520,7 @@ public final class PlacedBlocks<S> {
             Block<S> self = blocks.get(pos);
             Check check = ground == null
                     ? new Check(Check.State.CANNOT_TELL, Set.of(), List.of(), List.of())
-                    : entry.shape().get().check(pos, self.facing, site(ground, self.access.owner()));
+                    : entry.shape().get().check(pos, self.facing, site(ground, self.access.owner(), pos, since));
             wrong = check.wrong();
             long before = since;
             since = holdings.settle(pos, since, check, System.currentTimeMillis());
@@ -1541,27 +1542,6 @@ public final class PlacedBlocks<S> {
                         pos.z() + ((corner & 4) == 0 ? -Pattern.REACH : Pattern.REACH)));
             }
             return sum;
-        }
-
-        private Site site(Ground ground, PlayerId owner) {
-            // Claims cover whole chunks of 32 blocks, so one question answers for all places of a chunk.
-            Map<List<Integer>, Site.Land> chunks = new HashMap<>();
-            return new Site() {
-                @Override
-                public Site.Cell cell(BlockPos at) {
-                    return ground.cell(at);
-                }
-
-                @Override
-                public boolean taken(BlockPos at) {
-                    return holdings.taken(at, pos, since);
-                }
-
-                @Override
-                public Site.Land land(BlockPos at) {
-                    return chunks.computeIfAbsent(List.of(at.x() >> 5, at.z() >> 5), chunk -> ground.land(owner, at));
-                }
-            };
         }
 
         private boolean paused() {
@@ -3662,6 +3642,39 @@ public final class PlacedBlocks<S> {
 
     private static double degrees(CableData data) {
         return data.perDegree() == 0 ? 0 : (double) data.share() / data.perDegree();
+    }
+
+    /**
+     * What a machine of this shape at this block would find. It takes no place.
+     *
+     * @param owner who must be allowed to build at every place, null for land nobody claimed
+     */
+    public Check check(Shape shape, BlockPos main, Face facing, PlayerId owner, Ground ground) {
+        Block<S> there = blocks.get(main);
+        // Our own machine there is not in its own way.
+        long since = there != null && there.body instanceof PlacedBlocks<?>.MachineBody machine ? machine.since : 0;
+        return shape.check(main, facing, site(ground, owner, main, since));
+    }
+
+    private Site site(Ground ground, PlayerId owner, BlockPos main, long since) {
+        // Claims cover whole chunks of 32 blocks, so one question answers for all places of a chunk.
+        Map<List<Integer>, Site.Land> chunks = new HashMap<>();
+        return new Site() {
+            @Override
+            public Site.Cell cell(BlockPos at) {
+                return ground.cell(at);
+            }
+
+            @Override
+            public boolean taken(BlockPos at) {
+                return holdings.taken(at, main, since);
+            }
+
+            @Override
+            public Site.Land land(BlockPos at) {
+                return chunks.computeIfAbsent(List.of(at.x() >> 5, at.z() >> 5), chunk -> ground.land(owner, at));
+            }
+        };
     }
 
     /** Runs every block and line for one step. A block that fails is stopped alone; the others go on. */

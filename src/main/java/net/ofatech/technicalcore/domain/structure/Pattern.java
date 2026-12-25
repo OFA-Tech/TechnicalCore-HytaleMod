@@ -10,7 +10,7 @@ import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.line.Face;
 
 /** A shape given place by place around its main block, which is not listed. */
-public record Pattern(List<Part> parts) {
+public record Pattern(List<Part> parts) implements Shape {
 
     public static final String AIR = "";
 
@@ -36,7 +36,7 @@ public record Pattern(List<Part> parts) {
         }
     }
 
-    /** @param facing where the front of the main block points */
+    @Override
     public Check check(BlockPos main, Face facing, Site site) {
         if (facing.y() != 0) {
             Wrong lying = new Wrong(main, new Offset(0, 0, 0), Set.of(), Wrong.Why.UPRIGHT);

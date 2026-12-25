@@ -10,7 +10,7 @@ import net.ofatech.technicalcore.domain.guard.DomainException;
 import net.ofatech.technicalcore.domain.guard.Guard;
 import net.ofatech.technicalcore.domain.liquid.TankData;
 import net.ofatech.technicalcore.domain.rule.MachineRule;
-import net.ofatech.technicalcore.domain.structure.Pattern;
+import net.ofatech.technicalcore.domain.structure.Shape;
 
 /** A machine that turns items into other items with electricity. */
 public final class MachineType {
@@ -20,7 +20,7 @@ public final class MachineType {
     private final List<TankSlot> tanks;
     private final MachineRule rule;
     private final String power;
-    private final Pattern shape;
+    private final Shape shape;
 
     /** One tank of a machine: recipes take from an input and fill an output. */
     public record TankSlot(boolean input, String kind, long capacity) {
@@ -108,7 +108,7 @@ public final class MachineType {
             List<TankSlot> tanks,
             MachineRule rule,
             String power,
-            Pattern shape) {
+            Shape shape) {
         this.shape = shape;
         this.power = power;
         this.rule = rule;
@@ -158,12 +158,12 @@ public final class MachineType {
     }
 
     /** A machine of many blocks: it works only while the blocks around it are as the pattern says. */
-    public MachineType shape(Pattern pattern) {
+    public MachineType shape(Shape pattern) {
         Guard.notNull(pattern, "pattern");
         return new MachineType(bench, tiers, upgradeSlots, tanks, rule, power, pattern);
     }
 
-    public Optional<Pattern> shape() {
+    public Optional<Shape> shape() {
         return Optional.ofNullable(shape);
     }
 

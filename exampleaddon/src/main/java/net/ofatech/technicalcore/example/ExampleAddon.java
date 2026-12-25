@@ -5,6 +5,7 @@ import com.hypixel.hytale.server.core.plugin.JavaPluginInit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import javax.annotation.Nonnull;
 import net.ofatech.technicalcore.api.TechnicalCoreApi;
 import net.ofatech.technicalcore.domain.energy.PowerKind;
@@ -25,11 +26,14 @@ import net.ofatech.technicalcore.domain.rule.Memory;
 import net.ofatech.technicalcore.domain.rule.Next;
 import net.ofatech.technicalcore.domain.rule.Share;
 import net.ofatech.technicalcore.domain.save.SavedData;
+import net.ofatech.technicalcore.domain.structure.Offset;
+import net.ofatech.technicalcore.domain.structure.Part;
+import net.ofatech.technicalcore.domain.structure.Pattern;
 
 /**
  * Adds mana, a kind of power of its own: a crystal that makes it at night, a line that carries it and a press that runs
  * on it and on water. The press works only at night and every tenth job gives one more, with an iron bar put in as an
- * upgrade every ninth. A kiln that runs on the heat of a pipe beside it shows recipes with heat. Each block is in the
+ * upgrade every ninth. A kiln that runs on the heat of a pipe beside it shows recipes with heat, and a shape of many blocks. Each block is in the
  * asset files with the same type.
  */
 public final class ExampleAddon extends JavaPlugin {
@@ -40,6 +44,7 @@ public final class ExampleAddon extends JavaPlugin {
     private static final String PRESS = "TechnicalCoreExample_Press";
     private static final String KILN = "TechnicalCoreExample_Kiln";
     private static final String DAY = "technicalcoreexample.day";
+    private static final String BRICK = "Rock_Stone_Brick";
 
     private final List<Subscription> added = new ArrayList<>();
 
@@ -68,7 +73,8 @@ public final class ExampleAddon extends JavaPlugin {
         added.add(api.machines()
                 .add(MOD, "technicalcoreexample:kiln", 0, () -> MachineType.of(
                                 KILN, List.of(MachineType.Tier.of(1_000, 100, Map.of())), 1)
-                        .power(PowerKind.HEAT)));
+                        .power(PowerKind.HEAT)
+                        .shape(kilnShape())));
         // It takes heat from a pipe hotter than 200 degrees and gives part of it back at 100.
         added.add(api.recipes()
                 .add(MOD, "technicalcoreexample:charcoal", 0, () -> RecipeType.of(
@@ -81,6 +87,19 @@ public final class ExampleAddon extends JavaPlugin {
         // A value of our own. Only our rule reads it.
         added.add(api.upgrades()
                 .add(MOD, CARE, 0, () -> UpgradeType.of("Ingredient_Bar_Iron").change(CARE, 1)));
+    }
+
+    /** A stone floor of three by three under it and a brick at each side: the kiln works only with all of them. */
+    private static Pattern kilnShape() {
+        List<Part> parts = new ArrayList<>();
+        for (int right = -1; right <= 1; right++) {
+            for (int back = -1; back <= 1; back++) {
+                parts.add(new Part(new Offset(right, -1, back), Set.of(BRICK)));
+            }
+        }
+        parts.add(new Part(new Offset(-1, 0, 0), Set.of(BRICK)));
+        parts.add(new Part(new Offset(1, 0, 0), Set.of(BRICK)));
+        return new Pattern(parts);
     }
 
     private static Share night(BlockView view) {
