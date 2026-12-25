@@ -31,6 +31,11 @@ import net.ofatech.technicalcore.domain.pipe.Filter;
 import net.ofatech.technicalcore.domain.pipe.PipeFace;
 import net.ofatech.technicalcore.domain.pipe.PipeSave;
 import net.ofatech.technicalcore.domain.pipe.PipeType;
+import net.ofatech.technicalcore.domain.rule.Finish;
+import net.ofatech.technicalcore.domain.rule.JobView;
+import net.ofatech.technicalcore.domain.rule.MachineRule;
+import net.ofatech.technicalcore.domain.rule.MachineView;
+import net.ofatech.technicalcore.domain.rule.Next;
 import net.ofatech.technicalcore.domain.save.SavedData;
 import net.ofatech.technicalcore.fakes.FakeClashes;
 import net.ofatech.technicalcore.fakes.RecordingLog;
@@ -59,6 +64,9 @@ class EnergyLoopTest {
     private int inTheTankBlock;
     private int upgradedWhileBusy;
     private int interrupted;
+    private int added;
+    private int cheated;
+    private final List<RecordingLog> logs = new ArrayList<>();
 
     @Test
     void energyNeverGrows() {
@@ -74,6 +82,12 @@ class EnergyLoopTest {
         assertThat(inTheTankBlock).isGreaterThan(100);
         assertThat(upgradedWhileBusy).isGreaterThan(100);
         assertThat(interrupted).isGreaterThan(100);
+        cheated = (int) logs.stream()
+                .flatMap(log -> log.lines.stream())
+                .filter(line -> line.contains("more energy than went into"))
+                .count();
+        assertThat(cheated).isGreaterThan(100);
+        assertThat(added).isGreaterThan(cheated * 2);
     }
 
     private void play(long seed, int round) {
@@ -93,7 +107,7 @@ class EnergyLoopTest {
             host(x).saved = new SavedData(data.version(), filled);
         }
         restart();
-        long most = energy();
+        long most = energy() + hidden();
         for (int op = 0; op < 60; op++) {
             String done = play();
             blocks.saveAll();
@@ -177,6 +191,7 @@ class EnergyLoopTest {
             blocks.saveAll();
         }
         RecordingLog log = new RecordingLog();
+        logs.add(log);
         AddonLists lists = new AddonLists(new FakeClashes(), log);
         DomainEventBus bus = new DomainEventBus(log);
         bus.subscribe(JobFinished.class, event -> finished++);
@@ -188,7 +203,8 @@ class EnergyLoopTest {
                         () -> MachineType.of("Furnace", List.of(MachineType.Tier.of(1_000, 500, Map.of())), 4)
                                 .tanks(List.of(
                                         new MachineType.TankSlot(true, LIQUIDS, 400),
-                                        new MachineType.TankSlot(false, LIQUIDS, 200))));
+                                        new MachineType.TankSlot(false, LIQUIDS, 200)))
+                                .rule(rule()));
         lists.tanks().add("test", "test:tank", 0, () -> TankType.of(LIQUIDS, 1_000));
         for (int i = 0; i < CONTENTS.size(); i++) {
             long value = values[i];
@@ -252,6 +268,38 @@ class EnergyLoopTest {
         }
     }
 
+    /** Addon code that makes jobs up and adds to them, often more than it may. */
+    private MachineRule rule() {
+        return new MachineRule() {
+            @Override
+            public Next next(MachineView view) {
+                if (random.nextBoolean()) {
+                    return Next.usual();
+                }
+                int x = view.block().at().pos().x();
+                return Next.job(new RecipeType(
+                        "Furnace",
+                        random.nextInt(1, 1_000),
+                        List.of(new RecipeType.Ingredient(ITEMS.get(x), 1)),
+                        List.of(),
+                        List.of(new ContentAmount(LIQUIDS, CONTENTS.get(x), 40)),
+                        List.of(new ContentAmount(LIQUIDS, CONTENTS.get((x + 1) % 3), 10L * random.nextInt(1, 7)))));
+            }
+
+            @Override
+            public Finish finish(MachineView view, JobView job) {
+                if (random.nextBoolean()) {
+                    return Finish.giveResults();
+                }
+                added++;
+                int x = view.block().at().pos().x();
+                return Finish.add(
+                        List.of(),
+                        List.of(new ContentAmount(LIQUIDS, CONTENTS.get((x + 1) % 3), random.nextInt(1, 60))));
+            }
+        };
+    }
+
     private void load(int x) {
         Host host = hosts.get(x);
         blocks.load(at(x), BlockKind.MACHINE, "test:washer", host.saved, Face.UP, host);
@@ -299,6 +347,26 @@ class EnergyLoopTest {
 
     private static boolean busy(Host host) {
         return host.saved != null && host.saved.values().get("Jobs") instanceof List<?> jobs && !jobs.isEmpty();
+    }
+
+    /** What running jobs took before the round began and can still give back, without what is in sight already. */
+    private long hidden() {
+        long sum = 0;
+        for (Host host : hosts.values()) {
+            if (host.saved != null && host.saved.values().get("Jobs") instanceof List<?> jobs) {
+                for (Object each : jobs) {
+                    Map<?, ?> job = (Map<?, ?>) each;
+                    long made = job.get("Made") instanceof List<?> contents
+                            ? contents.stream()
+                                    .mapToLong(one -> worth((Map<?, ?>) one))
+                                    .sum()
+                            : 0;
+                    long spare = Boolean.TRUE.equals(job.get("Finished")) ? 0 : number(job, "Spare");
+                    sum += made - number(job, "Joules") + spare;
+                }
+            }
+        }
+        return sum;
     }
 
     private long energy() {

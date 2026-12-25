@@ -13,6 +13,8 @@ import net.ofatech.technicalcore.domain.liquid.MachineTanks;
  *
  * @param paid joules already worked off
  * @param chances of each result in thousandths until the work is done, then empty: the results are what was rolled
+ * @param spare joules that went in beyond the worth of what it pours, so a rule can add no more than that
+ * @param finished whether the rule of its machine has had its say
  */
 public record Job<S>(
         List<S> ingredients,
@@ -21,7 +23,20 @@ public record Job<S>(
         long paid,
         List<Integer> chances,
         List<ContentAmount> used,
-        List<MachineTanks.Output> made) {
+        List<MachineTanks.Output> made,
+        long spare,
+        boolean finished) {
+
+    public Job(
+            List<S> ingredients,
+            List<S> results,
+            long joules,
+            long paid,
+            List<Integer> chances,
+            List<ContentAmount> used,
+            List<MachineTanks.Output> made) {
+        this(ingredients, results, joules, paid, chances, used, made, 0, false);
+    }
 
     public Job(List<S> ingredients, List<S> results, long joules, long paid, List<Integer> chances) {
         this(ingredients, results, joules, paid, chances, List.of(), List.of());
@@ -56,7 +71,7 @@ public record Job<S>(
      */
     Job<S> pay(long more, IntSupplier roll) {
         if (paid + more < joules || chances.isEmpty()) {
-            return new Job<>(ingredients, results, joules, paid + more, chances, used, made);
+            return new Job<>(ingredients, results, joules, paid + more, chances, used, made, spare, finished);
         }
         List<S> won = new ArrayList<>();
         for (int i = 0; i < results.size(); i++) {
@@ -64,7 +79,12 @@ public record Job<S>(
                 won.add(results.get(i));
             }
         }
-        return new Job<>(ingredients, won, joules, joules, List.of(), used, made);
+        return new Job<>(ingredients, won, joules, joules, List.of(), used, made, spare, finished);
+    }
+
+    /** @return this job with what its rule made of it, after which it is not asked again */
+    public Job<S> finish(List<S> nowResults, List<MachineTanks.Output> nowMade) {
+        return new Job<>(ingredients, nowResults, joules, paid, chances, used, nowMade, spare, true);
     }
 
     /** Never both: the ingredients became the results when the work was done. */

@@ -7,6 +7,7 @@ import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.IntSupplier;
+import java.util.function.UnaryOperator;
 import net.ofatech.technicalcore.domain.energy.Device;
 import net.ofatech.technicalcore.domain.guard.DomainException;
 import net.ofatech.technicalcore.domain.liquid.MachineTanks;
@@ -100,6 +101,25 @@ public final class Machine<S> implements Device {
         if (maxJoules < 1) {
             throw new DomainException("A step needs energy to work with, not " + maxJoules);
         }
+        return step(next, slots, tanks, maxJoules, maxJobs, roll, null);
+    }
+
+    /**
+     * @param maxJoules 0 to let no job go on
+     * @param finish what the machine's rule makes of a job whose work is done, null while it waits; or null if the
+     *     machine has no rule
+     */
+    public MachineState step(
+            Recipe<S> next,
+            Slots<S> slots,
+            MachineTanks tanks,
+            long maxJoules,
+            int maxJobs,
+            IntSupplier roll,
+            UnaryOperator<Job<S>> finish) {
+        if (maxJoules < 0) {
+            throw new DomainException("A step needs energy to work with, not " + maxJoules);
+        }
         if (broken) {
             return MachineState.BROKEN;
         }
@@ -114,7 +134,15 @@ public final class Machine<S> implements Device {
             } else if (energyIn.isPresent() && covers(energyIn.getAsLong(), next.joules(), next.made())) {
                 // Built first: a job that cannot be made must not cost its ingredients.
                 Job<S> job = new Job<>(
-                        next.ingredients(), next.results(), next.joules(), 0, next.chances(), next.used(), next.made());
+                        next.ingredients(),
+                        next.results(),
+                        next.joules(),
+                        0,
+                        next.chances(),
+                        next.used(),
+                        next.made(),
+                        spare(energyIn.getAsLong(), next.joules(), next.made()),
+                        false);
                 Runnable undo = tanks.snapshot();
                 boolean taken = false;
                 try {
@@ -153,6 +181,17 @@ public final class Machine<S> implements Device {
         List<Job<S>> left = new ArrayList<>(data.jobs());
         for (int i = 0; i < left.size(); ) {
             Job<S> job = left.get(i);
+            if (finish != null && job.done() && !job.finished()) {
+                Job<S> after = finish.apply(job);
+                if (after == null) {
+                    i++;
+                    continue;
+                }
+                job = after;
+                // Kept at once, so it is never asked twice.
+                left.set(i, job);
+                change(data.energy(), left);
+            }
             if (job.done() && deliver(job, slots, tanks)) {
                 // Off the list at once: a later delivery that throws must not bring this one twice.
                 left.remove(i);
@@ -214,7 +253,17 @@ public final class Machine<S> implements Device {
         }
     }
 
-    private static long energy(List<MachineTanks.Output> contents) {
+    /** Only asked of a job that {@link #covers} allows. A number too large to count is nothing left over. */
+    private static long spare(long energyIn, long joules, List<MachineTanks.Output> made) {
+        try {
+            return Math.subtractExact(joules, Math.subtractExact(energy(made), energyIn));
+        } catch (ArithmeticException e) {
+            return 0;
+        }
+    }
+
+    /** @throws ArithmeticException if it is too much to count */
+    public static long energy(List<MachineTanks.Output> contents) {
         return contents.stream()
                 .mapToLong(output ->
                         Math.multiplyExact(output.data().amount(), output.data().worth()))

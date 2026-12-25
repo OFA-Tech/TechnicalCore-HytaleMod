@@ -1817,7 +1817,7 @@ class PlacedBlocksTest {
         Map<String, Object> values = new HashMap<>(furnaceWith(1_000, upgrades).values());
         values.put("Type", WASHER);
         values.put("Tanks", tanks);
-        return new SavedData(3, values);
+        return new SavedData(4, values);
     }
 
     private static Recipe<String> washing(Host host) {

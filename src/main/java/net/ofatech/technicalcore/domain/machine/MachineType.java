@@ -8,6 +8,7 @@ import net.ofatech.technicalcore.domain.energy.Cable;
 import net.ofatech.technicalcore.domain.guard.DomainException;
 import net.ofatech.technicalcore.domain.guard.Guard;
 import net.ofatech.technicalcore.domain.liquid.TankData;
+import net.ofatech.technicalcore.domain.rule.MachineRule;
 
 /** A machine that turns items into other items with electricity. */
 public final class MachineType {
@@ -15,6 +16,7 @@ public final class MachineType {
     private final List<Tier> tiers;
     private final int upgradeSlots;
     private final List<TankSlot> tanks;
+    private final MachineRule rule;
 
     /** One tank of a machine: recipes take from an input and fill an output. */
     public record TankSlot(boolean input, String kind, long capacity) {
@@ -95,7 +97,8 @@ public final class MachineType {
         }
     }
 
-    private MachineType(String bench, List<Tier> tiers, int upgradeSlots, List<TankSlot> tanks) {
+    private MachineType(String bench, List<Tier> tiers, int upgradeSlots, List<TankSlot> tanks, MachineRule rule) {
+        this.rule = rule;
         Guard.notBlank(bench, "bench");
         tiers = List.copyOf(tiers);
         if (tiers.isEmpty() || !tiers.getFirst().price().isEmpty()) {
@@ -115,12 +118,22 @@ public final class MachineType {
      * @param upgradeSlots how many upgrades fit in it
      */
     public static MachineType of(String bench, List<Tier> tiers, int upgradeSlots) {
-        return new MachineType(bench, tiers, upgradeSlots, List.of());
+        return new MachineType(bench, tiers, upgradeSlots, List.of(), null);
     }
 
     /** @return the same machine with these tanks */
     public MachineType tanks(List<TankSlot> slots) {
-        return new MachineType(bench, tiers, upgradeSlots, slots);
+        return new MachineType(bench, tiers, upgradeSlots, slots, rule);
+    }
+
+    /** @return the same machine with its own code */
+    public MachineType rule(MachineRule code) {
+        Guard.notNull(code, "rule");
+        return new MachineType(bench, tiers, upgradeSlots, tanks, code);
+    }
+
+    public Optional<MachineRule> rule() {
+        return Optional.ofNullable(rule);
     }
 
     public List<TankSlot> tanks() {
@@ -155,12 +168,13 @@ public final class MachineType {
                 && type.bench.equals(bench)
                 && type.tiers.equals(tiers)
                 && type.upgradeSlots == upgradeSlots
-                && type.tanks.equals(tanks);
+                && type.tanks.equals(tanks)
+                && Objects.equals(type.rule, rule);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(bench, tiers, upgradeSlots, tanks);
+        return Objects.hash(bench, tiers, upgradeSlots, tanks, rule);
     }
 
     @Override

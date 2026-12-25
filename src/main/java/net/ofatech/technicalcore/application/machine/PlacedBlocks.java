@@ -21,7 +21,9 @@ import java.util.function.IntSupplier;
 import java.util.function.LongSupplier;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
+import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import net.ofatech.technicalcore.api.AddonList;
 import net.ofatech.technicalcore.application.addon.AddonLists;
@@ -101,7 +103,16 @@ import net.ofatech.technicalcore.domain.rotation.ShaftGrid;
 import net.ofatech.technicalcore.domain.rotation.ShaftLines;
 import net.ofatech.technicalcore.domain.rotation.ShareMotor;
 import net.ofatech.technicalcore.domain.rule.BlockView;
+import net.ofatech.technicalcore.domain.rule.Finish;
+import net.ofatech.technicalcore.domain.rule.Fuel;
+import net.ofatech.technicalcore.domain.rule.JobView;
+import net.ofatech.technicalcore.domain.rule.MachineRule;
+import net.ofatech.technicalcore.domain.rule.MachineView;
+import net.ofatech.technicalcore.domain.rule.Memory;
+import net.ofatech.technicalcore.domain.rule.Next;
+import net.ofatech.technicalcore.domain.rule.RuleCalls;
 import net.ofatech.technicalcore.domain.rule.Share;
+import net.ofatech.technicalcore.domain.rule.SourceRule;
 import net.ofatech.technicalcore.domain.save.Loaded;
 import net.ofatech.technicalcore.domain.save.SaveFormat;
 import net.ofatech.technicalcore.domain.save.SavedData;
@@ -138,6 +149,8 @@ public final class PlacedBlocks<S> {
         private Set<Face> closed;
 
         private SavedData lastSaved;
+        /** What its addon's code remembers, as it is saved, or null. */
+        private Object memory;
         /** The error that stopped it, or null. */
         private Throwable stoppedBy;
 
@@ -1190,6 +1203,20 @@ public final class PlacedBlocks<S> {
          */
         private int hold;
 
+        /** Calls the code of its rule, apart from the share. */
+        private final RuleCalls calls = new RuleCalls(nanos);
+        /** How much its rule lets jobs go on, or null without a rule that was asked yet. */
+        private AskedShare allowed;
+        /** The last answer to what comes next, or null. */
+        private Next answer;
+        /** What the answer was given for. */
+        private List<Object> answeredFor;
+
+        private int untilNext;
+        private int untilFinish;
+        /** Why its rule holds a finished job, as a text key, or empty. */
+        private String held = "";
+
         /** Its entry has no tank for something saved, so it is treated like a machine without its entry. */
         private boolean misfit;
 
@@ -1218,8 +1245,26 @@ public final class PlacedBlocks<S> {
             if (entry != null) {
                 machine.resize(capacity());
             }
-            long joules = entry == null ? 0 : step.joules(watts());
-            if (joules == 0) {
+            MachineRule rule = entry == null ? null : entry.rule().orElse(null);
+            Share going = Share.FULL;
+            if (rule != null) {
+                if (allowed == null) {
+                    allowed = new AskedShare(
+                            view -> {
+                                Share given = Objects.requireNonNull(
+                                        rule.share(machineView(view)), "The answer of the addon");
+                                remember(pos, view);
+                                return given;
+                            },
+                            () -> view(pos, host),
+                            CONVERTER_MILLIS,
+                            nanos);
+                }
+                allowed.step(step.millis());
+                going = allowed.last();
+            }
+            long joules = entry == null ? 0 : step.joules(going.part(watts()));
+            if (joules == 0 && going.thousandths() > 0) {
                 return false;
             }
             hold = stored() < stored ? HOLD_MILLIS : Math.max(0, hold - step.millis());
@@ -1227,13 +1272,22 @@ public final class PlacedBlocks<S> {
                     entry.tier(machine.data().tier()).jobs() + change(UpgradeType.JOBS), 1, MachineType.Tier.MAX_JOBS);
             int before = machine.data().jobs().size();
             crowded = "";
-            Recipe<S> next = before < most ? priced(recipe()) : null;
+            Recipe<S> next = before < most && going.thousandths() > 0
+                    ? priced(rule == null ? recipe() : ruled(rule, step.millis()))
+                    : null;
+            untilFinish = Math.max(0, untilFinish - step.millis());
+            boolean asking = untilFinish == 0;
+            if (asking) {
+                held = "";
+            }
+            UnaryOperator<Job<S>> finish = rule == null ? null : job -> asking ? finish(rule, job) : null;
+            long unfinished = unfinished();
             Counting slots = new Counting(host.slots());
             long waiting = waiting();
             MachineTanks tanks = tanks();
             int started;
             try {
-                state = machine.step(next, slots, tanks, joules, most, dice);
+                state = machine.step(next, slots, tanks, joules, most, dice, finish);
             } finally {
                 // Also when a later delivery throws: what was done before it happened.
                 started = machine.data().jobs().size() + slots.delivered - before;
@@ -1249,8 +1303,174 @@ public final class PlacedBlocks<S> {
             if (waits.isEmpty() && state == MachineState.OUTPUT_FULL) {
                 waits = crowded;
             }
+            if (!held.isEmpty() && asking) {
+                untilFinish = CONVERTER_MILLIS;
+            }
+            if (going.thousandths() == 0) {
+                waits = going.reason();
+                state = state == MachineState.NO_POWER ? MachineState.IDLE : state;
+            } else if (waits.isEmpty()) {
+                waits = held;
+            }
+            if (started > 0) {
+                answer = null;
+            }
             // A job that is done but cannot be delivered has been rolled, so it is saved at once.
-            return started > 0 || slots.delivered > 0 || waiting() > waiting;
+            return started > 0 || slots.delivered > 0 || waiting() > waiting || unfinished() < unfinished;
+        }
+
+        /** @return how many jobs its rule has not had its say on */
+        private long unfinished() {
+            return machine.data().jobs().stream().filter(job -> !job.finished()).count();
+        }
+
+        private MachineView machineView(BlockView view) {
+            return new MachineView(view, lines(machine.data()));
+        }
+
+        /** The recipe its rule says comes next. */
+        private Recipe<S> ruled(MachineRule rule, int millis) {
+            untilNext -= millis;
+            List<Object> now =
+                    List.of(machine.data().tanks(), machine.data().upgrades(), host.items(), lists.changes());
+            if (answer == null || untilNext <= 0 || !now.equals(answeredFor)) {
+                BlockView view = view(pos, host);
+                answer = null;
+                answer = calls.ask(() -> rule.next(machineView(view)));
+                remember(pos, view);
+                answeredFor = now;
+                untilNext = CONVERTER_MILLIS;
+            }
+            if (answer == Next.usual()) {
+                return recipe();
+            }
+            blocked = answer.reason();
+            RecipeType job = answer.job();
+            if (job == null) {
+                return null;
+            }
+            Recipe<S> found = offer(type, job, new Recipe.Rank(0, 0, type));
+            if (found != null) {
+                blocked = "";
+            }
+            return found;
+        }
+
+        /**
+         * @return the job this recipe would start now, or null. {@link #blocked} says why if its ingredients are there.
+         */
+        private Recipe<S> offer(String id, RecipeType recipe, Recipe.Rank rank) {
+            // A tank that is too small never has enough, so for it any of each counts.
+            if (!holds(recipe.used(), !ListedRecipes.hasTanksFor(entry, recipe, percent(UpgradeType.CAPACITY)))) {
+                return null;
+            }
+            // The slots answer nothing while they are empty, and a recipe may need nothing from them.
+            Optional<List<S>> taken = recipe.ingredients().isEmpty()
+                    ? Optional.of(List.of())
+                    : host.pick(recipe.ingredients().stream()
+                            .sorted(Comparator.comparing(
+                                    ingredient -> ingredient.what().by()))
+                            .toList());
+            if (taken.isEmpty()) {
+                return null;
+            }
+            List<S> results = ListedRecipes.results(recipe, host);
+            String refusal = refusal(id, recipe, results, tanks().energyOf(recipe.used()));
+            if (!refusal.isEmpty()) {
+                blocked = refusal;
+                return null;
+            }
+            List<Integer> chances =
+                    recipe.results().stream().map(RecipeType.Result::chance).toList();
+            return new Recipe<>(taken.get(), results, recipe.joules(), chances, rank, recipe.used(), made(recipe));
+        }
+
+        /**
+         * Asks the rule what becomes of a job whose work is done.
+         *
+         * @return the job as it goes on, or null while it waits
+         */
+        private Job<S> finish(MachineRule rule, Job<S> job) {
+            BlockView view = view(pos, host);
+            JobView done = new JobView(
+                    counted(job.ingredients()), counted(job.results()), job.used(), contents(job.made()), job.joules());
+            Finish given = calls.ask(() -> rule.finish(machineView(view), done));
+            if (!given.reason().isEmpty()) {
+                remember(pos, view);
+                held = given.reason();
+                return null;
+            }
+            Job<S> after = added(job, given);
+            remember(pos, view);
+            return after;
+        }
+
+        /** The same checks as for a recipe: an addon that answers too much gets nothing. */
+        private Job<S> added(Job<S> job, Finish given) {
+            if (given.items().isEmpty() && given.contents().isEmpty()) {
+                return job.finish(job.results(), job.made());
+            }
+            List<S> more = ListedRecipes.results(given.items(), host);
+            if (more == null) {
+                throw new DomainException(type + ": its rule adds an item that does not exist");
+            }
+            List<S> results = new ArrayList<>(job.results());
+            results.addAll(more);
+            if (!host.slots().couldFit(results)) {
+                throw new DomainException(type + ": its rule adds more than the output slots can ever hold");
+            }
+            List<MachineTanks.Output> extra = given.contents().stream()
+                    .map(amount -> new MachineTanks.Output(
+                            amount.kind(),
+                            new TankData(amount.content(), amount.amount(), lists.energyValue(amount.content()))))
+                    .toList();
+            if (Machine.energy(extra) > job.spare()) {
+                throw new DomainException(type + ": its rule adds more energy than went into the job");
+            }
+            List<MachineTanks.Output> made = new ArrayList<>(job.made());
+            for (MachineTanks.Output output : extra) {
+                int at = IntStream.range(0, made.size())
+                        .filter(i -> made.get(i).kind().equals(output.kind())
+                                && made.get(i)
+                                        .data()
+                                        .content()
+                                        .equals(output.data().content()))
+                        .findFirst()
+                        .orElse(-1);
+                if (at < 0) {
+                    made.add(output);
+                } else {
+                    // The lower worth, so that the sum is never worth more than its parts.
+                    TankData one = made.get(at).data();
+                    made.set(
+                            at,
+                            new MachineTanks.Output(
+                                    output.kind(),
+                                    new TankData(
+                                            one.content(),
+                                            one.amount() + output.data().amount(),
+                                            Math.min(one.worth(), output.data().worth()))));
+                }
+            }
+            if (!extra.isEmpty() && !tanks().couldHold(made)) {
+                throw new DomainException(type + ": its rule adds more than the output tanks can ever hold");
+            }
+            return job.finish(results, made);
+        }
+
+        private Map<String, Integer> counted(List<S> stacks) {
+            Map<String, Integer> counts = new LinkedHashMap<>();
+            stacks.forEach(stack -> counts.merge(items.id(stack), items.count(stack), Integer::sum));
+            return counts;
+        }
+
+        private List<ContentAmount> contents(List<MachineTanks.Output> made) {
+            return made.stream()
+                    .map(output -> new ContentAmount(
+                            output.kind(),
+                            output.data().content(),
+                            output.data().amount()))
+                    .toList();
         }
 
         private long stored() {
@@ -1671,37 +1891,12 @@ public final class PlacedBlocks<S> {
                         || !ListedRecipes.hasTanksFor(entry, type, ListedRecipes.LARGEST_PERCENT)) {
                     continue;
                 }
-                boolean small = !ListedRecipes.hasTanksFor(entry, type, percent(UpgradeType.CAPACITY));
                 if (best != null && best.rank().compareTo(rank) <= 0) {
                     continue;
                 }
                 try {
-                    // A tank that is too small never has enough, so for it any of each counts.
-                    if (!holds(type.used(), small)) {
-                        continue;
-                    }
-                    // The slots answer nothing while they are empty, and a recipe may need nothing from them.
-                    Optional<List<S>> taken = type.ingredients().isEmpty()
-                            ? Optional.of(List.of())
-                            : host.pick(type.ingredients().stream()
-                                    .sorted(Comparator.comparing(
-                                            ingredient -> ingredient.what().by()))
-                                    .toList());
-                    if (taken.isEmpty()) {
-                        continue;
-                    }
-                    List<S> results = ListedRecipes.results(type, host);
-                    List<Integer> chances = type.results().stream()
-                            .map(RecipeType.Result::chance)
-                            .toList();
-                    String refusal = refusal(listed.getKey(), type, results, tanks().energyOf(type.used()));
-                    if (!refusal.isEmpty()) {
-                        blocked = refusal;
-                        continue;
-                    }
-                    Recipe<S> found =
-                            new Recipe<>(taken.get(), results, type.joules(), chances, rank, type.used(), made(type));
-                    if (wanted.test(found)) {
+                    Recipe<S> found = offer(listed.getKey(), type, rank);
+                    if (found != null && wanted.test(found)) {
                         best = found;
                     }
                 } catch (RuntimeException | java.lang.Error e) {
@@ -1924,6 +2119,7 @@ public final class PlacedBlocks<S> {
         };
         block.facing = facing;
         block.entry = entry;
+        block.memory = saved == null ? null : saved.values().get("Memory");
         if (block.grid == null) {
             block.grid = grid;
         }
@@ -1972,7 +2168,7 @@ public final class PlacedBlocks<S> {
     private void loadAgain(BlockPos pos, Block<S> block) {
         SavedData data;
         try {
-            data = block.body.data(block.access, block.closed);
+            data = withMemory(block.body.data(block.access, block.closed), block.memory);
         } catch (RuntimeException | LinkageError e) {
             log.error("Could not save " + block.type + " at " + pos + ", so it goes on with its old numbers", e);
             return;
@@ -2441,7 +2637,11 @@ public final class PlacedBlocks<S> {
     Result<Void> addUpgrade(BlockPos pos, String item, MachineActions.Purse<S> purse) {
         return withMachine(pos, body -> {
             if (lists.upgrades().all().values().stream()
-                    .noneMatch(known -> known.item().equals(item) && known.changesOurMachines())) {
+                    .noneMatch(known -> known.item().equals(item)
+                            // A rule may read a value of its own.
+                            && (known.changesOurMachines()
+                                    || body.entry.rule().isPresent()
+                                            && !known.changes().isEmpty()))) {
                 return Result.failure(Error.validation("Machine.NotAnUpgrade", "This item is not an upgrade"));
             }
             if (body.machine.data().upgrades().size() >= body.entry.upgradeSlots()) {
@@ -2720,7 +2920,8 @@ public final class PlacedBlocks<S> {
                 continue;
             }
             try {
-                if (block.body.step(last)) {
+                Object memory = block.memory;
+                if (block.body.step(last) | !Objects.equals(block.memory, memory)) {
                     save(entry.getKey(), block);
                 }
             } catch (RuntimeException | LinkageError e) {
@@ -2809,10 +3010,39 @@ public final class PlacedBlocks<S> {
         }
     }
 
+    private static SavedData withMemory(SavedData data, Object memory) {
+        if (data == null || memory == null) {
+            return data;
+        }
+        Map<String, Object> values = new HashMap<>(data.values());
+        values.put("Memory", memory);
+        return new SavedData(data.version(), values);
+    }
+
+    /** Keeps what an accepted call wrote. */
+    private void remember(BlockPos pos, BlockView view) {
+        if (view.memory().written()) {
+            blocks.get(pos).memory = view.memory()
+                    .read()
+                    .map(data -> Map.<String, Object>of("Version", data.version(), "Values", data.values()))
+                    .orElse(null);
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Memory memory(Object saved) {
+        if (saved == null) {
+            return new Memory();
+        }
+        Map<?, ?> map = (Map<?, ?>) saved;
+        return new Memory(
+                new SavedData(((Number) map.get("Version")).intValue(), (Map<String, Object>) map.get("Values")));
+    }
+
     /** Keeps the last good data if the block cannot be written, so one bad item does not cost the rest. */
     private SavedData dataOf(BlockPos pos, Block<S> block) {
         try {
-            return block.body.data(block.access, block.closed);
+            return withMemory(block.body.data(block.access, block.closed), block.memory);
         } catch (RuntimeException | LinkageError e) {
             log.error("Could not save " + block.type + " at " + pos, e);
             return block.lastSaved;
@@ -2869,11 +3099,12 @@ public final class PlacedBlocks<S> {
                     ? new Crank(known.pressMillis())
                     : known.rule()
                             .filter(rule -> !known.burns())
-                            .map(rule -> new AskedShare(rule::share, () -> view(pos, host), SOURCE_MILLIS, nanos))
+                            .map(rule -> new AskedShare(
+                                    remembering(pos, rule)::share, () -> view(pos, host), SOURCE_MILLIS, nanos))
                             .orElse(null);
             Burner burner = known.burns()
                     ? new Burner(
-                            known.rule().orElseThrow(),
+                            remembering(pos, known.rule().orElseThrow()),
                             known.watts(),
                             SOURCE_MILLIS,
                             () -> view(pos, host),
@@ -2894,8 +3125,47 @@ public final class PlacedBlocks<S> {
         return block;
     }
 
+    private SourceRule remembering(BlockPos pos, SourceRule rule) {
+        return new SourceRule() {
+            @Override
+            public Share share(BlockView view) {
+                Share share = Objects.requireNonNull(rule.share(view), "The answer of the addon");
+                remember(pos, view);
+                return share;
+            }
+
+            @Override
+            public Optional<Fuel> nextFuel(BlockView view) {
+                Optional<Fuel> fuel = Objects.requireNonNull(rule.nextFuel(view), "The answer of the addon");
+                remember(pos, view);
+                return fuel;
+            }
+        };
+    }
+
     private BlockView view(BlockPos pos, BlockHost<S> host) {
-        return new BlockView(address(pos), access(pos).owner(), host.around(), host.items());
+        Block<S> block = blocks.get(pos);
+        int tier = 1;
+        Map<String, Integer> upgrades = new LinkedHashMap<>();
+        if (block.body instanceof MachineBody body) {
+            tier = body.machine.data().tier();
+            for (S upgrade : body.machine.data().upgrades()) {
+                String item = items.id(upgrade);
+                lists.upgrades().all().values().stream()
+                        .filter(known -> known.item().equals(item))
+                        .findFirst()
+                        .ifPresent(known ->
+                                known.changes().forEach((value, by) -> upgrades.merge(value, by, Integer::sum)));
+            }
+        }
+        return new BlockView(
+                address(pos),
+                access(pos).owner(),
+                host.around(),
+                host.items(),
+                tier,
+                Map.copyOf(upgrades),
+                memory(block.memory));
     }
 
     /** Other kinds of power have no lines yet, so a block of one counts as missing its addon. */
@@ -2955,7 +3225,15 @@ public final class PlacedBlocks<S> {
     private Body<S> converterBody(
             BlockPos pos, String type, ConverterType entry, Face facing, ConverterSave saved, BlockHost<S> host) {
         AskedShare share = entry.rule()
-                .map(rule -> new AskedShare(rule::share, () -> view(pos, host), CONVERTER_MILLIS, nanos))
+                .map(rule -> new AskedShare(
+                        view -> {
+                            Share given = Objects.requireNonNull(rule.share(view), "The answer of the addon");
+                            remember(pos, view);
+                            return given;
+                        },
+                        () -> view(pos, host),
+                        CONVERTER_MILLIS,
+                        nanos))
                 .orElse(null);
         if (entry.gas() != null) {
             return entry.celsius() > 0

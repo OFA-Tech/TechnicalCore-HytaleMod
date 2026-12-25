@@ -75,7 +75,12 @@ public final class ListedRecipes {
 
     /** @return the items one job can make, or null if a result has no item */
     static <S> List<S> results(RecipeType type, BlockHost<S> host) {
-        List<S> results = type.results().stream()
+        return results(type.results(), host);
+    }
+
+    /** @return the items, or null if one has none */
+    static <S> List<S> results(List<RecipeType.Result> wanted, BlockHost<S> host) {
+        List<S> results = wanted.stream()
                 .map(result -> {
                     ItemMatch what = result.what();
                     String item = what.by() == ItemMatch.By.ITEM

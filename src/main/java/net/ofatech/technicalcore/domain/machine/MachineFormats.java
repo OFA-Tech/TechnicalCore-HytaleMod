@@ -49,10 +49,9 @@ public final class MachineFormats {
     public static <S> SaveFormat<MachineBlock<MachineData<S>>> machine(
             Function<S, Object> writeItem, Function<Object, S> readItem) {
         return format(
-                // Version 2 may hold contents in a job and version 3 in tanks. An older jar would drop them, so it
-                // reads
-                // them as too new.
-                List.of(UnaryOperator.identity(), UnaryOperator.identity()),
+                // Version 2 may hold contents in a job, version 3 in tanks, version 4 a memory and finished jobs. An
+                // older jar would drop them, so it reads them as too new.
+                List.of(UnaryOperator.identity(), UnaryOperator.identity(), UnaryOperator.identity()),
                 (data, values) -> {
                     values.put("Tier", data.tier());
                     values.put("Upgrades", map(data.upgrades(), writeItem));
@@ -100,6 +99,12 @@ public final class MachineFormats {
                                     made.data().content(),
                                     made.data().amount(),
                                     made.data().worth())));
+        }
+        if (job.spare() > 0) {
+            saved.put("Spare", job.spare());
+        }
+        if (job.finished()) {
+            saved.put("Finished", true);
         }
         return saved;
     }
@@ -150,7 +155,9 @@ public final class MachineFormats {
                                         new TankData(
                                                 (String) each.get("Content"),
                                                 number(each, "Amount"),
-                                                TankData.savedWorth(each))))))
+                                                TankData.savedWorth(each)))),
+                        job.get("Spare") == null ? 0 : number(job, "Spare"),
+                        Boolean.TRUE.equals(job.get("Finished"))))
                 .toList();
     }
 
