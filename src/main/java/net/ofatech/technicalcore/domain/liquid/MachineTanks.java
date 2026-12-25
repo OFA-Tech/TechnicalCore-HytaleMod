@@ -2,6 +2,7 @@ package net.ofatech.technicalcore.domain.liquid;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -171,14 +172,19 @@ public record MachineTanks(List<Tank> inputs, List<Tank> outputs, ToLongFunction
         return outputs.stream().map(Tank::copy).toList();
     }
 
-    // shortcut: greedy, so two contents sharing empty tanks of different sizes can be refused though another
-    // order would fit; try other orders when a machine of ours has such tanks
+    // shortcut: largest first into the roomiest tank. A content that partly has a tank already can still be    //
+    // refused though another order would fit.
     private static boolean fill(List<Tank> tanks, List<Output> results) {
-        for (Output result : results) {
+        for (Output result : results.stream()
+                .sorted(Comparator.comparingLong((Output each) -> each.data().amount())
+                        .reversed())
+                .toList()) {
             String content = result.data().content();
             long left = result.data().amount();
             for (boolean empty : new boolean[] {false, true}) {
-                for (Tank tank : tanks) {
+                for (Tank tank : tanks.stream()
+                        .sorted(Comparator.comparingLong(Tank::room).reversed())
+                        .toList()) {
                     if (left > 0
                             && tank.cargo().equals(result.kind())
                             && empty == (tank.data().content() == null)

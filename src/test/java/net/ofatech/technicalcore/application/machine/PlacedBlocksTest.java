@@ -1960,12 +1960,9 @@ class PlacedBlocksTest {
     @ParameterizedTest
     @CsvSource({"40, 0", "0, 30"})
     void eachSideOfARecipeNeedsItsOwnTank(long water, long mud) {
-        RecipeType recipe = washingType(List.of(), water == 0 ? 1 : water, mud);
-        RecipeType poursOnly = washingType(List.of(new RecipeType.Ingredient("dirt", 1)), 0, 30);
-        MachineType noTanks = furnace(500);
+        RecipeType oneSide = washingType(List.of(new RecipeType.Ingredient("dirt", 1)), water, mud);
 
-        assertThat(ListedRecipes.hasTanksFor(noTanks, recipe, 100)).isFalse();
-        assertThat(ListedRecipes.hasTanksFor(noTanks, poursOnly, 100)).isFalse();
+        assertThat(ListedRecipes.hasTanksFor(furnace(500), oneSide, 100)).isFalse();
     }
 
     @Test
@@ -1983,6 +1980,23 @@ class PlacedBlocksTest {
                 .isFalse();
         assertThat(ListedRecipes.hasTanksFor(wet, new RecipeType("Furnace", 1, List.of(), bar, two, List.of()), 100))
                 .isFalse();
+    }
+
+    @Test
+    void theLargestPouredContentGetsTheLargestTank() {
+        MachineType two = furnace(500)
+                .tanks(List.of(
+                        new MachineType.TankSlot(false, LIQUIDS, 1_000), new MachineType.TankSlot(false, LIQUIDS, 10)));
+        var made = List.of(new ContentAmount(LIQUIDS, "test:oil", 10), new ContentAmount(LIQUIDS, "test:mud", 1_000));
+
+        assertThat(ListedRecipes.couldPour(
+                        two,
+                        made.stream()
+                                .map(each -> new net.ofatech.technicalcore.domain.liquid.MachineTanks.Output(
+                                        each.kind(), new TankData(each.content(), each.amount())))
+                                .toList(),
+                        100))
+                .isTrue();
     }
 
     @Test
