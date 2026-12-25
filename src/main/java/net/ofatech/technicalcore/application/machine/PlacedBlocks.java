@@ -127,6 +127,7 @@ import net.ofatech.technicalcore.domain.save.SavedData;
 import net.ofatech.technicalcore.domain.structure.Check;
 import net.ofatech.technicalcore.domain.structure.Ground;
 import net.ofatech.technicalcore.domain.structure.Holdings;
+import net.ofatech.technicalcore.domain.structure.Pattern;
 import net.ofatech.technicalcore.domain.structure.Site;
 
 /**
@@ -1351,6 +1352,7 @@ public final class PlacedBlocks<S> {
         private Check.State structure;
 
         private long lookAt;
+        private long changes;
 
         private int untilNext;
         private int untilFinish;
@@ -1481,13 +1483,18 @@ public final class PlacedBlocks<S> {
 
         /** @return whether what is saved changed */
         private boolean look() {
-            if (entry == null || entry.shape().isEmpty() || clock < lookAt) {
+            if (entry == null || entry.shape().isEmpty()) {
                 return false;
             }
-            // The first look spreads the later ones of many structures over the steps.
+            Ground ground = host.ground();
+            long counted = ground == null ? 0 : changes(ground);
+            if (structure != null && clock < lookAt && counted == changes) {
+                return false;
+            }
+            changes = counted;
+            // The first turn is short by a different amount for each block, which spreads many of them over the steps.
             lookAt = clock + (structure == null ? 1 + Math.floorMod(pos.hashCode(), LOOK_MILLIS) : LOOK_MILLIS);
             Block<S> self = blocks.get(pos);
-            Ground ground = host.ground();
             Check check = ground == null
                     ? new Check(Check.State.CANNOT_TELL, Set.of(), List.of(), List.of())
                     : entry.shape().get().check(pos, self.facing, site(ground, self.access.owner()));
@@ -1499,6 +1506,18 @@ public final class PlacedBlocks<S> {
                 machine.pause(structure != Check.State.COMPLETE);
             }
             return since != before;
+        }
+
+        /** The corners of the box a pattern can reach, which touch every chunk section of it. */
+        private long changes(Ground ground) {
+            long sum = 0;
+            for (int corner = 0; corner < 8; corner++) {
+                sum += ground.changes(new BlockPos(
+                        pos.x() + ((corner & 1) == 0 ? -Pattern.REACH : Pattern.REACH),
+                        pos.y() + ((corner & 2) == 0 ? -Pattern.REACH : Pattern.REACH),
+                        pos.z() + ((corner & 4) == 0 ? -Pattern.REACH : Pattern.REACH)));
+            }
+            return sum;
         }
 
         private Site site(Ground ground, PlayerId owner) {

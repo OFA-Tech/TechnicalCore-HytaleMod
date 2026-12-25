@@ -8,6 +8,7 @@ import com.hypixel.hytale.server.core.inventory.ItemStack;
 import com.hypixel.hytale.server.core.universe.world.World;
 import com.hypixel.hytale.server.core.universe.world.chunk.section.BlockComponentSection;
 import com.hypixel.hytale.server.core.universe.world.chunk.section.BlockSection;
+import com.hypixel.hytale.server.core.universe.world.storage.ChunkGrid;
 import com.hypixel.hytale.server.core.util.FillerBlockUtil;
 import java.util.HashSet;
 import java.util.List;
@@ -27,6 +28,7 @@ import net.ofatech.technicalcore.domain.ports.game.BlockChanger;
 import net.ofatech.technicalcore.domain.ports.system.Log;
 import net.ofatech.technicalcore.domain.result.Error;
 import net.ofatech.technicalcore.domain.result.Result;
+import net.ofatech.technicalcore.domain.structure.Pattern;
 import net.ofatech.technicalcore.domain.structure.Site;
 
 /**
@@ -222,6 +224,30 @@ final class HytaleBlockChanger implements BlockChanger<ItemStack> {
             log.warn("Left a drop out, there is no item " + item);
         }
         return known;
+    }
+
+    /** @return what stands at a place of the grid, or null if it is not loaded */
+    static Site.Cell cell(ChunkGrid grid, BlockPos at) {
+        BlockSection section = BlockContainer.section(grid, at);
+        if (section == null) {
+            return null;
+        }
+        if (section.get(at.x(), at.y(), at.z()) == BlockType.EMPTY_ID) {
+            return new Site.Cell(Pattern.AIR, at, Set.of(at));
+        }
+        int filler = section.getFiller(at.x(), at.y(), at.z());
+        BlockPos origin = new BlockPos(
+                at.x() - FillerBlockUtil.unpackX(filler),
+                at.y() - FillerBlockUtil.unpackY(filler),
+                at.z() - FillerBlockUtil.unpackZ(filler));
+        BlockSection home = BlockContainer.section(grid, origin);
+        BlockType type = home == null ? null : type(home, origin);
+        return type == null
+                ? null
+                : new Site.Cell(
+                        type.getId(),
+                        origin,
+                        cells(origin, type, home.getRotationIndex(origin.x(), origin.y(), origin.z())));
     }
 
     private BlockActor actor(String modId, PlayerId owner, BlockPos machine) {

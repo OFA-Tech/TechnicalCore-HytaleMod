@@ -130,6 +130,7 @@ final class BlockSystems {
                                     ref,
                                     face -> BlockContainer.find(chunkGrid, pos.next(face), type),
                                     new HytaleSurroundings(chunkGrid, pos, materials::ofLiquid),
+                                    new HytaleGround(chunkGrid),
                                     lists,
                                     items,
                                     materials,

@@ -42,6 +42,7 @@ import net.ofatech.technicalcore.domain.machine.Recipe;
 import net.ofatech.technicalcore.domain.machine.RecipeType;
 import net.ofatech.technicalcore.domain.machine.Surroundings;
 import net.ofatech.technicalcore.domain.save.SavedData;
+import net.ofatech.technicalcore.domain.structure.Ground;
 
 /** One of our blocks in the world. Use it only while the block is there, on the world thread. */
 final class HytaleBlockHost implements BlockHost<ItemStack> {
@@ -50,6 +51,7 @@ final class HytaleBlockHost implements BlockHost<ItemStack> {
     private final Ref<ChunkStore> ref;
     private final Function<Face, BlockContainer> neighbours;
     private final Surroundings around;
+    private final Ground ground;
     private final AddonLists lists;
     private final HytaleItems items;
     private final MaterialsApi materials;
@@ -60,6 +62,7 @@ final class HytaleBlockHost implements BlockHost<ItemStack> {
             Ref<ChunkStore> ref,
             Function<Face, BlockContainer> neighbours,
             Surroundings around,
+            Ground ground,
             AddonLists lists,
             HytaleItems items,
             MaterialsApi materials,
@@ -68,6 +71,7 @@ final class HytaleBlockHost implements BlockHost<ItemStack> {
         this.ref = ref;
         this.neighbours = neighbours;
         this.around = around;
+        this.ground = ground;
         this.lists = lists;
         this.items = items;
         this.materials = materials;
@@ -81,6 +85,11 @@ final class HytaleBlockHost implements BlockHost<ItemStack> {
         if (info != null) {
             info.markNeedsSaving();
         }
+    }
+
+    @Override
+    public Ground ground() {
+        return ground;
     }
 
     @Override

@@ -110,6 +110,39 @@ class StructureMachineTest {
     }
 
     @Test
+    void nothingIsPaidFromTheStepInWhichAPartIsGone() {
+        world.blocks.put(CASING, "casing");
+        press(MAIN, Face.EAST);
+        run(1_500);
+        long paid = readout(MAIN).paidJoules();
+        assertThat(paid).isPositive();
+
+        world.blocks.remove(CASING);
+        world.changes++;
+        run(50);
+
+        assertThat(readout(MAIN).paidJoules()).isEqualTo(paid);
+    }
+
+    @Test
+    void aLoadedMachineIsCheckedBeforeItWorks() {
+        world.blocks.put(CASING, "casing");
+        Host host = press(MAIN, Face.EAST);
+        run(1_500);
+        long paid = readout(MAIN).paidJoules();
+        SavedData saved = blocks.unload(MAIN);
+        // Elsewhere, so that its first turn does not come by chance in the first step. It has no casing there.
+        BlockPos there = new BlockPos(7, 3, 9);
+
+        blocks.load(there, BlockKind.MACHINE, "test:press", saved, Face.EAST, host);
+        assertThat(readout(there).energy()).isPositive();
+        run(50);
+
+        assertThat(readout(there).paidJoules()).isEqualTo(paid);
+        assertThat(readout(there).reason()).isEqualTo("technicalcore.structure.incomplete");
+    }
+
+    @Test
     void aPlaceThatCannotBeReadPausesAndLosesNothing() {
         world.blocks.put(CASING, "casing");
         Host host = press(MAIN, Face.EAST);
@@ -213,6 +246,12 @@ class StructureMachineTest {
     private static final class World implements Ground {
         private final Map<BlockPos, String> blocks = new HashMap<>();
         private final Set<BlockPos> unread = new HashSet<>();
+        private long changes;
+
+        @Override
+        public long changes(BlockPos at) {
+            return changes;
+        }
 
         @Override
         public Site.Cell cell(BlockPos at) {
