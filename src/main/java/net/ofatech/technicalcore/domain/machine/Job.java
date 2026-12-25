@@ -4,6 +4,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.IntSupplier;
 import net.ofatech.technicalcore.domain.guard.DomainException;
+import net.ofatech.technicalcore.domain.liquid.ContentAmount;
+import net.ofatech.technicalcore.domain.liquid.MachineTanks;
 
 /**
  * A started job. It holds the ingredients it took and everything needed to finish, so it survives a restart and a
@@ -12,7 +14,18 @@ import net.ofatech.technicalcore.domain.guard.DomainException;
  * @param paid joules already worked off
  * @param chances of each result in thousandths until the work is done, then empty: the results are what was rolled
  */
-public record Job<S>(List<S> ingredients, List<S> results, long joules, long paid, List<Integer> chances) {
+public record Job<S>(
+        List<S> ingredients,
+        List<S> results,
+        long joules,
+        long paid,
+        List<Integer> chances,
+        List<ContentAmount> used,
+        List<MachineTanks.Output> made) {
+
+    public Job(List<S> ingredients, List<S> results, long joules, long paid, List<Integer> chances) {
+        this(ingredients, results, joules, paid, chances, List.of(), List.of());
+    }
 
     public Job(List<S> ingredients, List<S> results, long joules, long paid) {
         this(ingredients, results, joules, paid, List.of());
@@ -22,6 +35,8 @@ public record Job<S>(List<S> ingredients, List<S> results, long joules, long pai
         ingredients = List.copyOf(ingredients);
         results = List.copyOf(results);
         chances = List.copyOf(chances);
+        used = List.copyOf(used);
+        made = List.copyOf(made);
         if (joules < 1
                 || paid < 0
                 || paid > joules
@@ -41,7 +56,7 @@ public record Job<S>(List<S> ingredients, List<S> results, long joules, long pai
      */
     Job<S> pay(long more, IntSupplier roll) {
         if (paid + more < joules || chances.isEmpty()) {
-            return new Job<>(ingredients, results, joules, paid + more, chances);
+            return new Job<>(ingredients, results, joules, paid + more, chances, used, made);
         }
         List<S> won = new ArrayList<>();
         for (int i = 0; i < results.size(); i++) {
@@ -49,7 +64,7 @@ public record Job<S>(List<S> ingredients, List<S> results, long joules, long pai
                 won.add(results.get(i));
             }
         }
-        return new Job<>(ingredients, won, joules, joules);
+        return new Job<>(ingredients, won, joules, joules, List.of(), used, made);
     }
 
     /** Never both: the ingredients became the results when the work was done. */

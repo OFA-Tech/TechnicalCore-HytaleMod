@@ -4,10 +4,12 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.IntSupplier;
 import net.ofatech.technicalcore.domain.energy.Device;
 import net.ofatech.technicalcore.domain.guard.DomainException;
+import net.ofatech.technicalcore.domain.liquid.MachineTanks;
 
 /**
  * The job rules every machine follows. Items are always in the slots or inside the job, never in both.
@@ -89,6 +91,11 @@ public final class Machine<S> implements Device {
 
     /** @param roll gives 0 to 999, asked once for each result that is not certain, when its job is done */
     public MachineState step(Recipe<S> next, Slots<S> slots, long maxJoules, int maxJobs, IntSupplier roll) {
+        return step(next, slots, new MachineTanks(List.of(), List.of()), maxJoules, maxJobs, roll);
+    }
+
+    public MachineState step(
+            Recipe<S> next, Slots<S> slots, MachineTanks tanks, long maxJoules, int maxJobs, IntSupplier roll) {
         if (maxJoules < 1) {
             throw new DomainException("A step needs energy to work with, not " + maxJoules);
         }
@@ -103,12 +110,19 @@ public final class Machine<S> implements Device {
             List<S> pending = new ArrayList<>();
             data.jobs().forEach(job -> pending.addAll(job.results()));
             pending.addAll(next.results());
-            if (!slots.fits(pending)) {
+            List<MachineTanks.Output> poured = new ArrayList<>();
+            data.jobs().forEach(job -> poured.addAll(job.made()));
+            poured.addAll(next.made());
+            OptionalLong energyIn = tanks.energyOf(next.used());
+            if (!slots.fits(pending) || !tanks.fits(poured)) {
                 full = true;
-            } else {
+            } else if (energyIn.isPresent() && energy(next.made()) <= energyIn.getAsLong() + next.joules()) {
                 // Built first: a job that cannot be made must not cost its ingredients.
-                Job<S> job = new Job<>(next.ingredients(), next.results(), next.joules(), 0, next.chances());
+                Job<S> job = new Job<>(
+                        next.ingredients(), next.results(), next.joules(), 0, next.chances(), next.used(), next.made());
+                // The contents are known to be there, so only the items can still refuse.
                 if (slots.take(next.ingredients())) {
+                    tanks.take(next.used());
                     List<Job<S>> jobs = new ArrayList<>(data.jobs());
                     jobs.add(job);
                     change(data.energy(), jobs);
@@ -135,7 +149,8 @@ public final class Machine<S> implements Device {
         boolean finished = false;
         List<Job<S>> left = new ArrayList<>();
         for (Job<S> job : data.jobs()) {
-            if (job.done() && slots.add(job.results())) {
+            if (job.done() && tanks.fits(job.made()) && slots.add(job.results())) {
+                tanks.add(job.made());
                 finished = true;
             } else {
                 full |= job.done();
@@ -163,6 +178,13 @@ public final class Machine<S> implements Device {
      * @param slots how many upgrades fit
      * @return whether the upgrade is now inside the machine
      */
+    private static long energy(List<MachineTanks.Output> contents) {
+        return contents.stream()
+                .mapToLong(output ->
+                        Math.multiplyExact(output.data().amount(), output.data().worth()))
+                .reduce(0, Math::addExact);
+    }
+
     public boolean addUpgrade(S upgrade, int slots) {
         if (broken || data.upgrades().size() >= slots) {
             return false;

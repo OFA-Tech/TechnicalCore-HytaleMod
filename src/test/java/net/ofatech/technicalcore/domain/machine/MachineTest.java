@@ -8,6 +8,10 @@ import java.util.List;
 import java.util.Random;
 import net.ofatech.technicalcore.domain.energy.Cable;
 import net.ofatech.technicalcore.domain.guard.DomainException;
+import net.ofatech.technicalcore.domain.liquid.ContentAmount;
+import net.ofatech.technicalcore.domain.liquid.MachineTanks;
+import net.ofatech.technicalcore.domain.liquid.Tank;
+import net.ofatech.technicalcore.domain.liquid.TankData;
 import org.junit.jupiter.api.Test;
 
 class MachineTest {
@@ -394,6 +398,147 @@ class MachineTest {
 
     private static MachineData<String> data(long energy, Job<String> job) {
         return new MachineData<>(1, List.of(), List.of(), energy, one(job));
+    }
+
+    @Test
+    void aJobTakesContentsWithItsItemsAndItsContentsGoToTheOutputTank() {
+        Tank in = tank(new TankData(WATER, 100));
+        Tank out = tank(TankData.EMPTY);
+        Machine<String> machine = machine(BUFFER);
+
+        assertThat(run(machine, wash(40, 30), slots, tanks(in, out), 100)).isEqualTo(MachineState.FINISHED);
+
+        assertThat(in.data().amount()).isEqualTo(60);
+        assertThat(out.data()).isEqualTo(new TankData(STEAM, 30));
+        assertThat(slots.outputs).containsExactly("bar");
+    }
+
+    @Test
+    void nothingIsTakenWithoutEveryIngredientAndContent() {
+        Tank in = tank(new TankData(WATER, 39));
+        Machine<String> machine = machine(BUFFER);
+
+        run(machine, wash(40, 30), slots, tanks(in, tank(TankData.EMPTY)), 100);
+
+        assertThat(machine.data().jobs()).isEmpty();
+        assertThat(slots.inputs).containsExactly("ore", "ore");
+        assertThat(in.data().amount()).isEqualTo(39);
+
+        Tank enough = tank(new TankData(WATER, 40));
+        FakeSlots none = new FakeSlots(1);
+        run(machine, wash(40, 30), none, tanks(enough, tank(TankData.EMPTY)), 100);
+
+        assertThat(machine.data().jobs()).isEmpty();
+        assertThat(enough.data().amount()).isEqualTo(40);
+    }
+
+    @Test
+    void aJobNeverGivesMoreEnergyThanWentIntoIt() {
+        // 10 units worth 5 go in with 100 joules of power.
+        Recipe<String> gain = heating(10, 151);
+        Recipe<String> even = heating(10, 150);
+        Tank in = tank(new TankData(WATER, 20, 5));
+        Machine<String> machine = machine(BUFFER);
+
+        run(machine, gain, slots, tanks(in, tank(TankData.EMPTY)), 100);
+        assertThat(in.data().amount()).isEqualTo(20);
+        assertThat(slots.inputs).containsExactly("ore", "ore");
+
+        Tank out = tank(TankData.EMPTY);
+        assertThat(run(machine, even, slots, tanks(in, out), 100)).isEqualTo(MachineState.FINISHED);
+        assertThat(out.data()).isEqualTo(new TankData(STEAM, 150, 1));
+    }
+
+    @Test
+    void noJobStartsWhoseContentsWouldNotFitBesideTheRunningOnes() {
+        FakeSlots wide = new FakeSlots(2, "ore", "ore");
+        Tank in = tank(new TankData(WATER, 100));
+        MachineTanks tanks = tanks(in, new Tank(LIQUIDS, 50, TankData.EMPTY));
+        Machine<String> machine = machine(BUFFER);
+
+        run(machine, wash(40, 30), wide, tanks, 10);
+        run(machine, wash(40, 30), wide, tanks, 10);
+
+        assertThat(machine.data().jobs()).hasSize(1);
+        assertThat(in.data().amount()).isEqualTo(60);
+    }
+
+    @Test
+    void aFinishedJobWaitsWithItemsAndContentsUntilBothFit() {
+        Tank out = new Tank(LIQUIDS, 30, TankData.EMPTY);
+        MachineTanks tanks = tanks(tank(new TankData(WATER, 40)), out);
+        Machine<String> machine = machine(BUFFER);
+        run(machine, wash(40, 30), slots, tanks, 10);
+        out.fill(WATER, 1);
+
+        assertThat(run(machine, null, slots, tanks, 100)).isEqualTo(MachineState.OUTPUT_FULL);
+        assertThat(slots.outputs).isEmpty();
+
+        out.drain(1);
+        assertThat(run(machine, null, slots, tanks, 100)).isEqualTo(MachineState.FINISHED);
+        assertThat(slots.outputs).containsExactly("bar");
+        assertThat(out.data()).isEqualTo(new TankData(STEAM, 30));
+    }
+
+    @Test
+    void breakingGivesTheItemsBackAndLosesTheContentsOfTheJob() {
+        Machine<String> machine = machine(BUFFER);
+        run(machine, wash(40, 30), slots, tanks(tank(new TankData(WATER, 40)), tank(TankData.EMPTY)), 10);
+
+        assertThat(machine.breakUp().drops()).containsExactly("ore");
+    }
+
+    @Test
+    void aSavedJobKeepsItsContents() {
+        var format = MachineFormats.<String>machine(item -> item, item -> (String) item);
+        Job<String> job = new Job<>(
+                List.of("ore"),
+                List.of("bar"),
+                100,
+                5,
+                List.of(),
+                List.of(new ContentAmount(LIQUIDS, WATER, 40)),
+                List.of(new MachineTanks.Output(LIQUIDS, new TankData(STEAM, 30, 2))));
+        var block = new MachineBlock<>("test:washer", Access.NOBODY, java.util.Set.of(), data(0, job));
+
+        assertThat(format.read(format.write(block)).value().value().data().jobs())
+                .containsExactly(job);
+    }
+
+    private static final String LIQUIDS = "technicalcore:liquids";
+    private static final String WATER = "test:water";
+    private static final String STEAM = "test:steam";
+
+    private static Tank tank(TankData data) {
+        return new Tank(LIQUIDS, 1_000, data);
+    }
+
+    private static MachineTanks tanks(Tank in, Tank out) {
+        return new MachineTanks(List.of(in), List.of(out));
+    }
+
+    private static Recipe<String> wash(long water, long steam) {
+        return recipe(water, new TankData(STEAM, steam));
+    }
+
+    private static Recipe<String> heating(long water, long steam) {
+        return recipe(water, new TankData(STEAM, steam, 1));
+    }
+
+    private static Recipe<String> recipe(long water, TankData made) {
+        return new Recipe<>(
+                List.of("ore"),
+                List.of("bar"),
+                100,
+                List.of(),
+                new Recipe.Rank(0, 0, ""),
+                List.of(new ContentAmount(LIQUIDS, WATER, water)),
+                List.of(new MachineTanks.Output(LIQUIDS, made)));
+    }
+
+    private static MachineState run(
+            Machine<String> machine, Recipe<String> next, FakeSlots slots, MachineTanks tanks, long joules) {
+        return machine.step(next, slots, tanks, joules, 2, () -> 0);
     }
 
     private static final class FakeSlots implements Slots<String> {

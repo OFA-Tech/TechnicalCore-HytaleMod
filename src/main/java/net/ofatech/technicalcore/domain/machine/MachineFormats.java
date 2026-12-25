@@ -10,6 +10,9 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import net.ofatech.technicalcore.domain.guard.DomainException;
 import net.ofatech.technicalcore.domain.line.Face;
+import net.ofatech.technicalcore.domain.liquid.ContentAmount;
+import net.ofatech.technicalcore.domain.liquid.MachineTanks;
+import net.ofatech.technicalcore.domain.liquid.TankData;
 import net.ofatech.technicalcore.domain.model.PlayerId;
 import net.ofatech.technicalcore.domain.save.SaveFormat;
 import net.ofatech.technicalcore.domain.save.SavedData;
@@ -75,6 +78,20 @@ public final class MachineFormats {
         if (!job.chances().isEmpty()) {
             saved.put("Chances", job.chances());
         }
+        if (!job.used().isEmpty()) {
+            saved.put("Used", map(job.used(), used -> content(used.kind(), used.content(), used.amount(), 0)));
+        }
+        if (!job.made().isEmpty()) {
+            saved.put(
+                    "Made",
+                    map(
+                            job.made(),
+                            made -> content(
+                                    made.kind(),
+                                    made.data().content(),
+                                    made.data().amount(),
+                                    made.data().worth())));
+        }
         return saved;
     }
 
@@ -92,8 +109,39 @@ public final class MachineFormats {
                         number(job, "Paid"),
                         job.get("Chances") instanceof List<?> chances
                                 ? map(chances, chance -> ((Number) chance).intValue())
-                                : List.of()))
+                                : List.of(),
+                        contents(
+                                job,
+                                "Used",
+                                each -> new ContentAmount(
+                                        (String) each.get("Kind"),
+                                        (String) each.get("Content"),
+                                        number(each, "Amount"))),
+                        contents(
+                                job,
+                                "Made",
+                                each -> new MachineTanks.Output(
+                                        (String) each.get("Kind"),
+                                        new TankData(
+                                                (String) each.get("Content"),
+                                                number(each, "Amount"),
+                                                each.get("Worth") instanceof Number worth ? worth.longValue() : 0)))))
                 .toList();
+    }
+
+    private static Map<String, Object> content(String kind, String content, long amount, long worth) {
+        Map<String, Object> saved = new HashMap<>();
+        saved.put("Kind", kind);
+        saved.put("Content", content);
+        saved.put("Amount", amount);
+        if (worth > 0) {
+            saved.put("Worth", worth);
+        }
+        return saved;
+    }
+
+    private static <T> List<T> contents(Map<?, ?> job, String key, Function<Map<?, ?>, T> read) {
+        return job.get(key) instanceof List<?> all ? map(all, each -> read.apply((Map<?, ?>) each)) : List.of();
     }
 
     /** Writes who it belongs to into data that is otherwise kept as it is. */

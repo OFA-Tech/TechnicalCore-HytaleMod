@@ -43,6 +43,11 @@ public record MachineTanks(List<Tank> inputs, List<Tank> outputs) {
     }
 
     /** @return whether all of it has room at once */
+    /** @return what {@link #take} would give, without taking anything */
+    public OptionalLong energyOf(List<ContentAmount> needs) {
+        return new MachineTanks(inputs.stream().map(Tank::copy).toList(), outputs).take(needs);
+    }
+
     public boolean fits(List<Output> results) {
         return fill(copies(), results);
     }
