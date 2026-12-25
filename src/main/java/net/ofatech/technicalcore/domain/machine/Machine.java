@@ -91,7 +91,7 @@ public final class Machine<S> implements Device {
 
     /** @param roll gives 0 to 999, asked once for each result that is not certain, when its job is done */
     public MachineState step(Recipe<S> next, Slots<S> slots, long maxJoules, int maxJobs, IntSupplier roll) {
-        return step(next, slots, new MachineTanks(List.of(), List.of()), maxJoules, maxJobs, roll);
+        return step(next, slots, new MachineTanks(List.of(), List.of(), content -> 0), maxJoules, maxJobs, roll);
     }
 
     public MachineState step(
@@ -116,13 +116,21 @@ public final class Machine<S> implements Device {
             OptionalLong energyIn = tanks.energyOf(next.used());
             if (!slots.fits(pending) || !tanks.fits(poured)) {
                 full = true;
-            } else if (energyIn.isPresent() && energy(next.made()) <= energyIn.getAsLong() + next.joules()) {
+            } else if (energyIn.isPresent() && covers(energyIn.getAsLong(), next.joules(), next.made())) {
                 // Built first: a job that cannot be made must not cost its ingredients.
                 Job<S> job = new Job<>(
                         next.ingredients(), next.results(), next.joules(), 0, next.chances(), next.used(), next.made());
-                // The contents are known to be there, so only the items can still refuse.
-                if (slots.take(next.ingredients())) {
-                    tanks.take(next.used());
+                Runnable undo = tanks.snapshot();
+                boolean taken = false;
+                try {
+                    // Contents first: they can be put back, items cannot.
+                    taken = tanks.take(next.used()).isPresent() && slots.take(next.ingredients());
+                } finally {
+                    if (!taken) {
+                        undo.run();
+                    }
+                }
+                if (taken) {
                     List<Job<S>> jobs = new ArrayList<>(data.jobs());
                     jobs.add(job);
                     change(data.energy(), jobs);
@@ -147,14 +155,17 @@ public final class Machine<S> implements Device {
             worked |= !jobs.get(i).done();
         }
         boolean finished = false;
-        List<Job<S>> left = new ArrayList<>();
-        for (Job<S> job : data.jobs()) {
-            if (job.done() && tanks.fits(job.made()) && slots.add(job.results())) {
-                tanks.add(job.made());
+        List<Job<S>> left = new ArrayList<>(data.jobs());
+        for (int i = 0; i < left.size(); ) {
+            Job<S> job = left.get(i);
+            if (job.done() && deliver(job, slots, tanks)) {
+                // Off the list at once: a later delivery that throws must not bring this one twice.
+                left.remove(i);
+                change(data.energy(), left);
                 finished = true;
             } else {
                 full |= job.done();
-                left.add(job);
+                i++;
             }
         }
         // The first one now is the last one next time, so little power reaches them all.
@@ -174,10 +185,29 @@ public final class Machine<S> implements Device {
         return full ? MachineState.OUTPUT_FULL : MachineState.IDLE;
     }
 
-    /**
-     * @param slots how many upgrades fit
-     * @return whether the upgrade is now inside the machine
-     */
+    private static <S> boolean deliver(Job<S> job, Slots<S> slots, MachineTanks tanks) {
+        Runnable undo = tanks.snapshot();
+        boolean given = false;
+        try {
+            given = tanks.add(job.made()) && slots.add(job.results());
+        } finally {
+            if (!given) {
+                undo.run();
+            }
+        }
+        return given;
+    }
+
+    /** An energy too large to count pays for nothing. */
+    private static boolean covers(long energyIn, long joules, List<MachineTanks.Output> made) {
+        try {
+            // Both are 0 or more, so the difference cannot overflow.
+            return energy(made) - energyIn <= joules;
+        } catch (ArithmeticException e) {
+            return false;
+        }
+    }
+
     private static long energy(List<MachineTanks.Output> contents) {
         return contents.stream()
                 .mapToLong(output ->
@@ -185,6 +215,10 @@ public final class Machine<S> implements Device {
                 .reduce(0, Math::addExact);
     }
 
+    /**
+     * @param slots how many upgrades fit
+     * @return whether the upgrade is now inside the machine
+     */
     public boolean addUpgrade(S upgrade, int slots) {
         if (broken || data.upgrades().size() >= slots) {
             return false;

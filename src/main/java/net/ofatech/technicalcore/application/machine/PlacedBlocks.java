@@ -1302,7 +1302,9 @@ public final class PlacedBlocks<S> {
                                             ? chance
                                             : (int) Math.min(1_000, chance * percent(UpgradeType.CHANCE) / 100))
                                     .toList(),
-                            recipe.rank());
+                            recipe.rank(),
+                            recipe.used(),
+                            recipe.made());
         }
 
         private long percent(String value) {

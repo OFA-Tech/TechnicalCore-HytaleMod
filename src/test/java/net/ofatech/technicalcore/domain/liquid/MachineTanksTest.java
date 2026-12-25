@@ -101,6 +101,6 @@ class MachineTanksTest {
     }
 
     private static MachineTanks tanks(List<Tank> in, List<Tank> out) {
-        return new MachineTanks(new ArrayList<>(in), new ArrayList<>(out));
+        return new MachineTanks(new ArrayList<>(in), new ArrayList<>(out), content -> 1_000_000);
     }
 }

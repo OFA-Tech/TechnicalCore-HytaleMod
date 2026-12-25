@@ -4,8 +4,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
+import java.util.stream.IntStream;
 import net.ofatech.technicalcore.domain.energy.Cable;
 import net.ofatech.technicalcore.domain.guard.DomainException;
 import net.ofatech.technicalcore.domain.liquid.ContentAmount;
@@ -13,6 +17,7 @@ import net.ofatech.technicalcore.domain.liquid.MachineTanks;
 import net.ofatech.technicalcore.domain.liquid.Tank;
 import net.ofatech.technicalcore.domain.liquid.TankData;
 import net.ofatech.technicalcore.domain.liquid.TankType;
+import net.ofatech.technicalcore.domain.save.SavedData;
 import org.junit.jupiter.api.Test;
 
 class MachineTest {
@@ -513,7 +518,8 @@ class MachineTest {
                         tank(new TankData(WATER, 100, 5)),
                         tank(new TankData(STEAM, 100, 3)),
                         tank(new TankData("test:mud", 100))),
-                List.of());
+                List.of(),
+                content -> 1_000_000);
         List<ContentAmount> needs = List.of(
                 new ContentAmount(LIQUIDS, WATER, 10),
                 new ContentAmount(LIQUIDS, STEAM, 10),
@@ -528,10 +534,273 @@ class MachineTest {
         long most = 1_000_000_000_000L;
         Tank full = new Tank(LIQUIDS, most, new TankData(WATER, most, 1_000_000));
 
-        assertThat(new MachineTanks(List.of(full), List.of())
+        assertThat(new MachineTanks(List.of(full), List.of(), content -> 1_000_000)
                         .take(List.of(new ContentAmount(LIQUIDS, WATER, 1_000_000_000))))
                 .hasValue(1_000_000_000L * 1_000_000);
         assertThatThrownBy(() -> TankType.of(LIQUIDS, most + 1)).isInstanceOf(DomainException.class);
+    }
+
+    @Test
+    void contentsStoredAtAHigherValueCountAtThisRunsValue() {
+        Tank in = tank(new TankData(WATER, 20, 5));
+        Machine<String> machine = machine(BUFFER);
+
+        run(machine, heating(10, 150), slots, tanks(in, tank(TankData.EMPTY), 1), 100);
+
+        assertThat(machine.data().jobs()).isEmpty();
+        assertThat(in.data().amount()).isEqualTo(20);
+    }
+
+    @Test
+    void aSavedJobPoursNoMoreThanThisRunsValue() {
+        Tank out = tank(TankData.EMPTY);
+        Machine<String> machine = machine(BUFFER);
+        run(machine, heating(10, 30), slots, tanks(tank(new TankData(WATER, 20, 5)), out), 10);
+
+        run(machine, null, slots, tanks(tank(TankData.EMPTY), out, 0), 100);
+
+        assertThat(out.data()).isEqualTo(new TankData(STEAM, 30, 0));
+    }
+
+    @Test
+    void contentsStayWhenTheItemsAreRefusedOrTheSlotsThrow() {
+        Tank in = tank(new TankData(WATER, 40));
+        MachineTanks tanks = tanks(in, tank(TankData.EMPTY));
+        Machine<String> machine = machine(BUFFER);
+        slots.refuses = true;
+        run(machine, wash(40, 30), slots, tanks, 10);
+        assertThat(in.data().amount()).isEqualTo(40);
+
+        slots.fails = new IllegalStateException("broken slots");
+        assertThatThrownBy(() -> run(machine, wash(40, 30), slots, tanks, 10)).isSameAs(slots.fails);
+        assertThat(in.data().amount()).isEqualTo(40);
+        assertThat(machine.data().jobs()).isEmpty();
+    }
+
+    @Test
+    void aTankOfAnotherKindDoesNotGiveTheContent() {
+        Tank in = tank(new TankData(WATER, 40));
+
+        assertThat(tanks(in, tank(TankData.EMPTY)).take(List.of(new ContentAmount("test:gases", WATER, 10))))
+                .isEmpty();
+        assertThat(in.data().amount()).isEqualTo(40);
+    }
+
+    @Test
+    void noTankIsLargerThanSavedDataHolds() {
+        assertThatThrownBy(() -> new Tank(LIQUIDS, 1_000_000_000_001L, TankData.EMPTY))
+                .isInstanceOf(DomainException.class);
+    }
+
+    @Test
+    void energyTooLargeToCountTakesNothing() {
+        long most = 1_000_000_000_000L;
+        List<Tank> full = IntStream.range(0, 10)
+                .mapToObj(i -> new Tank(LIQUIDS, most, new TankData(WATER, most, 1_000_000)))
+                .toList();
+        MachineTanks tanks = new MachineTanks(full, List.of(), content -> 1_000_000);
+        List<ContentAmount> needs = Collections.nCopies(10_000, new ContentAmount(LIQUIDS, WATER, 1_000_000_000));
+
+        assertThat(tanks.take(needs)).isEmpty();
+        assertThat(full).allMatch(tank -> tank.data().amount() == most);
+    }
+
+    @Test
+    void aRecipeThatPoursMoreEnergyThanCanBeCountedNeverStarts() {
+        long most = 1_000_000_000_000L;
+        List<Tank> out = IntStream.range(0, 10)
+                .mapToObj(i -> new Tank(LIQUIDS, most, TankData.EMPTY))
+                .toList();
+        Recipe<String> huge = new Recipe<>(
+                List.of("ore"),
+                List.of("bar"),
+                100,
+                List.of(),
+                new Recipe.Rank(0, 0, ""),
+                List.of(),
+                Collections.nCopies(10, new MachineTanks.Output(LIQUIDS, new TankData(STEAM, most, 1_000_000))));
+        Machine<String> machine = machine(BUFFER);
+
+        run(machine, huge, slots, new MachineTanks(List.of(), out, content -> 1_000_000), 100);
+
+        assertThat(machine.data().jobs()).isEmpty();
+        assertThat(slots.inputs).containsExactly("ore", "ore");
+    }
+
+    @Test
+    void anOutputWithoutAKindOrContentIsRefused() {
+        assertThatThrownBy(() -> new MachineTanks.Output(" ", new TankData(STEAM, 1)))
+                .isInstanceOf(DomainException.class);
+        assertThatThrownBy(() -> new MachineTanks.Output(LIQUIDS, TankData.EMPTY))
+                .isInstanceOf(DomainException.class);
+    }
+
+    @Test
+    void aDeliveredJobStaysDeliveredWhenTheNextDeliveryThrows() {
+        FakeSlots wide = new FakeSlots(0, "ore", "ore");
+        wide.outputSlots = 2;
+        Machine<String> machine = machine(BUFFER);
+        machine.step(SMELT, wide, 1, 2);
+        machine.step(SMELT, wide, 1, 2);
+        wide.outputSlots = 0;
+        machine.step(null, wide, 100, 2);
+        machine.step(null, wide, 100, 2);
+        wide.outputSlots = 2;
+        wide.addsBeforeFailing = 1;
+
+        assertThatThrownBy(() -> machine.step(null, wide, 100, 2)).isInstanceOf(IllegalStateException.class);
+
+        assertThat(wide.outputs).hasSize(1);
+        assertThat(machine.data().jobs()).hasSize(1);
+    }
+
+    @Test
+    void jobsThatFinishInAnotherOrderMayWaitForATankButLoseNothing() {
+        // Checked as oil then water: oil takes the large tank. Delivered as water first, water takes it.
+        Tank large = new Tank(LIQUIDS, 100, TankData.EMPTY);
+        Tank small = new Tank(LIQUIDS, 10, TankData.EMPTY);
+        MachineTanks tanks = new MachineTanks(List.of(), List.of(large, small), content -> 0);
+        Job<String> water = pouring(new TankData(WATER, 10));
+        Job<String> oil = pouring(new TankData("test:oil", 100));
+        assertThat(tanks.fits(List.of(oil.made().getFirst(), water.made().getFirst())))
+                .isTrue();
+        Machine<String> machine =
+                new Machine<>(BUFFER, new MachineData<>(1, List.of(), List.of(), 0, List.of(water, oil)));
+
+        assertThat(run(machine, null, slots, tanks, 1)).isEqualTo(MachineState.FINISHED);
+        assertThat(machine.data().jobs()).containsExactly(oil);
+
+        large.drain(10);
+        run(machine, null, slots, tanks, 1);
+        assertThat(machine.data().jobs()).isEmpty();
+        assertThat(large.data().amount()).isEqualTo(100);
+    }
+
+    private static Job<String> pouring(TankData made) {
+        return new Job<>(
+                List.of(), List.of(), 1, 1, List.of(), List.of(), List.of(new MachineTanks.Output(LIQUIDS, made)));
+    }
+
+    @Test
+    void theStepsPowerIsNotTheRecipesPowerInTheEnergyCheck() {
+        Tank out = tank(TankData.EMPTY);
+        Machine<String> machine = machine(BUFFER);
+
+        run(machine, heating(10, 101), slots, tanks(tank(new TankData(WATER, 10)), out), 1_000);
+
+        assertThat(machine.data().jobs()).isEmpty();
+    }
+
+    @Test
+    void aFreeTankWithFullSlotsStartsNothing() {
+        Tank in = tank(new TankData(WATER, 40));
+        slots.outputs.add("bar");
+
+        assertThat(run(machine(BUFFER), wash(40, 30), slots, tanks(in, tank(TankData.EMPTY)), 10))
+                .isEqualTo(MachineState.OUTPUT_FULL);
+        assertThat(in.data().amount()).isEqualTo(40);
+    }
+
+    @Test
+    void randomPlayWithContentsNeverGrowsItemsContentsOrEnergy() {
+        for (long seed = 1; seed <= 500; seed++) {
+            Random random = new Random(seed);
+            FakeSlots items = new FakeSlots(3);
+            Tank in = tank(TankData.EMPTY);
+            Tank out = tank(TankData.EMPTY);
+            Machine<String> machine = machine(0);
+            int ore = 0;
+            long energy = 0;
+            for (int step = 1; step <= 300; step++) {
+                long value = random.nextInt(4);
+                MachineTanks tanks = tanks(in, out, value);
+                switch (random.nextInt(8)) {
+                    case 0 -> {
+                        items.inputs.add("ore");
+                        ore++;
+                    }
+                    case 1 -> {
+                        long worth = random.nextInt(4);
+                        if (in.room() >= 50) {
+                            long before = in.data().amount() * in.data().worth();
+                            in.fill(WATER, 50, worth);
+                            energy += in.data().amount() * in.data().worth() - before;
+                        }
+                    }
+                    case 2 -> {
+                        long joules = random.nextLong(machine.demand() / 10 + 1);
+                        machine.receive(joules);
+                        energy += joules;
+                    }
+                    case 3 -> machine = new Machine<>(BUFFER, machine.data());
+                    case 4 -> {
+                        if (out.data().content() != null) {
+                            energy -= out.data().amount() * out.data().worth();
+                            out.drain(out.data().amount());
+                        }
+                    }
+                    case 5 -> items.outputSlots = random.nextInt(5);
+                    case 6 -> {
+                        if (random.nextInt(10) == 0) {
+                            ore -= machine.breakUp().drops().size();
+                            machine = machine(0);
+                        }
+                    }
+                    default ->
+                        machine.step(
+                                heating(10, 1 + random.nextInt(40)), items, tanks, 1 + random.nextInt(80), 3, () -> 0);
+                }
+                long inJobs = machine.data().jobs().stream()
+                        // What a job pours out is only paid for once its power is.
+                        .mapToLong(job -> job.made().stream()
+                                        .mapToLong(made -> made.data().amount()
+                                                * made.data().worth())
+                                        .sum()
+                                - (job.joules() - job.paid()))
+                        .sum();
+                long held = in.data().amount() * in.data().worth()
+                        + out.data().amount() * out.data().worth()
+                        + inJobs
+                        + machine.data().energy();
+                assertThat(items.inputs.size()
+                                + items.outputs.size()
+                                + machine.data().jobs().size())
+                        .as("items, seed %s, step %s", seed, step)
+                        .isLessThanOrEqualTo(ore);
+                assertThat(held).as("energy, seed %s, step %s", seed, step).isLessThanOrEqualTo(energy);
+            }
+        }
+    }
+
+    @Test
+    void aMachinesDataIsNewerThanWhatAnOlderJarReads() {
+        var format = MachineFormats.<String>machine(item -> item, item -> (String) item);
+        var block = new MachineBlock<>("test:washer", Access.NOBODY, java.util.Set.of(), data(0, null));
+
+        assertThat(format.write(block).version()).isEqualTo(2);
+    }
+
+    @Test
+    void aFinishedJobIsSavedAndDamagedContentsAreNotReadAsNothing() {
+        var format = MachineFormats.<String>machine(item -> item, item -> (String) item);
+        Job<String> done = pouring(new TankData(STEAM, 30, 2));
+        var block = new MachineBlock<>("test:washer", Access.NOBODY, java.util.Set.of(), data(0, done));
+        SavedData saved = format.write(block);
+
+        assertThat(format.read(saved).value().value().data().jobs()).containsExactly(done);
+        for (String key : List.of("Used", "Made", "Chances")) {
+            Map<String, Object> values = new HashMap<>(saved.values());
+            Map<String, Object> job = new HashMap<>();
+            ((Map<?, ?>) ((List<?>) values.get("Jobs")).getFirst()).forEach((k, v) -> job.put((String) k, v));
+            job.put(key, "damaged");
+            values.put("Jobs", List.of(job));
+
+            assertThat(format.read(new SavedData(saved.version(), values))
+                            .value()
+                            .isFailure())
+                    .as(key)
+                    .isTrue();
+        }
     }
 
     private static final String LIQUIDS = "technicalcore:liquids";
@@ -543,7 +812,11 @@ class MachineTest {
     }
 
     private static MachineTanks tanks(Tank in, Tank out) {
-        return new MachineTanks(List.of(in), List.of(out));
+        return tanks(in, out, 1_000_000);
+    }
+
+    private static MachineTanks tanks(Tank in, Tank out, long value) {
+        return new MachineTanks(List.of(in), List.of(out), content -> value);
     }
 
     private static Recipe<String> wash(long water, long steam) {
@@ -580,8 +853,18 @@ class MachineTest {
             this.inputs = new ArrayList<>(List.of(inputs));
         }
 
+        private boolean refuses;
+        private RuntimeException fails;
+        private int addsBeforeFailing = Integer.MAX_VALUE;
+
         @Override
         public boolean take(List<String> ingredients) {
+            if (fails != null) {
+                throw fails;
+            }
+            if (refuses) {
+                return false;
+            }
             List<String> left = new ArrayList<>(inputs);
             if (!ingredients.stream().allMatch(left::remove)) {
                 return false;
@@ -597,6 +880,9 @@ class MachineTest {
 
         @Override
         public boolean add(List<String> results) {
+            if (addsBeforeFailing-- == 0) {
+                throw new IllegalStateException("broken slots");
+            }
             if (!fits(results)) {
                 return false;
             }

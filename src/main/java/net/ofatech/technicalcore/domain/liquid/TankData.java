@@ -15,6 +15,8 @@ import net.ofatech.technicalcore.domain.save.SaveFormat;
  */
 public record TankData(String content, long amount, long worth) {
 
+    public static final long MOST = 1_000_000_000_000L;
+
     public static final TankData EMPTY = new TankData(null, 0, 0);
 
     public static final SaveFormat<MachineBlock<TankData>> FORMAT = MachineFormats.format(
@@ -38,7 +40,7 @@ public record TankData(String content, long amount, long worth) {
 
     public TankData {
         // Above these a damaged save would overflow. No tank holds more, and no content carries more.
-        if (amount > 1_000_000_000_000L || worth > 1_000_000) {
+        if (amount > MOST || worth > 1_000_000) {
             throw new DomainException("No tank holds " + amount + " at " + worth + " joules a unit");
         }
         if (worth < 0 || (content == null && worth != 0)) {

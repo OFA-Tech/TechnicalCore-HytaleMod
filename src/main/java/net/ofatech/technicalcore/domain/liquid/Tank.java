@@ -18,6 +18,10 @@ public final class Tank implements Container {
 
     /** @param only the only content it takes, or null for any */
     public Tank(String kind, long capacity, TankData data, String only) {
+        // Saved data holds no more, so filling a larger tank would fail on every step.
+        if (capacity > TankData.MOST) {
+            throw new DomainException("No tank holds " + capacity);
+        }
         this.only = only;
         this.kind = kind;
         this.capacity = capacity;
@@ -26,6 +30,10 @@ public final class Tank implements Container {
 
     Tank copy() {
         return new Tank(kind, capacity, data, only);
+    }
+
+    void restore(TankData before) {
+        data = before;
     }
 
     public TankData data() {

@@ -26,6 +26,7 @@ import net.ofatech.technicalcore.domain.event.MachineStopped;
 import net.ofatech.technicalcore.domain.event.Subscription;
 import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.line.Face;
+import net.ofatech.technicalcore.domain.liquid.ContentAmount;
 import net.ofatech.technicalcore.domain.liquid.TankData;
 import net.ofatech.technicalcore.domain.liquid.TankType;
 import net.ofatech.technicalcore.domain.machine.Access;
@@ -1707,6 +1708,25 @@ class PlacedBlocksTest {
         return new PlacedBlocks<>("world", "", lists, items, bus, log);
     }
 
+    @Test
+    void aRecipeThatTakesContentsDoesNotRunInAMachineWithoutTanks() {
+        Host furnace = load(0, BlockKind.MACHINE, FURNACE, furnaceWith(1_000, List.of()));
+        furnace.inputs.add("ore");
+        furnace.contents = new Recipe<>(
+                List.of("ore"),
+                List.of("bar"),
+                500,
+                List.of(),
+                furnace.benchRank,
+                List.of(new ContentAmount("technicalcore:liquids", "test:water", 10)),
+                List.of());
+
+        run(1_000);
+
+        assertThat(furnace.inputs).containsExactly("ore");
+        assertThat(furnace.outputs).isEmpty();
+    }
+
     private Host load(int x, BlockKind kind, String type, SavedData saved) {
         Host host = new Host();
         blocks.load(at(x), kind, type, saved, Face.UP, host);
@@ -1887,6 +1907,8 @@ class PlacedBlocksTest {
         /** How the bench's recipe ranks against the listed ones. */
         Recipe.Rank benchRank = new Recipe.Rank(1, 1, "bench");
 
+        Recipe<String> contents;
+
         /** The preferred item of "material form". */
         final Map<String, String> preferred = new HashMap<>();
 
@@ -1917,6 +1939,9 @@ class PlacedBlocksTest {
 
         @Override
         public Recipe<String> nextRecipe(MachineType type) {
+            if (contents != null) {
+                return contents;
+            }
             if (failing) {
                 throw new IllegalStateException("broken addon");
             }

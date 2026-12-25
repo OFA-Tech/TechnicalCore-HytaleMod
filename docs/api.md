@@ -120,6 +120,8 @@ api.recipes().add("mymod", "mymod:sifting", 0, () -> RecipeType.of(
 - A recipe or fuel that causes an error is skipped and logged once; the others go on.
 - A recipe with a result the game does not know is left out.
 - The upgrade value `technicalcore:chance` raises every chance that is not certain, in percent of the chance.
+- Not open to mods yet: a job that pours out liquids or gases starts only if everything fits in the order the jobs are
+  listed. If they finish in another order, one may wait until an output tank is drained. Nothing is lost.
 
 ## Ways to name an item
 

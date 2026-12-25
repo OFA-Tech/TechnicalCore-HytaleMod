@@ -7,6 +7,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
+import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 import net.ofatech.technicalcore.domain.guard.DomainException;
 import net.ofatech.technicalcore.domain.line.Face;
@@ -48,6 +49,8 @@ public final class MachineFormats {
     public static <S> SaveFormat<MachineBlock<MachineData<S>>> machine(
             Function<S, Object> writeItem, Function<Object, S> readItem) {
         return format(
+                // Version 2 may hold contents in a job, which an older jar would drop: it reads this as too new.
+                List.of(UnaryOperator.identity()),
                 (data, values) -> {
                     values.put("Tier", data.tier());
                     values.put("Upgrades", map(data.upgrades(), writeItem));
@@ -107,9 +110,9 @@ public final class MachineFormats {
                         map((List<?>) job.get("Results"), readItem),
                         number(job, "Joules"),
                         number(job, "Paid"),
-                        job.get("Chances") instanceof List<?> chances
-                                ? map(chances, chance -> ((Number) chance).intValue())
-                                : List.of(),
+                        job.get("Chances") == null
+                                ? List.of()
+                                : map((List<?>) job.get("Chances"), chance -> ((Number) chance).intValue()),
                         contents(
                                 job,
                                 "Used",
@@ -141,7 +144,9 @@ public final class MachineFormats {
     }
 
     private static <T> List<T> contents(Map<?, ?> job, String key, Function<Map<?, ?>, T> read) {
-        return job.get(key) instanceof List<?> all ? map(all, each -> read.apply((Map<?, ?>) each)) : List.of();
+        // Only a missing list is empty: a damaged one must not be read as nothing.
+        Object all = job.get(key);
+        return all == null ? List.of() : map((List<?>) all, each -> read.apply((Map<?, ?>) each));
     }
 
     /** Writes who it belongs to into data that is otherwise kept as it is. */
@@ -157,6 +162,13 @@ public final class MachineFormats {
     /** The format of a block that saves {@code D} next to what every block of ours saves. */
     public static <D> SaveFormat<MachineBlock<D>> format(
             BiConsumer<D, Map<String, Object>> writer, Function<Map<String, Object>, D> reader) {
+        return format(List.of(), writer, reader);
+    }
+
+    private static <D> SaveFormat<MachineBlock<D>> format(
+            List<UnaryOperator<Map<String, Object>>> upgrades,
+            BiConsumer<D, Map<String, Object>> writer,
+            Function<Map<String, Object>, D> reader) {
         return new SaveFormat<>(
                 block -> {
                     Map<String, Object> values = new HashMap<>();
@@ -186,7 +198,7 @@ public final class MachineFormats {
                                         .collect(Collectors.toSet())
                                 : Set.of(),
                         reader.apply(values)),
-                List.of());
+                upgrades);
     }
 
     private static <A, B> List<B> map(List<A> from, Function<? super A, ? extends B> mapper) {
