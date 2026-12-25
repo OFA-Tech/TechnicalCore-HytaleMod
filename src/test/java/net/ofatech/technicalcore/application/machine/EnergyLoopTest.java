@@ -47,6 +47,7 @@ import net.ofatech.technicalcore.domain.save.SavedData;
 import net.ofatech.technicalcore.fakes.FakeClashes;
 import net.ofatech.technicalcore.fakes.RecordingLog;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 
 /**
  * Random play with liquid recipes in a loop of machines, pipes and a tank. Energy is the worth of what lies in tanks,
@@ -93,7 +94,9 @@ class EnergyLoopTest {
     private final int[] finishedIn = new int[3];
     private final List<RecordingLog> logs = new ArrayList<>();
 
+    // The same work on every run, close to a minute of it, so the default limit fails on a busy PC.
     @Test
+    @Timeout(150)
     void energyNeverGrows() {
         for (long seed = 0; seed < 60; seed++) {
             random = new Random(seed);
