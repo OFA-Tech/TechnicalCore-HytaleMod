@@ -1818,6 +1818,12 @@ public final class PlacedBlocks<S> {
     private int sinceSave;
     /** Milliseconds these blocks have run. */
     private long clock;
+
+    private record Rest(long until, int waited) {}
+
+    /** Tanks of other mods that threw while taking, left alone for a while. */
+    private final Map<BlockPos, Rest> resting = new HashMap<>();
+
     /** The state of the addon lists these blocks follow. */
     private long knownChanges;
 
@@ -2014,7 +2020,13 @@ public final class PlacedBlocks<S> {
             return null;
         }
         if (!found.ours()) {
-            return found.container() instanceof Sink sink ? new Honest(found.container(), sink) : found.container();
+            Rest rest = resting.get(found.pos());
+            if (rest != null && clock < rest.until()) {
+                return null;
+            }
+            return found.container() instanceof Sink sink
+                    ? new Honest(found.pos(), found.container(), sink)
+                    : found.container();
         }
         Block<S> there = blocks.get(found.pos());
         if (there == null || there.body instanceof Off<S> || there.closed.contains(face.opposite())) {
@@ -2033,14 +2045,29 @@ public final class PlacedBlocks<S> {
         private final Container of;
         private final Sink sink;
 
-        private Honest(Container of, Sink sink) {
+        private final BlockPos at;
+
+        private Honest(BlockPos at, Container of, Sink sink) {
+            this.at = at;
             this.of = of;
             this.sink = sink;
         }
 
         @Override
         public long receive(String content, long most, long worth) {
-            long taken = sink.receive(content, most, worth);
+            long taken;
+            try {
+                taken = sink.receive(content, most, worth);
+                resting.remove(at);
+            } catch (RuntimeException | LinkageError | StackOverflowError | AssertionError e) {
+                // It may hold it already, so giving it back could double it. It is left alone for longer each time.
+                Rest before = resting.get(at);
+                int wait = before == null ? 1_000 : Math.min(2 * before.waited(), 8_000);
+                resting.put(at, new Rest(clock + wait, wait));
+                log.warn("A tank of another mod, " + of.getClass().getName() + ", threw while taking " + most + " of "
+                        + content + ", which counts as gone: " + e);
+                return most;
+            }
             if ((taken < 0 || taken > most)
                     && reported.add("dishonest " + of.getClass().getName())) {
                 log.warn("A tank of another mod, " + of.getClass().getName() + ", said it took " + taken + " of the "
@@ -2051,7 +2078,7 @@ public final class PlacedBlocks<S> {
 
         @Override
         public long wouldTake(String content, long most, long worth) {
-            return sink.wouldTake(content, most, worth);
+            return Math.clamp(sink.wouldTake(content, most, worth), 0, most);
         }
 
         @Override
@@ -2078,6 +2105,20 @@ public final class PlacedBlocks<S> {
         public long move(int slot, long most, Container into) {
             return of.move(slot, most, into);
         }
+    }
+
+    /** Whether what is there is another mod's, which then only drops out. Said once for each kind of error. */
+    private boolean foreignFailed(BlockPos pipe, Face face, Throwable error) {
+        Block<S> block = blocks.get(pipe);
+        BlockHost.Neighbour found = block == null ? null : block.host.beside(face, this::forPipes);
+        if (found == null || found.ours()) {
+            return false;
+        }
+        String kind = found.container().getClass().getName();
+        if (reported.add("threw " + kind + error.getClass().getName())) {
+            log.error("A container of another mod, " + kind + ", beside the pipe at " + pipe + " threw", error);
+        }
+        return true;
     }
 
     private BlockHost.Tanks forPipes(BlockPos pos) {
@@ -2668,6 +2709,11 @@ public final class PlacedBlocks<S> {
             paused(line, shafts.lines().pausedBy(line));
         }
         for (Line line : pipes.step(millis, new PipeGrid.Neighbours() {
+            @Override
+            public boolean failed(BlockPos pos, Face face, Throwable error) {
+                return foreignFailed(pos, face, error);
+            }
+
             @Override
             public Container find(BlockPos pos, Face face) {
                 return beside(pos, face, ContentKind.ITEMS);

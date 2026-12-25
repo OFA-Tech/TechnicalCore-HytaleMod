@@ -231,16 +231,31 @@ class PipeBlocksTest {
     }
 
     @Test
-    void anErrorPausesTheLineAndIsListedUntilItIsResumed() {
+    void aChestThatThrowsOnlyDropsOut() {
         pipes();
         connectChests();
         source.failing = true;
         run(3_000);
 
+        assertThat(blocks.problems()).isEmpty();
+        assertThat(events).isEmpty();
+
+        source.failing = false;
+        run(20_000);
+        assertThat(target.items).hasSize(3);
+    }
+
+    @Test
+    void anErrorPausesTheLineAndIsListedUntilItIsResumed() {
+        Host first = pipes();
+        connectChests();
+        first.blind = true;
+        run(3_000);
+
         assertThat(blocks.problems()).containsExactly(new Problem(at(1), PIPE, Readout.State.FAILED, "broken chest"));
         assertThat(events).hasSize(1).first().isInstanceOf(LinePaused.class);
 
-        source.failing = false;
+        first.blind = false;
         assertThat(blocks.resume(at(2))).isTrue();
         run(3_000);
         assertThat(blocks.problems()).isEmpty();

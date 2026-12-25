@@ -2529,8 +2529,92 @@ class PlacedBlocksTest {
         assertThat(log.lines).filteredOn(line -> line.contains("another mod")).hasSize(1);
     }
 
+    @ParameterizedTest
+    @CsvSource({"cargo, false", "identity, false", "receive, false", "receive, true"})
+    void aForeignTargetThatThrowsDropsOutAlone(String method, boolean after) {
+        addLate();
+        block(2, "test:water", 5_000);
+        block(3, null, 0);
+        Host host = pipe(1, 2, 0);
+        host.own.remove(Face.WEST);
+        Foreign foreign = new Foreign(0);
+        foreign.breaks = method;
+        foreign.after = after;
+        host.beside.put(Face.WEST, foreign);
+        host.own.put(Face.NORTH, at(3));
+        blocks.setPipeFace(at(1), Face.NORTH, PipeFace.of(FaceMode.PUSH, Filter.NONE));
+
+        run(30_000);
+
+        assertThat(blocks.problems()).isEmpty();
+        // What a tank was offered when it threw may be in it, so it never goes back to the source.
+        assertThat(amount(2) + amount(3)).isEqualTo(5_000 - foreign.offered);
+        assertThat(amount(3)).isPositive();
+        // Waiting 1, 2, 4 and then 8 seconds.
+        assertThat(foreign.calls).isBetween(1, 8);
+        assertThat(log.lines).filteredOn(line -> line.contains("another mod")).isNotEmpty();
+    }
+
+    @ParameterizedTest
+    @CsvSource({"cargo, false", "identity, false", "slots, false", "offered, false", "move, false", "move, true"})
+    void aForeignSourceThatThrowsDropsOutAlone(String method, boolean after) {
+        addLate();
+        block(0, null, 0);
+        block(3, "test:water", 500);
+        Host host = pipe(1, 2, 0);
+        host.own.remove(Face.EAST);
+        Foreign foreign = new Foreign(0);
+        foreign.breaks = method;
+        foreign.after = after;
+        host.beside.put(Face.EAST, foreign);
+        host.own.put(Face.NORTH, at(3));
+        blocks.setPipeFace(at(1), Face.NORTH, PipeFace.of(FaceMode.PULL, Filter.NONE));
+
+        run(30_000);
+
+        assertThat(blocks.problems()).isEmpty();
+        // What had arrived stays where it is.
+        assertThat(amount(0)).isEqualTo(500 + foreign.took);
+        assertThat(amount(3)).isZero();
+        assertThat(log.lines).filteredOn(line -> line.contains("another mod")).hasSize(1);
+    }
+
+    @Test
+    void aForeignTargetThatThrowsWhenAskedIsLeftOutAndNothingLeaves() {
+        // Only a machine's tank asks before it gives.
+        Host machine = washer(300, 100, List.of(tank(false, "test:mud", 60)));
+        Host host = pipe(1, 0, 2);
+        host.own.remove(Face.WEST);
+        Foreign foreign = new Foreign(0);
+        foreign.breaks = "wouldTake";
+        host.beside.put(Face.WEST, foreign);
+
+        run(30_000);
+
+        assertThat(blocks.problems()).isEmpty();
+        // Nothing was written, so the output tank still holds everything.
+        assertThat(machine.saved).isNull();
+        assertThat(foreign.calls).isBetween(1, 8);
+        assertThat(log.lines).filteredOn(line -> line.contains("another mod")).hasSize(1);
+    }
+
     private static final class Foreign implements Container, net.ofatech.technicalcore.domain.liquid.Sink {
         private final long reported;
+        /** The method that throws, or null. */
+        String breaks;
+        /** Whether it moves or takes before it throws. */
+        boolean after;
+
+        long offered;
+        long took;
+        int calls;
+
+        private void breakIn(String method) {
+            if (method.equals(breaks)) {
+                calls++;
+                throw new NoClassDefFoundError("test");
+            }
+        }
 
         private Foreign(long reported) {
             this.reported = reported;
@@ -2538,31 +2622,50 @@ class PlacedBlocksTest {
 
         @Override
         public long receive(String content, long most, long worth) {
+            offered += most;
+            if (after) {
+                took += most;
+            }
+            breakIn("receive");
             return reported;
         }
 
         @Override
+        public long wouldTake(String content, long most, long worth) {
+            breakIn("wouldTake");
+            return most;
+        }
+
+        @Override
         public Object identity() {
+            breakIn("identity");
             return this;
         }
 
         @Override
         public String cargo() {
+            breakIn("cargo");
             return LIQUIDS;
         }
 
         @Override
         public int slots() {
-            return 0;
+            breakIn("slots");
+            return breaks == null ? 0 : 1;
         }
 
         @Override
         public String offered(int slot) {
-            return null;
+            breakIn("offered");
+            return breaks == null ? null : "test:water";
         }
 
         @Override
         public long move(int slot, long most, Container into) {
+            if (after) {
+                took += ((net.ofatech.technicalcore.domain.liquid.Sink) into).receive("test:water", 100, 10);
+            }
+            breakIn("move");
             return 0;
         }
     }
@@ -3544,8 +3647,13 @@ class PlacedBlocksTest {
 
         BlockHost.Tanks tanks;
 
+        boolean blind;
+
         @Override
         public Neighbour beside(Face face, Function<BlockPos, BlockHost.Tanks> asked) {
+            if (blind) {
+                throw new IllegalStateException("broken chest");
+            }
             if (own.containsKey(face)) {
                 tanks = asked.apply(own.get(face));
             }

@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import net.ofatech.technicalcore.domain.guard.DomainException;
 import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.line.Face;
@@ -28,6 +29,15 @@ public final class PipeGrid {
 
         /** @return null if there is nothing the pipe may use now */
         Container find(BlockPos pipe, Face face);
+
+        /**
+         * A call on what was found there threw.
+         *
+         * @return true if it is not ours, so only it is left out; false to pause the line
+         */
+        default boolean failed(BlockPos pipe, Face face, Throwable error) {
+            return false;
+        }
 
         /** For a block that holds more than one kind. */
         default Container find(BlockPos pos, Face face, String cargo) {
@@ -249,21 +259,35 @@ public final class PipeGrid {
 
     private void attempt(Known line, Pull pull, Neighbours neighbours) {
         Container there = neighbours.find(pull.port.pos, pull.port.face, pull.cargo);
-        Container source = there != null && there.cargo().equals(pull.cargo) ? there : null;
-        int slots = source == null ? 0 : source.slots();
-        Function<Port, Optional<Container>> find =
-                port -> Optional.ofNullable(neighbours.find(port.pos, port.face, pull.cargo))
-                        .filter(target -> target.cargo().equals(source.cargo())
-                                && !target.identity().equals(source.identity()));
+        Container source = there != null
+                        && guarded(neighbours, pull.port, () -> there.cargo().equals(pull.cargo), false)
+                ? there
+                : null;
+        int slots = source == null ? 0 : guarded(neighbours, pull.port, source::slots, 0);
+        Object from = source == null ? null : guarded(neighbours, pull.port, source::identity, null);
+        if (from == null) {
+            slots = 0;
+        }
+        Function<Port, Optional<Container>> find = port -> {
+            Container target = neighbours.find(port.pos, port.face, pull.cargo);
+            return Optional.ofNullable(target)
+                    .filter(it -> guarded(
+                            neighbours,
+                            port,
+                            () -> it.cargo().equals(pull.cargo)
+                                    && !it.identity().equals(from),
+                            false));
+        };
         Map<Port, Optional<Container>> found = new HashMap<>();
-        long most = source == null ? 0 : pull.rate.perSecond(source.cargo());
+        long most = source == null ? 0 : pull.rate.perSecond(pull.cargo);
         long left = most;
         for (int looks = 0; looks < LOOKS_PER_TRY && left > 0 && pull.slotsDone < slots; looks++) {
             if (pull.slot >= slots) {
                 pull.slot = 0;
                 pull.target = 0;
             }
-            String id = source.offered(pull.slot);
+            int slot = pull.slot;
+            String id = guarded(neighbours, pull.port, () -> source.offered(slot), null);
             Targets named = line.named.getOrDefault(id, NO_TARGETS);
             int targets = named.ports.size() + line.others.ports.size();
             if (id == null || !pull.port.filter.accepts(id) || pull.target >= targets) {
@@ -279,7 +303,18 @@ public final class PipeGrid {
                 continue;
             }
             Optional<Container> target = found.computeIfAbsent(port, find);
-            long moved = target.isEmpty() ? 0 : source.move(pull.slot, left, target.get());
+            long moved = 0;
+            if (target.isPresent()) {
+                try {
+                    moved = source.move(pull.slot, left, target.get());
+                } catch (RuntimeException | LinkageError | StackOverflowError | AssertionError e) {
+                    // Which of the two threw is not known, so whichever is not ours is named.
+                    if (!neighbours.failed(port.pos, port.face, e)
+                            && !neighbours.failed(pull.port.pos, pull.port.face, e)) {
+                        throw e;
+                    }
+                }
+            }
             if (moved > 0) {
                 left -= moved;
                 group.served(index);
@@ -288,6 +323,17 @@ public final class PipeGrid {
             }
         }
         plan(pull, left < most, slots);
+    }
+
+    private static <T> T guarded(Neighbours neighbours, Port port, Supplier<T> call, T otherwise) {
+        try {
+            return call.get();
+        } catch (RuntimeException | LinkageError | StackOverflowError | AssertionError e) {
+            if (neighbours.failed(port.pos, port.face, e)) {
+                return otherwise;
+            }
+            throw e;
+        }
     }
 
     private void plan(Pull pull, boolean moved, int slots) {
