@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 import net.ofatech.technicalcore.application.addon.AddonLists;
 import net.ofatech.technicalcore.application.event.DomainEventBus;
@@ -19,6 +20,7 @@ import net.ofatech.technicalcore.domain.line.Face;
 import net.ofatech.technicalcore.domain.machine.Access;
 import net.ofatech.technicalcore.domain.machine.BlockKind;
 import net.ofatech.technicalcore.domain.machine.FuelType;
+import net.ofatech.technicalcore.domain.machine.ItemFacts;
 import net.ofatech.technicalcore.domain.machine.ItemMatch;
 import net.ofatech.technicalcore.domain.machine.Job;
 import net.ofatech.technicalcore.domain.machine.MachineBlock;
@@ -465,15 +467,108 @@ class RecipeListTest {
                 return 64;
             }
         };
-        return ListedRecipes.pipeBrings(
+        return PipeRecipes.starts(
                 lists,
-                lists.machines().find(PRESS).orElseThrow(),
+                ListedRecipes.candidates(
+                        lists,
+                        lists.machines().find(PRESS).orElseThrow(),
+                        (what, stack) -> what.matches(facts(stack)),
+                        host),
                 offered,
+                List.of(),
                 inputs,
-                (what, stack) ->
-                        what.by() == ItemMatch.By.RESOURCE_TYPE || what.name().equals(stack),
-                host,
                 stacks);
+    }
+
+    /** "bar" is an iron plate, and everything is a rock of some type. */
+    private static ItemFacts facts(String stack) {
+        return new ItemFacts(
+                stack,
+                () -> stack.startsWith("plate")
+                        ? Optional.of(new ItemFacts.Material("controlcore:iron", "plate"))
+                        : Optional.empty(),
+                Map.of("Kind", new String[] {"stone"}),
+                List.of("Rocks"));
+    }
+
+    @Test
+    void pipesCountEveryIngredientThatTheSameStackWouldServe() {
+        host.preferred.put("controlcore:iron plate", "plate_a");
+        recipe(
+                "test:exact",
+                takes(
+                        new Ingredient("plate_a", 40),
+                        new Ingredient(ItemMatch.material("controlcore:iron", "plate"), 40),
+                        new Ingredient("coal", 1)));
+
+        assertThat(pipeBrings("coal", 3)).isFalse();
+        assertThat(pipeBrings("plate_a", 3)).isFalse();
+    }
+
+    @Test
+    void pipesCountNamesOfAMaterialInAnyCase() {
+        host.preferred.put("controlcore:iron plate", "plate_a");
+        host.preferred.put("ControlCore:Iron Plate", "plate_a");
+        recipe(
+                "test:case",
+                takes(
+                        new Ingredient(ItemMatch.material("ControlCore:Iron", "Plate"), 40),
+                        new Ingredient(ItemMatch.material("controlcore:iron", "plate"), 40),
+                        new Ingredient("coal", 1)));
+        recipe(
+                "test:small",
+                takes(
+                        new Ingredient(ItemMatch.material("ControlCore:Iron", "Plate"), 1),
+                        new Ingredient(ItemMatch.material("controlcore:iron", "plate"), 1)));
+
+        assertThat(pipeBrings("coal", 3)).isFalse();
+        // One kind of thing, so one slot is enough for the small one.
+        assertThat(pipeBrings("plate_a", 1)).isTrue();
+    }
+
+    @Test
+    void aFuelCanBeNamedByTagOrMaterialAndAThrowingOneIsSkippedAlone() {
+        fuel("test", "test:material", 1, ItemMatch.material("ControlCore:Iron", "Plate"), 3);
+        assertThat(lists.burnMillis(facts("plate_a"), 0)).isEqualTo(3);
+        fuel("test", "test:tag", 1, ItemMatch.tag("Kind=stone"), 4);
+        assertThat(lists.burnMillis(facts("rock"), 0)).isEqualTo(4);
+
+        ItemFacts broken = new ItemFacts(
+                "plate_a",
+                () -> {
+                    throw new IllegalStateException("no material list");
+                },
+                Map.of("Kind", new String[] {"stone"}),
+                List.of("Fuel"));
+        assertThat(lists.burnMillis(broken, 2)).isEqualTo(4);
+        assertThat(lists.burnMillis(broken, 2)).isEqualTo(4);
+        assertThat(log.lines.stream().filter(line -> line.contains("test:material")))
+                .hasSize(1);
+    }
+
+    @Test
+    void stationFuelBurnsByItsQualityWhereNoListedFuelSaysOtherwise() {
+        ItemFacts coal = new ItemFacts("coal", Optional::empty, Map.of(), List.of("Fuel"));
+
+        assertThat(lists.burnMillis(coal, 2.5)).isEqualTo(2_500);
+        assertThat(lists.burnMillis(facts("rock"), 2.5)).isZero();
+        fuel("test", "test:coal", 1, ItemMatch.item("coal"), 9);
+        assertThat(lists.burnMillis(coal, 2.5)).isEqualTo(9);
+    }
+
+    @Test
+    void anEntryIsWarnedAboutOncePerKindAndAgainAfterItIsReplaced() {
+        lists.warnOnce("test:x", "one", "first");
+        lists.warnOnce("test:x", "two", "second");
+        lists.warnOnce("test:x", "two", "second");
+        assertThat(log.lines).containsSubsequence("WARN first", "WARN second").containsOnlyOnce("WARN second");
+
+        Subscription entry = lists.recipes().add("test", "test:x", 1, () -> gems());
+        lists.warnOnce("test:x", "one", "first");
+        entry.close();
+        lists.warnOnce("test:x", "one", "first");
+
+        assertThat(log.lines.stream().filter("WARN first"::equals)).hasSize(3);
     }
 
     @Test

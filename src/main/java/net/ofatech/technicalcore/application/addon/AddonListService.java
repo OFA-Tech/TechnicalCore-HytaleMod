@@ -6,6 +6,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 import net.ofatech.controlcore.api.AddonTable;
 import net.ofatech.technicalcore.api.AddonList;
@@ -20,7 +21,7 @@ public final class AddonListService<T> implements AddonList<T> {
     private final AddonTable<T> table;
     private final String kind;
     private final Log log;
-    private final Runnable changed;
+    private final Consumer<String> changed;
     private final boolean reserved;
     /** The live additions, to know with which priority each winner was added. */
     private final List<Claim> claims = new CopyOnWriteArrayList<>();
@@ -31,12 +32,12 @@ public final class AddonListService<T> implements AddonList<T> {
      * @param kind what one entry is called in the log, for example {@code machine}
      * @param changed runs after an entry was added or taken out, on the thread that did it
      */
-    public AddonListService(AddonTable<T> table, String kind, Log log, Runnable changed) {
+    public AddonListService(AddonTable<T> table, String kind, Log log, Consumer<String> changed) {
         this(table, kind, log, changed, false);
     }
 
     /** @param reserved whether only TechnicalCore may add ids that start with its name */
-    public AddonListService(AddonTable<T> table, String kind, Log log, Runnable changed, boolean reserved) {
+    public AddonListService(AddonTable<T> table, String kind, Log log, Consumer<String> changed, boolean reserved) {
         this.reserved = reserved;
         this.table = table;
         this.kind = kind;
@@ -61,11 +62,11 @@ public final class AddonListService<T> implements AddonList<T> {
             Claim claim = new Claim(folded(entryId), folded(modId), priority);
             claims.removeIf(old -> old.entryId.equals(claim.entryId) && old.modId.equals(claim.modId));
             claims.add(claim);
-            changed.run();
+            changed.accept(entryId);
             return () -> {
                 added.close();
                 claims.removeIf(mine -> mine == claim);
-                changed.run();
+                changed.accept(entryId);
             };
         } catch (RuntimeException | Error e) {
             RuleCalls.rethrowIfTheMachines(e);
@@ -75,7 +76,7 @@ public final class AddonListService<T> implements AddonList<T> {
     }
 
     /** @return the entries in use, in the order in which one comes before another: ControlCore's clash rule */
-    public List<T> ranked() {
+    public List<Map.Entry<String, T>> ranked() {
         Comparator<Claim> rule =
                 Comparator.comparingInt(Claim::priority).reversed().thenComparing(Claim::modId);
         return table.all().entrySet().stream()
@@ -85,7 +86,6 @@ public final class AddonListService<T> implements AddonList<T> {
                                 .min(rule)
                                 .orElse(new Claim("", "", Integer.MIN_VALUE)),
                         rule))
-                .map(Map.Entry::getValue)
                 .toList();
     }
 

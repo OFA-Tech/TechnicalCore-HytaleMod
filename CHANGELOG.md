@@ -27,7 +27,8 @@
   kinds of content of their own. A burner another mod adds can name the items it burns, so that pipes bring them.
 - Recipes another mod adds can give results by chance, shown on the machine's screen. Not tested in the game yet.
 - Recipes and fuels another mod adds can name items by id, material and form, tag or resource type, and a result
-  can name a material. Not tested in the game yet.
+  can name a material. Not tested in the game yet. For mod authors: `RecipeType.Ingredient` and
+  `RecipeType.Result` have `what()` instead of `item()`, and `FuelType.item()` is now `what()`.
 - Private machines: only the owner or an admin can use, change or break them.
 - API for other mods: add machines, sources, stores and lines of power, fuels, upgrades, converters, pipes and tanks,
   read and change placed blocks, and hear events. `exampleaddon/` shows a complete addon machine.

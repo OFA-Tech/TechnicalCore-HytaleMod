@@ -1282,7 +1282,7 @@ public final class PlacedBlocks<S> {
                             .toList();
                     best = new Recipe<>(taken.get(), results, type.joules(), chances, rank);
                 } catch (RuntimeException | java.lang.Error e) {
-                    ListedRecipes.skip(lists, listed.getKey(), e);
+                    lists.skip(listed.getKey(), e);
                 }
             }
             noResult &= best == null;

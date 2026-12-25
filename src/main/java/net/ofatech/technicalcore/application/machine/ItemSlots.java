@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Predicate;
+import java.util.stream.IntStream;
 import net.ofatech.technicalcore.domain.machine.Slots;
 
 /**
@@ -45,7 +46,12 @@ public final class ItemSlots<S> implements Slots<S> {
      * @return the items, or empty if some are missing
      */
     public Optional<List<S>> pick(List<Need<S>> needs) {
-        return pick(copy(0, inputs), needs);
+        return empty() ? Optional.empty() : pick(copy(0, inputs), needs);
+    }
+
+    /** @return whether no input slot holds anything, so no recipe needs to be looked at */
+    public boolean empty() {
+        return IntStream.range(0, inputs).allMatch(slot -> store.get(slot) == null);
     }
 
     @Override

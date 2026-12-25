@@ -7,6 +7,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import net.ofatech.technicalcore.application.addon.AddonLists;
 import net.ofatech.technicalcore.application.machine.ItemSlotsTest.Items;
 import net.ofatech.technicalcore.application.machine.ItemSlotsTest.Stack;
 import net.ofatech.technicalcore.domain.line.BlockPos;
@@ -18,11 +19,83 @@ import net.ofatech.technicalcore.domain.pipe.Filter;
 import net.ofatech.technicalcore.domain.pipe.PipeFace;
 import net.ofatech.technicalcore.domain.pipe.PipeGrid;
 import net.ofatech.technicalcore.domain.pipe.PipeType;
+import net.ofatech.technicalcore.fakes.FakeClashes;
+import net.ofatech.technicalcore.fakes.RecordingLog;
 import org.junit.jupiter.api.Test;
 
 class PipeSlotsTest {
 
     private final Items items = new Items();
+
+    @Test
+    void twoItemsThatServeTheSameIngredientNeverFillBothSlots() {
+        Box box = new Box(null, null, null);
+        PipeSlots<Stack> machine = machine(box, recipe("alloy", bar(), only("coal")));
+        Box chest = new Box(stack("iron_a", 5), stack("iron_b", 5), stack("coal", 5));
+
+        for (int slot = 0; slot < 3; slot++) {
+            chest(chest).move(slot, 5, machine);
+        }
+
+        assertThat(box.slots).containsExactly(stack("iron_a", 5), stack("coal", 5), null);
+    }
+
+    @Test
+    void theFirstItemsOfTwoRecipesNeverFillBothSlots() {
+        Box box = new Box(null, null, null);
+        PipeSlots<Stack> machine =
+                machine(box, recipe("glass", only("rock"), only("sand")), recipe("steel", only("iron"), only("coal")));
+        Box chest = new Box(stack("rock", 5), stack("iron", 5), stack("sand", 5));
+
+        for (int slot = 0; slot < 3; slot++) {
+            chest(chest).move(slot, 5, machine);
+        }
+
+        assertThat(box.slots).containsExactly(stack("rock", 5), stack("sand", 5), null);
+    }
+
+    @Test
+    void aSlotWithSomethingUselessLeavesRoomOnlyForARecipeThatStillFits() {
+        Box box = new Box(stack("dirt", 1), null, null);
+        PipeSlots<Stack> machine =
+                machine(box, recipe("alloy", only("iron"), only("coal")), recipe("sand", only("rock")));
+        Box chest = new Box(stack("iron", 5), stack("rock", 5));
+
+        assertThat(chest(chest).move(0, 5, machine)).isZero();
+        assertThat(chest(chest).move(1, 5, machine)).isEqualTo(5);
+    }
+
+    @Test
+    void aStackThatAlreadyLiesThereIsFilledUpAlsoWhenNoNewSlotMayStart() {
+        Box box = new Box(stack("iron", 1), stack("dirt", 1), null);
+        PipeSlots<Stack> machine = machine(box, recipe("alloy", only("iron"), only("coal")));
+
+        assertThat(chest(new Box(stack("iron", 4))).move(0, 4, machine)).isEqualTo(4);
+    }
+
+    private PipeSlots<Stack> machine(Box box, PipeRecipes.Candidate<Stack>... recipes) {
+        AddonLists lists = new AddonLists(new FakeClashes(), new RecordingLog());
+        return PipeSlots.machine(
+                items,
+                box,
+                2,
+                3,
+                stack -> true,
+                (stack, present) -> PipeRecipes.starts(lists, List.of(recipes), stack, present, 2, items));
+    }
+
+    @SafeVarargs
+    private static PipeRecipes.Candidate<Stack> recipe(String id, PipeRecipes.Need<Stack>... needs) {
+        return new PipeRecipes.Candidate<>(id, () -> List.of(needs));
+    }
+
+    private static PipeRecipes.Need<Stack> only(String id) {
+        return new PipeRecipes.Need<>(id, stack -> stack.id().equals(id), stack(id, 1), 1);
+    }
+
+    private static PipeRecipes.Need<Stack> bar() {
+        return new PipeRecipes.Need<>("bar", stack -> stack.id().startsWith("iron"), null, 1);
+    }
 
     @Test
     void fillsMatchingStacksBeforeEmptySlots() {

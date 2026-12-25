@@ -16,6 +16,7 @@ import com.hypixel.hytale.server.core.universe.world.storage.ChunkStore;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -26,10 +27,12 @@ import net.ofatech.technicalcore.application.addon.AddonLists;
 import net.ofatech.technicalcore.application.machine.BlockHost;
 import net.ofatech.technicalcore.application.machine.ItemSlots;
 import net.ofatech.technicalcore.application.machine.ListedRecipes;
+import net.ofatech.technicalcore.application.machine.PipeRecipes;
 import net.ofatech.technicalcore.application.machine.PipeSlots;
 import net.ofatech.technicalcore.domain.energy.Cable;
 import net.ofatech.technicalcore.domain.line.Face;
-import net.ofatech.technicalcore.domain.machine.FuelType;
+import net.ofatech.technicalcore.domain.machine.BlockKind;
+import net.ofatech.technicalcore.domain.machine.ItemFacts;
 import net.ofatech.technicalcore.domain.machine.ItemMatch;
 import net.ofatech.technicalcore.domain.machine.MachineType;
 import net.ofatech.technicalcore.domain.machine.Recipe;
@@ -39,8 +42,6 @@ import net.ofatech.technicalcore.domain.save.SavedData;
 
 /** One of our blocks in the world. Use it only while the block is there, on the world thread. */
 final class HytaleBlockHost implements BlockHost<ItemStack> {
-
-    private static final String FUEL = "Fuel";
 
     private final OwnBlock block;
     private final Ref<ChunkStore> ref;
@@ -87,9 +88,17 @@ final class HytaleBlockHost implements BlockHost<ItemStack> {
     @Override
     public Recipe<ItemStack> nextRecipe(MachineType type) {
         ItemSlots<ItemStack> slots = slots();
+        if (slots.empty()) {
+            return null;
+        }
         return recipes(type)
+                .filter(recipe ->
+                        lists.attempt(recipe.getId(), () -> rank(recipe)).isPresent())
                 .sorted(Comparator.comparing(HytaleBlockHost::rank))
-                .map(recipe -> fill(recipe, slots, type.tier(1).watts()))
+                .map(recipe -> lists.attempt(
+                                recipe.getId(),
+                                () -> fill(recipe, slots, type.tier(1).watts()))
+                        .orElse(null))
                 .filter(Objects::nonNull)
                 .findFirst()
                 .orElse(null);
@@ -125,35 +134,19 @@ final class HytaleBlockHost implements BlockHost<ItemStack> {
         return new ItemStack(stack.getItemId(), 1).isEquivalentType(stack) && what.matches(subject(stack));
     }
 
-    private ItemMatch.Subject subject(ItemStack stack) {
-        return new ItemMatch.Subject() {
-            @Override
-            public String item() {
-                return stack.getItemId();
-            }
-
-            @Override
-            public boolean isMaterial(String materialId, String form) {
-                return materials
+    /** The game's own data of an item; {@link ItemFacts} decides what it matches. */
+    private ItemFacts subject(ItemStack stack) {
+        var data = stack.getItem().getData();
+        ItemResourceType[] types = stack.getItem().getResourceTypes();
+        return new ItemFacts(
+                stack.getItemId(),
+                () -> materials
                         .ofItem(stack.getItemId())
-                        .filter(found -> found.materialId().equalsIgnoreCase(materialId)
-                                && found.form().equalsIgnoreCase(form))
-                        .isPresent();
-            }
-
-            @Override
-            public boolean hasTag(String key, String value) {
-                var data = stack.getItem().getData();
-                String[] values = data == null ? null : data.getRawTags().get(key);
-                return values != null && List.of(values).contains(value);
-            }
-
-            @Override
-            public boolean hasResourceType(String id) {
-                ItemResourceType[] types = stack.getItem().getResourceTypes();
-                return types != null && Stream.of(types).anyMatch(type -> id.equals(type.id));
-            }
-        };
+                        .map(found -> new ItemFacts.Material(found.materialId(), found.form())),
+                data == null ? Map.of() : data.getRawTags(),
+                types == null
+                        ? List.of()
+                        : Stream.of(types).map(type -> type.id).toList());
     }
 
     @Override
@@ -213,10 +206,7 @@ final class HytaleBlockHost implements BlockHost<ItemStack> {
         OwnBlock own = found.own();
         return own == null
                 ? new Neighbour(PipeSlots.chest(items, box, size), found.pos(), false)
-                : new Neighbour(
-                        PipeSlots.machine(items, box, Math.min(own.inputs(), size), size, stack -> uses(own, stack)),
-                        found.pos(),
-                        true);
+                : new Neighbour(pipeSide(own, box, Math.min(own.inputs(), size), size), found.pos(), true);
     }
 
     @Override
@@ -225,32 +215,65 @@ final class HytaleBlockHost implements BlockHost<ItemStack> {
     }
 
     /** @return whether the block has a use for the item, so a pipe never clogs its input slots */
-    private boolean uses(OwnBlock own, ItemStack stack) {
-        return switch (own.kind()) {
-            case SOURCE -> lists.sourceTakes(own.type(), stack.getItemId(), () -> burnMillis(stack) > 0);
-            case MACHINE ->
-                lists.machines().find(own.type()).stream()
-                        .anyMatch(machine -> recipes(machine)
-                                        .flatMap(recipe -> Stream.of(recipe.getInput()))
-                                        .anyMatch(material ->
-                                                need(material).matches().test(stack))
-                                || ListedRecipes.pipeBrings(
-                                        lists, machine, stack, own.inputs(), this::matches, this, items));
-            default -> false;
-        };
+    private PipeSlots<ItemStack> pipeSide(OwnBlock own, PipeBox box, int inputs, int size) {
+        MachineType machine = own.kind() == BlockKind.MACHINE
+                ? lists.machines().find(own.type()).orElse(null)
+                : null;
+        if (own.kind() == BlockKind.MACHINE) {
+            var recipes = machine == null ? List.<PipeRecipes.Candidate<ItemStack>>of() : candidates(machine);
+            return PipeSlots.machine(
+                    items,
+                    box,
+                    inputs,
+                    size,
+                    stack -> PipeRecipes.takes(lists, recipes, stack),
+                    (stack, present) -> PipeRecipes.starts(lists, recipes, stack, present, inputs, items));
+        }
+        return PipeSlots.machine(
+                items,
+                box,
+                inputs,
+                size,
+                stack -> own.kind() == BlockKind.SOURCE
+                        && lists.sourceTakes(own.type(), stack.getItemId(), () -> burnMillis(stack) > 0));
     }
 
-    private static Stream<CraftingRecipe> recipes(MachineType type) {
+    /** The bench recipes and the listed ones, the same way. */
+    private List<PipeRecipes.Candidate<ItemStack>> candidates(MachineType type) {
+        return Stream.concat(
+                        recipes(type)
+                                .map(recipe -> new PipeRecipes.Candidate<ItemStack>(recipe.getId(), () -> {
+                                    if (CraftingManager.getOutputItemStacks(recipe)
+                                            .isEmpty()) {
+                                        return null;
+                                    }
+                                    return Stream.of(recipe.getInput())
+                                            .map(HytaleBlockHost::pipeNeed)
+                                            .toList();
+                                })),
+                        ListedRecipes.candidates(lists, type, this::matches, this).stream())
+                .toList();
+    }
+
+    private static PipeRecipes.Need<ItemStack> pipeNeed(MaterialQuantity material) {
+        Object kind = material.getItemId() != null
+                ? material.getItemId()
+                : List.of(String.valueOf(material.getResourceTypeId()), material.getTagIndex());
+        return new PipeRecipes.Need<>(kind, need(material).matches(), material.toItemStack(), material.getQuantity());
+    }
+
+    private Stream<CraftingRecipe> recipes(MachineType type) {
         return CraftingPlugin.getBenchRecipes(BenchType.Processing, type.bench()).stream()
-                .filter(recipe -> !recipe.isRestrictedByBenchTierLevel(type.bench(), 1));
+                .filter(recipe -> lists.attempt(
+                                recipe.getId(), () -> !recipe.isRestrictedByBenchTierLevel(type.bench(), 1))
+                        .orElse(false));
     }
 
     private long burnMillis(ItemStack stack) {
-        ItemMatch.Subject item = subject(stack);
-        return lists.fuel(item)
-                .map(FuelType::burnMillis)
-                .orElseGet(() ->
-                        item.hasResourceType(FUEL) ? Math.round(stack.getItem().getFuelQuality() * 1_000) : 0);
+        return lists.attempt(
+                        stack.getItemId(),
+                        () -> lists.burnMillis(subject(stack), stack.getItem().getFuelQuality()))
+                .orElse(0L);
     }
 
     private static Recipe<ItemStack> fill(CraftingRecipe recipe, ItemSlots<ItemStack> slots, long watts) {

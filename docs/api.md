@@ -56,8 +56,8 @@ The other blocks work the same way with their own list and `Kind`:
 Every entry is made with `of(...)`, so a later version can add a value without breaking your code. Sources, stores and
 lines name their kind of power. Only the kinds in `PowerKind` work so far; a block of another kind stays off. A
 pipe opens the page `TechnicalCore_Pipe` instead. A pipe puts each item into only one input slot of a machine, so one
-ingredient never takes the room of another. Ingredients of different recipes can still fill all input slots: set a filter
-on the pushing face for that. A recipe that needs more of one item than a slot holds must be filled by hand. Fuels
+ingredient never takes the room of another, and it starts a new input slot only while some recipe would still fit
+(see Recipes). A recipe that needs more of one item than a slot holds must be filled by hand. Fuels
 and upgrades need only an entry that names an item. 
 When an entry is added, replaced or taken out while the server runs, the placed blocks of that type follow at once.
 When it is gone, because your mod was removed or the entry closed, the blocks stay, do nothing, say "addon missing" and
@@ -108,10 +108,16 @@ api.recipes().add("mymod", "mymod:sifting", 0, () -> RecipeType.of(
 - When several recipes fit, the one with more ingredients is made, then the one that names more exact items (a
   bench recipe may not), then the lower id.
 - A recipe has at most 16 ingredients.
-- Pipes give each item one input slot. They bring nothing for a recipe that needs more of one item than a stack
-  holds, or more different ingredients than the machine has input slots; a player can still fill such a recipe by
-  hand if it fits. The log names the recipe once. They also bring nothing for a recipe with a result that has no item.
-- A recipe the game throws an error on is skipped and logged once; the other recipes of the bench go on.
+- Pipes give each item one input slot. A pipe starts a new one only if, with the item in it, some recipe the machine
+  can run would still fit: the item serves an ingredient nothing in the slots serves yet, and the slots left are
+  enough for the other missing ones. So two bars that serve the same ingredient, or the first items of two recipes,
+  never block each other. A stack that already lies there is always filled up. Bench recipes and listed ones follow
+  the same rule.
+- Pipes bring nothing for a recipe that needs more of one item than a stack holds, or more different ingredients
+  than the machine has input slots. Ingredients the same stack would serve are counted together. A player can still
+  fill such a recipe by hand if it fits. The log names the recipe once. They also bring nothing for a recipe with a
+  result that has no item.
+- A recipe or fuel that causes an error is skipped and logged once; the others go on.
 - A recipe with a result the game does not know is left out.
 - The upgrade value `technicalcore:chance` raises every chance that is not certain, in percent of the chance.
 

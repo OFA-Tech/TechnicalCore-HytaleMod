@@ -1,12 +1,15 @@
 package net.ofatech.technicalcore.application.addon;
 
 import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
 import net.ofatech.controlcore.api.ClashesApi;
 import net.ofatech.controlcore.domain.model.text.Text;
 import net.ofatech.technicalcore.api.AddonList;
@@ -24,6 +27,7 @@ import net.ofatech.technicalcore.domain.pipe.ContentKind;
 import net.ofatech.technicalcore.domain.pipe.PipeType;
 import net.ofatech.technicalcore.domain.ports.system.Log;
 import net.ofatech.technicalcore.domain.rotation.ConverterType;
+import net.ofatech.technicalcore.domain.rule.RuleCalls;
 
 /** Everything other mods can add to. */
 public final class AddonLists {
@@ -49,6 +53,10 @@ public final class AddonLists {
     private final Map<String, Long> unpriced = new ConcurrentHashMap<>();
 
     private final PipeRules pipeRules;
+    private volatile Ranked rankedFuels;
+
+    /** @param at the {@link #changes} this order was made at */
+    private record Ranked(long at, List<Map.Entry<String, FuelType>> fuels) {}
 
     public AddonLists(ClashesApi clashes, Log log) {
         this.clashes = clashes;
@@ -77,7 +85,10 @@ public final class AddonLists {
                 clashes.table("technicalcore:" + key, Text.key("technicalcore.lists." + key, name)),
                 kind,
                 log,
-                changes::incrementAndGet,
+                id -> {
+                    changes.incrementAndGet();
+                    forget(id);
+                },
                 reserved);
     }
 
@@ -111,11 +122,24 @@ public final class AddonLists {
     }
 
     /** @return the fuel entry for an item: the most exact way of naming it wins, then the clash rule */
+    /** The first listed fuel that matches, the narrowest way of naming first. */
     public Optional<FuelType> fuel(ItemMatch.Subject item) {
-        return ((AddonListService<FuelType>) fuels)
-                .ranked().stream()
-                        .filter(fuel -> fuel.what().matches(item))
-                        .min(Comparator.comparing(fuel -> fuel.what().by()));
+        return rankedFuels().stream()
+                .filter(fuel -> attempt(
+                                fuel.getKey(), () -> fuel.getValue().what().matches(item))
+                        .orElse(false))
+                .map(Map.Entry::getValue)
+                .min(Comparator.comparing(fuel -> fuel.what().by()));
+    }
+
+    private List<Map.Entry<String, FuelType>> rankedFuels() {
+        Ranked ranked = rankedFuels;
+        long now = changes.get();
+        if (ranked == null || ranked.at() != now) {
+            ranked = new Ranked(now, ((AddonListService<FuelType>) fuels).ranked());
+            rankedFuels = ranked;
+        }
+        return ranked.fuels();
     }
 
     public AddonList<RecipeType> recipes() {
@@ -123,10 +147,41 @@ public final class AddonLists {
     }
 
     /** Logs a warning the first time for each key. */
-    public void warnOnce(String key, String message) {
-        if (warned.add(key)) {
+    /** Logs a warning the first time for each entry and kind of message, until the entry changes. */
+    public void warnOnce(String id, String kind, String message) {
+        if (warned.add(folded(id) + "\n" + kind)) {
             log.warn(message);
         }
+    }
+
+    private void forget(String id) {
+        warned.removeIf(key -> key.startsWith(folded(id) + "\n"));
+    }
+
+    private static String folded(String id) {
+        return id.toLowerCase(Locale.ROOT);
+    }
+
+    /** @return empty if the work threw, so one bad recipe or fuel costs only itself */
+    public <T> Optional<T> attempt(String id, Supplier<T> work) {
+        try {
+            return Optional.of(work.get());
+        } catch (RuntimeException | Error e) {
+            skip(id, e);
+            return Optional.empty();
+        }
+    }
+
+    public void skip(String id, Throwable e) {
+        RuleCalls.rethrowIfTheMachines(e);
+        warnOnce(id, "skipped", "Skipped " + id + ": " + e.getMessage());
+    }
+
+    /** @return how long this item burns, a listed fuel before the game's own, 0 if it is none */
+    public long burnMillis(ItemMatch.Subject item, double fuelQuality) {
+        return fuel(item)
+                .map(FuelType::burnMillis)
+                .orElseGet(() -> item.hasResourceType("Fuel") ? Math.round(fuelQuality * 1_000) : 0);
     }
 
     public AddonList<ConverterType> converters() {
