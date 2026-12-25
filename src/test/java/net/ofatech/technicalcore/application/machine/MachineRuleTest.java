@@ -42,8 +42,9 @@ class MachineRuleTest {
 
     private final RecordingLog log = new RecordingLog();
     private final AddonLists lists = new AddonLists(new FakeClashes(), log);
-    private final PlacedBlocks<String> blocks =
-            new PlacedBlocks<>("world", "", lists, new PlacedBlocksTest.TextItems(), new DomainEventBus(log), log);
+    private long nanos;
+    private final PlacedBlocks<String> blocks = new PlacedBlocks<>(
+            "world", "", lists, new PlacedBlocksTest.TextItems(), new DomainEventBus(log), log, () -> nanos);
 
     /** What the rule does, changed by each test. */
     private Function<MachineView, Next> next = view -> Next.job(press(500));
@@ -242,9 +243,12 @@ class MachineRuleTest {
         run(500);
 
         reload(host, PRESS);
+        finish = (view, job) -> water(50);
         run(3_000);
 
         assertThat(host.outputs).containsExactly("bar");
+        // What the job had left over is saved with it.
+        assertThat(tankAmount()).isEqualTo(50);
         assertThat(finishes).isEqualTo(1);
     }
 
@@ -357,6 +361,48 @@ class MachineRuleTest {
 
         assertThat(readout().state()).isEqualTo(Readout.State.FAILED);
         assertThat(host.outputs).isEmpty();
+    }
+
+    @Test
+    void finishThatAddsMoreThanTheTanksCanEverHoldStopsTheBlock() {
+        // Nothing prices it, so only the room speaks against it.
+        finish = (view, job) -> Finish.add(List.of(), List.of(new ContentAmount(LIQUIDS, "test:slag", 1_001)));
+        PlacedBlocksTest.Host host = press(PRESS, "dirt");
+
+        run(2_000);
+
+        assertThat(readout().state()).isEqualTo(Readout.State.FAILED);
+        assertThat(host.outputs).isEmpty();
+    }
+
+    @Test
+    void codeThatIsSlowOrAnswersNothingStopsOnlyItsBlockWithOneLine() {
+        for (Function<MachineView, Next> broken : List.<Function<MachineView, Next>>of(view -> null, view -> {
+            nanos += 20_000_000;
+            return Next.none("test.night");
+        })) {
+            next = broken;
+            press(PRESS, "dirt");
+            PlacedBlocksTest.Host other = place(1, "test:plain");
+            other.inputs.add("ore");
+
+            run(8_000);
+
+            assertThat(readout().state()).isEqualTo(Readout.State.FAILED);
+            assertThat(other.outputs).containsExactly("bar");
+            blocks.remove(at(0));
+            blocks.remove(at(1));
+        }
+        assertThat(log.lines).filteredOn(line -> line.contains("Stopped")).hasSize(2);
+    }
+
+    @Test
+    void breakingBetweenStartAndFinishGivesTheItemsBackOnce() {
+        press(PRESS, "dirt");
+        run(500);
+
+        assertThat(blocks.remove(at(0)).orElseThrow().drops()).containsExactly("dirt");
+        assertThat(finishes).isZero();
     }
 
     private static void count(MachineView view) {
