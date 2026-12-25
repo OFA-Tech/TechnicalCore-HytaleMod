@@ -6,7 +6,9 @@ import com.hypixel.hytale.event.EventRegistry;
 import com.hypixel.hytale.server.core.event.events.player.PlayerDisconnectEvent;
 import com.hypixel.hytale.server.core.event.events.player.PlayerReadyEvent;
 import com.hypixel.hytale.server.core.universe.PlayerRef;
+import com.hypixel.hytale.server.core.universe.Universe;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
+import net.ofatech.technicalcore.application.player.Departures;
 import net.ofatech.technicalcore.domain.event.PlayerJoined;
 import net.ofatech.technicalcore.domain.event.PlayerLeft;
 import net.ofatech.technicalcore.domain.ports.event.EventPublisher;
@@ -42,7 +44,7 @@ public final class HytaleGameEvents {
 
     private void onDisconnect(PlayerDisconnectEvent event) {
         PlayerRef ref = event.getPlayerRef();
-        if (ref != null) {
+        if (ref != null && Departures.left(ref, Universe.get().getPlayer(ref.getUuid()))) {
             publisher.publish(new PlayerLeft(Ids.player(ref)));
         }
     }
