@@ -511,6 +511,38 @@ class MachineTest {
     }
 
     @Test
+    void upgradesAndTiersKeepWhatTheTanksHold() {
+        var stored = List.of(new MachineTanks.Stored(true, 0, LIQUIDS, new TankData(WATER, 5)));
+        Machine<String> machine =
+                new Machine<>(BUFFER, new MachineData<>(1, List.of(), List.of(), 0, List.of(), stored));
+
+        machine.addUpgrade("speed", 1);
+        assertThat(machine.data().tanks()).isEqualTo(stored);
+        machine.removeUpgrade(0);
+        assertThat(machine.data().tanks()).isEqualTo(stored);
+        machine.raiseTier(BUFFER, List.of("steel"));
+        assertThat(machine.data().tanks()).isEqualTo(stored);
+    }
+
+    @Test
+    void aTankIsNotSavedTwice() {
+        var one = new MachineTanks.Stored(true, 0, LIQUIDS, new TankData(WATER, 5));
+        var other = new MachineTanks.Stored(true, 0, LIQUIDS, new TankData(STEAM, 5));
+
+        assertThatThrownBy(() -> new MachineData<String>(1, List.of(), List.of(), 0, List.of(), List.of(one, other)))
+                .isInstanceOf(DomainException.class);
+    }
+
+    @Test
+    void machinesThatDifferOnlyInTheirTanksAreNotTheSame() {
+        MachineType plain = MachineType.of("Furnace", List.of(MachineType.Tier.of(1, 1, Map.of())), 0);
+        MachineType tanked = plain.tanks(List.of(new MachineType.TankSlot(true, LIQUIDS, 1)));
+
+        assertThat(tanked).isNotEqualTo(plain);
+        assertThat(plain.tanks(List.of())).isEqualTo(plain);
+    }
+
+    @Test
     void breakingGivesTheItemsBackAndLosesTheContentsOfTheJob() {
         Machine<String> machine = machine(BUFFER);
         run(machine, wash(40, 30), slots, tanks(tank(new TankData(WATER, 40)), tank(TankData.EMPTY)), 10);

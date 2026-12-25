@@ -1904,6 +1904,20 @@ class PlacedBlocksTest {
                 .isEqualTo(saved.values().get("Tanks"));
     }
 
+    @Test
+    void aTankOfAnotherKindThanWhatWasSavedDoesNotTakeItOver() {
+        lists.machines()
+                .add(
+                        "late",
+                        WASHER,
+                        0,
+                        () -> furnace(500)
+                                .tanks(List.of(new MachineType.TankSlot(true, "technicalcore:gases", 1_000))));
+        load(0, BlockKind.MACHINE, WASHER, washer(List.of(), List.of(tank(true, "test:water", 80))));
+
+        assertThat(blocks.readout(at(0)).orElseThrow().reason()).isEqualTo("technicalcore.machine.shapeChanged");
+    }
+
     private Host load(int x, BlockKind kind, String type, SavedData saved) {
         Host host = new Host();
         blocks.load(at(x), kind, type, saved, Face.UP, host);
