@@ -12,6 +12,7 @@ import net.ofatech.technicalcore.domain.liquid.TankType;
 import net.ofatech.technicalcore.domain.machine.FuelType;
 import net.ofatech.technicalcore.domain.machine.LineType;
 import net.ofatech.technicalcore.domain.machine.MachineType;
+import net.ofatech.technicalcore.domain.machine.RecipeType;
 import net.ofatech.technicalcore.domain.machine.SourceType;
 import net.ofatech.technicalcore.domain.machine.StoreType;
 import net.ofatech.technicalcore.domain.machine.UpgradeType;
@@ -71,6 +72,11 @@ public final class TechnicalCoreApiService implements TechnicalCoreApi {
     @Override
     public AddonList<UpgradeType> upgrades() {
         return lists.upgrades();
+    }
+
+    @Override
+    public AddonList<RecipeType> recipes() {
+        return lists.recipes();
     }
 
     @Override

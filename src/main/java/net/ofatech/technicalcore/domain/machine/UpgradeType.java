@@ -21,6 +21,8 @@ public final class UpgradeType {
     /** Jobs at once, as a number. */
     public static final String JOBS = "technicalcore:jobs";
 
+    public static final String CHANCE = "technicalcore:chance";
+
     private final String item;
     private final Map<String, Integer> changes;
 
@@ -70,7 +72,7 @@ public final class UpgradeType {
 
     /** @return whether it changes anything our machines read */
     public boolean changesOurMachines() {
-        return Stream.of(SPEED, ENERGY, CAPACITY, JOBS).anyMatch(value -> changes.getOrDefault(value, 0) != 0);
+        return Stream.of(SPEED, ENERGY, CAPACITY, JOBS, CHANCE).anyMatch(value -> changes.getOrDefault(value, 0) != 0);
     }
 
     @Override

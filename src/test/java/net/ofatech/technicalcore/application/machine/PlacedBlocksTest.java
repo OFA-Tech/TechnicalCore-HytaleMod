@@ -39,6 +39,7 @@ import net.ofatech.technicalcore.domain.machine.MachineType;
 import net.ofatech.technicalcore.domain.machine.Problem;
 import net.ofatech.technicalcore.domain.machine.Readout;
 import net.ofatech.technicalcore.domain.machine.Recipe;
+import net.ofatech.technicalcore.domain.machine.RecipeType;
 import net.ofatech.technicalcore.domain.machine.Slots;
 import net.ofatech.technicalcore.domain.machine.SourceType;
 import net.ofatech.technicalcore.domain.machine.StoreType;
@@ -1782,6 +1783,7 @@ class PlacedBlocksTest {
         SavedData saved;
         boolean failing;
         boolean full;
+        int room = 1_000;
         boolean unsavable;
         Surroundings around;
         final Map<Face, Container> beside = new EnumMap<>(Face.class);
@@ -1819,12 +1821,30 @@ class PlacedBlocksTest {
             return this;
         }
 
+        /** How the bench's recipe ranks against the listed ones. */
+        Recipe.Rank benchRank = new Recipe.Rank(1, 1, "bench");
+
+        @Override
+        public Optional<List<String>> pick(List<RecipeType.Ingredient> ingredients) {
+            List<String> left = new ArrayList<>(inputs);
+            List<String> picked =
+                    ingredients.stream().map(RecipeType.Ingredient::item).toList();
+            return picked.stream().allMatch(left::remove) ? Optional.of(picked) : Optional.empty();
+        }
+
+        @Override
+        public String stack(String item, int count) {
+            return item;
+        }
+
         @Override
         public Recipe<String> nextRecipe(MachineType type) {
             if (failing) {
                 throw new IllegalStateException("broken addon");
             }
-            return inputs.contains("ore") ? new Recipe<>(List.of("ore"), List.of("bar"), 500) : null;
+            return inputs.contains("ore")
+                    ? new Recipe<>(List.of("ore"), List.of("bar"), 500, List.of(), benchRank)
+                    : null;
         }
 
         @Override
@@ -1853,7 +1873,7 @@ class PlacedBlocksTest {
 
         @Override
         public boolean fits(List<String> results) {
-            return !full;
+            return !full && outputs.size() + results.size() <= room;
         }
 
         @Override

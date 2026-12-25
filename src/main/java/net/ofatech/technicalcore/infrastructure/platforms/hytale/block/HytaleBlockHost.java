@@ -6,6 +6,7 @@ import com.hypixel.hytale.component.Ref;
 import com.hypixel.hytale.protocol.BenchType;
 import com.hypixel.hytale.protocol.ItemResourceType;
 import com.hypixel.hytale.server.core.asset.type.item.config.CraftingRecipe;
+import com.hypixel.hytale.server.core.asset.type.item.config.Item;
 import com.hypixel.hytale.server.core.inventory.ItemStack;
 import com.hypixel.hytale.server.core.inventory.MaterialQuantity;
 import com.hypixel.hytale.server.core.inventory.container.ItemContainer;
@@ -16,8 +17,10 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.stream.Stream;
 import net.ofatech.technicalcore.application.addon.AddonLists;
 import net.ofatech.technicalcore.application.machine.BlockHost;
@@ -27,6 +30,7 @@ import net.ofatech.technicalcore.domain.line.Face;
 import net.ofatech.technicalcore.domain.machine.FuelType;
 import net.ofatech.technicalcore.domain.machine.MachineType;
 import net.ofatech.technicalcore.domain.machine.Recipe;
+import net.ofatech.technicalcore.domain.machine.RecipeType;
 import net.ofatech.technicalcore.domain.machine.Surroundings;
 import net.ofatech.technicalcore.domain.save.SavedData;
 
@@ -78,12 +82,36 @@ final class HytaleBlockHost implements BlockHost<ItemStack> {
     public Recipe<ItemStack> nextRecipe(MachineType type) {
         ItemSlots<ItemStack> slots = slots();
         return recipes(type)
-                .sorted(Comparator.comparingInt((CraftingRecipe recipe) -> -recipe.getInput().length)
-                        .thenComparing(CraftingRecipe::getId))
+                .sorted(Comparator.comparing(HytaleBlockHost::rank))
                 .map(recipe -> fill(recipe, slots, type.tier(1).watts()))
                 .filter(Objects::nonNull)
                 .findFirst()
                 .orElse(null);
+    }
+
+    private static Recipe.Rank rank(CraftingRecipe recipe) {
+        int exact = (int) Stream.of(recipe.getInput())
+                .filter(material -> material.getItemId() != null)
+                .count();
+        return new Recipe.Rank(recipe.getInput().length, exact, recipe.getId());
+    }
+
+    @Override
+    public Optional<List<ItemStack>> pick(List<RecipeType.Ingredient> ingredients) {
+        return slots().pick(ingredients.stream()
+                .map(ingredient -> new ItemSlots.Need<ItemStack>(listed(ingredient), ingredient.count()))
+                .toList());
+    }
+
+    @Override
+    public ItemStack stack(String item, int count) {
+        return Item.getAssetMap().getAsset(item) == null ? null : new ItemStack(item, count);
+    }
+
+    /** Like {@link #need}: the item with no data of its own, so a charged battery is not used up as a plain one. */
+    private static Predicate<ItemStack> listed(RecipeType.Ingredient ingredient) {
+        return stack -> stack.getItemId().equals(ingredient.item())
+                && new ItemStack(ingredient.item(), 1).isEquivalentType(stack);
     }
 
     @Override
@@ -160,9 +188,13 @@ final class HytaleBlockHost implements BlockHost<ItemStack> {
             case SOURCE -> lists.sourceTakes(own.type(), stack.getItemId(), () -> burnMillis(stack) > 0);
             case MACHINE ->
                 lists.machines().find(own.type()).stream()
-                        .flatMap(HytaleBlockHost::recipes)
-                        .flatMap(recipe -> Stream.of(recipe.getInput()))
-                        .anyMatch(material -> need(material).matches().test(stack));
+                        .anyMatch(machine -> recipes(machine)
+                                        .flatMap(recipe -> Stream.of(recipe.getInput()))
+                                        .anyMatch(material ->
+                                                need(material).matches().test(stack))
+                                || lists.ingredients(machine)
+                                        .anyMatch(
+                                                ingredient -> listed(ingredient).test(stack)));
             default -> false;
         };
     }
@@ -196,7 +228,7 @@ final class HytaleBlockHost implements BlockHost<ItemStack> {
         return needs.isEmpty() || results.isEmpty()
                 ? null
                 : slots.pick(needs)
-                        .map(ingredients -> new Recipe<>(ingredients, results, joules))
+                        .map(ingredients -> new Recipe<>(ingredients, results, joules, List.of(), rank(recipe)))
                         .orElse(null);
     }
 

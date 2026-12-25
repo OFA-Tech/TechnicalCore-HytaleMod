@@ -7,6 +7,7 @@ import net.ofatech.technicalcore.domain.liquid.TankType;
 import net.ofatech.technicalcore.domain.machine.FuelType;
 import net.ofatech.technicalcore.domain.machine.LineType;
 import net.ofatech.technicalcore.domain.machine.MachineType;
+import net.ofatech.technicalcore.domain.machine.RecipeType;
 import net.ofatech.technicalcore.domain.machine.SourceType;
 import net.ofatech.technicalcore.domain.machine.StoreType;
 import net.ofatech.technicalcore.domain.machine.UpgradeType;
@@ -67,6 +68,9 @@ public interface TechnicalCoreApi {
 
     /** @return the items that improve a machine */
     AddonList<UpgradeType> upgrades();
+
+    /** @return recipes with results that only come by chance, on top of the recipes of Hytale's benches */
+    AddonList<RecipeType> recipes();
 
     /** @return the blocks that turn rotation into electricity and back */
     AddonList<ConverterType> converters();

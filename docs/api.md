@@ -7,7 +7,7 @@ API survives Hytale updates.
 
 | Type | Purpose |
 |---|---|
-| `TechnicalCoreApi` | entry point: `get()`, `find()`, `apiVersion()`, `events()`, `blocks()`, `guardPipes()` and the lists `machines()`, `sources()`, `stores()`, `lines()`, `fuels()`, `upgrades()`, `converters()`, `pipes()`, `tanks()`, `contentKinds()`, `contentEnergies()` |
+| `TechnicalCoreApi` | entry point: `get()`, `find()`, `apiVersion()`, `events()`, `blocks()`, `guardPipes()` and the lists `machines()`, `sources()`, `stores()`, `lines()`, `fuels()`, `upgrades()`, `recipes()`, `converters()`, `pipes()`, `tanks()`, `contentKinds()`, `contentEnergies()` |
 | `TechnicalCoreEvents` | `subscribe(eventType, listener)` returning a closable `Subscription` |
 | `AddonList<T>` | a list other mods add entries to; a broken entry is skipped and named in the log |
 | `BlocksApi` | read a placed block, or change it for a player |
@@ -67,6 +67,29 @@ Two mods that add the same id clash: the higher priority wins, then the mod id, 
 clash list. This also holds for our machines, pipes, tanks and other entries under `technicalcore:` ids, so another mod
 can replace them on purpose. Only our kinds of content are kept for us. The mod id is the one you pass: we take it on
 trust.
+
+## Recipes with chance results
+
+`recipes()` holds what a Hytale bench cannot: results that only come sometimes.
+
+```java
+api.recipes().add("mymod", "mymod:sifting", 0, () -> RecipeType.of(
+        "Furnace",                                              // the bench of the machines that make it
+        500,                                                    // joules for one job
+        List.of(new RecipeType.Ingredient("Rock_Stone", 1)),
+        List.of(new RecipeType.Result("Soil_Sand", 1, 1_000),   // always
+                new RecipeType.Result("Rock_Gem_Ruby", 1, 50)))); // 50 in 1,000
+```
+
+- The chances are rolled once, when the work is done, and saved. Breaking the machine before that gives the
+  ingredients back, after it the results.
+- A job starts only if the results slots have room for everything all running jobs could make.
+- A running job keeps its ingredients, results, chances and price, so changing or removing the recipe does not
+  change it.
+- When several recipes fit, the one with more ingredients is made, then the one that names more exact items (a
+  bench recipe may not), then the lower id.
+- A recipe with a result the game does not know is left out.
+- The upgrade value `technicalcore:chance` raises every chance that is not certain, in percent of the chance.
 
 ## A source with your own code
 

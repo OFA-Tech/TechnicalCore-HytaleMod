@@ -4,6 +4,8 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.IntSupplier;
 import net.ofatech.technicalcore.domain.energy.Device;
 import net.ofatech.technicalcore.domain.guard.DomainException;
 
@@ -77,6 +79,16 @@ public final class Machine<S> implements Device {
      * @param maxJobs how many jobs run at once. Jobs above it, started before it went down, still finish.
      */
     public MachineState step(Recipe<S> next, Slots<S> slots, long maxJoules, int maxJobs) {
+        return step(
+                next,
+                slots,
+                maxJoules,
+                maxJobs,
+                () -> ThreadLocalRandom.current().nextInt(1_000));
+    }
+
+    /** @param roll gives 0 to 999, asked once for each result that is not certain, when its job is done */
+    public MachineState step(Recipe<S> next, Slots<S> slots, long maxJoules, int maxJobs, IntSupplier roll) {
         if (maxJoules < 1) {
             throw new DomainException("A step needs energy to work with, not " + maxJoules);
         }
@@ -95,7 +107,7 @@ public final class Machine<S> implements Device {
                 full = true;
             } else if (slots.take(next.ingredients())) {
                 List<Job<S>> jobs = new ArrayList<>(data.jobs());
-                jobs.add(new Job<>(next.ingredients(), next.results(), next.joules(), 0));
+                jobs.add(new Job<>(next.ingredients(), next.results(), next.joules(), 0, next.chances()));
                 change(data.energy(), jobs);
             }
         }
@@ -112,7 +124,7 @@ public final class Machine<S> implements Device {
                 continue;
             }
             List<Job<S>> jobs = new ArrayList<>(data.jobs());
-            jobs.set(i, job.pay(pay));
+            jobs.set(i, job.pay(pay, roll));
             change(data.energy() - pay, jobs);
             worked |= !jobs.get(i).done();
         }

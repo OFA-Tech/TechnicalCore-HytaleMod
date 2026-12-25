@@ -4,6 +4,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BooleanSupplier;
+import java.util.stream.Stream;
 import net.ofatech.controlcore.api.ClashesApi;
 import net.ofatech.controlcore.domain.model.text.Text;
 import net.ofatech.technicalcore.api.AddonList;
@@ -12,6 +13,7 @@ import net.ofatech.technicalcore.domain.liquid.TankType;
 import net.ofatech.technicalcore.domain.machine.FuelType;
 import net.ofatech.technicalcore.domain.machine.LineType;
 import net.ofatech.technicalcore.domain.machine.MachineType;
+import net.ofatech.technicalcore.domain.machine.RecipeType;
 import net.ofatech.technicalcore.domain.machine.SourceType;
 import net.ofatech.technicalcore.domain.machine.StoreType;
 import net.ofatech.technicalcore.domain.machine.UpgradeType;
@@ -32,6 +34,7 @@ public final class AddonLists {
     private final AddonList<LineType> lines;
     private final AddonList<FuelType> fuels;
     private final AddonList<UpgradeType> upgrades;
+    private final AddonList<RecipeType> recipes;
     private final AddonList<ConverterType> converters;
     private final AddonList<PipeType> pipes;
     private final AddonList<TankType> tanks;
@@ -52,6 +55,7 @@ public final class AddonLists {
         lines = list("lines", "Lines for power", "line");
         fuels = list("fuels", "Fuels", "fuel");
         upgrades = list("upgrades", "Machine upgrades", "upgrade");
+        recipes = list("recipes", "Recipes", "recipe");
         converters = list("converters", "Converters", "converter");
         pipes = list("pipes", "Pipes", "pipe");
         tanks = list("tanks", "Tanks", "tank");
@@ -100,6 +104,17 @@ public final class AddonLists {
 
     public AddonList<UpgradeType> upgrades() {
         return upgrades;
+    }
+
+    public AddonList<RecipeType> recipes() {
+        return recipes;
+    }
+
+    /** @return what the listed recipes of a machine take, so pipes can bring it */
+    public Stream<RecipeType.Ingredient> ingredients(MachineType machine) {
+        return recipes.all().values().stream()
+                .filter(recipe -> recipe.bench().equals(machine.bench()))
+                .flatMap(recipe -> recipe.ingredients().stream());
     }
 
     public AddonList<ConverterType> converters() {

@@ -20,6 +20,7 @@ import com.hypixel.hytale.server.core.ui.builder.UICommandBuilder;
 import com.hypixel.hytale.server.core.ui.builder.UIEventBuilder;
 import com.hypixel.hytale.server.core.universe.PlayerRef;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Predicate;
@@ -298,6 +299,7 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
         commands.set("#Cooling.Visible", heatPipe(now));
         commands.set("#JobBar.Visible", now.jobJoules() > 0);
         commands.set("#JobBar.Value", share(now.paidJoules(), now.jobJoules()));
+        drawChances(commands, now);
         drawTurning(commands, now);
         drawContents(commands, now);
         if (heatPipe(now)) {
@@ -328,6 +330,27 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
         commands.set("#Tier.Visible", now.tier() > 0);
         commands.set("#Tier.Disabled", now.nextPrice().isEmpty());
         commands.set("#Tier.TextSpans", tier(now));
+    }
+
+    private static void drawChances(UICommandBuilder commands, Readout now) {
+        commands.set("#Chance.Visible", !now.chances().isEmpty());
+        if (now.chances().isEmpty()) {
+            return;
+        }
+        Message list = Message.raw("");
+        String between = "";
+        for (var chance : now.chances().entrySet()) {
+            list.insert(between)
+                    .insert(name(chance.getKey()))
+                    .insert(" "
+                            + BigDecimal.valueOf(chance.getValue(), 1)
+                                    .stripTrailingZeros()
+                                    .toPlainString() + "%");
+            between = ", ";
+        }
+        commands.set(
+                "#Chance.TextSpans",
+                Message.translation("technicalcore.ui.chance").param("chances", list));
     }
 
     private static boolean heatPipe(Readout readout) {

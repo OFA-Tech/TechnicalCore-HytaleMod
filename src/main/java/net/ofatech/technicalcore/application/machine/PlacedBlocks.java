@@ -10,9 +10,11 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
 import java.util.function.Function;
+import java.util.function.IntSupplier;
 import java.util.function.LongSupplier;
 import java.util.stream.Collectors;
 import net.ofatech.technicalcore.api.AddonList;
@@ -58,6 +60,7 @@ import net.ofatech.technicalcore.domain.machine.MachineType;
 import net.ofatech.technicalcore.domain.machine.Problem;
 import net.ofatech.technicalcore.domain.machine.Readout;
 import net.ofatech.technicalcore.domain.machine.Recipe;
+import net.ofatech.technicalcore.domain.machine.RecipeType;
 import net.ofatech.technicalcore.domain.machine.Slots;
 import net.ofatech.technicalcore.domain.machine.SourceType;
 import net.ofatech.technicalcore.domain.machine.StoreType;
@@ -1154,9 +1157,10 @@ public final class PlacedBlocks<S> {
             }
             int most = Math.max(1, entry.tier(machine.data().tier()).jobs() + change(UpgradeType.JOBS));
             int before = machine.data().jobs().size();
-            Recipe<S> next = before < most ? priced(host.nextRecipe(entry)) : null;
+            Recipe<S> next = before < most ? priced(recipe()) : null;
             Counting slots = new Counting(host.slots());
-            state = machine.step(next, slots, joules, most);
+            long waiting = waiting();
+            state = machine.step(next, slots, joules, most, dice);
             int started = machine.data().jobs().size() + slots.delivered - before;
             for (int i = 0; i < started; i++) {
                 happened.add(new JobStarted(address(pos), type));
@@ -1164,7 +1168,12 @@ public final class PlacedBlocks<S> {
             for (int i = 0; i < slots.delivered; i++) {
                 happened.add(new JobFinished(address(pos), type));
             }
-            return started > 0 || slots.delivered > 0;
+            // A job that is done but cannot be delivered has been rolled, so it is saved at once.
+            return started > 0 || slots.delivered > 0 || waiting() > waiting;
+        }
+
+        private long waiting() {
+            return machine.data().jobs().stream().filter(Job::done).count();
         }
 
         @Override
@@ -1197,7 +1206,20 @@ public final class PlacedBlocks<S> {
                     null,
                     null,
                     null,
-                    false);
+                    false,
+                    chances(data));
+        }
+
+        private Map<String, Integer> chances(MachineData<S> data) {
+            Map<String, Integer> odds = new LinkedHashMap<>();
+            for (Job<S> job : data.jobs()) {
+                for (int i = 0; i < job.chances().size(); i++) {
+                    if (job.chances().get(i) < 1_000) {
+                        odds.put(items.id(job.results().get(i)), job.chances().get(i));
+                    }
+                }
+            }
+            return odds;
         }
 
         private Readout.State shown() {
@@ -1218,6 +1240,33 @@ public final class PlacedBlocks<S> {
             return Math.max(1, entry.tier(machine.data().tier()).capacity() * percent(UpgradeType.CAPACITY) / 100);
         }
 
+        /** The one of the bench, or one of our list that comes before it. */
+        private Recipe<S> recipe() {
+            Recipe<S> best = host.nextRecipe(entry);
+            for (var listed : lists.recipes().all().entrySet()) {
+                RecipeType type = listed.getValue();
+                var rank = new Recipe.Rank(
+                        type.ingredients().size(), type.ingredients().size(), listed.getKey());
+                if (!type.bench().equals(entry.bench())
+                        || best != null && best.rank().compareTo(rank) <= 0) {
+                    continue;
+                }
+                List<S> results = type.results().stream()
+                        .map(result -> host.stack(result.item(), result.count()))
+                        .toList();
+                // An item the game does not know would take the ingredients and give nothing.
+                if (results.stream().anyMatch(Objects::isNull)) {
+                    continue;
+                }
+                List<Integer> chances =
+                        type.results().stream().map(RecipeType.Result::chance).toList();
+                best = host.pick(type.ingredients())
+                        .map(taken -> new Recipe<>(taken, results, type.joules(), chances, rank))
+                        .orElse(best);
+            }
+            return best;
+        }
+
         /** The job keeps this price, so taking the upgrade out later changes nothing for it. */
         private Recipe<S> priced(Recipe<S> recipe) {
             return recipe == null
@@ -1225,7 +1274,13 @@ public final class PlacedBlocks<S> {
                     : new Recipe<>(
                             recipe.ingredients(),
                             recipe.results(),
-                            Math.max(1, recipe.joules() * percent(UpgradeType.ENERGY) / 100));
+                            Math.max(1, recipe.joules() * percent(UpgradeType.ENERGY) / 100),
+                            recipe.chances().stream()
+                                    .map(chance -> chance >= 1_000
+                                            ? chance
+                                            : (int) Math.min(1_000, chance * percent(UpgradeType.CHANCE) / 100))
+                                    .toList(),
+                            recipe.rank());
         }
 
         private long percent(String value) {
@@ -1295,6 +1350,9 @@ public final class PlacedBlocks<S> {
 
     private final String world;
     private final String gridId;
+    /** Gives 0 to 999 for a chance result. Tests replace it. */
+    IntSupplier dice = () -> ThreadLocalRandom.current().nextInt(1_000);
+
     private final AddonLists lists;
     private final ItemStacks<S> items;
     private final EventPublisher events;

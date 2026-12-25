@@ -1,6 +1,8 @@
 package net.ofatech.technicalcore.domain.machine;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.function.IntSupplier;
 import net.ofatech.technicalcore.domain.guard.DomainException;
 
 /**
@@ -8,13 +10,22 @@ import net.ofatech.technicalcore.domain.guard.DomainException;
  * recipe that was changed or removed.
  *
  * @param paid joules already worked off
+ * @param chances of each result in thousandths until the work is done, then empty: the results are what was rolled
  */
-public record Job<S>(List<S> ingredients, List<S> results, long joules, long paid) {
+public record Job<S>(List<S> ingredients, List<S> results, long joules, long paid, List<Integer> chances) {
+
+    public Job(List<S> ingredients, List<S> results, long joules, long paid) {
+        this(ingredients, results, joules, paid, List.of());
+    }
 
     public Job {
         ingredients = List.copyOf(ingredients);
         results = List.copyOf(results);
-        if (joules < 1 || paid < 0 || paid > joules) {
+        chances = List.copyOf(chances);
+        if (joules < 1
+                || paid < 0
+                || paid > joules
+                || !chances.isEmpty() && (paid == joules || chances.size() != results.size())) {
             throw new DomainException("Impossible job: " + paid + " of " + joules + " joules");
         }
     }
@@ -23,8 +34,22 @@ public record Job<S>(List<S> ingredients, List<S> results, long joules, long pai
         return paid == joules;
     }
 
-    Job<S> pay(long more) {
-        return new Job<>(ingredients, results, joules, paid + more);
+    /**
+     * Rolls the chances with the payment that finishes the work, so what is saved never leaves room for a second try.
+     *
+     * @param roll gives 0 to 999
+     */
+    Job<S> pay(long more, IntSupplier roll) {
+        if (paid + more < joules || chances.isEmpty()) {
+            return new Job<>(ingredients, results, joules, paid + more, chances);
+        }
+        List<S> won = new ArrayList<>();
+        for (int i = 0; i < results.size(); i++) {
+            if (chances.get(i) >= 1_000 || roll.getAsInt() < chances.get(i)) {
+                won.add(results.get(i));
+            }
+        }
+        return new Job<>(ingredients, won, joules, joules);
     }
 
     /** Never both: the ingredients became the results when the work was done. */

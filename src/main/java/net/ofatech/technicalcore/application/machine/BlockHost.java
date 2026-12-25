@@ -1,10 +1,13 @@
 package net.ofatech.technicalcore.application.machine;
 
+import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.line.Face;
 import net.ofatech.technicalcore.domain.machine.MachineType;
 import net.ofatech.technicalcore.domain.machine.Recipe;
+import net.ofatech.technicalcore.domain.machine.RecipeType;
 import net.ofatech.technicalcore.domain.machine.Slots;
 import net.ofatech.technicalcore.domain.machine.Surroundings;
 import net.ofatech.technicalcore.domain.pipe.Container;
@@ -37,6 +40,16 @@ public interface BlockHost<S> {
      * @return the recipe its input slots allow, or null. Its energy is the recipe's time at the power of the first tier.
      */
     Recipe<S> nextRecipe(MachineType type);
+
+    /** @return the items for these ingredients, left where they are, or empty if some are missing */
+    default Optional<List<S>> pick(List<RecipeType.Ingredient> ingredients) {
+        return Optional.empty();
+    }
+
+    /** @return a new stack, or null if the game has no such item */
+    default S stack(String item, int count) {
+        return null;
+    }
 
     /**
      * Only asked of a generator. Uses up one fuel item.

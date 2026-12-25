@@ -25,6 +25,7 @@
   empties water buckets. Its item keeps the liquid when it is broken.
 - Gases, counted in grams, move through pipes like liquids (no gas tank block of our own yet), and other mods can add
   kinds of content of their own. A burner another mod adds can name the items it burns, so that pipes bring them.
+- Recipes another mod adds can give results by chance, shown on the machine's screen. Not tested in the game yet.
 - Private machines: only the owner or an admin can use, change or break them.
 - API for other mods: add machines, sources, stores and lines of power, fuels, upgrades, converters, pipes and tanks,
   read and change placed blocks, and hear events. `exampleaddon/` shows a complete addon machine.

@@ -1,0 +1,316 @@
+package net.ofatech.technicalcore.application.machine;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
+import net.ofatech.technicalcore.application.addon.AddonLists;
+import net.ofatech.technicalcore.application.event.DomainEventBus;
+import net.ofatech.technicalcore.application.machine.PlacedBlocksTest.Host;
+import net.ofatech.technicalcore.application.machine.PlacedBlocksTest.TextItems;
+import net.ofatech.technicalcore.domain.event.Subscription;
+import net.ofatech.technicalcore.domain.guard.DomainException;
+import net.ofatech.technicalcore.domain.line.BlockPos;
+import net.ofatech.technicalcore.domain.line.Face;
+import net.ofatech.technicalcore.domain.machine.Access;
+import net.ofatech.technicalcore.domain.machine.BlockKind;
+import net.ofatech.technicalcore.domain.machine.Job;
+import net.ofatech.technicalcore.domain.machine.MachineBlock;
+import net.ofatech.technicalcore.domain.machine.MachineData;
+import net.ofatech.technicalcore.domain.machine.MachineFormats;
+import net.ofatech.technicalcore.domain.machine.MachineType;
+import net.ofatech.technicalcore.domain.machine.Recipe;
+import net.ofatech.technicalcore.domain.machine.RecipeType;
+import net.ofatech.technicalcore.domain.machine.RecipeType.Ingredient;
+import net.ofatech.technicalcore.domain.machine.RecipeType.Result;
+import net.ofatech.technicalcore.domain.machine.UpgradeType;
+import net.ofatech.technicalcore.domain.save.SaveFormat;
+import net.ofatech.technicalcore.domain.save.SavedData;
+import net.ofatech.technicalcore.fakes.FakeClashes;
+import net.ofatech.technicalcore.fakes.RecordingLog;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
+
+@Timeout(30)
+class RecipeListTest {
+
+    private static final String PRESS = "test:press";
+
+    private final RecordingLog log = new RecordingLog();
+    private final AddonLists lists = new AddonLists(new FakeClashes(), log);
+    private final SaveFormat<MachineBlock<MachineData<String>>> format =
+            MachineFormats.machine((String item) -> item, item -> (String) item);
+    private final BlockPos at = new BlockPos(0, 0, 0);
+    private final AtomicInteger rolls = new AtomicInteger();
+    private PlacedBlocks<String> blocks;
+    private Host host;
+    private int rolled;
+
+    @BeforeEach
+    void machine() {
+        lists.machines()
+                .add(
+                        "test",
+                        PRESS,
+                        0,
+                        () -> MachineType.of("Press", List.of(MachineType.Tier.of(100_000, 500, Map.of())), 1));
+        restart();
+        host = load(null);
+    }
+
+    private void restart() {
+        blocks = new PlacedBlocks<>("world", "", lists, new TextItems(), new DomainEventBus(log), log);
+        blocks.dice = () -> {
+            rolls.incrementAndGet();
+            return rolled;
+        };
+    }
+
+    private Host load(SavedData saved) {
+        Host loaded = new Host();
+        loaded.room = 3;
+        SavedData data = saved == null ? powered(List.of()) : saved;
+        blocks.load(at, BlockKind.MACHINE, PRESS, data, Face.UP, loaded);
+        return loaded;
+    }
+
+    private SavedData powered(List<String> upgrades) {
+        return format.write(new MachineBlock<>(
+                PRESS, Access.NOBODY, new MachineData<>(1, upgrades, List.of(), 100_000, List.of())));
+    }
+
+    private Subscription recipe(String id, RecipeType recipe) {
+        return lists.recipes().add("test", id, 0, () -> recipe);
+    }
+
+    private static RecipeType gems() {
+        return RecipeType.of(
+                "Press",
+                500,
+                List.of(new Ingredient("rock", 1)),
+                List.of(new Result("sand", 1, 1_000), new Result("gem", 1, 250)));
+    }
+
+    private void run(int millis) {
+        for (int i = 0; i < millis; i += 50) {
+            blocks.step(50);
+        }
+    }
+
+    private MachineData<String> saved() {
+        return format.read(host.saved).value().value().data();
+    }
+
+    @Test
+    void aRecipeOfOursIsMadeAndItsChanceDecides() {
+        recipe("test:gems", gems());
+        for (int roll : new int[] {249, 250}) {
+            rolled = roll;
+            host.outputs.clear();
+            host.inputs.add("rock");
+
+            run(2_000);
+
+            assertThat(host.inputs).isEmpty();
+            assertThat(host.outputs).isEqualTo(roll < 250 ? List.of("sand", "gem") : List.of("sand"));
+        }
+        assertThat(rolls).hasValue(2);
+    }
+
+    @Test
+    void aRecipeOfAnotherBenchIsNotMade() {
+        recipe(
+                "test:other",
+                RecipeType.of("Anvil", 500, List.of(new Ingredient("rock", 1)), List.of(new Result("sand", 1, 1_000))));
+        host.inputs.add("rock");
+
+        run(2_000);
+
+        assertThat(host.inputs).containsExactly("rock");
+    }
+
+    @Test
+    void theRecipeWithMoreIngredientsWinsThenTheOneWithMoreExactOnesThenTheId() {
+        recipe(
+                "test:two",
+                RecipeType.of(
+                        "Press",
+                        500,
+                        List.of(new Ingredient("ore", 1), new Ingredient("coal", 1)),
+                        List.of(new Result("steel", 1, 1_000))));
+        host.inputs.addAll(List.of("ore", "coal"));
+
+        run(2_000);
+
+        assertThat(host.outputs).containsExactly("steel");
+
+        // The bench's own recipe of one ore makes a bar. Ours of one ore comes first only if its id does.
+        host.outputs.clear();
+        host.benchRank = new Recipe.Rank(1, 1, "test:m");
+        recipe(
+                "test:z",
+                RecipeType.of("Press", 500, List.of(new Ingredient("ore", 1)), List.of(new Result("late", 1, 1_000))));
+        host.inputs.add("ore");
+        run(2_000);
+        assertThat(host.outputs).containsExactly("bar");
+
+        host.outputs.clear();
+        recipe(
+                "test:a",
+                RecipeType.of("Press", 500, List.of(new Ingredient("ore", 1)), List.of(new Result("early", 1, 1_000))));
+        host.inputs.add("ore");
+        run(2_000);
+        assertThat(host.outputs).containsExactly("early");
+
+        host.outputs.clear();
+        host.benchRank = new Recipe.Rank(1, 0, "a:a");
+        host.inputs.add("ore");
+        run(2_000);
+        assertThat(host.outputs).containsExactly("early");
+    }
+
+    @Test
+    void theRollIsSavedSoBreakingOrRestartingCannotRollAgain() {
+        recipe("test:gems", gems());
+        rolled = 999;
+        host.full = false;
+        host.inputs.add("rock");
+        run(100);
+        host.full = true;
+        run(2_000);
+        assertThat(saved().jobs()).singleElement().extracting(Job::results).isEqualTo(List.of("sand"));
+
+        rolled = 0;
+        SavedData data = blocks.unload(at);
+        restart();
+        host = load(data);
+        run(1_000);
+
+        assertThat(host.outputs).containsExactly("sand");
+        assertThat(rolls).hasValue(1);
+    }
+
+    @Test
+    void aMachineBrokenBeforeTheRollGivesTheIngredientsAndOneBrokenAfterItTheResults() {
+        recipe("test:gems", gems());
+        host.inputs.add("rock");
+        run(500);
+        assertThat(blocks.remove(at).orElseThrow().drops()).containsExactly("rock");
+        assertThat(rolls).hasValue(0);
+
+        host = load(null);
+        rolled = 999;
+        host.inputs.add("rock");
+        run(100);
+        host.full = true;
+        run(2_000);
+
+        assertThat(blocks.remove(at).orElseThrow().drops()).containsExactly("sand");
+    }
+
+    @Test
+    void aSaveInTheMiddleOfAJobKeepsTheChanceForLater() {
+        Subscription gems = recipe("test:gems", gems());
+        host.inputs.add("rock");
+        run(500);
+        SavedData data = blocks.unload(at);
+        gems.close();
+        restart();
+        rolled = 0;
+        host = load(data);
+
+        run(2_000);
+
+        assertThat(host.outputs).containsExactly("sand", "gem");
+    }
+
+    @Test
+    void aRecipeThatIsChangedOrGoneNeitherLosesTheIngredientsNorGivesTwice() {
+        Subscription gems = recipe("test:gems", gems());
+        rolled = 0;
+        host.inputs.addAll(List.of("rock"));
+        run(500);
+
+        gems.close();
+        recipe(
+                "test:gems",
+                RecipeType.of("Press", 500, List.of(new Ingredient("rock", 1)), List.of(new Result("mud", 1, 1_000))));
+        run(3_000);
+
+        assertThat(host.inputs).isEmpty();
+        assertThat(host.outputs).containsExactly("sand", "gem");
+    }
+
+    @Test
+    void aJobOnlyStartsWithRoomForEverythingAllRunningJobsCouldMake() {
+        lists.upgrades()
+                .add("test", "test:jobs", 0, () -> UpgradeType.of("jobs").change(UpgradeType.JOBS, 1));
+        blocks.remove(at);
+        host = load(powered(List.of("jobs")));
+        recipe("test:gems", gems());
+        rolled = 999;
+        host.inputs.addAll(List.of("rock", "rock"));
+
+        run(100);
+
+        // There is room for three, and two jobs could make four.
+        assertThat(host.inputs).containsExactly("rock");
+        assertThat(saved().jobs()).hasSize(1);
+    }
+
+    @Test
+    void theScreenShowsTheChanceAndAnUpgradeRaisesIt() {
+        lists.upgrades()
+                .add("test", "test:luck", 0, () -> UpgradeType.of("luck").change(UpgradeType.CHANCE, 100));
+        blocks.remove(at);
+        host = load(powered(List.of("luck")));
+        recipe("test:gems", gems());
+        rolled = 499;
+        host.inputs.add("rock");
+        run(100);
+
+        assertThat(blocks.readout(at).orElseThrow().chances()).isEqualTo(Map.of("gem", 500));
+
+        run(2_000);
+
+        assertThat(host.outputs).containsExactly("sand", "gem");
+        assertThat(blocks.readout(at).orElseThrow().chances()).isEmpty();
+    }
+
+    @Test
+    void pipesAreToldWhatTheListedRecipesOfABenchTake() {
+        recipe("test:gems", gems());
+        recipe(
+                "test:other",
+                RecipeType.of("Anvil", 500, List.of(new Ingredient("iron", 1)), List.of(new Result("nail", 1, 1_000))));
+
+        assertThat(lists.ingredients(lists.machines().find(PRESS).orElseThrow()))
+                .containsExactly(new Ingredient("rock", 1));
+    }
+
+    @Test
+    void anImpossibleRecipeIsRefused() {
+        List<Ingredient> in = List.of(new Ingredient("rock", 1));
+        List<Result> out = List.of(new Result("sand", 1, 1_000));
+        List<Runnable> wrong = new ArrayList<>();
+        wrong.add(() -> RecipeType.of(" ", 500, in, out));
+        wrong.add(() -> RecipeType.of("Press", 0, in, out));
+        wrong.add(() -> RecipeType.of("Press", 500, List.of(), out));
+        wrong.add(() -> RecipeType.of("Press", 500, in, List.of()));
+        wrong.add(() -> new Ingredient(" ", 1));
+        wrong.add(() -> new Ingredient("rock", 0));
+        wrong.add(() -> new Ingredient("rock", 101));
+        wrong.add(() -> new Result(" ", 1, 1));
+        wrong.add(() -> new Result("sand", 0, 1));
+        wrong.add(() -> new Result("sand", 101, 1));
+        wrong.add(() -> new Result("sand", 1, 0));
+        wrong.add(() -> new Result("sand", 1, 1_001));
+        for (Runnable each : wrong) {
+            assertThatThrownBy(each::run).isInstanceOf(DomainException.class);
+        }
+    }
+}

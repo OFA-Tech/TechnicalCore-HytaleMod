@@ -54,11 +54,7 @@ public final class MachineFormats {
                         values.put(
                                 "Jobs",
                                 data.jobs().stream()
-                                        .map(job -> Map.of(
-                                                "Ingredients", map(job.ingredients(), writeItem),
-                                                "Results", map(job.results(), writeItem),
-                                                "Joules", job.joules(),
-                                                "Paid", job.paid()))
+                                        .map(job -> job(job, writeItem))
                                         .toList());
                     }
                 },
@@ -68,6 +64,18 @@ public final class MachineFormats {
                         map((List<?>) values.get("PaidForTier"), readItem),
                         number(values, "Energy"),
                         jobs(values, readItem)));
+    }
+
+    private static <S> Map<String, Object> job(Job<S> job, Function<S, Object> writeItem) {
+        Map<String, Object> saved = new HashMap<>();
+        saved.put("Ingredients", map(job.ingredients(), writeItem));
+        saved.put("Results", map(job.results(), writeItem));
+        saved.put("Joules", job.joules());
+        saved.put("Paid", job.paid());
+        if (!job.chances().isEmpty()) {
+            saved.put("Chances", job.chances());
+        }
+        return saved;
     }
 
     /** Machines saved before they could run several jobs have their one under "Job". */
@@ -81,7 +89,10 @@ public final class MachineFormats {
                         map((List<?>) job.get("Ingredients"), readItem),
                         map((List<?>) job.get("Results"), readItem),
                         number(job, "Joules"),
-                        number(job, "Paid")))
+                        number(job, "Paid"),
+                        job.get("Chances") instanceof List<?> chances
+                                ? map(chances, chance -> ((Number) chance).intValue())
+                                : List.of()))
                 .toList();
     }
 
