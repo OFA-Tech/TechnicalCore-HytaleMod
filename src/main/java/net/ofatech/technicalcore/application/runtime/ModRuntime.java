@@ -1,10 +1,13 @@
 package net.ofatech.technicalcore.application.runtime;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import net.ofatech.technicalcore.api.TechnicalCoreApi;
@@ -28,6 +31,7 @@ import net.ofatech.technicalcore.domain.ports.platform.Capabilities;
 import net.ofatech.technicalcore.domain.ports.platform.CapabilityBinder;
 import net.ofatech.technicalcore.domain.ports.platform.ModPlatform;
 import net.ofatech.technicalcore.domain.ports.platform.Platform;
+import net.ofatech.technicalcore.domain.ports.system.Clock;
 import net.ofatech.technicalcore.domain.ports.system.Log;
 import net.ofatech.technicalcore.domain.rule.RuleCalls;
 
@@ -41,9 +45,9 @@ public final class ModRuntime {
     private final ComponentIndex index;
     private final Injector injector;
     private final CapabilityRegistry capabilities = new CapabilityRegistry();
-    private final List<Subscription> subscriptions = new ArrayList<>();
+    final List<Subscription> subscriptions = new ArrayList<>();
     private final List<FeatureModule> modules = new ArrayList<>();
-    private final List<ScheduledTask> scheduled = new ArrayList<>();
+    final List<ScheduledTask> scheduled = new ArrayList<>();
     private final List<ModTask> shutdownTasks = new ArrayList<>();
     private final List<Runnable> releaseActions = new ArrayList<>();
 
@@ -109,13 +113,13 @@ public final class ModRuntime {
     }
 
     public void shutdown() {
+        List<VirtualMachineError> passedOn = new ArrayList<>();
         if (api != null) {
-            TechnicalCoreApiProvider.unregister(api);
+            cleanUp(passedOn, "withdraw the API", () -> TechnicalCoreApiProvider.unregister(api));
             api = null;
         }
-        scheduled.forEach(ScheduledTask::cancel);
+        scheduled.forEach(task -> cleanUp(passedOn, "cancel a task", task::cancel));
         scheduled.clear();
-        List<VirtualMachineError> passedOn = new ArrayList<>();
         shutdownTasks.forEach(
                 task -> cleanUp(passedOn, "run task " + task.getClass().getSimpleName(), task::run));
         shutdownTasks.clear();
@@ -123,14 +127,16 @@ public final class ModRuntime {
         modules.clear();
         reversed(releaseActions).forEach(action -> cleanUp(passedOn, "release a mod platform", action));
         releaseActions.clear();
-        capabilities.clear();
-        subscriptions.forEach(Subscription::close);
+        cleanUp(passedOn, "clear capabilities", capabilities::clear);
+        subscriptions.forEach(subscription -> cleanUp(passedOn, "close a subscription", subscription::close));
         subscriptions.clear();
         if (bus != null) {
-            bus.clear();
+            cleanUp(passedOn, "clear the events", bus::clear);
         }
         if (!passedOn.isEmpty()) {
-            throw passedOn.getFirst();
+            VirtualMachineError first = passedOn.getFirst();
+            passedOn.stream().filter(later -> later != first).forEach(first::addSuppressed);
+            throw first;
         }
     }
 
@@ -188,7 +194,7 @@ public final class ModRuntime {
     }
 
     private void schedule(ModTask task, Scheduler scheduler) {
-        Runnable work = () -> guarded("run task " + task.getClass().getSimpleName(), task::run);
+        Runnable work = repeated("run task " + task.getClass().getSimpleName(), task::run);
         TaskSchedule plan = task.schedule();
         scheduled.add(plan.period()
                 .map(period -> scheduler.schedule(plan.initialDelay(), period, work))
@@ -196,6 +202,28 @@ public final class ModRuntime {
         if (task.runOnShutdown()) {
             shutdownTasks.add(task);
         }
+    }
+
+    /** Like {@link #guarded}, but only the first failure is written in full, then at most one line a minute. */
+    private Runnable repeated(String action, Runnable work) {
+        Clock clock = injector.get(Clock.class);
+        AtomicReference<Instant> written = new AtomicReference<>();
+        return () -> {
+            try {
+                work.run();
+            } catch (RuntimeException | Error e) {
+                RuleCalls.rethrowIfTheMachines(e);
+                Instant now = clock.now();
+                if (written.get() == null) {
+                    log.error("Failed to " + action, e);
+                } else if (!now.isBefore(written.get().plus(Duration.ofMinutes(1)))) {
+                    log.warn("Still failing to " + action + ": " + e);
+                } else {
+                    return;
+                }
+                written.set(now);
+            }
+        };
     }
 
     private void guarded(String action, Runnable work) {

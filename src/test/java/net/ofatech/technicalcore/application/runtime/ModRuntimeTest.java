@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 import net.ofatech.technicalcore.api.TechnicalCoreApi;
 import net.ofatech.technicalcore.application.addon.PipeRules;
 import net.ofatech.technicalcore.domain.energy.PowerKind;
@@ -220,6 +221,67 @@ class ModRuntimeTest {
         PlayerInfo alice = platform.players.join("Alice");
         platform.connectedPublisher.publish(new PlayerJoined(alice));
         assertThat(platform.messenger.textsTo(alice.id())).isEmpty();
+    }
+
+    @Test
+    void aCancelOrACloseThatThrowsSkipsNoOtherCleanUp() {
+        runtime.setup();
+        runtime.start();
+        AtomicBoolean closed = new AtomicBoolean();
+        runtime.scheduled.addFirst(() -> {
+            throw new IllegalStateException("no cancel");
+        });
+        runtime.subscriptions.addFirst(() -> {
+            throw new NoClassDefFoundError("at/example/Gone");
+        });
+        runtime.subscriptions.add(() -> closed.set(true));
+
+        runtime.shutdown();
+
+        assertThat(platform.scheduler.entries.getFirst().cancelled).isTrue();
+        assertThat(closed).isTrue();
+        assertCleanedUp();
+    }
+
+    @Test
+    void laterErrorsOfTheMachineAreKeptWithTheFirst() {
+        runtime.setup();
+        OutOfMemoryError first = new OutOfMemoryError();
+        InternalError second = new InternalError();
+        runtime.scheduled.add(() -> {
+            throw first;
+        });
+        runtime.subscriptions.add(() -> {
+            throw second;
+        });
+        // The same one again must not be added to itself.
+        runtime.subscriptions.add(() -> {
+            throw first;
+        });
+
+        assertThatThrownBy(runtime::shutdown).isSameAs(first).hasSuppressedException(second);
+    }
+
+    @Test
+    void aTaskThatKeepsFailingIsLoggedInFullOnceAndThenOneLineAMinute() {
+        platform.playerData.flushFails = true;
+        runtime.setup();
+        runtime.start();
+
+        platform.scheduler.runAll();
+        platform.scheduler.runAll();
+        platform.clock.now = platform.clock.now.plusSeconds(59);
+        platform.scheduler.runAll();
+        platform.clock.now = platform.clock.now.plusSeconds(1);
+        platform.scheduler.runAll();
+        platform.scheduler.runAll();
+
+        assertThat(platform.log.lines.stream().filter(line -> line.contains("PlayerDataFlushTask")))
+                .satisfiesExactly(
+                        line -> assertThat(line).startsWith("ERROR Failed to run task"),
+                        line -> assertThat(line)
+                                .startsWith("WARN Still failing to run task")
+                                .contains("disk full"));
     }
 
     @Test
