@@ -63,6 +63,7 @@ Each row is a guess from the 0.8.3 source. "Steps" are the numbered checks in `t
 | 37 | The real item matching and pipes: for a bench recipe and a listed one, pipes never fill two input slots with two items of one ingredient or with the first items of two recipes, a slot filled by hand with something else is respected, and a bench recipe or fuel that causes an error is logged once while the others work | Push two kinds of bar, then the second ingredient, into a furnace by pipe; put a useless item in one input slot and push again | Correct `HytaleBlockHost.pipeSide`, `candidates` or `subject` |
 | 38 | A machine with tanks says on its screen that breaking it loses its liquids and gases, in all three languages, and the text fits. Needs an addon | Open such a machine and a furnace of ours | Correct `#Lost` in `Machine.ui` |
 | 39 | A recipe with liquids: the machine takes and pours, says when a tank is too small, and keeps the job when a capacity upgrade is taken out. We ship none and refuse other mods', so this needs a build that adds one with `AddonLists.addOwnRecipe` | Add such a recipe, run it, add and take out a capacity upgrade, then break the machine | Correct the recipe choice in `PlacedBlocks` or `Machine.step` |
+| 40 | A player leaving is told to other mods once or twice, and a late second notice after a rejoin is dropped (`HytaleGameEvents` needs a server) | With a mod that logs `PlayerLeft`, join, leave, join again and watch the log | Correct `HytaleGameEvents.onDisconnect` |
 
 ## Who can remove a private machine
 

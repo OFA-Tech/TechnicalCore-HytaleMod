@@ -2350,6 +2350,30 @@ class PlacedBlocksTest {
         assertThat(blocks.readout(at(1)).orElseThrow().losesContents()).isFalse();
     }
 
+    /** With its entry gone, only what is saved says whether breaking it loses something. */
+    @Test
+    void aMachineWithoutItsEntryLosesContentsIfAJobOrATankHoldsSome() {
+        Supplier<MachineType> type = () -> furnace(500)
+                .tanks(List.of(
+                        new MachineType.TankSlot(true, LIQUIDS, 1_000),
+                        new MachineType.TankSlot(false, LIQUIDS, 1_000)));
+        Subscription added = lists.machines().add("late", WASHER, 0, type);
+        Host running = load(0, BlockKind.MACHINE, WASHER, washer(List.of(), List.of(tank(true, "test:water", 40))));
+        running.inputs.add("ore");
+        running.contents = washing(running);
+        run(100);
+        Map<String, Object> onlyAJob = new HashMap<>(blocks.unload(at(0)).values());
+        onlyAJob.remove("Tanks");
+        added.close();
+
+        load(1, BlockKind.MACHINE, WASHER, new SavedData(3, onlyAJob));
+        load(2, BlockKind.MACHINE, WASHER, washer(List.of(), List.of()));
+        run(100);
+
+        assertThat(blocks.readout(at(1)).orElseThrow().losesContents()).isTrue();
+        assertThat(blocks.readout(at(2)).orElseThrow().losesContents()).isFalse();
+    }
+
     @Test
     void aDamagedTankSaveKeepsTheMachineOffWithItsData() {
         addWasher(1_000, 1_000);

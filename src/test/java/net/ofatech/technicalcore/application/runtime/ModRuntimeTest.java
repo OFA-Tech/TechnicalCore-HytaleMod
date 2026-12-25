@@ -180,7 +180,8 @@ class ModRuntimeTest {
 
         assertThat(platform.log.contains("Integrated with Test:Working")).isTrue();
         assertThat(platform.log.contains("Integration with Test:Broken failed")).isTrue();
-        assertThat(platform.log.contains("Could not create mod platform")).isTrue();
+        assertThat(platform.log.contains("TestModPlatforms$Nameless")).isTrue();
+        assertThat(platform.log.contains("TestModPlatforms$Unloadable")).isTrue();
         assertThat(platform.log.contains("Started!")).isTrue();
     }
 
