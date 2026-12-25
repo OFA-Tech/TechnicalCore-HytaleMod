@@ -14,6 +14,7 @@ import net.ofatech.technicalcore.domain.machine.MachineType;
 import net.ofatech.technicalcore.domain.machine.SourceType;
 import net.ofatech.technicalcore.domain.machine.StoreType;
 import net.ofatech.technicalcore.domain.machine.UpgradeType;
+import net.ofatech.technicalcore.domain.pipe.ContentKind;
 import net.ofatech.technicalcore.domain.pipe.PipeGuard;
 import net.ofatech.technicalcore.domain.pipe.PipeType;
 import net.ofatech.technicalcore.domain.rotation.ConverterType;
@@ -84,6 +85,11 @@ public final class TechnicalCoreApiService implements TechnicalCoreApi {
     @Override
     public AddonList<TankType> tanks() {
         return lists.tanks();
+    }
+
+    @Override
+    public AddonList<ContentKind> contentKinds() {
+        return lists.contentKinds();
     }
 
     @Override

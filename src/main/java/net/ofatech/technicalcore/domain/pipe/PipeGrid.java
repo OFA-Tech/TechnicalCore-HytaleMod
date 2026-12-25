@@ -240,8 +240,8 @@ public final class PipeGrid {
         Container source = neighbours.find(pull.port.pos, pull.port.face);
         int slots = source == null ? 0 : source.slots();
         Function<Port, Optional<Container>> find = port -> Optional.ofNullable(neighbours.find(port.pos, port.face))
-                .filter(target ->
-                        target.cargo() == source.cargo() && !target.identity().equals(source.identity()));
+                .filter(target -> target.cargo().equals(source.cargo())
+                        && !target.identity().equals(source.identity()));
         Map<Port, Optional<Container>> found = new HashMap<>();
         long most = source == null ? 0 : pull.rate.perSecond(source.cargo());
         long left = most;

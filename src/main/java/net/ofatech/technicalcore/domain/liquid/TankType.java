@@ -4,40 +4,49 @@ import java.util.List;
 import java.util.Objects;
 import net.ofatech.technicalcore.domain.guard.Guard;
 
-/** A block that stores one liquid. */
+/** A tank for one content of one kind. */
 public final class TankType {
     private static final long MOST = 1_000_000_000_000L;
 
-    private final long millilitres;
+    private final String kind;
+    private final long amount;
 
-    private TankType(long millilitres) {
-        Guard.inRange(millilitres, 1, MOST, "millilitres");
-        this.millilitres = millilitres;
+    private TankType(String kind, long amount) {
+        Guard.notBlank(kind, "kind");
+        Guard.inRange(amount, 1, MOST, "amount");
+        this.kind = kind;
+        this.amount = amount;
     }
 
     /**
      * @param millilitres how much it holds; a full block or bucket of water is 1,000,000
      */
-    public static TankType of(long millilitres) {
-        return new TankType(millilitres);
+    public static TankType of(String kind, long amount) {
+        return new TankType(kind, amount);
     }
 
-    public long millilitres() {
-        return millilitres;
+    /** @return the id of the content kind it holds */
+    public String kind() {
+        return kind;
+    }
+
+    /** @return how much it holds, counted as its kind counts */
+    public long amount() {
+        return amount;
     }
 
     @Override
     public boolean equals(Object other) {
-        return other instanceof TankType type && type.millilitres == millilitres;
+        return other instanceof TankType type && type.kind.equals(kind) && type.amount == amount;
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(millilitres);
+        return Objects.hash(kind, amount);
     }
 
     @Override
     public String toString() {
-        return "TankType" + List.of(millilitres);
+        return "TankType" + List.of(kind, amount);
     }
 }

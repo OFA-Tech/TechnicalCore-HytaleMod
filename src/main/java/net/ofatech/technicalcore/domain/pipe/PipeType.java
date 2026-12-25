@@ -1,55 +1,47 @@
 package net.ofatech.technicalcore.domain.pipe;
 
-import java.util.List;
-import java.util.Objects;
+import java.util.HashMap;
+import java.util.Map;
 import net.ofatech.technicalcore.domain.guard.Guard;
 
-/** A block that moves things between the blocks beside its line. */
+/** How much of each kind of content a pipe moves. A kind it does not name does not move through it. */
 public final class PipeType {
-    private final int itemsPerSecond;
-    private final int millilitresPerSecond;
+    private final Map<String, Integer> perSecond;
 
-    private PipeType(int itemsPerSecond, int millilitresPerSecond) {
-        Guard.inRange(itemsPerSecond, 1, Integer.MAX_VALUE, "itemsPerSecond");
-        Guard.inRange(millilitresPerSecond, 1, Integer.MAX_VALUE, "millilitresPerSecond");
-        this.itemsPerSecond = itemsPerSecond;
-        this.millilitresPerSecond = millilitresPerSecond;
+    private PipeType(Map<String, Integer> perSecond) {
+        this.perSecond = Map.copyOf(perSecond);
     }
 
-    /**
-     * @param itemsPerSecond how many items each pulling face moves
-     * @param millilitresPerSecond how many millilitres of a liquid each pulling face moves
-     */
-    public static PipeType of(int itemsPerSecond, int millilitresPerSecond) {
-        return new PipeType(itemsPerSecond, millilitresPerSecond);
+    /** @param perSecond items, millilitres or grams, whatever the kind counts */
+    public static PipeType carrying(String kind, int perSecond) {
+        return new PipeType(Map.of()).and(kind, perSecond);
     }
 
-    public int itemsPerSecond() {
-        return itemsPerSecond;
+    public PipeType and(String kind, int amountPerSecond) {
+        Guard.notBlank(kind, "kind");
+        Guard.inRange(amountPerSecond, 1, Integer.MAX_VALUE, "perSecond");
+        Map<String, Integer> more = new HashMap<>(perSecond);
+        more.put(kind, amountPerSecond);
+        return new PipeType(more);
     }
 
-    public int millilitresPerSecond() {
-        return millilitresPerSecond;
-    }
-
-    int perSecond(Cargo cargo) {
-        return cargo == Cargo.ITEMS ? itemsPerSecond : millilitresPerSecond;
+    /** @return 0 if this kind does not move through the pipe */
+    public int perSecond(String kind) {
+        return perSecond.getOrDefault(kind, 0);
     }
 
     @Override
     public boolean equals(Object other) {
-        return other instanceof PipeType type
-                && type.itemsPerSecond == itemsPerSecond
-                && type.millilitresPerSecond == millilitresPerSecond;
+        return other instanceof PipeType type && type.perSecond.equals(perSecond);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(itemsPerSecond, millilitresPerSecond);
+        return perSecond.hashCode();
     }
 
     @Override
     public String toString() {
-        return "PipeType" + List.of(itemsPerSecond, millilitresPerSecond);
+        return "PipeType" + perSecond;
     }
 }

@@ -46,6 +46,7 @@ import net.ofatech.technicalcore.domain.machine.Surroundings;
 import net.ofatech.technicalcore.domain.machine.UpgradeType;
 import net.ofatech.technicalcore.domain.model.PlayerId;
 import net.ofatech.technicalcore.domain.pipe.Container;
+import net.ofatech.technicalcore.domain.pipe.ContentKind;
 import net.ofatech.technicalcore.domain.pipe.PipeSave;
 import net.ofatech.technicalcore.domain.pipe.PipeType;
 import net.ofatech.technicalcore.domain.rotation.ConverterData;
@@ -1621,8 +1622,13 @@ class PlacedBlocksTest {
                                 0,
                                 () -> SourceType.turning(1_000, 60).capacity(1_000)),
                 lists.converters().add("late", "late:converter", 0, () -> ConverterType.of(1_000, 1_000, 120)),
-                lists.tanks().add("late", "late:tank", 0, () -> TankType.of(16_000)),
-                lists.pipes().add("late", "late:pipe", 0, () -> PipeType.of(8, 1_000)));
+                lists.tanks().add("late", "late:tank", 0, () -> TankType.of(ContentKind.LIQUIDS, 16_000)),
+                lists.pipes()
+                        .add(
+                                "late",
+                                "late:pipe",
+                                0,
+                                () -> PipeType.carrying(ContentKind.ITEMS, 8).and(ContentKind.LIQUIDS, 1_000)));
     }
 
     private static SavedData block(String type, Map<String, Object> values) {

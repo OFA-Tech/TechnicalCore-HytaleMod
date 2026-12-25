@@ -9,6 +9,7 @@ import net.ofatech.technicalcore.domain.machine.MachineType;
 import net.ofatech.technicalcore.domain.machine.SourceType;
 import net.ofatech.technicalcore.domain.machine.StoreType;
 import net.ofatech.technicalcore.domain.machine.UpgradeType;
+import net.ofatech.technicalcore.domain.pipe.ContentKind;
 import net.ofatech.technicalcore.domain.pipe.PipeGuard;
 import net.ofatech.technicalcore.domain.pipe.PipeType;
 import net.ofatech.technicalcore.domain.rotation.ConverterType;
@@ -74,6 +75,9 @@ public interface TechnicalCoreApi {
 
     /** @return the blocks that store a liquid */
     AddonList<TankType> tanks();
+
+    /** What tanks can hold and pipes can move. Items, liquids and gases are ours. */
+    AddonList<ContentKind> contentKinds();
 
     /**
      * For protection mods. A pipe works while its owner is away, so no event of a player tells you what it does. Your

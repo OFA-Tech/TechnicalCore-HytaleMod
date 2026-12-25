@@ -2,8 +2,8 @@ package net.ofatech.technicalcore.application.machine;
 
 import java.util.function.Predicate;
 import java.util.stream.IntStream;
-import net.ofatech.technicalcore.domain.pipe.Cargo;
 import net.ofatech.technicalcore.domain.pipe.Container;
+import net.ofatech.technicalcore.domain.pipe.ContentKind;
 
 /**
  * The slots of a block as a pipe sees them.
@@ -75,8 +75,8 @@ public final class PipeSlots<S> implements Container {
     }
 
     @Override
-    public Cargo cargo() {
-        return Cargo.ITEMS;
+    public String cargo() {
+        return ContentKind.ITEMS;
     }
 
     @Override

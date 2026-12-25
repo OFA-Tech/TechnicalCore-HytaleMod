@@ -7,7 +7,7 @@ API survives Hytale updates.
 
 | Type | Purpose |
 |---|---|
-| `TechnicalCoreApi` | entry point: `get()`, `find()`, `apiVersion()`, `events()`, `blocks()`, `guardPipes()` and the lists `machines()`, `sources()`, `stores()`, `lines()`, `fuels()`, `upgrades()`, `converters()`, `pipes()`, `tanks()` |
+| `TechnicalCoreApi` | entry point: `get()`, `find()`, `apiVersion()`, `events()`, `blocks()`, `guardPipes()` and the lists `machines()`, `sources()`, `stores()`, `lines()`, `fuels()`, `upgrades()`, `converters()`, `pipes()`, `tanks()`, `contentKinds()` |
 | `TechnicalCoreEvents` | `subscribe(eventType, listener)` returning a closable `Subscription` |
 | `AddonList<T>` | a list other mods add entries to; a broken entry is skipped and named in the log |
 | `BlocksApi` | read a placed block, or change it for a player |
@@ -51,7 +51,7 @@ The other blocks work the same way with their own list and `Kind`:
 | `sources()` | `Source` | `SourceType.of(PowerKind.ELECTRICITY, watts)`, a generator, or `SourceType.turning(force, topSpeed)`, an engine |
 | `stores()` | `Store` | `StoreType.of(PowerKind.ELECTRICITY, capacity, watts)`, a battery |
 | `lines()` | `Line` | `LineType.of(PowerKind.ELECTRICITY, capacity, watts)`, a cable |
-| `converters()`, `pipes()`, `tanks()` | `Converter`, `Pipe`, `Tank` | |
+| `converters()`, `pipes()`, `tanks()`, `contentKinds()` | `Converter`, `Pipe`, `Tank` | |
 
 Every entry is made with `of(...)`, so a later version can add a value without breaking your code. Sources, stores and
 lines name their kind of power. Only the kinds in `PowerKind` work so far; a block of another kind stays off. A
@@ -153,6 +153,21 @@ gives its energy to its neighbours.
 
 Our lava collector is a source that is asked at most every 5 seconds, so it may give heat for up to 5 seconds after the
 lava is gone, and then what is left in its buffer.
+
+## Tanks, pipes and kinds of content
+
+Items, liquids and gases are kinds of content. Add your own to `contentKinds()` with
+`ContentKind.of(nameKey, unit, perUnit)`: `L` and 1,000 shows millilitres as litres.
+
+```java
+api.tanks().add("mymod", "mymod:gas_tank", 0, () -> TankType.of(ContentKind.GASES, 8_000_000));
+api.pipes().add("mymod", "mymod:gas_pipe", 0, () -> PipeType.carrying(ContentKind.GASES, 500_000));
+```
+
+- A tank holds one content of one kind. Liquids are counted in millilitres and gases in grams.
+- A pipe moves a kind at the rate it names for it, and moves no kind it does not name. It never moves one kind into a
+  container of another. Ours moves items, liquids and gases.
+- Buckets work only with liquid tanks.
 
 ## Reading and changing placed blocks
 

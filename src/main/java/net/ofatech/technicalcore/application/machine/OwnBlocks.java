@@ -19,6 +19,7 @@ import net.ofatech.technicalcore.domain.machine.MachineType;
 import net.ofatech.technicalcore.domain.machine.SourceType;
 import net.ofatech.technicalcore.domain.machine.StoreType;
 import net.ofatech.technicalcore.domain.machine.UpgradeType;
+import net.ofatech.technicalcore.domain.pipe.ContentKind;
 import net.ofatech.technicalcore.domain.pipe.PipeType;
 import net.ofatech.technicalcore.domain.rotation.ConverterType;
 import net.ofatech.technicalcore.domain.rotation.Engine;
@@ -82,7 +83,11 @@ public final class OwnBlocks implements FeatureModule {
         int crankForce = number("crank-force", 200, (int) Engine.MAX_FORCE, "Hand crank: force (J per turn)");
         int crankSpeed = number("crank-speed", 30, LineSpeed.MAX_RPM, "Hand crank: top speed (turns per minute)");
         int pipeItems = number("pipe-items", 8, MOST, "Pipe: items per second for each pulling side");
-        int pipeLitres = number("pipe-litres", 1_000, MOST / 1_000, "Pipe: litres per second for each pulling side");
+        int pipeLitres = number(
+                "pipe-litres",
+                1_000,
+                MOST / 1_000,
+                "Pipe: litres of liquid or kilograms of gas per second for each pulling side");
         int tankLitres = number("tank-litres", 16_000, MOST, "Tank: liquid it holds (L)");
         var chests = settings.register(SettingDefinition.server(MOD, "pipe-pulls-from-chests", SettingType.bool(), true)
                         .named(Text.key(
@@ -149,8 +154,19 @@ public final class OwnBlocks implements FeatureModule {
         added.add(lists.converters().add(MOD, MOD + ":converter", 0, () -> converter(converterForce, converterSpeed)));
         added.add(lists.converters()
                 .add(MOD, MOD + ":electric_heater", 0, () -> ConverterType.heating(heaterWatts, HEATER_CELSIUS)));
-        added.add(lists.pipes().add(MOD, MOD + ":pipe", 0, () -> PipeType.of(pipeItems, pipeLitres * 1_000)));
-        added.add(lists.tanks().add(MOD, MOD + ":tank", 0, () -> TankType.of(tankLitres * 1_000L)));
+        added.add(lists.pipes()
+                .add(
+                        MOD,
+                        MOD + ":pipe",
+                        0,
+                        () -> PipeType.carrying(ContentKind.ITEMS, pipeItems)
+                                .and(ContentKind.LIQUIDS, pipeLitres * 1_000)
+                                .and(ContentKind.GASES, pipeLitres * 1_000)));
+        added.add(content(ContentKind.ITEMS, "items", "", 1));
+        added.add(content(ContentKind.LIQUIDS, "liquids", "L", 1_000));
+        added.add(content(ContentKind.GASES, "gases", "kg", 1_000));
+        added.add(
+                lists.tanks().add(MOD, MOD + ":tank", 0, () -> TankType.of(ContentKind.LIQUIDS, tankLitres * 1_000L)));
         added.add(lists.upgrades()
                 .add(MOD, MOD + ":speed", 0, () -> UpgradeType.of("TechnicalCore_Upgrade_Speed", speedPercent)));
     }
@@ -198,5 +214,10 @@ public final class OwnBlocks implements FeatureModule {
                                 2 * watts,
                                 Map.of("Ingredient_Bar_Copper", 5, "Ingredient_Bar_Iron", 5))),
                 1);
+    }
+
+    private Subscription content(String id, String key, String unit, long perUnit) {
+        return lists.contentKinds()
+                .add(MOD, id, 0, () -> ContentKind.of("technicalcore.contents." + key, unit, perUnit));
     }
 }

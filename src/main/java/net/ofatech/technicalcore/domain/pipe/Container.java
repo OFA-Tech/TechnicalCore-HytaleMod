@@ -6,7 +6,8 @@ public interface Container {
     /** @return equal for every block of the same container, such as both halves of a large chest */
     Object identity();
 
-    Cargo cargo();
+    /** @return the id of the content kind, such as {@link ContentKind#ITEMS} */
+    String cargo();
 
     int slots();
 
@@ -14,7 +15,7 @@ public interface Container {
     String offered(int slot);
 
     /**
-     * Moves from a slot into another container of the same cargo. What does not fit stays, also when it fails.
+     * Moves from a slot into another container of the same kind. What does not fit stays, also when it fails.
      *
      * @return how much was moved
      */

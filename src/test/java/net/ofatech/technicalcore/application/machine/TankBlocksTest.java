@@ -25,8 +25,8 @@ import net.ofatech.technicalcore.domain.machine.BlockKind;
 import net.ofatech.technicalcore.domain.machine.MachineBlock;
 import net.ofatech.technicalcore.domain.machine.Readout;
 import net.ofatech.technicalcore.domain.model.PlayerId;
-import net.ofatech.technicalcore.domain.pipe.Cargo;
 import net.ofatech.technicalcore.domain.pipe.Container;
+import net.ofatech.technicalcore.domain.pipe.ContentKind;
 import net.ofatech.technicalcore.domain.pipe.FaceMode;
 import net.ofatech.technicalcore.domain.pipe.Filter;
 import net.ofatech.technicalcore.domain.pipe.PipeFace;
@@ -55,8 +55,13 @@ class TankBlocksTest {
     private final Pocket pocket = new Pocket();
 
     TankBlocksTest() {
-        lists.tanks().add("test", TANK, 0, () -> TankType.of(16_000_000));
-        lists.pipes().add("test", "test:pipe", 0, () -> PipeType.of(8, 1_000_000));
+        lists.tanks().add("test", TANK, 0, () -> TankType.of(ContentKind.LIQUIDS, 16_000_000));
+        lists.pipes()
+                .add(
+                        "test",
+                        "test:pipe",
+                        0,
+                        () -> PipeType.carrying(ContentKind.ITEMS, 8).and(ContentKind.LIQUIDS, 1_000_000));
     }
 
     @Test
@@ -70,7 +75,7 @@ class TankBlocksTest {
         run(10_000);
         assertThat(millilitres(0)).isZero();
         assertThat(millilitres(2)).isEqualTo(5_000_000);
-        assertThat(contents(0).liquid()).isNull();
+        assertThat(contents(0).content()).isNull();
     }
 
     @Test
@@ -101,6 +106,64 @@ class TankBlocksTest {
         run(20_000);
         assertThat(blocks.problems()).isEmpty();
         assertThat(chest.moves).isZero();
+    }
+
+    @Test
+    void gasMovesBetweenGasTanksAndNeverIntoALiquidTank() {
+        lists.tanks().add("test", "test:gas", 0, () -> TankType.of(ContentKind.GASES, 16_000_000));
+        lists.pipes().add("test", "test:gaspipe", 0, () -> PipeType.carrying(ContentKind.GASES, 500_000));
+        load(0, "test:gas", gas(2_000_000));
+        load(2, "test:gas", null);
+        Host liquid = pipeAt(1, "test:gaspipe");
+        liquid.own.put(Face.WEST, at(0));
+        liquid.own.put(Face.EAST, at(2));
+        blocks.setPipeFace(at(1), Face.WEST, PipeFace.of(FaceMode.PULL, Filter.NONE));
+        blocks.setPipeFace(at(1), Face.EAST, PipeFace.of(FaceMode.PUSH, Filter.NONE));
+
+        run(2_000);
+        assertThat(millilitres(2)).isEqualTo(1_000_000);
+        assertThat(contents(2).kind()).isEqualTo(ContentKind.GASES);
+
+        load(4, TANK, null);
+        liquid.own.put(Face.EAST, at(4));
+        run(20_000);
+        assertThat(millilitres(0)).isEqualTo(1_000_000);
+        assertThat(millilitres(4)).isZero();
+    }
+
+    @Test
+    void aPipeMovesOnlyTheKindsItNames() {
+        lists.pipes().add("test", "test:itempipe", 0, () -> PipeType.carrying(ContentKind.ITEMS, 8));
+        load(0, water(5_000_000));
+        load(2, null);
+        Host pipe = pipeAt(1, "test:itempipe");
+        pipe.own.put(Face.WEST, at(0));
+        pipe.own.put(Face.EAST, at(2));
+        blocks.setPipeFace(at(1), Face.WEST, PipeFace.of(FaceMode.PULL, Filter.NONE));
+        blocks.setPipeFace(at(1), Face.EAST, PipeFace.of(FaceMode.PUSH, Filter.NONE));
+
+        run(20_000);
+
+        assertThat(millilitres(0)).isEqualTo(5_000_000);
+        assertThat(blocks.problems()).isEmpty();
+    }
+
+    @Test
+    void aBucketNeverGoesIntoOrOutOfAGasTank() {
+        lists.tanks().add("test", "test:gas", 0, () -> TankType.of(ContentKind.GASES, 16_000_000));
+        load(0, "test:gas", null);
+        load(2, "test:gas", gas(2_000_000));
+        pocket.items.addAll(List.of("bucket_water", "bucket"));
+
+        assertThat(blocks.emptyBucket(at(0), BUCKETS, pocket).isSuccess()).isFalse();
+        assertThat(blocks.fillBucket(at(2), BUCKETS, pocket).isSuccess()).isFalse();
+        assertThat(pocket.items).containsExactly("bucket_water", "bucket");
+        assertThat(millilitres(0)).isZero();
+        assertThat(millilitres(2)).isEqualTo(2_000_000);
+    }
+
+    private static SavedData gas(long grams) {
+        return TankData.FORMAT.write(new MachineBlock<>("test:gas", Access.NOBODY, new TankData(WATER, grams)));
     }
 
     @Test
@@ -156,7 +219,7 @@ class TankBlocksTest {
         blocks.own(at(0), STRANGER);
         load(0, blocks.replace(at(0), BlockKind.TANK, TANK, item));
 
-        assertThat(contents(0)).isEqualTo(new Contents(WATER, 5_000_000, 16_000_000));
+        assertThat(contents(0)).isEqualTo(new Contents(ContentKind.LIQUIDS, WATER, 5_000_000, 16_000_000, "", 1));
         assertThat(blocks.access(at(0))).isEqualTo(new Access(STRANGER, false));
         load(2, null);
         assertThat(blocks.remove(at(2)).orElseThrow().item()).isEmpty();
@@ -184,13 +247,13 @@ class TankBlocksTest {
         assertThat(actions().emptyBucket(NEAR_OWNER, BUCKETS, pocket).isSuccess())
                 .isTrue();
         assertThat(pocket.items).containsExactly("stone", "bucket");
-        assertThat(contents(0)).isEqualTo(new Contents(WATER, 1_000_000, 16_000_000));
+        assertThat(contents(0)).isEqualTo(new Contents(ContentKind.LIQUIDS, WATER, 1_000_000, 16_000_000, "", 1));
         assertThat(host.saves).isEqualTo(saves + 1);
 
         assertThat(actions().fillBucket(NEAR_OWNER, BUCKETS, pocket).isSuccess())
                 .isTrue();
         assertThat(pocket.items).containsExactly("stone", "bucket_water");
-        assertThat(contents(0)).isEqualTo(new Contents(null, 0, 16_000_000));
+        assertThat(contents(0)).isEqualTo(new Contents(ContentKind.LIQUIDS, null, 0, 16_000_000, "", 1));
     }
 
     @Test
@@ -256,6 +319,18 @@ class TankBlocksTest {
         return host;
     }
 
+    private Host load(int x, String type, SavedData saved) {
+        Host host = new Host();
+        blocks.load(at(x), BlockKind.TANK, type, saved, Face.UP, host);
+        return host;
+    }
+
+    private Host pipeAt(int x, String pipeType) {
+        Host host = new Host();
+        blocks.load(at(x), BlockKind.PIPE, pipeType, null, Face.UP, host);
+        return host;
+    }
+
     private Host pipe(Filter pull) {
         Host host = new Host();
         host.own.put(Face.WEST, at(0));
@@ -271,7 +346,7 @@ class TankBlocksTest {
     }
 
     private long millilitres(int x) {
-        return contents(x).millilitres();
+        return contents(x).amount();
     }
 
     private void run(int millis) {
@@ -298,8 +373,8 @@ class TankBlocksTest {
         }
 
         @Override
-        public Cargo cargo() {
-            return Cargo.ITEMS;
+        public String cargo() {
+            return ContentKind.ITEMS;
         }
 
         @Override

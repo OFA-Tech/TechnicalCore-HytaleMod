@@ -12,6 +12,7 @@ import net.ofatech.technicalcore.application.machine.ItemSlotsTest.Stack;
 import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.line.Face;
 import net.ofatech.technicalcore.domain.machine.Access;
+import net.ofatech.technicalcore.domain.pipe.ContentKind;
 import net.ofatech.technicalcore.domain.pipe.FaceMode;
 import net.ofatech.technicalcore.domain.pipe.Filter;
 import net.ofatech.technicalcore.domain.pipe.PipeFace;
@@ -126,7 +127,7 @@ class PipeSlotsTest {
         PipeGrid grid = new PipeGrid();
         grid.add(
                 new BlockPos(0, 0, 0),
-                PipeType.of(8, 1_000),
+                PipeType.carrying(ContentKind.ITEMS, 8).and(ContentKind.LIQUIDS, 1_000),
                 Access.NOBODY,
                 Map.of(
                         Face.WEST,

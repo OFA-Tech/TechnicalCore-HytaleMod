@@ -11,6 +11,7 @@ import net.ofatech.technicalcore.domain.machine.MachineType;
 import net.ofatech.technicalcore.domain.machine.SourceType;
 import net.ofatech.technicalcore.domain.machine.StoreType;
 import net.ofatech.technicalcore.domain.machine.UpgradeType;
+import net.ofatech.technicalcore.domain.pipe.ContentKind;
 import net.ofatech.technicalcore.domain.pipe.PipeType;
 import net.ofatech.technicalcore.domain.ports.system.Log;
 import net.ofatech.technicalcore.domain.rotation.ConverterType;
@@ -30,6 +31,7 @@ public final class AddonLists {
     private final AddonList<ConverterType> converters;
     private final AddonList<PipeType> pipes;
     private final AddonList<TankType> tanks;
+    private final AddonList<ContentKind> contentKinds;
     private final PipeRules pipeRules;
 
     public AddonLists(ClashesApi clashes, Log log) {
@@ -44,6 +46,7 @@ public final class AddonLists {
         converters = list("converters", "Converters", "converter");
         pipes = list("pipes", "Pipes", "pipe");
         tanks = list("tanks", "Tanks", "tank");
+        contentKinds = list("contentKinds", "Kinds of contents", "content kind");
         pipeRules = new PipeRules(log);
     }
 
@@ -94,6 +97,10 @@ public final class AddonLists {
 
     public AddonList<TankType> tanks() {
         return tanks;
+    }
+
+    public AddonList<ContentKind> contentKinds() {
+        return contentKinds;
     }
 
     public PipeRules pipeRules() {

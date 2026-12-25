@@ -17,6 +17,7 @@ import net.ofatech.technicalcore.domain.machine.SourceType;
 import net.ofatech.technicalcore.domain.machine.StoreType;
 import net.ofatech.technicalcore.domain.machine.Surroundings;
 import net.ofatech.technicalcore.domain.machine.UpgradeType;
+import net.ofatech.technicalcore.domain.pipe.ContentKind;
 import net.ofatech.technicalcore.domain.pipe.PipeType;
 import net.ofatech.technicalcore.domain.pipe.PipeUse;
 import net.ofatech.technicalcore.domain.rotation.ConverterType;
@@ -71,8 +72,11 @@ class OwnBlocksTest {
         assertThat(lists.sources().find("technicalcore:engine"))
                 .contains(SourceType.turning(3_000, 120).capacity(6_000));
         assertThat(lists.converters().find("technicalcore:converter")).contains(ConverterType.of(1_000, 11, 12));
-        assertThat(lists.pipes().find("technicalcore:pipe")).contains(PipeType.of(13, 14_000));
-        assertThat(lists.tanks().find("technicalcore:tank")).contains(TankType.of(15_000));
+        assertThat(lists.pipes().find("technicalcore:pipe"))
+                .contains(PipeType.carrying(ContentKind.ITEMS, 13)
+                        .and(ContentKind.LIQUIDS, 14_000)
+                        .and(ContentKind.GASES, 14_000));
+        assertThat(lists.tanks().find("technicalcore:tank")).contains(TankType.of(ContentKind.LIQUIDS, 15_000));
         assertThat(lists.sources().find("technicalcore:firebox"))
                 .contains(SourceType.heating(16, 600).capacity(1_000));
         SourceType lava = lists.sources().find("technicalcore:lava_collector").orElseThrow();

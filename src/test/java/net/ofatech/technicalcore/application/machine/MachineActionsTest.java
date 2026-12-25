@@ -24,8 +24,8 @@ import net.ofatech.technicalcore.domain.machine.SourceType;
 import net.ofatech.technicalcore.domain.machine.StoreType;
 import net.ofatech.technicalcore.domain.machine.UpgradeType;
 import net.ofatech.technicalcore.domain.model.PlayerId;
-import net.ofatech.technicalcore.domain.pipe.Cargo;
 import net.ofatech.technicalcore.domain.pipe.Container;
+import net.ofatech.technicalcore.domain.pipe.ContentKind;
 import net.ofatech.technicalcore.domain.pipe.FaceMode;
 import net.ofatech.technicalcore.domain.pipe.Filter;
 import net.ofatech.technicalcore.domain.pipe.PipeFace;
@@ -197,8 +197,8 @@ class MachineActionsTest {
         }
 
         @Override
-        public Cargo cargo() {
-            return Cargo.ITEMS;
+        public String cargo() {
+            return ContentKind.ITEMS;
         }
 
         @Override
@@ -242,7 +242,12 @@ class MachineActionsTest {
 
     private MachineActions<String> pipe() {
         BlockPos pos = new BlockPos(7, 0, 0);
-        lists.pipes().add("test", "test:pipe", 0, () -> PipeType.of(8, 1_000));
+        lists.pipes()
+                .add(
+                        "test",
+                        "test:pipe",
+                        0,
+                        () -> PipeType.carrying(ContentKind.ITEMS, 8).and(ContentKind.LIQUIDS, 1_000));
         blocks.load(pos, BlockKind.PIPE, "test:pipe", null, Face.UP, pipeHost);
         blocks.own(pos, OWNER);
         return new MachineActions<>(blocks, pos);

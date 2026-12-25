@@ -385,13 +385,16 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
             commands.set(liquid + ".Visible", tank);
         }
         if (tank) {
-            Message text = contents.liquid() == null
+            Message text = contents.content() == null
                     ? Message.translation("technicalcore.ui.noLiquid")
                     : Message.translation("technicalcore.ui.liquid")
-                            .param("liquid", Messages.material(contents.liquid(), materials.find(contents.liquid())))
-                            .param("litres", contents.millilitres() / 1_000);
-            commands.set("#Liquid.TextSpans", text.param("capacity", contents.capacity() / 1_000));
-            commands.set("#LiquidBar.Value", share(contents.millilitres(), contents.capacity()));
+                            .param("liquid", Messages.material(contents.content(), materials.find(contents.content())))
+                            .param("amount", contents.amount() / contents.perUnit());
+            commands.set(
+                    "#Liquid.TextSpans",
+                    text.param("capacity", contents.capacity() / contents.perUnit())
+                            .param("unit", contents.unit()));
+            commands.set("#LiquidBar.Value", share(contents.amount(), contents.capacity()));
         }
     }
 

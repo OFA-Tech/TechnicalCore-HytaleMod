@@ -9,6 +9,7 @@ import java.util.Random;
 import net.ofatech.technicalcore.domain.guard.DomainException;
 import net.ofatech.technicalcore.domain.machine.Access;
 import net.ofatech.technicalcore.domain.machine.MachineBlock;
+import net.ofatech.technicalcore.domain.pipe.ContentKind;
 import net.ofatech.technicalcore.domain.save.SavedData;
 import org.junit.jupiter.api.Test;
 
@@ -50,8 +51,8 @@ class TankTest {
         assertThat(from.move(0, 900, to)).isEqualTo(200);
         assertThat(from.move(0, 900, to)).isZero();
 
-        assertThat(from.data().millilitres()).isEqualTo(600);
-        assertThat(to.data().millilitres()).isEqualTo(1_000);
+        assertThat(from.data().amount()).isEqualTo(600);
+        assertThat(to.data().amount()).isEqualTo(1_000);
     }
 
     /** An admin can make tanks smaller. */
@@ -61,7 +62,7 @@ class TankTest {
 
         assertThat(tank.room()).isZero();
         assertThat(tank(new TankData(WATER, 1)).move(0, 1, tank)).isZero();
-        assertThat(tank.data().millilitres()).isEqualTo(5_000);
+        assertThat(tank.data().amount()).isEqualTo(5_000);
     }
 
     @Test
@@ -73,7 +74,7 @@ class TankTest {
         assertThatThrownBy(() -> tank.fill(OIL, 1)).isInstanceOf(DomainException.class);
         assertThatThrownBy(() -> tank.drain(901)).isInstanceOf(DomainException.class);
         assertThatThrownBy(() -> tank.drain(-1)).isInstanceOf(DomainException.class);
-        assertThat(tank.data().millilitres()).isEqualTo(900);
+        assertThat(tank.data().amount()).isEqualTo(900);
     }
 
     @Test
@@ -88,9 +89,7 @@ class TankTest {
             if (from != to) {
                 from.move(0, random.nextInt(700), to);
             }
-            assertThat(tanks.stream()
-                            .mapToLong(tank -> tank.data().millilitres())
-                            .sum())
+            assertThat(tanks.stream().mapToLong(tank -> tank.data().amount()).sum())
                     .as("seed " + seed)
                     .isEqualTo(1_000);
         }
@@ -114,7 +113,7 @@ class TankTest {
         SavedData good = TankData.FORMAT.write(new MachineBlock<>("test:tank", Access.NOBODY, new TankData(WATER, 7)));
         for (Object millilitres : new Object[] {-1L, 0L}) {
             Map<String, Object> values = new java.util.HashMap<>(good.values());
-            values.put("Millilitres", millilitres);
+            values.put("Amount", millilitres);
             assertThat(TankData.FORMAT
                             .read(new SavedData(good.version(), values))
                             .value()
@@ -126,6 +125,6 @@ class TankTest {
     }
 
     private static Tank tank(TankData data) {
-        return new Tank(1_000, data);
+        return new Tank(ContentKind.LIQUIDS, 1_000, data);
     }
 }

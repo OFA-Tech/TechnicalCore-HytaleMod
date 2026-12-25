@@ -63,6 +63,7 @@ import net.ofatech.technicalcore.domain.machine.Turning;
 import net.ofatech.technicalcore.domain.machine.UpgradeType;
 import net.ofatech.technicalcore.domain.model.PlayerId;
 import net.ofatech.technicalcore.domain.pipe.Container;
+import net.ofatech.technicalcore.domain.pipe.ContentKind;
 import net.ofatech.technicalcore.domain.pipe.FaceMode;
 import net.ofatech.technicalcore.domain.pipe.PipeFace;
 import net.ofatech.technicalcore.domain.pipe.PipeGrid;
@@ -741,13 +742,33 @@ public final class PlacedBlocks<S> {
         }
     }
 
-    private record TankBody<S>(String type, TankType entry, Tank tank) implements Body<S> {
+    private final class TankBody implements Body<S> {
+        private final String type;
+        private final TankType entry;
+        private final Tank tank;
+
+        private TankBody(String type, TankType entry, Tank tank) {
+            this.type = type;
+            this.entry = entry;
+            this.tank = tank;
+        }
+
+        private Tank tank() {
+            return tank;
+        }
 
         @Override
         public Readout readout(Access access, Set<Face> closed) {
             TankData data = tank.data();
+            Optional<ContentKind> shown = lists.contentKinds().find(tank.cargo());
             return Readout.simple(BlockKind.TANK, type, access, closed, Readout.State.READY, 0, 0, 0)
-                    .withContents(new Contents(data.liquid(), data.millilitres(), entry.millilitres()));
+                    .withContents(new Contents(
+                            tank.cargo(),
+                            data.content(),
+                            data.amount(),
+                            entry.amount(),
+                            shown.map(ContentKind::unit).orElse(""),
+                            shown.map(ContentKind::perUnit).orElse(1L)));
         }
 
         @Override
@@ -1119,7 +1140,7 @@ public final class PlacedBlocks<S> {
         if (!allowed) {
             return null;
         }
-        return there.body instanceof TankBody<S> tank ? tank.tank() : found.container();
+        return there.body instanceof TankBody tank ? tank.tank() : found.container();
     }
 
     private boolean allows(Block<S> pipe, BlockHost.Neighbour found, FaceMode mode) {
@@ -1450,7 +1471,8 @@ public final class PlacedBlocks<S> {
                 return Result.failure(Error.conflict("Machine.TankFull", "There is no room for a bucket"));
             }
             for (Bucket bucket : buckets) {
-                if (tank.accepts(bucket.liquid())
+                if (tank.cargo().equals(ContentKind.LIQUIDS)
+                        && tank.accepts(bucket.liquid())
                         && purse.take(Map.of(bucket.full(), 1)).isPresent()) {
                     tank.fill(bucket.liquid(), Bucket.MILLILITRES);
                     purse.giveNew(bucket.empty());
@@ -1464,11 +1486,12 @@ public final class PlacedBlocks<S> {
 
     Result<Void> fillBucket(BlockPos pos, List<Bucket> buckets, MachineActions.Purse<S> purse) {
         return withTank(pos, tank -> {
-            if (tank.data().millilitres() < Bucket.MILLILITRES) {
+            if (tank.data().amount() < Bucket.MILLILITRES) {
                 return Result.failure(Error.conflict("Machine.TankLow", "There is not enough for a bucket"));
             }
             for (Bucket bucket : buckets) {
-                if (bucket.liquid().equals(tank.data().liquid())
+                if (tank.cargo().equals(ContentKind.LIQUIDS)
+                        && bucket.liquid().equals(tank.data().content())
                         && purse.take(Map.of(bucket.empty(), 1)).isPresent()) {
                     tank.drain(Bucket.MILLILITRES);
                     purse.giveNew(bucket.full());
@@ -1484,7 +1507,7 @@ public final class PlacedBlocks<S> {
         if (block == null || block.body instanceof Off<S>) {
             return MachineActions.off();
         }
-        if (!(block.body instanceof TankBody<S> body)) {
+        if (!(block.body instanceof TankBody body)) {
             return Result.failure(Error.conflict("Machine.NoTank", "This block is not a tank"));
         }
         Result<Void> result = action.apply(body.tank());
@@ -1864,10 +1887,13 @@ public final class PlacedBlocks<S> {
         Optional<TankType> entry = lists.tanks().find(type);
         Body<S> body = missing(pos, type, entry) || data.isEmpty()
                 ? new Off<>(BlockKind.TANK, type, saved, why(entry), blank(TankData.FORMAT, type, TankData.EMPTY))
-                : new TankBody<>(
+                : new TankBody(
                         type,
                         entry.get(),
-                        new Tank(entry.get().millilitres(), data.get().data()));
+                        new Tank(
+                                entry.get().kind(),
+                                entry.get().amount(),
+                                data.get().data()));
         return new Block<>(BlockKind.TANK, type, host, body, accessOf(data), closedOf(data), saved);
     }
 

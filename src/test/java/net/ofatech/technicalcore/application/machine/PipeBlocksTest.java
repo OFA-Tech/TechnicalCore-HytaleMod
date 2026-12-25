@@ -22,8 +22,8 @@ import net.ofatech.technicalcore.domain.machine.Problem;
 import net.ofatech.technicalcore.domain.machine.Readout;
 import net.ofatech.technicalcore.domain.machine.StoreType;
 import net.ofatech.technicalcore.domain.model.PlayerId;
-import net.ofatech.technicalcore.domain.pipe.Cargo;
 import net.ofatech.technicalcore.domain.pipe.Container;
+import net.ofatech.technicalcore.domain.pipe.ContentKind;
 import net.ofatech.technicalcore.domain.pipe.FaceMode;
 import net.ofatech.technicalcore.domain.pipe.Filter;
 import net.ofatech.technicalcore.domain.pipe.PipeFace;
@@ -57,7 +57,12 @@ class PipeBlocksTest {
 
     PipeBlocksTest() {
         bus.subscribe(DomainEvent.class, events::add);
-        lists.pipes().add("test", PIPE, 0, () -> PipeType.of(8, 1_000));
+        lists.pipes()
+                .add(
+                        "test",
+                        PIPE,
+                        0,
+                        () -> PipeType.carrying(ContentKind.ITEMS, 8).and(ContentKind.LIQUIDS, 1_000));
         lists.stores().add("test", BATTERY, 0, () -> StoreType.of(PowerKind.ELECTRICITY, 1_000, 100));
         source.items.addAll(List.of("ore", "ore", "ore"));
     }
@@ -431,8 +436,8 @@ class PipeBlocksTest {
         }
 
         @Override
-        public Cargo cargo() {
-            return Cargo.ITEMS;
+        public String cargo() {
+            return ContentKind.ITEMS;
         }
 
         @Override
