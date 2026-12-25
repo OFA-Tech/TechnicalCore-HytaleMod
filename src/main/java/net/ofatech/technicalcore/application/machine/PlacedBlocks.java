@@ -1247,18 +1247,22 @@ public final class PlacedBlocks<S> {
                     input,
                     this::tanks,
                     machine::keep,
-                    content -> wanted(cargo, content).findAny().isPresent(),
-                    (content, empty, inputs) ->
-                            wanted(cargo, content).anyMatch(recipe -> fitsBeside(recipe, content, empty, inputs)));
+                    (content, worth, tank, inputs) -> wanted(cargo, content, worth, inputs)
+                            .anyMatch(recipe ->
+                                    tank.data().content() != null || fitsBeside(recipe, content, tank, inputs)));
         }
 
-        /** @return the recipes with this liquid that the machine runs when it is there */
-        private Stream<RecipeType> wanted(String kind, String content) {
+        /** @return the recipes with this liquid that the machine runs once it is there at {@code worth} */
+        private Stream<RecipeType> wanted(String kind, String content, long worth, List<Tank> inputs) {
             return lists.runnableRecipes().entrySet().stream()
                     .filter(listed -> listed.getValue().used().stream()
                                     .anyMatch(used -> used.kind().equals(kind)
                                             && used.content().equals(content))
-                            && runs(listed.getKey(), listed.getValue(), () -> energyWhenThere(listed.getValue())))
+                            && runs(
+                                    listed.getKey(),
+                                    listed.getValue(),
+                                    () -> energyWhenThere(
+                                            listed.getValue(), new ContentAmount(kind, content, 1), worth, inputs)))
                     .map(Map.Entry::getValue);
         }
 
@@ -1295,13 +1299,30 @@ public final class PlacedBlocks<S> {
             }
         }
 
-        /** The energy of its liquids once they are there. */
-        private OptionalLong energyWhenThere(RecipeType recipe) {
+        /**
+         * The energy of its liquids once they are there, counted as the job will: no higher than the worth in the tank.
+         *
+         * @param offered the liquid on its way, which will be worth {@code worth} a unit
+         */
+        private OptionalLong energyWhenThere(RecipeType recipe, ContentAmount offered, long worth, List<Tank> inputs) {
             try {
                 long energy = 0;
                 for (ContentAmount used : recipe.used()) {
-                    energy =
-                            Math.addExact(energy, Math.multiplyExact(used.amount(), lists.energyValue(used.content())));
+                    long value = lists.energyValue(used.content());
+                    if (used.kind().equals(offered.kind()) && used.content().equals(offered.content())) {
+                        value = Math.min(value, worth);
+                    } else {
+                        value = inputs.stream()
+                                .filter(tank -> tank.cargo().equals(used.kind())
+                                        && used.content().equals(tank.data().content()))
+                                .mapToLong(tank -> tank.data().worth())
+                                .findFirst()
+                                .stream()
+                                .map(held -> Math.min(held, lists.energyValue(used.content())))
+                                .findFirst()
+                                .orElse(value);
+                    }
+                    energy = Math.addExact(energy, Math.multiplyExact(used.amount(), value));
                 }
                 return OptionalLong.of(energy);
             } catch (ArithmeticException e) {

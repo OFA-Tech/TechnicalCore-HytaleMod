@@ -38,7 +38,7 @@ class TankSideTest {
 
         private TankSide side(boolean input) {
             Consumer<MachineTanks> keep = this::keep;
-            return new TankSide(this, KIND, input, this::read, keep, content -> true, (content, empty, all) -> true);
+            return new TankSide(this, KIND, input, this::read, keep, (content, worth, tank, all) -> true);
         }
     }
 

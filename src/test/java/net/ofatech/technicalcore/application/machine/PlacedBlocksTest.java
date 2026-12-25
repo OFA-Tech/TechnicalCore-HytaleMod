@@ -1798,7 +1798,13 @@ class PlacedBlocksTest {
     }
 
     private static Map<String, Object> tank(boolean input, String content, long amount) {
-        return Map.of("Input", input, "Index", 0, "Kind", LIQUIDS, "Content", content, "Amount", amount);
+        Map<String, Object> saved = new HashMap<>(
+                Map.of("Input", input, "Index", 0, "Kind", LIQUIDS, "Content", content, "Amount", amount));
+        // Water is worth something, as in the game. Mud that a job poured has its own.
+        if (content.equals("test:water")) {
+            saved.put("Worth", 10L);
+        }
+        return saved;
     }
 
     private static SavedData washer(List<String> upgrades, List<Map<String, Object>> tanks) {
@@ -2259,7 +2265,11 @@ class PlacedBlocksTest {
                 BlockKind.TANK,
                 "late:tank",
                 TankData.FORMAT.write(new MachineBlock<>(
-                        "late:tank", Access.NOBODY, content == null ? TankData.EMPTY : new TankData(content, amount))));
+                        "late:tank",
+                        Access.NOBODY,
+                        content == null
+                                ? TankData.EMPTY
+                                : new TankData(content, amount, content.equals("test:water") ? 10 : 0))));
     }
 
     /** A pipe that pulls from the block at {@code from} and pushes into the one at {@code into}. */
@@ -2295,6 +2305,9 @@ class PlacedBlocksTest {
     private Host washer(long in, long out, List<Map<String, Object>> tanks) {
         addLate();
         addWasher(in, out);
+        // 40 water are worth 400, which with the 500 of the job pays for the 600 of the mud. Worthless water does not.
+        lists.contentEnergies().add("test", "test:water", 0, () -> ContentEnergy.of(10));
+        lists.contentEnergies().add("test", "test:mud", 0, () -> ContentEnergy.of(20));
         addWashing("technicalcore", "technicalcore:wash", List.of(new RecipeType.Ingredient("dirt", 1)), 40);
         return load(0, BlockKind.MACHINE, WASHER, washer(List.of(), tanks));
     }
@@ -2320,6 +2333,76 @@ class PlacedBlocksTest {
         run(6_000);
 
         assertThat(amount(2)).isEqualTo(500);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        // Held amount, offered worth, what goes in.
+        "0, 0, 0",
+        "0, 10, 260",
+        "40, 0, 0",
+        "40, 10, 260"
+    })
+    void aPipeBringsNoLiquidThatWouldLeaveEveryRecipeRefused(long held, long worth, long goesIn) {
+        Map<String, Object> good = new HashMap<>(tank(true, "test:water", held));
+        good.put("Worth", 10L);
+        washer(300, 100, held == 0 ? List.of() : List.of(good));
+        water(2, 260, worth);
+        pipe(1, 2, 0);
+
+        run(6_000);
+
+        assertThat(amount(2)).isEqualTo(260 - goesIn);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"0, 500", "10, 460"})
+    void theOtherLiquidOfARecipeCountsWithTheWorthItHasInItsTank(long oil, long left) {
+        addLate();
+        lists.machines()
+                .add(
+                        "late",
+                        WASHER,
+                        0,
+                        () -> furnace(500)
+                                .tanks(List.of(
+                                        new MachineType.TankSlot(true, LIQUIDS, 40),
+                                        new MachineType.TankSlot(true, LIQUIDS, 40),
+                                        new MachineType.TankSlot(false, LIQUIDS, 100))));
+        for (String liquid : List.of("test:water", "test:oil", "test:mud")) {
+            lists.contentEnergies().add("test", liquid, 0, () -> ContentEnergy.of(liquid.equals("test:mud") ? 20 : 10));
+        }
+        lists.addOwnRecipe(
+                "technicalcore:wash",
+                0,
+                new RecipeType(
+                        "Furnace",
+                        500,
+                        List.of(),
+                        List.of(),
+                        List.of(
+                                new ContentAmount(LIQUIDS, "test:water", 40),
+                                new ContentAmount(LIQUIDS, "test:oil", 40)),
+                        List.of(new ContentAmount(LIQUIDS, "test:mud", 60))));
+        Map<String, Object> held = new HashMap<>(tank(true, "test:oil", 40));
+        held.put("Worth", oil);
+        load(0, BlockKind.MACHINE, WASHER, washer(List.of(), List.of(held)));
+        block(2, "test:water", 500);
+        pipe(1, 2, 0);
+
+        // Long enough for the pipe, too short for a job to empty the tanks again.
+        run(1_000);
+
+        assertThat(amount(2)).isEqualTo(left);
+    }
+
+    private Host water(int x, long amount, long worth) {
+        return load(
+                x,
+                BlockKind.TANK,
+                "late:tank",
+                TankData.FORMAT.write(
+                        new MachineBlock<>("late:tank", Access.NOBODY, new TankData("test:water", amount, worth))));
     }
 
     @Test
@@ -2432,8 +2515,8 @@ class PlacedBlocksTest {
 
     @Test
     void aPipeBringsNoLiquidForARecipeTheMachineRefuses() {
-        lists.contentEnergies().add("test", "test:mud", 0, () -> ContentEnergy.of(1_000));
         washer(300, 100, List.of());
+        lists.contentEnergies().add("test", "test:mud", 0, () -> ContentEnergy.of(1_000));
         block(2, "test:water", 500);
         pipe(1, 2, 0);
 
@@ -2473,8 +2556,19 @@ class PlacedBlocksTest {
         run(6_000);
 
         assertThat(tanksOf(host))
-                .isEqualTo(List.of(
-                        Map.of("Input", true, "Index", 1, "Kind", LIQUIDS, "Content", "test:water", "Amount", 100L)));
+                .isEqualTo(List.of(Map.of(
+                        "Input",
+                        true,
+                        "Index",
+                        1,
+                        "Kind",
+                        LIQUIDS,
+                        "Content",
+                        "test:water",
+                        "Amount",
+                        100L,
+                        "Worth",
+                        10L)));
     }
 
     @Test
@@ -2648,7 +2742,9 @@ class PlacedBlocksTest {
     @ParameterizedTest
     @CsvSource({"39, false", "40, true"})
     void aPipeHearsOfALiquidRecipeOnlyWhileTheLiquidForOneJobIsThere(long water, boolean ready) {
-        washer(300, 100, List.of(tank(true, "test:water", water)));
+        Map<String, Object> held = new HashMap<>(tank(true, "test:water", water));
+        held.put("Worth", 10L);
+        washer(300, 100, List.of(held));
         Host pipe = load(1, BlockKind.PIPE, "late:pipe", null);
         pipe.own.put(Face.EAST, at(0));
 

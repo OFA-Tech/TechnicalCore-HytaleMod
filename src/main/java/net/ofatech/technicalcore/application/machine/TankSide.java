@@ -1,8 +1,8 @@
 package net.ofatech.technicalcore.application.machine;
 
 import java.util.List;
-import java.util.function.Predicate;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 import net.ofatech.technicalcore.domain.liquid.MachineTanks;
 import net.ofatech.technicalcore.domain.liquid.Sink;
 import net.ofatech.technicalcore.domain.liquid.Tank;
@@ -19,15 +19,13 @@ final class TankSide implements Container, Sink {
     private final Supplier<MachineTanks> tanks;
     private final java.util.function.Consumer<MachineTanks> keep;
     private final boolean input;
-    /** Whether a content may go into this empty tank, given all the input tanks. */
-    private final Opens opens;
+    private final Takes takes;
 
+    /** Whether a content may go into this tank, which then holds it at {@code worth}, given all the input tanks. */
     @FunctionalInterface
-    interface Opens {
-        boolean test(String content, Tank empty, List<Tank> inputs);
+    interface Takes {
+        boolean test(String content, long worth, Tank tank, List<Tank> inputs);
     }
-
-    private final Predicate<String> used;
 
     TankSide(
             Object machine,
@@ -35,15 +33,13 @@ final class TankSide implements Container, Sink {
             boolean input,
             Supplier<MachineTanks> tanks,
             java.util.function.Consumer<MachineTanks> keep,
-            Predicate<String> used,
-            Opens opens) {
+            Takes takes) {
         this.machine = machine;
         this.kind = kind;
         this.input = input;
         this.tanks = tanks;
         this.keep = keep;
-        this.used = used;
-        this.opens = opens;
+        this.takes = takes;
     }
 
     private List<Tank> side(MachineTanks all) {
@@ -101,18 +97,16 @@ final class TankSide implements Container, Sink {
 
     @Override
     public long receive(String content, long most, long worth) {
-        if (!used.test(content)) {
-            return 0;
-        }
         MachineTanks all = tanks.get();
         // One tank for each content, so one liquid never fills the tank the next one needs.
         Tank tank = side(all).stream()
                 .filter(each -> content.equals(each.data().content()))
                 .findFirst()
-                .orElseGet(() -> side(all).stream()
-                        .filter(each -> each.data().content() == null && opens.test(content, each, all.inputs()))
-                        .findFirst()
-                        .orElse(null));
+                .map(Stream::of)
+                .orElseGet(() -> side(all).stream().filter(each -> each.data().content() == null))
+                .filter(each -> takes.test(content, each.mixed(worth), each, all.inputs()))
+                .findFirst()
+                .orElse(null);
         long moved = tank == null ? 0 : tank.receive(content, most, worth);
         if (moved > 0) {
             keep.accept(all);
