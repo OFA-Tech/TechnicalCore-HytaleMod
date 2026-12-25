@@ -50,6 +50,7 @@ final class HytaleBlockHost implements BlockHost<ItemStack> {
     private final AddonLists lists;
     private final HytaleItems items;
     private final MaterialsApi materials;
+    private final PipeRecipes.Kept<ItemStack> pipeRecipes;
 
     HytaleBlockHost(
             OwnBlock block,
@@ -58,7 +59,8 @@ final class HytaleBlockHost implements BlockHost<ItemStack> {
             Surroundings around,
             AddonLists lists,
             HytaleItems items,
-            MaterialsApi materials) {
+            MaterialsApi materials,
+            PipeRecipes.Kept<ItemStack> pipeRecipes) {
         this.block = block;
         this.ref = ref;
         this.neighbours = neighbours;
@@ -66,6 +68,7 @@ final class HytaleBlockHost implements BlockHost<ItemStack> {
         this.lists = lists;
         this.items = items;
         this.materials = materials;
+        this.pipeRecipes = pipeRecipes;
     }
 
     @Override
@@ -92,10 +95,11 @@ final class HytaleBlockHost implements BlockHost<ItemStack> {
             return null;
         }
         return recipes(type)
-                .filter(recipe ->
-                        lists.attempt(recipe.getId(), () -> rank(recipe)).isPresent())
+                .filter(recipe -> lists.attempt("bench", recipe.getId(), () -> rank(recipe))
+                        .isPresent())
                 .sorted(Comparator.comparing(HytaleBlockHost::rank))
                 .map(recipe -> lists.attempt(
+                                "bench",
                                 recipe.getId(),
                                 () -> fill(recipe, slots, type.tier(1).watts()))
                         .orElse(null))
@@ -220,7 +224,9 @@ final class HytaleBlockHost implements BlockHost<ItemStack> {
                 ? lists.machines().find(own.type()).orElse(null)
                 : null;
         if (own.kind() == BlockKind.MACHINE) {
-            var recipes = machine == null ? List.<PipeRecipes.Candidate<ItemStack>>of() : candidates(machine);
+            var recipes = machine == null
+                    ? List.<PipeRecipes.Candidate<ItemStack>>of()
+                    : pipeRecipes.get(own.type(), () -> candidates(machine));
             return PipeSlots.machine(
                     items,
                     box,
@@ -242,7 +248,7 @@ final class HytaleBlockHost implements BlockHost<ItemStack> {
     private List<PipeRecipes.Candidate<ItemStack>> candidates(MachineType type) {
         return Stream.concat(
                         recipes(type)
-                                .map(recipe -> new PipeRecipes.Candidate<ItemStack>(recipe.getId(), () -> {
+                                .map(recipe -> new PipeRecipes.Candidate<ItemStack>("bench", recipe.getId(), () -> {
                                     if (CraftingManager.getOutputItemStacks(recipe)
                                             .isEmpty()) {
                                         return null;
@@ -265,12 +271,13 @@ final class HytaleBlockHost implements BlockHost<ItemStack> {
     private Stream<CraftingRecipe> recipes(MachineType type) {
         return CraftingPlugin.getBenchRecipes(BenchType.Processing, type.bench()).stream()
                 .filter(recipe -> lists.attempt(
-                                recipe.getId(), () -> !recipe.isRestrictedByBenchTierLevel(type.bench(), 1))
+                                "bench", recipe.getId(), () -> !recipe.isRestrictedByBenchTierLevel(type.bench(), 1))
                         .orElse(false));
     }
 
     private long burnMillis(ItemStack stack) {
         return lists.attempt(
+                        "items",
                         stack.getItemId(),
                         () -> lists.burnMillis(subject(stack), stack.getItem().getFuelQuality()))
                 .orElse(0L);

@@ -82,7 +82,6 @@ public final class ItemSlots<S> implements Slots<S> {
         return true;
     }
 
-    /** Takes the items out of {@code slots}. */
     /**
      * Each need in turn takes free items. When they are used up, an earlier need moves to another item it can use, so
      * a division is found whenever there is one.

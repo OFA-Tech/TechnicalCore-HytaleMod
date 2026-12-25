@@ -12,6 +12,7 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import net.ofatech.technicalcore.application.addon.AddonLists;
+import net.ofatech.technicalcore.application.machine.PipeRecipes;
 import net.ofatech.technicalcore.application.machine.PlacedBlocks;
 import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.machine.BlockAddress;
@@ -74,6 +75,7 @@ final class WorldBlocks implements Resource<ChunkStore> {
     private final HytaleItems items;
     private final EventPublisher events;
     private final Log log;
+    private final PipeRecipes.Kept<ItemStack> pipeRecipes = new PipeRecipes.Kept<>();
     private final Map<ChunkGrid, Grid> grids = new IdentityHashMap<>();
     private final Map<Ref<ChunkStore>, Live> live = new IdentityHashMap<>();
     private final List<Viewer> viewers = new ArrayList<>();
@@ -85,6 +87,10 @@ final class WorldBlocks implements Resource<ChunkStore> {
         this.items = items;
         this.events = events;
         this.log = log;
+    }
+
+    PipeRecipes.Kept<ItemStack> pipeRecipes() {
+        return pipeRecipes;
     }
 
     Grid grid(ChunkGrid grid) {
@@ -157,6 +163,7 @@ final class WorldBlocks implements Resource<ChunkStore> {
         int whole = (int) millis;
         millis -= whole;
         // A copy, because a listener of an event may touch a grid that is new to us.
+        pipeRecipes.clear();
         for (Grid grid : List.copyOf(grids.values())) {
             grid.placing.clear();
             if (whole > 0) {

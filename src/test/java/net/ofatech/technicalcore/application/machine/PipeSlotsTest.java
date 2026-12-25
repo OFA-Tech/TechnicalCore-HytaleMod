@@ -2,10 +2,13 @@ package net.ofatech.technicalcore.application.machine;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 import java.util.Set;
 import net.ofatech.technicalcore.application.addon.AddonLists;
 import net.ofatech.technicalcore.application.machine.ItemSlotsTest.Items;
@@ -73,6 +76,75 @@ class PipeSlotsTest {
         assertThat(chest(new Box(stack("iron", 4))).move(0, 4, machine)).isEqualTo(4);
     }
 
+    @Test
+    void anEarlierStackMovesToAnotherIngredientSoTheMissingOneStillGetsItsSlot() {
+        Box box = new Box(stack("gold", 1), null, null);
+        PipeSlots<Stack> machine = machine(box, recipe("plate", metal(), only("gold")));
+
+        assertThat(chest(new Box(stack("iron", 5))).move(0, 5, machine)).isEqualTo(5);
+    }
+
+    @Test
+    void aSlotStartsExactlyWhenTryingEveryAssignmentSaysSo() {
+        AddonLists lists = new AddonLists(new FakeClashes(), new RecordingLog());
+        Random random = new Random(1);
+        List<String> ids = List.of("a", "b", "c", "d", "e");
+        for (int round = 0; round < 3_000; round++) {
+            int inputs = 1 + random.nextInt(4);
+            List<PipeRecipes.Need<Stack>> needs = new ArrayList<>();
+            List<Set<String>> wanted = new ArrayList<>();
+            for (int need = random.nextInt(4); need >= 0; need--) {
+                Set<String> takes = new HashSet<>(List.of(ids.get(random.nextInt(5))));
+                ids.stream().filter(id -> random.nextInt(4) == 0).forEach(takes::add);
+                wanted.add(takes);
+                needs.add(new PipeRecipes.Need<>("need" + need, stack -> takes.contains(stack.id()), null, 1));
+            }
+            List<String> shuffled = new ArrayList<>(ids);
+            Collections.shuffle(shuffled, random);
+            List<Stack> present = shuffled.subList(0, random.nextInt(inputs)).stream()
+                    .map(id -> stack(id, 1))
+                    .toList();
+            Stack offered = stack(shuffled.getLast(), 1);
+            List<Stack> with = new ArrayList<>(present);
+            with.add(offered);
+            int after = most(wanted, with, 0, 0);
+            boolean expected = needs.size() <= inputs
+                    && after > most(wanted, present, 0, 0)
+                    && needs.size() - after <= inputs - present.size() - 1;
+
+            boolean starts = PipeRecipes.starts(
+                    lists,
+                    List.of(new PipeRecipes.Candidate<>("recipes", "test:r" + round, () -> needs)),
+                    offered,
+                    present,
+                    inputs,
+                    items);
+
+            assertThat(starts)
+                    .as("%s %s + %s in %s", wanted, present, offered, inputs)
+                    .isEqualTo(expected);
+        }
+    }
+
+    /** The most needs that can each have a stack of their own, by trying every way. */
+    private static int most(List<Set<String>> needs, List<Stack> stacks, int need, int used) {
+        if (need == needs.size()) {
+            return 0;
+        }
+        int best = most(needs, stacks, need + 1, used);
+        for (int i = 0; i < stacks.size(); i++) {
+            if ((used & 1 << i) == 0 && needs.get(need).contains(stacks.get(i).id())) {
+                best = Math.max(best, 1 + most(needs, stacks, need + 1, used | 1 << i));
+            }
+        }
+        return best;
+    }
+
+    private static PipeRecipes.Need<Stack> metal() {
+        return new PipeRecipes.Need<>(
+                "metal", stack -> stack.id().equals("gold") || stack.id().equals("iron"), null, 1);
+    }
+
     private PipeSlots<Stack> machine(Box box, PipeRecipes.Candidate<Stack>... recipes) {
         AddonLists lists = new AddonLists(new FakeClashes(), new RecordingLog());
         return PipeSlots.machine(
@@ -86,7 +158,7 @@ class PipeSlotsTest {
 
     @SafeVarargs
     private static PipeRecipes.Candidate<Stack> recipe(String id, PipeRecipes.Need<Stack>... needs) {
-        return new PipeRecipes.Candidate<>(id, () -> List.of(needs));
+        return new PipeRecipes.Candidate<>("recipes", id, () -> List.of(needs));
     }
 
     private static PipeRecipes.Need<Stack> only(String id) {

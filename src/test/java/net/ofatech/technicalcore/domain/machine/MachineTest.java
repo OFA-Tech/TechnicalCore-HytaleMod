@@ -12,6 +12,7 @@ import net.ofatech.technicalcore.domain.liquid.ContentAmount;
 import net.ofatech.technicalcore.domain.liquid.MachineTanks;
 import net.ofatech.technicalcore.domain.liquid.Tank;
 import net.ofatech.technicalcore.domain.liquid.TankData;
+import net.ofatech.technicalcore.domain.liquid.TankType;
 import org.junit.jupiter.api.Test;
 
 class MachineTest {
@@ -503,6 +504,34 @@ class MachineTest {
 
         assertThat(format.read(format.write(block)).value().value().data().jobs())
                 .containsExactly(job);
+    }
+
+    @Test
+    void theEnergyTakenIsWhatEachTankRecordsAndUnpricedContentsCarryNone() {
+        MachineTanks tanks = new MachineTanks(
+                List.of(
+                        tank(new TankData(WATER, 100, 5)),
+                        tank(new TankData(STEAM, 100, 3)),
+                        tank(new TankData("test:mud", 100))),
+                List.of());
+        List<ContentAmount> needs = List.of(
+                new ContentAmount(LIQUIDS, WATER, 10),
+                new ContentAmount(LIQUIDS, STEAM, 10),
+                new ContentAmount(LIQUIDS, "test:mud", 10));
+
+        assertThat(tanks.energyOf(needs)).hasValue(80);
+        assertThat(tanks.take(needs)).hasValue(80);
+    }
+
+    @Test
+    void aFullTankOfTheLargestSizeAndWorthStillCounts() {
+        long most = 1_000_000_000_000L;
+        Tank full = new Tank(LIQUIDS, most, new TankData(WATER, most, 1_000_000));
+
+        assertThat(new MachineTanks(List.of(full), List.of())
+                        .take(List.of(new ContentAmount(LIQUIDS, WATER, 1_000_000_000))))
+                .hasValue(1_000_000_000L * 1_000_000);
+        assertThatThrownBy(() -> TankType.of(LIQUIDS, most + 1)).isInstanceOf(DomainException.class);
     }
 
     private static final String LIQUIDS = "technicalcore:liquids";

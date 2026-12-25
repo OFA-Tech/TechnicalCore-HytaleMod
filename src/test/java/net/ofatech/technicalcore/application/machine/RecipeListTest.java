@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Supplier;
 import net.ofatech.technicalcore.application.addon.AddonLists;
 import net.ofatech.technicalcore.application.event.DomainEventBus;
 import net.ofatech.technicalcore.application.machine.PlacedBlocksTest.Host;
@@ -558,17 +559,90 @@ class RecipeListTest {
 
     @Test
     void anEntryIsWarnedAboutOncePerKindAndAgainAfterItIsReplaced() {
-        lists.warnOnce("test:x", "one", "first");
-        lists.warnOnce("test:x", "two", "second");
-        lists.warnOnce("test:x", "two", "second");
+        lists.warnOnce("recipes", "test:x", "one", "first");
+        lists.warnOnce("recipes", "test:x", "two", "second");
+        lists.warnOnce("recipes", "test:x", "two", "second");
         assertThat(log.lines).containsSubsequence("WARN first", "WARN second").containsOnlyOnce("WARN second");
 
         Subscription entry = lists.recipes().add("test", "test:x", 1, () -> gems());
-        lists.warnOnce("test:x", "one", "first");
+        lists.warnOnce("recipes", "test:x", "one", "first");
         entry.close();
-        lists.warnOnce("test:x", "one", "first");
+        lists.warnOnce("recipes", "test:x", "one", "first");
 
         assertThat(log.lines.stream().filter("WARN first"::equals)).hasSize(3);
+    }
+
+    @Test
+    void workThatGivesNothingIsEmptyAndNotAFailure() {
+        assertThat(lists.attempt("recipes", "test:none", () -> null)).isEmpty();
+        assertThat(log.lines).isEmpty();
+    }
+
+    @Test
+    void aFuelAndARecipeOfTheSameIdAreWarnedAboutApart() {
+        fuel("test", "test:same", 1, ItemMatch.material("controlcore:iron", "plate"), 3);
+        recipe(
+                "test:same",
+                RecipeType.of(
+                        "Press", 500, List.of(new Ingredient("rock", 1)), List.of(new Result("Empty", 1, 1_000))));
+        ItemFacts broken = new ItemFacts(
+                "rock",
+                () -> {
+                    throw new IllegalStateException("no material list");
+                },
+                Map.of(),
+                List.of());
+        host.inputs.add("rock");
+
+        run(100);
+        lists.burnMillis(broken, 0);
+
+        assertThat(log.lines.stream().filter(line -> line.contains("test:same")))
+                .hasSize(2);
+    }
+
+    @Test
+    void anOutOfMemoryIsNeverSkipped() {
+        OutOfMemoryError full = new OutOfMemoryError("test");
+
+        assertThatThrownBy(() -> lists.attempt("recipes", "test:x", () -> {
+                    throw full;
+                }))
+                .isSameAs(full);
+        assertThatThrownBy(() -> lists.skip("recipes", "test:x", full)).isSameAs(full);
+    }
+
+    @Test
+    void aFuelTakenOutAfterALookupIsNoLongerFound() {
+        Subscription coal = fuel("test", "test:coal", 1, ItemMatch.item("coal"), 9);
+        assertThat(burns(subject("coal", "Fuel"))).isEqualTo(9);
+
+        coal.close();
+
+        assertThat(lists.fuel(subject("coal", "Fuel"))).isEmpty();
+    }
+
+    @Test
+    void whatPipesKeepIsBuiltOnceUntilItIsCleared() {
+        PipeRecipes.Kept<String> kept = new PipeRecipes.Kept<>();
+        AtomicInteger built = new AtomicInteger();
+        AtomicInteger asked = new AtomicInteger();
+        Supplier<List<PipeRecipes.Candidate<String>>> make = () -> {
+            built.incrementAndGet();
+            return List.of(new PipeRecipes.Candidate<>("recipes", "test:x", () -> {
+                asked.incrementAndGet();
+                return List.of();
+            }));
+        };
+
+        for (int pass = 1; pass <= 2; pass++) {
+            kept.get("press", make).getFirst().needs().get();
+            kept.get("press", make).getFirst().needs().get();
+
+            assertThat(built).hasValue(pass);
+            assertThat(asked).hasValue(pass);
+            kept.clear();
+        }
     }
 
     @Test

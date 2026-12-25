@@ -132,7 +132,8 @@ final class BlockSystems {
                                     new HytaleSurroundings(chunkGrid, pos, materials::ofLiquid),
                                     lists,
                                     items,
-                                    materials));
+                                    materials,
+                                    world.pipeRecipes()));
             world.add(ref, new Live(grid, pos, section, blockType));
             PlayerId player = reason == AddReason.SPAWN ? grid.placedBy(pos) : null;
             if (player != null) {

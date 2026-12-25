@@ -87,7 +87,7 @@ public final class AddonLists {
                 log,
                 id -> {
                     changes.incrementAndGet();
-                    forget(id);
+                    forget(key, id);
                 },
                 reserved);
     }
@@ -122,11 +122,12 @@ public final class AddonLists {
     }
 
     /** @return the fuel entry for an item: the most exact way of naming it wins, then the clash rule */
-    /** The first listed fuel that matches, the narrowest way of naming first. */
     public Optional<FuelType> fuel(ItemMatch.Subject item) {
         return rankedFuels().stream()
                 .filter(fuel -> attempt(
-                                fuel.getKey(), () -> fuel.getValue().what().matches(item))
+                                "fuels",
+                                fuel.getKey(),
+                                () -> fuel.getValue().what().matches(item))
                         .orElse(false))
                 .map(Map.Entry::getValue)
                 .min(Comparator.comparing(fuel -> fuel.what().by()));
@@ -146,35 +147,34 @@ public final class AddonLists {
         return recipes;
     }
 
-    /** Logs a warning the first time for each key. */
     /** Logs a warning the first time for each entry and kind of message, until the entry changes. */
-    public void warnOnce(String id, String kind, String message) {
-        if (warned.add(folded(id) + "\n" + kind)) {
+    public void warnOnce(String list, String id, String kind, String message) {
+        if (warned.add(key(list, id) + kind)) {
             log.warn(message);
         }
     }
 
-    private void forget(String id) {
-        warned.removeIf(key -> key.startsWith(folded(id) + "\n"));
+    private void forget(String list, String id) {
+        warned.removeIf(key -> key.startsWith(key(list, id)));
     }
 
-    private static String folded(String id) {
-        return id.toLowerCase(Locale.ROOT);
+    private static String key(String list, String id) {
+        return list + "\n" + id.toLowerCase(Locale.ROOT) + "\n";
     }
 
     /** @return empty if the work threw, so one bad recipe or fuel costs only itself */
-    public <T> Optional<T> attempt(String id, Supplier<T> work) {
+    public <T> Optional<T> attempt(String list, String id, Supplier<T> work) {
         try {
-            return Optional.of(work.get());
+            return Optional.ofNullable(work.get());
         } catch (RuntimeException | Error e) {
-            skip(id, e);
+            skip(list, id, e);
             return Optional.empty();
         }
     }
 
-    public void skip(String id, Throwable e) {
+    public void skip(String list, String id, Throwable e) {
         RuleCalls.rethrowIfTheMachines(e);
-        warnOnce(id, "skipped", "Skipped " + id + ": " + e.getMessage());
+        warnOnce(list, id, "skipped", "Skipped " + id + ": " + e.getMessage());
     }
 
     /** @return how long this item burns, a listed fuel before the game's own, 0 if it is none */

@@ -32,7 +32,7 @@ public final class ListedRecipes {
             AddonLists lists, MachineType machine, BiPredicate<ItemMatch, S> matches, BlockHost<S> host) {
         return lists.recipes().all().entrySet().stream()
                 .filter(listed -> listed.getValue().bench().equals(machine.bench()))
-                .map(listed -> new PipeRecipes.Candidate<S>(listed.getKey(), () -> {
+                .map(listed -> new PipeRecipes.Candidate<S>("recipes", listed.getKey(), () -> {
                     RecipeType type = listed.getValue();
                     return results(type, host) == null
                             ? null
