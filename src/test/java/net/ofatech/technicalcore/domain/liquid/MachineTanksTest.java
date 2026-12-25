@@ -1,6 +1,7 @@
 package net.ofatech.technicalcore.domain.liquid;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -86,6 +87,13 @@ class MachineTanksTest {
         assertThat(tanks.takes(0, WATER)).isTrue();
         assertThat(tanks.takes(1, WATER)).isFalse();
         assertThat(tanks.takes(1, OIL)).isTrue();
+    }
+
+    @Test
+    void anOutputIsAsLimitedAsWhatARecipeTakes() {
+        assertThat(out(LIQUIDS, WATER, 1_000_000_000).data().amount()).isEqualTo(1_000_000_000);
+        assertThatThrownBy(() -> out(LIQUIDS, WATER, 1_000_000_001))
+                .isInstanceOf(net.ofatech.technicalcore.domain.guard.DomainException.class);
     }
 
     private static Tank tank(String kind, long capacity, TankData data) {

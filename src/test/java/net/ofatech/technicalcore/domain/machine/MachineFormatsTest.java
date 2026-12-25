@@ -189,6 +189,51 @@ class MachineFormatsTest {
         }
     }
 
+    @Test
+    @SuppressWarnings("unchecked")
+    void aDamagedWorthIsNotReadAsNothing() {
+        SavedData good = MACHINE.write(new MachineBlock<>(
+                "a:b",
+                Access.NOBODY,
+                new MachineData<>(
+                        1,
+                        List.of(),
+                        List.of(),
+                        0,
+                        List.of(new Job<>(
+                                List.of("ore"),
+                                List.of("bar"),
+                                100,
+                                40,
+                                List.of(),
+                                List.of(),
+                                List.of(new net.ofatech.technicalcore.domain.liquid.MachineTanks.Output(
+                                        "test:liquids",
+                                        new net.ofatech.technicalcore.domain.liquid.TankData("test:steam", 3, 2))))))));
+        Map<String, Object> job =
+                (Map<String, Object>) ((List<Object>) good.values().get("Jobs")).getFirst();
+        Map<String, Object> made = new HashMap<>((Map<String, Object>) ((List<Object>) job.get("Made")).getFirst());
+        made.put("Worth", "much");
+        Map<String, Object> broken = new HashMap<>(job);
+        broken.put("Made", List.of(made));
+        Map<String, Object> values = new HashMap<>(good.values());
+        values.put("Jobs", List.of(broken));
+
+        assertThat(MACHINE.read(new SavedData(good.version(), values))
+                        .value()
+                        .error()
+                        .code())
+                .isEqualTo("Save.Broken");
+
+        var tank = net.ofatech.technicalcore.domain.liquid.TankData.FORMAT;
+        Map<String, Object> inTank =
+                new HashMap<>(Map.of("Type", "a:b", "Private", false, "Content", "test:steam", "Amount", 3L));
+        assertThat(tank.read(new SavedData(1, inTank)).value().value().data().worth())
+                .isZero();
+        inTank.put("Worth", "much");
+        assertThat(tank.read(new SavedData(1, inTank)).value().error().code()).isEqualTo("Save.Broken");
+    }
+
     private static Job<String> job(long paid) {
         return new Job<>(List.of("ore"), List.of("bar"), 100, paid);
     }

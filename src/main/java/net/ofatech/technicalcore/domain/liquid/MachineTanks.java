@@ -1,5 +1,6 @@
 package net.ofatech.technicalcore.domain.liquid;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
@@ -18,7 +19,24 @@ import net.ofatech.technicalcore.domain.guard.Guard;
  */
 public record MachineTanks(List<Tank> inputs, List<Tank> outputs, ToLongFunction<String> value) {
 
-    /** What a job gives into a tank of a kind, with the energy value it was checked with. */
+    /**
+     * What one tank holds, as a machine saves it.
+     *
+     * @param index among the tanks of its side
+     */
+    public record Stored(boolean input, int index, String kind, TankData data) {
+        public Stored {
+            Guard.notBlank(kind, "kind");
+            if (index < 0 || data.content() == null) {
+                throw new DomainException("Only a tank that holds something is saved, not " + index);
+            }
+        }
+    }
+
+    /**
+     * What a job gives into a tank of a kind. Its energy value is the one the recipe was checked with; pouring gives no
+     * more than a unit is worth in that server run.
+     */
     public record Output(String kind, TankData data) {
         public Output {
             Guard.notBlank(kind, "kind");
@@ -26,6 +44,7 @@ public record MachineTanks(List<Tank> inputs, List<Tank> outputs, ToLongFunction
             if (data.content() == null) {
                 throw new DomainException("A recipe cannot pour out nothing");
             }
+            Guard.inRange(data.amount(), 1, ContentAmount.MOST, "amount");
         }
     }
 
@@ -102,6 +121,30 @@ public record MachineTanks(List<Tank> inputs, List<Tank> outputs, ToLongFunction
                 all.get(i).restore(before.get(i));
             }
         };
+    }
+
+    public boolean none() {
+        return inputs.isEmpty() && outputs.isEmpty();
+    }
+
+    /** @return what the tanks hold now */
+    public List<Stored> stored() {
+        List<Stored> all = new ArrayList<>();
+        for (boolean input : new boolean[] {true, false}) {
+            List<Tank> side = input ? inputs : outputs;
+            for (int i = 0; i < side.size(); i++) {
+                if (side.get(i).data().content() != null) {
+                    all.add(new Stored(
+                            input, i, side.get(i).cargo(), side.get(i).data()));
+                }
+            }
+        }
+        return all;
+    }
+
+    /** @return whether all of it would have room in empty output tanks, so that waiting can help */
+    public boolean couldHold(List<Output> results) {
+        return fill(outputs.stream().map(Tank::emptied).toList(), results);
     }
 
     /** @return whether all of it has room at once */

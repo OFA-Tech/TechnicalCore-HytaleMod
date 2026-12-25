@@ -86,6 +86,8 @@ trust.
   the sum between 1 and 64.
 - Each running job takes up to the machine's watts, and the screen shows what all of them take together.
 - Jobs that are already running finish when a `JOBS` upgrade is taken out. No new one starts until there is room.
+- `MachineType.tanks(...)` declares tanks. Nothing can fill them yet: no recipe or pipe of another mod reaches them.
+  A `CAPACITY` upgrade makes them larger. A block whose entry loses the tank of something saved stays off and keeps it.
 
 ## Recipes with chance results
 
@@ -290,6 +292,7 @@ content id. Every block of ours uses that one value on both sides.
 |---|---|---|
 | `Heat` | a boiler's data | joules of heat taken in, not used yet |
 | `Opened` | a steam engine's data | joules taken out of its steam, not used yet |
+| `Tanks` | a machine's data | what each of its tanks holds |
 | `Chances` | a job in a machine's data | the chance of each result, in thousandths; gone once rolled |
 
 Older data has one `Joules` field instead of `Heat` and `Opened`. With water saved beside it, it is read as a boiler's

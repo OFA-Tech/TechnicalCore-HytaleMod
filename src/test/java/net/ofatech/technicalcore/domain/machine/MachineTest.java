@@ -487,6 +487,30 @@ class MachineTest {
     }
 
     @Test
+    void aDeliveryWhoseItemsDoNotFitLeavesTheTanksAsTheyWere() {
+        Tank out = tank(TankData.EMPTY);
+        MachineTanks tanks = tanks(tank(new TankData(WATER, 40)), out);
+        Machine<String> machine = machine(BUFFER);
+        run(machine, wash(40, 30), slots, tanks, 10);
+        slots.outputs.add("bar");
+
+        assertThat(run(machine, null, slots, tanks, 100)).isEqualTo(MachineState.OUTPUT_FULL);
+        assertThat(out.data()).isEqualTo(TankData.EMPTY);
+        assertThat(machine.data().jobs()).hasSize(1);
+    }
+
+    @Test
+    void aSavedJobWorthMoreThanThisRunPoursExactlyThisRunsValue() {
+        Tank out = tank(TankData.EMPTY);
+        Machine<String> machine = machine(BUFFER);
+        run(machine, heating(10, 30), slots, tanks(tank(new TankData(WATER, 20, 5)), out), 10);
+
+        run(machine, null, slots, tanks(tank(TankData.EMPTY), out, 1), 100);
+
+        assertThat(out.data()).isEqualTo(new TankData(STEAM, 30, 1));
+    }
+
+    @Test
     void breakingGivesTheItemsBackAndLosesTheContentsOfTheJob() {
         Machine<String> machine = machine(BUFFER);
         run(machine, wash(40, 30), slots, tanks(tank(new TankData(WATER, 40)), tank(TankData.EMPTY)), 10);
@@ -618,7 +642,8 @@ class MachineTest {
                 List.of(),
                 new Recipe.Rank(0, 0, ""),
                 List.of(),
-                Collections.nCopies(10, new MachineTanks.Output(LIQUIDS, new TankData(STEAM, most, 1_000_000))));
+                Collections.nCopies(
+                        10_000, new MachineTanks.Output(LIQUIDS, new TankData(STEAM, 1_000_000_000, 1_000_000))));
         Machine<String> machine = machine(BUFFER);
 
         run(machine, huge, slots, new MachineTanks(List.of(), out, content -> 1_000_000), 100);
@@ -777,7 +802,7 @@ class MachineTest {
         var format = MachineFormats.<String>machine(item -> item, item -> (String) item);
         var block = new MachineBlock<>("test:washer", Access.NOBODY, java.util.Set.of(), data(0, null));
 
-        assertThat(format.write(block).version()).isEqualTo(2);
+        assertThat(format.write(block).version()).isEqualTo(3);
     }
 
     @Test

@@ -12,7 +12,8 @@ import net.ofatech.technicalcore.domain.guard.DomainException;
 import net.ofatech.technicalcore.domain.liquid.MachineTanks;
 
 /**
- * The job rules every machine follows. Items are always in the slots or inside the job, never in both.
+ * The job rules every machine follows. Items are always in the slots or inside the job, never in both; contents are in
+ * the tanks or inside the job.
  *
  * @param <S> an item stack
  */
@@ -133,7 +134,7 @@ public final class Machine<S> implements Device {
                 if (taken) {
                     List<Job<S>> jobs = new ArrayList<>(data.jobs());
                     jobs.add(job);
-                    change(data.energy(), jobs);
+                    change(data.energy(), jobs, tanks);
                 }
             }
         }
@@ -161,7 +162,7 @@ public final class Machine<S> implements Device {
             if (job.done() && deliver(job, slots, tanks)) {
                 // Off the list at once: a later delivery that throws must not bring this one twice.
                 left.remove(i);
-                change(data.energy(), left);
+                change(data.energy(), left, tanks);
                 finished = true;
             } else {
                 full |= job.done();
@@ -252,7 +253,7 @@ public final class Machine<S> implements Device {
         }
         List<S> all = new ArrayList<>(data.paidForTier());
         all.addAll(paid);
-        data = new MachineData<>(data.tier() + 1, data.upgrades(), all, data.energy(), data.jobs());
+        data = new MachineData<>(data.tier() + 1, data.upgrades(), all, data.energy(), data.jobs(), data.tanks());
         capacity = newCapacity;
     }
 
@@ -268,10 +269,22 @@ public final class Machine<S> implements Device {
     }
 
     private void change(List<S> upgrades) {
-        data = new MachineData<>(data.tier(), upgrades, data.paidForTier(), data.energy(), data.jobs());
+        data = new MachineData<>(data.tier(), upgrades, data.paidForTier(), data.energy(), data.jobs(), data.tanks());
     }
 
     private void change(long energy, List<Job<S>> jobs) {
-        data = new MachineData<>(data.tier(), data.upgrades(), data.paidForTier(), energy, jobs);
+        data = new MachineData<>(data.tier(), data.upgrades(), data.paidForTier(), energy, jobs, data.tanks());
+    }
+
+    /** Jobs and tanks change in one record, so that no save can hold one without the other. */
+    private void change(long energy, List<Job<S>> jobs, MachineTanks tanks) {
+        // A step without tanks must not forget saved ones.
+        data = new MachineData<>(
+                data.tier(),
+                data.upgrades(),
+                data.paidForTier(),
+                energy,
+                jobs,
+                tanks.none() ? data.tanks() : tanks.stored());
     }
 }

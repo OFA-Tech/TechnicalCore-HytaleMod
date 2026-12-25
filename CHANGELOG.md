@@ -29,6 +29,7 @@
 - Recipes and fuels another mod adds can name items by id, material and form, tag or resource type, and a result
   can name a material. Not tested in the game yet. For mod authors: `RecipeType.Ingredient` and
   `RecipeType.Result` have `what()` instead of `item()`, and `FuelType.item()` is now `what()`.
+- Machines are saved in format 3. An older version of the mod keeps such a machine switched off, with its data.
 - Private machines: only the owner or an admin can use, change or break them.
 - API for other mods: add machines, sources, stores and lines of power, fuels, upgrades, converters, pipes and tanks,
   read and change placed blocks, and hear events. `exampleaddon/` shows a complete addon machine.

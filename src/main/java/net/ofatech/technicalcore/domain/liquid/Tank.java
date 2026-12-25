@@ -32,6 +32,10 @@ public final class Tank implements Container {
         return new Tank(kind, capacity, data, only);
     }
 
+    Tank emptied() {
+        return new Tank(kind, capacity, TankData.EMPTY, only);
+    }
+
     void restore(TankData before) {
         data = before;
     }

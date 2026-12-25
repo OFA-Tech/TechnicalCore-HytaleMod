@@ -40,6 +40,7 @@ import net.ofatech.technicalcore.domain.line.Face;
 import net.ofatech.technicalcore.domain.line.Line;
 import net.ofatech.technicalcore.domain.liquid.Bucket;
 import net.ofatech.technicalcore.domain.liquid.Contents;
+import net.ofatech.technicalcore.domain.liquid.MachineTanks;
 import net.ofatech.technicalcore.domain.liquid.Tank;
 import net.ofatech.technicalcore.domain.liquid.TankData;
 import net.ofatech.technicalcore.domain.liquid.TankType;
@@ -1131,6 +1132,12 @@ public final class PlacedBlocks<S> {
         /** Whether a listed recipe has its ingredients but a result has no item. */
         private boolean noResult;
 
+        /** Why a job waits for a tank, as a text key, or empty. */
+        private String waits = "";
+
+        /** Its entry has no tank for something saved, so it is treated like a machine without its entry. */
+        private boolean misfit;
+
         private final BlockPos pos;
         private final String type;
         private final BlockHost<S> host;
@@ -1166,16 +1173,70 @@ public final class PlacedBlocks<S> {
             Recipe<S> next = before < most ? priced(recipe()) : null;
             Counting slots = new Counting(host.slots());
             long waiting = waiting();
-            state = machine.step(next, slots, joules, most, dice);
-            int started = machine.data().jobs().size() + slots.delivered - before;
-            for (int i = 0; i < started; i++) {
-                happened.add(new JobStarted(address(pos), type));
+            MachineTanks tanks = tanks();
+            int started;
+            try {
+                state = machine.step(next, slots, tanks, joules, most, dice);
+            } finally {
+                // Also when a later delivery throws: what was done before it happened.
+                started = machine.data().jobs().size() + slots.delivered - before;
+                for (int i = 0; i < started; i++) {
+                    happened.add(new JobStarted(address(pos), type));
+                }
+                for (int i = 0; i < slots.delivered; i++) {
+                    happened.add(new JobFinished(address(pos), type));
+                }
             }
-            for (int i = 0; i < slots.delivered; i++) {
-                happened.add(new JobFinished(address(pos), type));
-            }
+            waits = waits(tanks, next);
             // A job that is done but cannot be delivered has been rolled, so it is saved at once.
             return started > 0 || slots.delivered > 0 || waiting() > waiting;
+        }
+
+        private MachineTanks tanks() {
+            List<Tank> in = new ArrayList<>();
+            List<Tank> out = new ArrayList<>();
+            for (MachineType.TankSlot slot : entry.tanks()) {
+                List<Tank> side = slot.input() ? in : out;
+                int index = side.size();
+                TankData held = machine.data().tanks().stream()
+                        .filter(tank -> tank.input() == slot.input() && tank.index() == index)
+                        .map(MachineTanks.Stored::data)
+                        .findFirst()
+                        .orElse(TankData.EMPTY);
+                long capacity = Math.clamp(slot.capacity() * percent(UpgradeType.CAPACITY) / 100, 1, TankData.MOST);
+                side.add(new Tank(slot.kind(), capacity, held));
+            }
+            return new MachineTanks(in, out, lists::energyValue);
+        }
+
+        /** A full tank empties by itself or by pipes. A missing one needs the addon or the admin. */
+        private String waits(MachineTanks tanks, Recipe<S> next) {
+            List<MachineTanks.Output> made = new ArrayList<>();
+            boolean full = false;
+            for (Job<S> job : machine.data().jobs()) {
+                made.addAll(job.made());
+                if (job.done() && !tanks.fits(job.made())) {
+                    if (!tanks.couldHold(job.made())) {
+                        if (reported.add("noTank " + pos)) {
+                            log.warn(type + " at " + pos
+                                    + ": a finished job waits, no output tank of this machine can hold what it made");
+                        }
+                        return "technicalcore.machine.noTank";
+                    }
+                    full = true;
+                }
+            }
+            if (!full
+                    && state == MachineState.OUTPUT_FULL
+                    && next != null
+                    && !next.made().isEmpty()) {
+                if (!tanks.couldHold(next.made())) {
+                    return "technicalcore.machine.noTank";
+                }
+                made.addAll(next.made());
+                full = !tanks.fits(made);
+            }
+            return full ? "technicalcore.machine.tankFull" : "";
         }
 
         private long waiting() {
@@ -1216,7 +1277,14 @@ public final class PlacedBlocks<S> {
                             null,
                             false,
                             chances(data))
-                    .withReason(noResult && data.jobs().isEmpty() ? "technicalcore.machine.noResult" : "");
+                    .withReason(reason(data));
+        }
+
+        private String reason(MachineData<S> data) {
+            if (misfit) {
+                return "technicalcore.machine.shapeChanged";
+            }
+            return noResult && data.jobs().isEmpty() ? "technicalcore.machine.noResult" : waits;
         }
 
         private Map<String, Integer> chances(MachineData<S> data) {
@@ -1280,7 +1348,7 @@ public final class PlacedBlocks<S> {
                     List<Integer> chances = type.results().stream()
                             .map(RecipeType.Result::chance)
                             .toList();
-                    best = new Recipe<>(taken.get(), results, type.joules(), chances, rank);
+                    best = new Recipe<>(taken.get(), results, type.joules(), chances, rank, List.of(), List.of());
                 } catch (RuntimeException | java.lang.Error e) {
                     lists.skip(AddonLists.RECIPES, listed.getKey(), e);
                 }
@@ -1293,18 +1361,13 @@ public final class PlacedBlocks<S> {
         private Recipe<S> priced(Recipe<S> recipe) {
             return recipe == null
                     ? null
-                    : new Recipe<>(
-                            recipe.ingredients(),
-                            recipe.results(),
+                    : recipe.at(
                             Math.clamp(recipe.joules() * percent(UpgradeType.ENERGY) / 100, 1, Cable.MAX),
                             recipe.chances().stream()
                                     .map(chance -> chance >= 1_000
                                             ? chance
                                             : (int) Math.min(1_000, chance * percent(UpgradeType.CHANCE) / 100))
-                                    .toList(),
-                            recipe.rank(),
-                            recipe.used(),
-                            recipe.made());
+                                    .toList());
         }
 
         private long percent(String value) {
@@ -2451,16 +2514,34 @@ public final class PlacedBlocks<S> {
         Body<S> body = new Off<>(BlockKind.MACHINE, type, saved, why(entry), null);
         if (data.isPresent()) {
             MachineData<S> inside = data.get().data();
-            body = new MachineBody(
+            boolean misfit = !missing && !fits(entry.get(), inside);
+            if (misfit) {
+                log.warn(
+                        type + " at " + pos + " stays off and keeps its data: its entry has no tank for what is in it");
+            }
+            boolean off = missing || misfit;
+            MachineBody machine = new MachineBody(
                     pos,
                     type,
                     host,
-                    entry.orElse(null),
-                    missing
+                    off ? null : entry.get(),
+                    off
                             ? Machine.withoutType(inside)
                             : new Machine<>(entry.get().tier(inside.tier()).capacity(), inside));
+            machine.misfit = misfit;
+            body = machine;
         }
         return new Block<>(BlockKind.MACHINE, type, host, body, accessOf(data), closedOf(data), saved);
+    }
+
+    private static <S> boolean fits(MachineType entry, MachineData<S> data) {
+        return data.tanks().stream().allMatch(stored -> {
+            List<MachineType.TankSlot> side = entry.tanks().stream()
+                    .filter(slot -> slot.input() == stored.input())
+                    .toList();
+            return stored.index() < side.size()
+                    && side.get(stored.index()).kind().equals(stored.kind());
+        });
     }
 
     private static <D> BiFunction<Access, Set<Face>, SavedData> blank(

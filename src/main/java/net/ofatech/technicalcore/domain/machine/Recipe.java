@@ -40,6 +40,11 @@ public record Recipe<S>(
         }
     }
 
+    /** @return the same recipe, contents included, at another price and with other chances */
+    public Recipe<S> at(long price, List<Integer> odds) {
+        return new Recipe<>(ingredients, results, price, odds, rank, used, made);
+    }
+
     public Recipe(List<S> ingredients, List<S> results, long joules) {
         this(ingredients, results, joules, List.of(), new Rank(0, 0, ""));
     }

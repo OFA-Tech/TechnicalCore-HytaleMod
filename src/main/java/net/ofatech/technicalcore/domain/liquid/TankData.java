@@ -1,5 +1,6 @@
 package net.ofatech.technicalcore.domain.liquid;
 
+import java.util.Map;
 import java.util.regex.Pattern;
 import net.ofatech.technicalcore.domain.guard.DomainException;
 import net.ofatech.technicalcore.domain.machine.MachineBlock;
@@ -30,9 +31,13 @@ public record TankData(String content, long amount, long worth) {
                 }
             },
             values -> new TankData(
-                    (String) values.get("Content"),
-                    ((Number) values.get("Amount")).longValue(),
-                    values.get("Worth") instanceof Number worth ? worth.longValue() : 0));
+                    (String) values.get("Content"), ((Number) values.get("Amount")).longValue(), savedWorth(values)));
+
+    /** A missing value is 0. A damaged one throws, so that the data is kept untouched. */
+    public static long savedWorth(Map<?, ?> values) {
+        Object worth = values.get("Worth");
+        return worth == null ? 0 : ((Number) worth).longValue();
+    }
 
     public TankData(String content, long amount) {
         this(content, amount, 0);

@@ -49,8 +49,10 @@ public final class MachineFormats {
     public static <S> SaveFormat<MachineBlock<MachineData<S>>> machine(
             Function<S, Object> writeItem, Function<Object, S> readItem) {
         return format(
-                // Version 2 may hold contents in a job, which an older jar would drop: it reads this as too new.
-                List.of(UnaryOperator.identity()),
+                // Version 2 may hold contents in a job and version 3 in tanks. An older jar would drop them, so it
+                // reads
+                // them as too new.
+                List.of(UnaryOperator.identity(), UnaryOperator.identity()),
                 (data, values) -> {
                     values.put("Tier", data.tier());
                     values.put("Upgrades", map(data.upgrades(), writeItem));
@@ -63,13 +65,17 @@ public final class MachineFormats {
                                         .map(job -> job(job, writeItem))
                                         .toList());
                     }
+                    if (!data.tanks().isEmpty()) {
+                        values.put("Tanks", map(data.tanks(), MachineFormats::tank));
+                    }
                 },
                 values -> new MachineData<>(
                         Math.toIntExact(number(values, "Tier")),
                         map((List<?>) values.get("Upgrades"), readItem),
                         map((List<?>) values.get("PaidForTier"), readItem),
                         number(values, "Energy"),
-                        jobs(values, readItem)));
+                        jobs(values, readItem),
+                        contents(values, "Tanks", MachineFormats::tank)));
     }
 
     private static <S> Map<String, Object> job(Job<S> job, Function<S, Object> writeItem) {
@@ -96,6 +102,22 @@ public final class MachineFormats {
                                     made.data().worth())));
         }
         return saved;
+    }
+
+    private static Map<String, Object> tank(MachineTanks.Stored tank) {
+        TankData data = tank.data();
+        Map<String, Object> saved = content(tank.kind(), data.content(), data.amount(), data.worth());
+        saved.put("Input", tank.input());
+        saved.put("Index", tank.index());
+        return saved;
+    }
+
+    private static MachineTanks.Stored tank(Map<?, ?> saved) {
+        return new MachineTanks.Stored(
+                (Boolean) saved.get("Input"),
+                Math.toIntExact(number(saved, "Index")),
+                (String) saved.get("Kind"),
+                new TankData((String) saved.get("Content"), number(saved, "Amount"), TankData.savedWorth(saved)));
     }
 
     /** Machines saved before they could run several jobs have their one under "Job". */
@@ -128,7 +150,7 @@ public final class MachineFormats {
                                         new TankData(
                                                 (String) each.get("Content"),
                                                 number(each, "Amount"),
-                                                each.get("Worth") instanceof Number worth ? worth.longValue() : 0)))))
+                                                TankData.savedWorth(each))))))
                 .toList();
     }
 

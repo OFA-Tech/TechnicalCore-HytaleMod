@@ -1238,6 +1238,23 @@ class PlacedBlocksTest {
     }
 
     @Test
+    void theJobsDeliveredBeforeALaterDeliveryThrowsAreStillAnnounced() {
+        Map<String, Object> done =
+                Map.of("Ingredients", List.of("ore"), "Results", List.of("bar"), "Joules", 500L, "Paid", 500L);
+        Map<String, Object> values = new HashMap<>(furnaceWith(0, List.of()).values());
+        values.put("Jobs", List.of(done, done));
+        Host furnace = load(0, BlockKind.MACHINE, FURNACE, new SavedData(1, values));
+        furnace.addsBeforeFailing = 1;
+
+        blocks.step(50);
+
+        assertThat(events)
+                .filteredOn(JobFinished.class::isInstance)
+                .containsExactly(new JobFinished(address(0), FURNACE));
+        assertThat((List<?>) furnace.saved.values().get("Jobs")).hasSize(1);
+    }
+
+    @Test
     void aJobThatFitsInOneStepIsAnnouncedInOrder() {
         Host furnace = load(0, BlockKind.MACHINE, FURNACE, furnaceWith(1_000, List.of()));
         furnace.inputs.add("ore");
@@ -1727,6 +1744,166 @@ class PlacedBlocksTest {
         assertThat(furnace.outputs).isEmpty();
     }
 
+    @Test
+    void aRecipeThatOnlyPoursDoesNotStartInAMachineWithoutTanks() {
+        Host furnace = load(0, BlockKind.MACHINE, FURNACE, furnaceWith(1_000, List.of()));
+        furnace.inputs.add("ore");
+        furnace.contents = new Recipe<>(
+                List.of("ore"),
+                List.of("bar"),
+                500,
+                List.of(),
+                furnace.benchRank,
+                List.of(),
+                List.of(new net.ofatech.technicalcore.domain.liquid.MachineTanks.Output(
+                        "technicalcore:liquids", new TankData("test:water", 10))));
+
+        run(1_000);
+
+        assertThat(furnace.inputs).containsExactly("ore");
+        assertThat(furnace.outputs).isEmpty();
+        assertThat(blocks.readout(at(0)).orElseThrow().state()).isEqualTo(Readout.State.OUTPUT_FULL);
+    }
+
+    private static final String WASHER = "test:washer";
+    private static final String LIQUIDS = "technicalcore:liquids";
+    private static final String NO_TANK = "technicalcore.machine.noTank";
+
+    private void addWasher(long in, long out) {
+        lists.machines()
+                .add(
+                        "late",
+                        WASHER,
+                        0,
+                        () -> furnace(500)
+                                .tanks(List.of(
+                                        new MachineType.TankSlot(true, LIQUIDS, in),
+                                        new MachineType.TankSlot(false, LIQUIDS, out))));
+    }
+
+    private static Map<String, Object> tank(boolean input, String content, long amount) {
+        return Map.of("Input", input, "Index", 0, "Kind", LIQUIDS, "Content", content, "Amount", amount);
+    }
+
+    private static SavedData washer(List<String> upgrades, List<Map<String, Object>> tanks) {
+        Map<String, Object> values = new HashMap<>(furnaceWith(1_000, upgrades).values());
+        values.put("Type", WASHER);
+        values.put("Tanks", tanks);
+        return new SavedData(3, values);
+    }
+
+    private static Recipe<String> washing(Host host) {
+        return new Recipe<>(
+                List.of("ore"),
+                List.of("bar"),
+                500,
+                List.of(),
+                host.benchRank,
+                List.of(new ContentAmount(LIQUIDS, "test:water", 40)),
+                List.of(new net.ofatech.technicalcore.domain.liquid.MachineTanks.Output(
+                        LIQUIDS, new TankData("test:mud", 30))));
+    }
+
+    /** Water and mud, in the tanks and in the jobs, counted in jobs done and not done. */
+    private static long washes(SavedData saved) {
+        long total = 0;
+        for (Object each : (List<?>) saved.values().getOrDefault("Tanks", List.of())) {
+            Map<?, ?> tank = (Map<?, ?>) each;
+            total += ((Number) tank.get("Amount")).longValue() * ("test:water".equals(tank.get("Content")) ? 3 : 4);
+        }
+        // 40 water become 30 mud: both count 120.
+        return total + 120L * ((List<?>) saved.values().getOrDefault("Jobs", List.of())).size();
+    }
+
+    @Test
+    void everySaveOfAMachineWithTanksHoldsEveryContentExactlyOnce() {
+        addWasher(1_000, 1_000);
+        Host host = load(0, BlockKind.MACHINE, WASHER, washer(List.of(), List.of(tank(true, "test:water", 80))));
+        host.inputs.addAll(List.of("ore", "ore"));
+        host.contents = washing(host);
+        List<SavedData> saves = new ArrayList<>();
+
+        for (int i = 0; i < 200; i++) {
+            blocks.step(50);
+            saves.add(host.saved);
+            if (host.outputs.size() == 2) {
+                break;
+            }
+        }
+
+        assertThat(host.outputs).hasSize(2);
+        // A stop can fall between any two saves. Each one alone must add up.
+        assertThat(saves)
+                .filteredOn(java.util.Objects::nonNull)
+                .isNotEmpty()
+                .allSatisfy(save -> assertThat(washes(save)).isEqualTo(240));
+        assertThat((List<?>) host.saved.values().get("Tanks")).isEqualTo(List.of(tank(false, "test:mud", 60)));
+    }
+
+    @Test
+    void aJobWaitingForAFullTankSaysSo() {
+        addWasher(1_000, 30);
+        Host host = load(
+                0,
+                BlockKind.MACHINE,
+                WASHER,
+                washer(List.of(), List.of(tank(true, "test:water", 80), tank(false, "test:mud", 30))));
+        host.inputs.add("ore");
+        host.contents = washing(host);
+
+        run(2_000);
+
+        assertThat(blocks.readout(at(0)).orElseThrow().reason()).isEqualTo("technicalcore.machine.tankFull");
+        assertThat(host.inputs).containsExactly("ore");
+    }
+
+    @Test
+    void aFinishedJobNoTankCanHoldIsKeptSaysSoAndGoesOnWhenTheTankIsBack() {
+        Map<String, Object> done = Map.of(
+                "Ingredients", List.of("ore"),
+                "Results", List.of("bar"),
+                "Joules", 500L,
+                "Paid", 500L,
+                "Made", List.of(Map.of("Kind", LIQUIDS, "Content", "test:mud", "Amount", 30L)));
+        Map<String, Object> values = new HashMap<>(furnaceWith(0, List.of()).values());
+        values.put("Jobs", List.of(done));
+        Host host = load(0, BlockKind.MACHINE, FURNACE, new SavedData(3, values));
+
+        run(2_000);
+
+        assertThat(blocks.readout(at(0)).orElseThrow().reason()).isEqualTo(NO_TANK);
+        assertThat(log.lines)
+                .filteredOn(line -> line.contains("no output tank"))
+                .hasSize(1);
+        assertThat(host.outputs).isEmpty();
+    }
+
+    @Test
+    void anUpgradeNeverMakesATankLargerThanSavedDataHolds() {
+        addWasher(TankData.MOST, TankData.MOST);
+        lists.upgrades().add("late", "late:big", 0, () -> UpgradeType.of("big").change(UpgradeType.CAPACITY, 900));
+        Host host = load(0, BlockKind.MACHINE, WASHER, washer(List.of("big"), List.of()));
+
+        run(1_000);
+
+        assertThat(blocks.problems()).isEmpty();
+    }
+
+    @Test
+    void aMachineWhoseEntryLostTheTankOfItsContentsStaysOffAndKeepsThem() {
+        SavedData saved = washer(List.of(), List.of(tank(true, "test:water", 80)));
+        lists.machines().add("late", WASHER, 0, () -> furnace(500));
+        Host host = load(0, BlockKind.MACHINE, WASHER, saved);
+        host.inputs.add("ore");
+
+        run(2_000);
+
+        assertThat(host.inputs).containsExactly("ore");
+        assertThat(blocks.readout(at(0)).orElseThrow().reason()).isEqualTo("technicalcore.machine.shapeChanged");
+        assertThat(blocks.unload(at(0)).values().get("Tanks"))
+                .isEqualTo(saved.values().get("Tanks"));
+    }
+
     private Host load(int x, BlockKind kind, String type, SavedData saved) {
         Host host = new Host();
         blocks.load(at(x), kind, type, saved, Face.UP, host);
@@ -1867,6 +2044,7 @@ class PlacedBlocksTest {
         boolean failing;
         boolean full;
         int room = 1_000;
+        int addsBeforeFailing = -1;
         boolean unsavable;
         Surroundings around;
         final Map<Face, Container> beside = new EnumMap<>(Face.class);
@@ -1983,6 +2161,9 @@ class PlacedBlocksTest {
 
         @Override
         public boolean add(List<String> results) {
+            if (addsBeforeFailing-- == 0) {
+                throw new IllegalStateException("broken slots");
+            }
             if (full) {
                 return false;
             }
