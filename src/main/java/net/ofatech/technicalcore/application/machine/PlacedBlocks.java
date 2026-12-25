@@ -2012,8 +2012,22 @@ public final class PlacedBlocks<S> {
                             data.jobs().stream()
                                     .mapToLong(job -> job.heat().gives())
                                     .sum(),
-                            sides(closed))
+                            sides(closed),
+                            data.jobs().stream().map(this::jobLine).toList())
                     .withReason(reason(data));
+        }
+
+        private Readout.JobLine jobLine(Job<S> job) {
+            Map<String, Integer> results = new LinkedHashMap<>();
+            job.results().forEach(stack -> results.merge(items.id(stack), items.count(stack), Integer::sum));
+            return new Readout.JobLine(
+                    results,
+                    job.made().stream()
+                            .map(out -> new ContentAmount(
+                                    out.kind(), out.data().content(), out.data().amount()))
+                            .toList(),
+                    job.paid(),
+                    job.joules());
         }
 
         /** What can cross a side of it, and what each face lets through now. */

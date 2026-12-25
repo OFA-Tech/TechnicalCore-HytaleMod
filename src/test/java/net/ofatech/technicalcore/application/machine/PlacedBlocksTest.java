@@ -1393,6 +1393,35 @@ class PlacedBlocksTest {
     }
 
     @Test
+    void theReadoutListsEachJobWithWhatItMakesAndHowFarItIs() {
+        lists.upgrades()
+                .add("test", "test:jobs", 0, () -> UpgradeType.of("jobs").change(UpgradeType.JOBS, 1));
+        Host furnace = load(0, BlockKind.MACHINE, FURNACE, furnaceWith(1_000, List.of("jobs")));
+        furnace.inputs.add("ore");
+        run(100);
+        furnace.inputs.add("ore");
+        run(100);
+
+        assertThat(readout(0).jobs())
+                .containsExactly(
+                        new Readout.JobLine(Map.of("bar", 1), List.of(), 100, 500),
+                        new Readout.JobLine(Map.of("bar", 1), List.of(), 50, 500));
+    }
+
+    @Test
+    void theJobListSaysWhatAJobPoursOut() {
+        Host host = washer(300, 100, List.of(tank(true, "test:water", 40)));
+        host.inputs.add("dirt");
+        host.benchRank = new Recipe.Rank(1, 1, "test");
+        run(100);
+
+        assertThat(readout(0).jobs())
+                .singleElement()
+                .extracting(Readout.JobLine::pours)
+                .isEqualTo(List.of(new ContentAmount(LIQUIDS, "test:mud", 30)));
+    }
+
+    @Test
     void anUpgradeForEnergyMakesAJobCostLessAndTheJobKeepsItsPrice() {
         lists.upgrades()
                 .add("test", "test:saver", 0, () -> UpgradeType.of("saver").change(UpgradeType.ENERGY, -20));
@@ -2422,6 +2451,38 @@ class PlacedBlocksTest {
         assertThat(amount(2)).isZero();
 
         blocks.setSide(at(0), Face.WEST, LIQUIDS, SideMode.OUT);
+        run(6_000);
+        assertThat(amount(2)).isEqualTo(60);
+    }
+
+    @Test
+    void aPipeEmptiesAGasTankOnlyThroughASideThatLetsGasOut() {
+        lists.tanks().add("late", "late:gastank", 0, () -> TankType.of(GASES, 16_000));
+        lists.machines()
+                .add(
+                        "late",
+                        "late:boiler",
+                        0,
+                        () -> MachineType.of("Furnace", List.of(MachineType.Tier.of(1_000, 500, Map.of())), 0)
+                                .tanks(List.of(new MachineType.TankSlot(false, GASES, 100))));
+        Map<String, Object> values = new HashMap<>(furnaceWith(0, List.of()).values());
+        values.put("Type", "late:boiler");
+        values.put(
+                "Tanks",
+                List.of(Map.of("Input", false, "Index", 0, "Kind", GASES, "Content", "test:steam", "Amount", 60L)));
+        load(0, BlockKind.MACHINE, "late:boiler", new SavedData(7, values));
+        load(
+                2,
+                BlockKind.TANK,
+                "late:gastank",
+                TankData.FORMAT.write(new MachineBlock<>("late:gastank", Access.NOBODY, TankData.EMPTY)));
+        pipe(1, 0, 2);
+        blocks.setSide(at(0), Face.WEST, GASES, SideMode.IN);
+
+        run(6_000);
+        assertThat(amount(2)).isZero();
+
+        blocks.setSide(at(0), Face.WEST, GASES, SideMode.OUT);
         run(6_000);
         assertThat(amount(2)).isEqualTo(60);
     }

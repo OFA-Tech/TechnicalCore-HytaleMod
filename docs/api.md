@@ -504,6 +504,7 @@ api.blocks().setFace(player.id(), at, Face.UP, false).thenAccept(done -> done.on
   buckets between chests; the item id of the full bucket matches nothing.
 - `emptyBucket` and `fillBucket` move one whole bucket, 1,000,000 millilitres, between the player and a tank, or nothing.
 - Liquid amounts in the API and in saved data are millilitres. Screens and settings show litres.
+- `readout.jobs()` lists the running jobs of a machine: what each makes, what it pours out and how far it is.
 - `readout.contents()` is what is in a tank, and null for every other block. A liquid id is `modid:name` in lower
   case, such as `controlcore:water`. It may name a mod that is gone, so show the id if you do not know it.
   Names come from ControlCore's `api.materials()`, where a mod also adds its own liquids. We read no values from it.

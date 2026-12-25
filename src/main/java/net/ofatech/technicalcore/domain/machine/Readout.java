@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import net.ofatech.technicalcore.domain.line.Face;
+import net.ofatech.technicalcore.domain.liquid.ContentAmount;
 import net.ofatech.technicalcore.domain.liquid.Contents;
 import net.ofatech.technicalcore.domain.pipe.ContentKind;
 import net.ofatech.technicalcore.domain.pipe.PipeFace;
@@ -33,6 +34,8 @@ import net.ofatech.technicalcore.domain.pipe.PipeFace;
  * @param tanks of a machine, inputs first, empty for every other block
  * @param heatGiven the most joules of heat the running jobs give off
  * @param sides of a machine, what each face lets through, empty for every other block
+ * @param jobs of a machine, oldest work first, empty for every other block; {@code paidJoules} and
+ *     {@code jobJoules} are their sums
  */
 public record Readout(
         BlockKind kind,
@@ -62,7 +65,17 @@ public record Readout(
         boolean losesContents,
         List<TankLine> tanks,
         long heatGiven,
-        List<Channel> sides) {
+        List<Channel> sides,
+        List<JobLine> jobs) {
+
+    /**
+     * A started job of a machine.
+     *
+     * @param results how many of each item it makes, by item id; until the work is done, {@code chances} says which
+     *     of them are not certain
+     * @param pours what it puts into the output tanks
+     */
+    public record JobLine(Map<String, Integer> results, List<ContentAmount> pours, long paidJoules, long jobJoules) {}
 
     /**
      * Something that can cross a side of a machine.
@@ -147,7 +160,7 @@ public record Readout(
             long watts) {
         return new Readout(
                 kind, type, access, closed, state, energy, capacity, watts, 0, 0, 0, Map.of(), List.of(), 0, null, null,
-                Map.of(), null, "", null, null, null, false, Map.of(), false, List.of(), 0, List.of());
+                Map.of(), null, "", null, null, null, false, Map.of(), false, List.of(), 0, List.of(), List.of());
     }
 
     public Readout withState(State other) {
@@ -183,7 +196,8 @@ public record Readout(
                 losesContents,
                 tanks,
                 heatGiven,
-                sides);
+                sides,
+                jobs);
     }
 
     /**
@@ -219,7 +233,8 @@ public record Readout(
                 losesContents,
                 tanks,
                 heatGiven,
-                sides);
+                sides,
+                jobs);
     }
 
     /** A warm pipe is never full, so it has no capacity to show. */
@@ -252,7 +267,8 @@ public record Readout(
                 losesContents,
                 tanks,
                 heatGiven,
-                sides);
+                sides,
+                jobs);
     }
 
     public Readout withMode(Mode other) {
@@ -300,7 +316,8 @@ public record Readout(
                 losesContents,
                 tanks,
                 heatGiven,
-                sides);
+                sides,
+                jobs);
     }
 
     public Readout withFacesChange(boolean can) {
@@ -332,7 +349,8 @@ public record Readout(
                 losesContents,
                 tanks,
                 heatGiven,
-                sides);
+                sides,
+                jobs);
     }
 
     public Readout withHeatGiven(long joules) {
@@ -364,7 +382,8 @@ public record Readout(
                 losesContents,
                 tanks,
                 joules,
-                sides);
+                sides,
+                jobs);
     }
 
     public Readout withChances(Map<String, Integer> odds) {
@@ -396,7 +415,8 @@ public record Readout(
                 losesContents,
                 tanks,
                 heatGiven,
-                sides);
+                sides,
+                jobs);
     }
 
     public boolean showsEnergyBar() {
@@ -441,6 +461,7 @@ public record Readout(
                 losesContents,
                 tanks,
                 heatGiven,
-                sides);
+                sides,
+                jobs);
     }
 }
