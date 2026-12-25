@@ -11,6 +11,7 @@ import java.util.Optional;
 import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import net.ofatech.technicalcore.application.addon.AddonLists;
@@ -63,6 +64,8 @@ import net.ofatech.technicalcore.domain.save.SavedData;
 import net.ofatech.technicalcore.fakes.FakeClashes;
 import net.ofatech.technicalcore.fakes.RecordingLog;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class PlacedBlocksTest {
 
@@ -1915,6 +1918,56 @@ class PlacedBlocksTest {
     }
 
     @Test
+    void aRecipeThatCannotPourDoesNotOutrankTheBench() {
+        var ore = new RecipeType.Ingredient("ore", 1);
+        addWashing("technicalcore", "technicalcore:wash", List.of(ore, ore), 0);
+        Host host = load(0, BlockKind.MACHINE, FURNACE, furnaceWith(1_000, List.of()));
+        host.inputs.addAll(List.of("ore", "ore"));
+
+        run(5_000);
+
+        assertThat(host.outputs).isNotEmpty();
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        // The liquid counts as one more ingredient, and as one more that is named exactly.
+        "1, 5",
+        "2, 1"
+    })
+    void aLiquidCountsInTheRankOfARecipe(int ingredients, int exact) {
+        addWasher(1_000, 1_000);
+        addWashing("technicalcore", "technicalcore:wash", List.of(new RecipeType.Ingredient("ore", 1)), 40);
+        Host host = load(0, BlockKind.MACHINE, WASHER, washer(List.of(), List.of(tank(true, "test:water", 40))));
+        host.benchRank = new Recipe.Rank(ingredients, exact, "a");
+        host.inputs.add("ore");
+
+        run(5_000);
+
+        assertThat((List<?>) host.saved.values().get("Tanks")).isEqualTo(List.of(tank(false, "test:mud", 30)));
+    }
+
+    @Test
+    void aMachineNeedsAnInputTankForEachLiquidTakenAndAnOutputTankForEachPoured() {
+        MachineType machine = furnace(500)
+                .tanks(List.of(
+                        new MachineType.TankSlot(true, LIQUIDS, 100), new MachineType.TankSlot(false, LIQUIDS, 50)));
+        var water = new ContentAmount(LIQUIDS, "test:water", 1_000);
+        var oil = new ContentAmount(LIQUIDS, "test:oil", 1);
+        List<RecipeType.Result> none = List.of();
+        BiFunction<List<ContentAmount>, List<ContentAmount>, Boolean> runs = (used, made) ->
+                ListedRecipes.hasTanksFor(machine, new RecipeType("Furnace", 500, List.of(), none, used, made));
+
+        assertThat(runs.apply(List.of(water), List.of(oil))).isTrue();
+        assertThat(runs.apply(List.of(water, oil), List.of(oil))).isFalse();
+        // Ten times the tank is the most that upgrades give.
+        assertThat(runs.apply(List.of(new ContentAmount(LIQUIDS, "test:water", 1_001)), List.of(oil)))
+                .isFalse();
+        // The larger tank is on the input side only.
+        assertThat(runs.apply(List.of(oil), List.of(water))).isFalse();
+    }
+
+    @Test
     void anotherModsRecipeWithLiquidsIsNotTakenYet() {
         addWashing("late", "late:wash", List.of(), 40);
 
@@ -2278,6 +2331,9 @@ class PlacedBlocksTest {
         @Override
         public Optional<List<String>> pick(List<RecipeType.Ingredient> ingredients) {
             asked = ingredients;
+            if (inputs.isEmpty()) {
+                return Optional.empty();
+            }
             List<String> left = new ArrayList<>(inputs);
             List<String> picked = ingredients.stream()
                     .map(ingredient -> ingredient.what().name())
