@@ -4,19 +4,19 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 import java.util.Optional;
-import net.ofatech.controlcore.domain.model.material.Material;
 import net.ofatech.controlcore.domain.model.text.Text;
+import net.ofatech.sciencecore.domain.model.material.Material;
 import org.junit.jupiter.api.Test;
 
 class MessagesTest {
 
     @Test
     void aListedLiquidShowsItsNameInThePlayersLanguage() {
-        var water = Material.compound("controlcore:water", Text.key("controlcore.material.water", "Water"));
+        var water = Material.compound("sciencecore:water", Text.key("sciencecore.material.water", "Water"));
 
         assertEquals(
-                "controlcore.material.water",
-                Messages.material("controlcore:water", Optional.of(water)).getMessageId());
+                "sciencecore.material.water",
+                Messages.material("sciencecore:water", Optional.of(water)).getMessageId());
     }
 
     @Test

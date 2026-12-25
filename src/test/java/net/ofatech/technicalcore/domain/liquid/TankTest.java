@@ -15,7 +15,7 @@ import org.junit.jupiter.api.Test;
 
 class TankTest {
 
-    private static final String WATER = "controlcore:water";
+    private static final String WATER = "sciencecore:water";
     private static final String OIL = "test:oil";
 
     @Test

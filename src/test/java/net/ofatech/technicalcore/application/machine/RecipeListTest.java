@@ -307,10 +307,10 @@ class RecipeListTest {
                         "Press",
                         500,
                         List.of(new Ingredient("rock", 1)),
-                        List.of(new Result(ItemMatch.material("controlcore:iron", "plate"), 1, 1_000))));
+                        List.of(new Result(ItemMatch.material("sciencecore:iron", "plate"), 1, 1_000))));
 
         assertThat(pipeBrings("rock", 1)).isFalse();
-        host.preferred.put("controlcore:iron plate", "plate_a");
+        host.preferred.put("sciencecore:iron plate", "plate_a");
         assertThat(pipeBrings("rock", 1)).isTrue();
     }
 
@@ -576,7 +576,7 @@ class RecipeListTest {
         return new ItemFacts(
                 stack,
                 () -> stack.startsWith("plate")
-                        ? Optional.of(new ItemFacts.Material("controlcore:iron", "plate"))
+                        ? Optional.of(new ItemFacts.Material("sciencecore:iron", "plate"))
                         : Optional.empty(),
                 Map.of("Kind", new String[] {"stone"}),
                 List.of("Rocks"));
@@ -584,12 +584,12 @@ class RecipeListTest {
 
     @Test
     void pipesBringNothingThatOneStackOfTheOnlyKnownItemCannotCover() {
-        host.preferred.put("controlcore:iron plate", "plate_a");
+        host.preferred.put("sciencecore:iron plate", "plate_a");
         recipe(
                 "test:exact",
                 takes(
                         new Ingredient("plate_a", 40),
-                        new Ingredient(ItemMatch.material("controlcore:iron", "plate"), 40),
+                        new Ingredient(ItemMatch.material("sciencecore:iron", "plate"), 40),
                         new Ingredient("coal", 1)));
 
         assertThat(pipeBrings("coal", 3)).isFalse();
@@ -598,19 +598,19 @@ class RecipeListTest {
 
     @Test
     void pipesCountNamesOfAMaterialInAnyCase() {
-        host.preferred.put("controlcore:iron plate", "plate_a");
-        host.preferred.put("ControlCore:Iron Plate", "plate_a");
+        host.preferred.put("sciencecore:iron plate", "plate_a");
+        host.preferred.put("ScienceCore:Iron Plate", "plate_a");
         recipe(
                 "test:case",
                 takes(
-                        new Ingredient(ItemMatch.material("ControlCore:Iron", "Plate"), 40),
-                        new Ingredient(ItemMatch.material("controlcore:iron", "plate"), 40),
+                        new Ingredient(ItemMatch.material("ScienceCore:Iron", "Plate"), 40),
+                        new Ingredient(ItemMatch.material("sciencecore:iron", "plate"), 40),
                         new Ingredient("coal", 1)));
         recipe(
                 "test:small",
                 takes(
-                        new Ingredient(ItemMatch.material("ControlCore:Iron", "Plate"), 1),
-                        new Ingredient(ItemMatch.material("controlcore:iron", "plate"), 1)));
+                        new Ingredient(ItemMatch.material("ScienceCore:Iron", "Plate"), 1),
+                        new Ingredient(ItemMatch.material("sciencecore:iron", "plate"), 1)));
 
         assertThat(pipeBrings("coal", 3)).isFalse();
         // One kind of thing, so one slot is enough for the small one.
@@ -619,7 +619,7 @@ class RecipeListTest {
 
     @Test
     void aFuelCanBeNamedByTagOrMaterialAndAThrowingOneIsSkippedAlone() {
-        fuel("test", "test:material", 1, ItemMatch.material("ControlCore:Iron", "Plate"), 3);
+        fuel("test", "test:material", 1, ItemMatch.material("ScienceCore:Iron", "Plate"), 3);
         assertThat(lists.burnMillis(facts("plate_a"), 0)).isEqualTo(3);
         fuel("test", "test:tag", 1, ItemMatch.tag("Kind=stone"), 4);
         assertThat(lists.burnMillis(facts("rock"), 0)).isEqualTo(4);
@@ -700,12 +700,12 @@ class RecipeListTest {
 
     @Test
     void realIngredientsCountStacksThatLieThereAndOverlaps() {
-        host.preferred.put("controlcore:iron plate", "plate_a");
+        host.preferred.put("sciencecore:iron plate", "plate_a");
         recipe(
                 "test:mix",
                 takes(
                         new Ingredient("plate_a", 40),
-                        new Ingredient(ItemMatch.material("controlcore:iron", "plate"), 40)));
+                        new Ingredient(ItemMatch.material("sciencecore:iron", "plate"), 40)));
 
         assertThat(pipeBrings("plate_a", 2)).isFalse();
         assertThat(pipeBrings("plate_b", 2)).isTrue();
@@ -721,7 +721,7 @@ class RecipeListTest {
 
     @Test
     void aFuelAndARecipeOfTheSameIdAreWarnedAboutApart() {
-        fuel("test", "test:same", 1, ItemMatch.material("controlcore:iron", "plate"), 3);
+        fuel("test", "test:same", 1, ItemMatch.material("sciencecore:iron", "plate"), 3);
         recipe(
                 "test:same",
                 RecipeType.of(
@@ -807,7 +807,7 @@ class RecipeListTest {
     void theMostExactIngredientsAreServedFirst() {
         Ingredient resource = new Ingredient(ItemMatch.resourceType("Rocks"), 1);
         Ingredient tag = new Ingredient(ItemMatch.tag("Family=Seeds"), 1);
-        Ingredient material = new Ingredient(ItemMatch.material("controlcore:iron", "bar"), 1);
+        Ingredient material = new Ingredient(ItemMatch.material("sciencecore:iron", "bar"), 1);
         Ingredient item = new Ingredient("rock", 1);
         recipe(
                 "test:four",
@@ -827,7 +827,7 @@ class RecipeListTest {
                         "Press",
                         500,
                         List.of(new Ingredient("rock", 1)),
-                        List.of(new Result(ItemMatch.material("controlcore:iron", "plate"), 1, 1_000))));
+                        List.of(new Result(ItemMatch.material("sciencecore:iron", "plate"), 1, 1_000))));
         host.inputs.add("rock");
 
         run(1_000);
@@ -835,10 +835,10 @@ class RecipeListTest {
         assertThat(host.inputs).containsExactly("rock");
         assertThat(blocks.readout(at).orElseThrow().reason()).isEqualTo("technicalcore.machine.noResult");
 
-        host.preferred.put("controlcore:iron plate", "plate_a");
+        host.preferred.put("sciencecore:iron plate", "plate_a");
         run(100);
         assertThat(blocks.readout(at).orElseThrow().reason()).isEmpty();
-        host.preferred.put("controlcore:iron plate", "plate_b");
+        host.preferred.put("sciencecore:iron plate", "plate_b");
         run(2_000);
 
         assertThat(host.outputs).containsExactly("plate_a");
@@ -945,7 +945,7 @@ class RecipeListTest {
         wrong.add(() -> RecipeType.of("Press", 500, java.util.Collections.nCopies(17, in.getFirst()), out));
         wrong.add(() -> ItemMatch.tag("Family"));
         wrong.add(() -> ItemMatch.tag("=Seeds"));
-        wrong.add(() -> ItemMatch.material("controlcore:iron", " "));
+        wrong.add(() -> ItemMatch.material("sciencecore:iron", " "));
         wrong.add(() -> ItemMatch.resourceType(" "));
         wrong.add(() -> new Result(ItemMatch.tag("Family=Seeds"), 1, 1_000));
         for (Runnable each : wrong) {

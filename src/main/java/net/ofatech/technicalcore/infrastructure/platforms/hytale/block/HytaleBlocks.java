@@ -16,7 +16,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Predicate;
 import net.ofatech.controlcore.api.HubPagesApi;
-import net.ofatech.controlcore.api.MaterialsApi;
+import net.ofatech.sciencecore.api.MaterialsApi;
 import net.ofatech.technicalcore.api.BlocksApi;
 import net.ofatech.technicalcore.application.addon.AddonLists;
 import net.ofatech.technicalcore.application.machine.ChangeLimit;

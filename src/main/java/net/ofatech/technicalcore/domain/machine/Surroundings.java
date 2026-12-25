@@ -9,7 +9,7 @@ public interface Surroundings {
     /**
      * A liquid beside a block.
      *
-     * @param id the material's id, for example {@code controlcore:water}
+     * @param id the material's id, for example {@code sciencecore:water}
      * @param flowing false for a still source
      */
     record Liquid(String id, boolean flowing) {}

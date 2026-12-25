@@ -28,13 +28,13 @@ class HytaleSurroundingsTest {
 
     @ParameterizedTest
     @CsvSource({
-        "Water, controlcore:water, true",
-        "Water_NoRegen, controlcore:water, true",
-        "Water_Source, controlcore:water, false",
-        "Water_Source_NoRegen, controlcore:water, false",
-        "Water_Finite, controlcore:water, false",
-        "Lava, controlcore:lava, true",
-        "Lava_Source, controlcore:lava, false"
+        "Water, sciencecore:water, true",
+        "Water_NoRegen, sciencecore:water, true",
+        "Water_Source, sciencecore:water, false",
+        "Water_Source_NoRegen, sciencecore:water, false",
+        "Water_Finite, sciencecore:water, false",
+        "Lava, sciencecore:lava, true",
+        "Lava_Source, sciencecore:lava, false"
     })
     void aSourceAndAPuddleDoNotFlow(String fluid, String id, boolean flowing) {
         assertThat(HytaleSurroundings.liquid(fluid, name -> Optional.of(id))).contains(new Liquid(id, flowing));

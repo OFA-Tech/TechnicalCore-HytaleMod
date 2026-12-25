@@ -96,7 +96,7 @@ class RenameAndShapeTest {
                         BlockKind.TANK,
                         name -> lists.tanks().add("test", name, 0, () -> TankType.of(ContentKind.LIQUIDS, 10_000)),
                         TankData.FORMAT,
-                        new TankData("controlcore:water", 5)),
+                        new TankData("sciencecore:water", 5)),
                 new Kind<>(
                         BlockKind.PIPE,
                         name -> lists.pipes().add("test", name, 0, () -> PipeType.carrying(ContentKind.LIQUIDS, 100)),
@@ -186,14 +186,14 @@ class RenameAndShapeTest {
             return switch (this) {
                 case CONVERTER -> ConverterType.of(1_000, 6_000, 60);
                 case HEATER -> ConverterType.heating(2_000, 600);
-                case BOILER -> ConverterType.boiling("controlcore:water", STEAM, 3_000, 120, 1_000_000, 2_000);
+                case BOILER -> ConverterType.boiling("sciencecore:water", STEAM, 3_000, 120, 1_000_000, 2_000);
                 case ENGINE -> ConverterType.expanding(STEAM, 1_000, 6_000, 10);
             };
         }
 
         ConverterSave filled() {
             ConverterData buffer = new ConverterData(500, 300);
-            TankData water = new TankData("controlcore:water", 900);
+            TankData water = new TankData("sciencecore:water", 900);
             TankData steam = new TankData(STEAM, 100, 2_257);
             return switch (this) {
                 case CONVERTER, HEATER -> new ConverterSave(false, buffer);
@@ -260,7 +260,7 @@ class RenameAndShapeTest {
         load(
                 BlockKind.CONVERTER,
                 "test:old_boiler",
-                withJoules("test:old_boiler", new ConverterData(0, 0), new TankData("controlcore:water", 5, 0)));
+                withJoules("test:old_boiler", new ConverterData(0, 0), new TankData("sciencecore:water", 5, 0)));
         assertThat(state()).isNotEqualTo(Readout.State.UNREADABLE);
         blocks.unload(at);
 

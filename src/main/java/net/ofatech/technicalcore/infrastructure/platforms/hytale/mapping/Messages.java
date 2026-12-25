@@ -2,7 +2,7 @@ package net.ofatech.technicalcore.infrastructure.platforms.hytale.mapping;
 
 import com.hypixel.hytale.server.core.Message;
 import java.util.Optional;
-import net.ofatech.controlcore.domain.model.material.Material;
+import net.ofatech.sciencecore.domain.model.material.Material;
 import net.ofatech.technicalcore.domain.result.Error;
 
 public final class Messages {

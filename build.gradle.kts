@@ -63,9 +63,12 @@ dependencies {
 
     // ControlCore is its own mod on the server, so it is not bundled.
     compileOnly("net.ofatech:controlcore:${prop("controlcore_version")}")
+    compileOnly("net.ofatech:sciencecore:${prop("sciencecore_version")}")
     testImplementation("net.ofatech:controlcore:${prop("controlcore_version")}")
+    testImplementation("net.ofatech:sciencecore:${prop("sciencecore_version")}")
     // Loads ControlCore in the dev server (runServer) on the shared class path; vineMod would hide its classes.
     vineImplementation("net.ofatech:controlcore:${prop("controlcore_version")}")
+    vineImplementation("net.ofatech:sciencecore:${prop("sciencecore_version")}")
 
     // The server jar holds Bson, Hytale's save format. Tests use only that part and never start a server.
     testImplementation(files(configurations.named("vineServerJar")))

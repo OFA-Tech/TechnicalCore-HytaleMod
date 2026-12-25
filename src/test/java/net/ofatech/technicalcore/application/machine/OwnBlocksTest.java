@@ -91,7 +91,7 @@ class OwnBlocksTest {
                 .contains(LineType.of(PowerKind.HEAT, 18, 19).loses(20));
         assertThat(lists.converters().find("technicalcore:electric_heater")).contains(ConverterType.heating(21, 600));
         assertThat(lists.converters().find("technicalcore:boiler"))
-                .contains(ConverterType.boiling("controlcore:water", "technicalcore:steam", 22, 120, 1_000_000, 2_000)
+                .contains(ConverterType.boiling("sciencecore:water", "technicalcore:steam", 22, 120, 1_000_000, 2_000)
                         .kept(864));
         assertThat(lists.converters().find("technicalcore:steam_engine"))
                 .contains(ConverterType.expanding("technicalcore:steam", 1_000, 6_000, 23)
@@ -153,10 +153,10 @@ class OwnBlocksTest {
 
         assertThat(reason("lava_collector")).isEqualTo("technicalcore.reason.no_lava");
         for (boolean flowing : new boolean[] {false, true}) {
-            assertThat(share("lava_collector", new Surroundings.Liquid("controlcore:lava", flowing)))
+            assertThat(share("lava_collector", new Surroundings.Liquid("sciencecore:lava", flowing)))
                     .isEqualTo(Share.FULL);
         }
-        assertThat(share("lava_collector", new Surroundings.Liquid("controlcore:water", false))
+        assertThat(share("lava_collector", new Surroundings.Liquid("sciencecore:water", false))
                         .reason())
                 .isEqualTo("technicalcore.reason.no_lava");
     }

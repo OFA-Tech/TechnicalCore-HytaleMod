@@ -9,15 +9,16 @@ play yet.
 
 - Hytale server **0.8.3** (`>=0.8.0 <0.9.0`), Java 25, Gradle 9.8.1 and
   [`com.azuredoom.hytale-tools`](https://github.com/AzureDoom/Hytale-Gradle-Plugin)
-- Needs ControlCore 0.26.0 or newer on the server
+- Needs ControlCore 0.27.0 or newer and ScienceCore 0.1.0 or newer on the server
 
 ## Building
 
-The build takes ControlCore from a sibling checkout at `../ControlCore-HytaleMod` (0.26.0 or later; its tag `v0.26.0` does not exist yet).
+The build takes ControlCore and ScienceCore from sibling checkouts at `../ControlCore-HytaleMod` (0.27.0 or later)
+and `../ScienceCore-HytaleMod` (0.1.0 or later). Neither tag (`v0.27.0`, `v0.1.0`) exists yet.
 
 ```bash
 ./gradlew build -Pstrict         # what CI runs: compile, test, architecture rules, warnings as errors
-./gradlew runServer              # local dev server with ControlCore and TechnicalCore
+./gradlew runServer              # local dev server with ControlCore, ScienceCore and TechnicalCore
 ./gradlew setupHytaleDev         # decompiled server sources and assets for your IDE
 ./gradlew updatePluginManifest   # regenerate src/main/resources/manifest.json from gradle.properties
 ./gradlew spotlessApply          # format the code

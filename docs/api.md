@@ -208,14 +208,14 @@ A recipe ingredient and a fuel can name items in four ways, so any mod's iron ba
 | From most to least exact | Written as | Fits |
 |---|---|---|
 | Item id | `"Ingredient_Bar_Iron"` or `ItemMatch.item(…)` | that item |
-| Material with its form | `ItemMatch.material("controlcore:iron", "bar")` | what ControlCore's `materials().ofItem` says is that |
+| Material with its form | `ItemMatch.material("sciencecore:iron", "bar")` | what ScienceCore's `materials().ofItem` says is that |
 | Hytale tag | `ItemMatch.tag("Family=Seeds")` | an item with that tag of its own |
 | Resource type | `ItemMatch.resourceType("Metal_Bars")` | an item of that type, as in Hytale's recipes |
 
 - An item with data of its own, such as a charged battery, fits none of them.
 - An item that fits two ingredients goes to the more exact one, between equals to the one listed first. If that
   leaves another ingredient short and a different division works, that one is used.
-- A result can name an item or a material: `new RecipeType.Result(ItemMatch.material(…), 1, 1_000)`. ControlCore's
+- A result can name an item or a material: `new RecipeType.Result(ItemMatch.material(…), 1, 1_000)`. ScienceCore's
   `preferredItem` is asked when the job starts and kept with it. With no item linked the job does not start and the
   screen says so; another recipe that fits may run instead.
 - Fuels: `FuelType.of(ItemMatch.resourceType("Fuel_Wood"), 8_000)`. The more exact entry wins, then the higher
@@ -518,14 +518,14 @@ api.blocks().setFace(player.id(), at, Face.UP, false).thenAccept(done -> done.on
 - `setMode` names the direction you want, so calling it twice is safe.
 - `setPipeFace` replaces the whole setting of one face: its mode and its filter. To pull or push, the player must
   also be allowed to use the block beside that face, or the answer is `Machine.NotAllowedThere`.
-- A filter knows a full bucket by its liquid. `controlcore:water` lets through water between tanks and full water
+- A filter knows a full bucket by its liquid. `sciencecore:water` lets through water between tanks and full water
   buckets between chests; the item id of the full bucket matches nothing.
 - `emptyBucket` and `fillBucket` move one whole bucket, 1,000,000 millilitres, between the player and a tank, or nothing.
 - Liquid amounts in the API and in saved data are millilitres. Screens and settings show litres.
 - `readout.jobs()` lists the running jobs of a machine: what each makes, what it pours out and how far it is.
 - `readout.contents()` is what is in a tank, and null for every other block. A liquid id is `modid:name` in lower
-  case, such as `controlcore:water`. It may name a mod that is gone, so show the id if you do not know it.
-  Names come from ControlCore's `api.materials()`, where a mod also adds its own liquids. We read no values from it.
+  case, such as `sciencecore:water`. It may name a mod that is gone, so show the id if you do not know it.
+  Names come from ScienceCore's `api.materials()`, where a mod also adds its own liquids. We read no values from it.
 - `readout.pipe()` holds only the faces that differ from `PipeFace.CONNECT`.
 - `readout.turning()` is null for a block that is not on a shaft, and for one that was just placed.
 - Refusals come back as an `Error` with a code such as `Machine.NotOwner`, `Machine.TooFar` or

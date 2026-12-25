@@ -7,7 +7,7 @@
 - A machine holding only part of a recipe says on its screen what it waits for. Not tested in the game yet.
 - A block breaker and a block placer, electric, each reaching the one block its marked side points at. They work only in
   land their owner has claimed, never break containers, machines, crops or a block something may rest on, and ask claims
-  and other mods through ControlCore. Addons can add their own (`diggers()`). Needs ControlCore 0.26.0. Not tested in the
+  and other mods through ControlCore. Addons can add their own (`diggers()`). Needs ControlCore 0.27.0. Not tested in the
   game yet.
 - Admins reach the list of stopped lines and machines without a command: ControlCore's Mod Hub has a card for it,
   with **Resume** on each stopped place. Not tested in the game yet.
@@ -72,4 +72,5 @@
 - A machine keeps no room for a recipe that never fits its output, and its screen says why it waits.
 - A repeating task goes on after any error, and logs a repeated one at most once a minute.
 - A machine with nothing to do does almost no work until something changes for it.
-- ControlCore 0.26.0 or newer is required.
+- ControlCore 0.27.0 or newer and ScienceCore 0.1.0 or newer are required. Shared materials now come from
+  ScienceCore, with ids like `sciencecore:water`.

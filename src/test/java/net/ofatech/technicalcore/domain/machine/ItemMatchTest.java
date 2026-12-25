@@ -14,7 +14,7 @@ class ItemMatchTest {
 
         @Override
         public boolean isMaterial(String materialId, String form) {
-            return materialId.equals("controlcore:wheat") && form.equals("seed");
+            return materialId.equals("sciencecore:wheat") && form.equals("seed");
         }
 
         @Override
@@ -31,13 +31,13 @@ class ItemMatchTest {
     @Test
     void anItemIsNamedInFourWays() {
         assertThat(ItemMatch.item("Plant_Seeds_Wheat").matches(WHEAT_SEEDS)).isTrue();
-        assertThat(ItemMatch.material("controlcore:wheat", "seed").matches(WHEAT_SEEDS))
+        assertThat(ItemMatch.material("sciencecore:wheat", "seed").matches(WHEAT_SEEDS))
                 .isTrue();
         assertThat(ItemMatch.tag("Family=Seeds").matches(WHEAT_SEEDS)).isTrue();
         assertThat(ItemMatch.resourceType("Seeds_Any").matches(WHEAT_SEEDS)).isTrue();
 
         assertThat(ItemMatch.item("Plant_Seeds_Corn").matches(WHEAT_SEEDS)).isFalse();
-        assertThat(ItemMatch.material("controlcore:wheat", "bar").matches(WHEAT_SEEDS))
+        assertThat(ItemMatch.material("sciencecore:wheat", "bar").matches(WHEAT_SEEDS))
                 .isFalse();
         assertThat(ItemMatch.tag("Family=Ores").matches(WHEAT_SEEDS)).isFalse();
         assertThat(ItemMatch.resourceType("Rocks").matches(WHEAT_SEEDS)).isFalse();

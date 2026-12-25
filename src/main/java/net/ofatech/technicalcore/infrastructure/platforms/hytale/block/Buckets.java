@@ -11,7 +11,7 @@ final class Buckets {
 
     private static final List<String> ITEMS = List.of("Container_Bucket", "Deco_Bucket");
     /** Liquid by the state of a full bucket. */
-    private static final Map<String, String> LIQUIDS = Map.of("Filled_Water", "controlcore:water");
+    private static final Map<String, String> LIQUIDS = Map.of("Filled_Water", "sciencecore:water");
 
     private Buckets() {}
 

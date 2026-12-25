@@ -23,7 +23,7 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
-import net.ofatech.controlcore.api.MaterialsApi;
+import net.ofatech.sciencecore.api.MaterialsApi;
 import net.ofatech.technicalcore.application.addon.AddonLists;
 import net.ofatech.technicalcore.application.machine.BlockHost;
 import net.ofatech.technicalcore.application.machine.ItemSlots;

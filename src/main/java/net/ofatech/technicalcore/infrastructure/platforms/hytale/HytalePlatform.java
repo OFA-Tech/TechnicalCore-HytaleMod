@@ -4,8 +4,9 @@ import com.hypixel.hytale.server.core.plugin.JavaPlugin;
 import net.ofatech.controlcore.api.ClashesApi;
 import net.ofatech.controlcore.api.ControlCoreApi;
 import net.ofatech.controlcore.api.SettingsApi;
-import net.ofatech.controlcore.domain.model.material.Material;
 import net.ofatech.controlcore.domain.model.text.Text;
+import net.ofatech.sciencecore.api.ScienceCoreApi;
+import net.ofatech.sciencecore.domain.model.material.Material;
 import net.ofatech.technicalcore.api.BlocksApi;
 import net.ofatech.technicalcore.application.addon.AddonLists;
 import net.ofatech.technicalcore.application.machine.OwnBlocks;
@@ -72,7 +73,7 @@ public final class HytalePlatform implements Platform {
         binder.bind(ClashesApi.class, clashes);
         binder.bind(SettingsApi.class, ControlCoreApi.get().settings());
         binder.bind(AddonLists.class, lists);
-        ControlCoreApi.get()
+        ScienceCoreApi.get()
                 .materials()
                 .add(
                         OwnBlocks.MOD,
@@ -81,7 +82,7 @@ public final class HytalePlatform implements Platform {
         blocks = new HytaleBlocks(
                 plugin,
                 lists,
-                ControlCoreApi.get().materials(),
+                ScienceCoreApi.get().materials(),
                 ControlCoreApi.get().hub().pages(),
                 permissions,
                 log);

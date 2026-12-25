@@ -1001,7 +1001,7 @@ class PlacedBlocksTest {
                         BlockKind.TANK,
                         "late:tank",
                         TankData.FORMAT.write(new MachineBlock<>(
-                                "late:tank", Access.NOBODY, new TankData("controlcore:water", 1_500)))),
+                                "late:tank", Access.NOBODY, new TankData("sciencecore:water", 1_500)))),
                 new Late(
                         BlockKind.PIPE,
                         "late:pipe",

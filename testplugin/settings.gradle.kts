@@ -17,8 +17,15 @@ plugins {
 rootProject.name = "TechnicalCoreProbe"
 
 // ControlCore from the sibling checkout, as the main build does; its Mod Hub holds the probe's buttons.
-listOf("../../ControlCore-HytaleMod-api-0.26", "../../ControlCore-HytaleMod").map(::file).firstOrNull { it.isDirectory }?.let {
+listOf("../../ControlCore-HytaleMod-api-0.27", "../../ControlCore-HytaleMod").map(::file).firstOrNull { it.isDirectory }?.let {
     includeBuild(it) {
         dependencySubstitution { substitute(module("net.ofatech:controlcore")).using(project(":")) }
+    }
+}
+
+// ScienceCore the same way. The -api folder is a fixed copy that exists only on the owner's PC.
+listOf("../../ScienceCore-HytaleMod-api", "../../ScienceCore-HytaleMod").map(::file).firstOrNull { it.isDirectory }?.let {
+    includeBuild(it) {
+        dependencySubstitution { substitute(module("net.ofatech:sciencecore")).using(project(":")) }
     }
 }

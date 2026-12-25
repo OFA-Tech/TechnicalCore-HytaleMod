@@ -40,7 +40,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 @Timeout(30)
 class BoilerTest {
 
-    private static final String WATER = "controlcore:water";
+    private static final String WATER = "sciencecore:water";
     private static final String STEAM = "technicalcore:steam";
 
     private final RecordingLog log = new RecordingLog();
@@ -132,6 +132,22 @@ class BoilerTest {
         SavedData item = blocks.remove(at(0)).orElseThrow().item().orElseThrow();
 
         assertThat(ConverterSave.FORMAT.read(item).value().value().data()).isEqualTo(before);
+    }
+
+    /** A world saved before the materials moved to ScienceCore. */
+    @Test
+    void aBoilerHoldingAnOldWaterIdKeepsItAndSaysItIsTheWrongLiquid() {
+        hotPipe(900_000);
+        TankData old = new TankData("controlcore:water", 1_000);
+        boiler(old, TankData.EMPTY, 0);
+
+        run(5_000);
+
+        assertThat(readout(0).reason()).isEqualTo("technicalcore.boiler.wrongLiquid");
+        assertThat(blocks.problems()).isEmpty();
+        SavedData item = blocks.remove(at(0)).orElseThrow().item().orElseThrow();
+        assertThat(ConverterSave.FORMAT.read(item).value().value().data().liquid())
+                .isEqualTo(old);
     }
 
     @Test

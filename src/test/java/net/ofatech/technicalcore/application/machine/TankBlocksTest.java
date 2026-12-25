@@ -45,7 +45,7 @@ import org.junit.jupiter.api.Test;
 class TankBlocksTest {
 
     private static final String TANK = "test:tank";
-    private static final String WATER = "controlcore:water";
+    private static final String WATER = "sciencecore:water";
     private static final PlayerId OWNER = PlayerId.of(new UUID(1, 1));
     private static final PlayerId STRANGER = PlayerId.of(new UUID(2, 2));
     private static final Visitor NEAR_OWNER = new Visitor(OWNER, false, 2, 5);
@@ -364,6 +364,30 @@ class TankBlocksTest {
         assertThat(blocks.access(at(0))).isEqualTo(new Access(STRANGER, false));
         load(2, null);
         assertThat(blocks.remove(at(2)).orElseThrow().item()).isEmpty();
+    }
+
+    /** A world saved before the materials moved to ScienceCore. */
+    @Test
+    void aTankSavedWithAnOldWaterIdKeepsItAndNeverMixesIt() {
+        TankData old = new TankData("controlcore:water", 3_000_000);
+        load(0, TankData.FORMAT.write(new MachineBlock<>(TANK, Access.NOBODY, old)));
+        load(2, water(1_000_000));
+        blocks.own(at(0), OWNER);
+        pocket.items.addAll(List.of("bucket_water", "bucket"));
+        pipe(Filter.NONE);
+        run(20_000);
+
+        assertThat(actions().emptyBucket(NEAR_OWNER, BUCKETS, pocket).isFailure())
+                .isTrue();
+        assertThat(actions().fillBucket(NEAR_OWNER, BUCKETS, pocket).isFailure())
+                .isTrue();
+        assertThat(contents(0).content()).isEqualTo("controlcore:water");
+        assertThat(millilitres(0)).isEqualTo(3_000_000);
+        assertThat(millilitres(2)).isEqualTo(1_000_000);
+        assertThat(blocks.problems()).isEmpty();
+
+        SavedData item = blocks.remove(at(0)).orElseThrow().item().orElseThrow();
+        assertThat(TankData.FORMAT.read(item).value().value().data()).isEqualTo(old);
     }
 
     @Test

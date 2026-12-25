@@ -10,8 +10,8 @@ import net.ofatech.technicalcore.domain.rule.Share;
 final class OwnRules {
 
     private static final Share NO_SKY = Share.none("technicalcore.reason.no_sky");
-    static final String WATER = "controlcore:water";
-    private static final String LAVA = "controlcore:lava";
+    static final String WATER = "sciencecore:water";
+    private static final String LAVA = "sciencecore:lava";
     /** At this height and above the wind is at its strongest. */
     private static final int FULL_WIND_HEIGHT = 250;
 

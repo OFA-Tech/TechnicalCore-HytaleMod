@@ -49,7 +49,7 @@ public interface BlockHost<S> {
         return Optional.empty();
     }
 
-    /** @return the item ControlCore prefers for a material in a form */
+    /** @return the item ScienceCore prefers for a material in a form */
     default Optional<String> preferred(String material, String form) {
         return Optional.empty();
     }

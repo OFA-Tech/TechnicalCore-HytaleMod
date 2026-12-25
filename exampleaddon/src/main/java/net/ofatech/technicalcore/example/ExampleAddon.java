@@ -63,7 +63,7 @@ public final class ExampleAddon extends JavaPlugin {
                         500,
                         List.of(new RecipeType.Ingredient("Wood_Trunk", 1)),
                         List.of(new RecipeType.Result("Ingredient_Stick", 4, 1_000)),
-                        List.of(new ContentAmount(ContentKind.LIQUIDS, "controlcore:water", 100)),
+                        List.of(new ContentAmount(ContentKind.LIQUIDS, "sciencecore:water", 100)),
                         List.of())));
         added.add(api.machines()
                 .add(MOD, "technicalcoreexample:kiln", 0, () -> MachineType.of(

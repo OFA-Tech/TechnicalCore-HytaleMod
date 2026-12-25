@@ -98,13 +98,13 @@ class OwnRulesTest {
         Share still = Share.none("technicalcore.reason.no_flowing_water");
         assertThat(OwnRules.water(view())).isEqualTo(still);
 
-        liquids.put(Face.NORTH, new Surroundings.Liquid("controlcore:water", false));
-        liquids.put(Face.SOUTH, new Surroundings.Liquid("controlcore:lava", true));
+        liquids.put(Face.NORTH, new Surroundings.Liquid("sciencecore:water", false));
+        liquids.put(Face.SOUTH, new Surroundings.Liquid("sciencecore:lava", true));
         assertThat(OwnRules.water(view())).isEqualTo(still);
 
         for (Face face : Face.values()) {
             liquids.clear();
-            liquids.put(face, new Surroundings.Liquid("controlcore:water", true));
+            liquids.put(face, new Surroundings.Liquid("sciencecore:water", true));
             assertThat(OwnRules.water(view())).as(face.name()).isEqualTo(Share.FULL);
         }
     }

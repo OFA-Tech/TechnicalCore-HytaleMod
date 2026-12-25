@@ -784,10 +784,10 @@ class PipeSlotsTest {
 
     @Test
     void aFilterThatNamesALiquidAlsoMeansItsFullBucket() {
-        Filter water = Filter.of(List.of("controlcore:water"), false);
+        Filter water = Filter.of(List.of("sciencecore:water"), false);
         assertThat(piped(water)).containsExactly(stack("bucket_water", 1), null, null);
 
-        Filter allButWater = Filter.of(List.of("controlcore:water"), true);
+        Filter allButWater = Filter.of(List.of("sciencecore:water"), true);
         assertThat(piped(allButWater)).containsExactly(stack("bucket", 1), stack("ore", 1), null);
     }
 

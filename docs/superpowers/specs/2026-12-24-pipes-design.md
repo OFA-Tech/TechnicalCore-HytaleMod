@@ -93,7 +93,7 @@ More rules:
 - **Buckets:** the tank's page has two buttons, "empty my bucket" and "fill my bucket". Hytale's bucket can hold water and two kinds of milk, but no lava. The first version handles water.
 - Moving liquid follows section 3. Tank contents are plain numbers in our own data, so a move is one subtraction and one addition after both were checked.
 
-**Liquid id, agreed with the lead:** `modid:name` in lower case, the form ControlCore's materials list uses. Water is `controlcore:water`, and a liquid only we have is `technicalcore:name`. Hytale's own names, such as `Water_Source`, are translated to it in the adapter and never saved. How much a pipe moves is its own setting; no value of a material is used.
+**Liquid id, agreed with the lead:** `modid:name` in lower case, the form ScienceCore's materials list uses. Water is `sciencecore:water`, and a liquid only we have is `technicalcore:name`. Hytale's own names, such as `Water_Source`, are translated to it in the adapter and never saved. How much a pipe moves is its own setting; no value of a material is used.
 
 ## 6. First blocks
 
@@ -142,7 +142,7 @@ All Hytale code sits in one adapter that offers "what can be taken, what fits, m
 | 1 | Do items travel visibly through pipes? | No. Pipes hold nothing, so nothing can be lost or doubled |
 | 2 | One pipe for everything, or one per kind? | One. It matches "one transport network" and is less to build and carry |
 | 3 | Who gets an item first? | A face whose filter names it, then the others in turn. No priority numbers at first |
-| 4 | Do liquids wait for ControlCore's materials? | Build items now. For liquids, agree with ControlCore on the form of the id first, and nothing more. I need your answer before step 3 of the build order |
+| 4 | Do liquids wait for ScienceCore's materials? | Build items now. For liquids, agree with ScienceCore on the form of the id first, and nothing more. I need your answer before step 3 of the build order |
 | 5 | May pipes pull from Hytale's chests? | Yes, with an admin setting to turn it off, and the question for protection mods in the API. The gap at the edge of a claim goes into the docs |
 | 6 | Pumps for water in the world? | Later. Hytale sends no event when a liquid is taken, so protection mods would not see it. That belongs with the moving-block design, which needs the same answer |
 | 7 | Do pipes work with Hytale's own furnaces? | Not at first. Our electric furnace makes the same things. It can be added in the adapter later |

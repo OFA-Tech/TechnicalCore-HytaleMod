@@ -23,7 +23,7 @@ public record ItemMatch(By by, String name, String form) {
 
         String item();
 
-        /** @return whether ControlCore lists the item as this material in this form */
+        /** @return whether ScienceCore lists the item as this material in this form */
         boolean isMaterial(String materialId, String form);
 
         boolean hasTag(String key, String value);
