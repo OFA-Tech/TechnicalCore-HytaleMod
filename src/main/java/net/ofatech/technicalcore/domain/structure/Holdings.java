@@ -28,6 +28,11 @@ public final class Holdings {
         return highest;
     }
 
+    /** A time that a main block had saved. */
+    public void seen(long time) {
+        highest = Math.max(highest, time);
+    }
+
     /** @param since when the asker completed, 0 if it is not complete now */
     public boolean taken(BlockPos at, BlockPos asker, long since) {
         Holder holder = holders.get(at);

@@ -10,6 +10,7 @@ import net.ofatech.technicalcore.domain.guard.DomainException;
 import net.ofatech.technicalcore.domain.guard.Guard;
 import net.ofatech.technicalcore.domain.liquid.TankData;
 import net.ofatech.technicalcore.domain.rule.MachineRule;
+import net.ofatech.technicalcore.domain.structure.Pattern;
 
 /** A machine that turns items into other items with electricity. */
 public final class MachineType {
@@ -19,6 +20,7 @@ public final class MachineType {
     private final List<TankSlot> tanks;
     private final MachineRule rule;
     private final String power;
+    private final Pattern shape;
 
     /** One tank of a machine: recipes take from an input and fill an output. */
     public record TankSlot(boolean input, String kind, long capacity) {
@@ -100,7 +102,14 @@ public final class MachineType {
     }
 
     private MachineType(
-            String bench, List<Tier> tiers, int upgradeSlots, List<TankSlot> tanks, MachineRule rule, String power) {
+            String bench,
+            List<Tier> tiers,
+            int upgradeSlots,
+            List<TankSlot> tanks,
+            MachineRule rule,
+            String power,
+            Pattern shape) {
+        this.shape = shape;
         this.power = power;
         this.rule = rule;
         Guard.notBlank(bench, "bench");
@@ -122,18 +131,18 @@ public final class MachineType {
      * @param upgradeSlots how many upgrades fit in it
      */
     public static MachineType of(String bench, List<Tier> tiers, int upgradeSlots) {
-        return new MachineType(bench, tiers, upgradeSlots, List.of(), null, PowerKind.ELECTRICITY);
+        return new MachineType(bench, tiers, upgradeSlots, List.of(), null, PowerKind.ELECTRICITY, null);
     }
 
     /** @return the same machine with these tanks */
     public MachineType tanks(List<TankSlot> slots) {
-        return new MachineType(bench, tiers, upgradeSlots, slots, rule, power);
+        return new MachineType(bench, tiers, upgradeSlots, slots, rule, power, shape);
     }
 
     /** @return the same machine with its own code */
     public MachineType rule(MachineRule code) {
         Guard.notNull(code, "rule");
-        return new MachineType(bench, tiers, upgradeSlots, tanks, code, power);
+        return new MachineType(bench, tiers, upgradeSlots, tanks, code, power, shape);
     }
 
     /**
@@ -145,7 +154,17 @@ public final class MachineType {
         if (PowerKind.ROTATION.equals(kind)) {
             throw new DomainException("Machines use electricity, heat or the kinds of addons, not " + kind);
         }
-        return new MachineType(bench, tiers, upgradeSlots, tanks, rule, kind);
+        return new MachineType(bench, tiers, upgradeSlots, tanks, rule, kind, shape);
+    }
+
+    /** A machine of many blocks: it works only while the blocks around it are as the pattern says. */
+    public MachineType shape(Pattern pattern) {
+        Guard.notNull(pattern, "pattern");
+        return new MachineType(bench, tiers, upgradeSlots, tanks, rule, power, pattern);
+    }
+
+    public Optional<Pattern> shape() {
+        return Optional.ofNullable(shape);
     }
 
     public String power() {
@@ -190,12 +209,13 @@ public final class MachineType {
                 && type.upgradeSlots == upgradeSlots
                 && type.tanks.equals(tanks)
                 && Objects.equals(type.rule, rule)
-                && type.power.equals(power);
+                && type.power.equals(power)
+                && Objects.equals(type.shape, shape);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(bench, tiers, upgradeSlots, tanks, rule, power);
+        return Objects.hash(bench, tiers, upgradeSlots, tanks, rule, power, shape);
     }
 
     @Override

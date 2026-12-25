@@ -55,8 +55,9 @@ public final class MachineFormats {
                 // Version 2 may hold contents in a job, version 3 in tanks, version 4 a memory and finished jobs. An
                 // older jar would drop them, so it reads them as too new. Version 5 names the kind of power, version 6
                 // may
-                // hold heat, version 7 sides.
+                // hold heat, version 7 sides, version 8 the time a structure was completed.
                 List.of(
+                        UnaryOperator.identity(),
                         UnaryOperator.identity(),
                         UnaryOperator.identity(),
                         UnaryOperator.identity(),

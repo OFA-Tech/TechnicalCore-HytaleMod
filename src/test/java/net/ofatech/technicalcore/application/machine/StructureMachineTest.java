@@ -1,0 +1,227 @@
+package net.ofatech.technicalcore.application.machine;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import net.ofatech.technicalcore.application.addon.AddonLists;
+import net.ofatech.technicalcore.application.event.DomainEventBus;
+import net.ofatech.technicalcore.domain.energy.PowerKind;
+import net.ofatech.technicalcore.domain.line.BlockPos;
+import net.ofatech.technicalcore.domain.line.Face;
+import net.ofatech.technicalcore.domain.machine.BlockKind;
+import net.ofatech.technicalcore.domain.machine.LineType;
+import net.ofatech.technicalcore.domain.machine.MachineType;
+import net.ofatech.technicalcore.domain.machine.Readout;
+import net.ofatech.technicalcore.domain.machine.RecipeType;
+import net.ofatech.technicalcore.domain.machine.SourceType;
+import net.ofatech.technicalcore.domain.model.PlayerId;
+import net.ofatech.technicalcore.domain.rule.Share;
+import net.ofatech.technicalcore.domain.save.SavedData;
+import net.ofatech.technicalcore.domain.structure.Ground;
+import net.ofatech.technicalcore.domain.structure.Offset;
+import net.ofatech.technicalcore.domain.structure.Part;
+import net.ofatech.technicalcore.domain.structure.Pattern;
+import net.ofatech.technicalcore.domain.structure.Site;
+import net.ofatech.technicalcore.fakes.FakeClashes;
+import net.ofatech.technicalcore.fakes.RecordingLog;
+import org.junit.jupiter.api.Test;
+
+/** A machine of many blocks. It faces east, so its casing stands at the west of it. */
+class StructureMachineTest {
+
+    private static final BlockPos MAIN = new BlockPos(0, 0, 0);
+    private static final BlockPos CASING = new BlockPos(-1, 0, 0);
+    private static final BlockPos OTHER = new BlockPos(-2, 0, 0);
+
+    private final RecordingLog log = new RecordingLog();
+    private final AddonLists lists = new AddonLists(new FakeClashes(), log);
+    private final World world = new World();
+    private PlacedBlocks<String> blocks = grid();
+
+    StructureMachineTest() {
+        lists.sources()
+                .add(
+                        "test",
+                        "test:source",
+                        0,
+                        () -> SourceType.of(PowerKind.ELECTRICITY, 1_000).rule(view -> Share.FULL));
+        lists.lines().add("test", "test:cable", 0, () -> LineType.of(PowerKind.ELECTRICITY, 1_000, 10_000));
+        lists.machines()
+                .add(
+                        "test",
+                        "test:press",
+                        0,
+                        () -> MachineType.of("Kiln", List.of(MachineType.Tier.of(10_000, 500, Map.of())), 0)
+                                .shape(new Pattern(List.of(new Part(new Offset(0, 0, 1), Set.of("casing"))))));
+        lists.recipes()
+                .add(
+                        "test",
+                        "test:bake",
+                        0,
+                        () -> RecipeType.of(
+                                "Kiln",
+                                1_000,
+                                List.of(new RecipeType.Ingredient("dirt", 1)),
+                                List.of(new RecipeType.Result("bar", 1, 1_000))));
+        power();
+    }
+
+    @Test
+    void anUnfinishedStructureTakesNoPowerAndKeepsItsItems() {
+        Host host = press(MAIN, Face.EAST);
+
+        run(5_000);
+
+        assertThat(readout(MAIN).reason()).isEqualTo("technicalcore.structure.incomplete");
+        assertThat(readout(MAIN).energy()).isZero();
+        assertThat(host.inputs).containsExactly("dirt");
+
+        world.blocks.put(CASING, "casing");
+        run(5_000);
+
+        assertThat(host.outputs).containsExactly("bar");
+    }
+
+    @Test
+    void aBrokenPartPausesTheJobAndItGoesOnWhenThePartIsBack() {
+        world.blocks.put(CASING, "casing");
+        Host host = press(MAIN, Face.EAST);
+        run(1_000);
+        long paid = readout(MAIN).paidJoules();
+        assertThat(paid).isPositive();
+
+        world.blocks.remove(CASING);
+        run(1_000);
+        Readout stopped = readout(MAIN);
+        run(20_000);
+
+        assertThat(readout(MAIN).paidJoules()).isEqualTo(stopped.paidJoules());
+        assertThat(readout(MAIN).energy()).isEqualTo(stopped.energy());
+        assertThat(host.outputs).isEmpty();
+
+        world.blocks.put(CASING, "casing");
+        run(5_000);
+
+        assertThat(host.outputs).containsExactly("bar");
+    }
+
+    @Test
+    void aPlaceThatCannotBeReadPausesAndLosesNothing() {
+        world.blocks.put(CASING, "casing");
+        Host host = press(MAIN, Face.EAST);
+        run(1_000);
+        world.unread.add(CASING);
+        run(1_000);
+        Readout stopped = readout(MAIN);
+
+        run(20_000);
+
+        assertThat(readout(MAIN).reason()).isEqualTo("technicalcore.structure.unknown");
+        assertThat(readout(MAIN).paidJoules()).isEqualTo(stopped.paidJoules());
+        assertThat(host.outputs).isEmpty();
+
+        world.unread.clear();
+        run(5_000);
+
+        assertThat(host.outputs).containsExactly("bar");
+    }
+
+    @Test
+    void theOlderOfTwoStructuresKeepsASharedBlockAlsoWhenItLoadsLast() {
+        world.blocks.put(CASING, "casing");
+        Host first = press(MAIN, Face.EAST);
+        run(100);
+        press(OTHER, Face.WEST);
+        run(2_000);
+        assertThat(readout(OTHER).reason()).isEqualTo("technicalcore.structure.incomplete");
+
+        SavedData older = blocks.unload(MAIN);
+        assertThat(older.version()).isEqualTo(8);
+        assertThat(older.values()).containsKey("Completed");
+        run(1_100);
+        // Nobody knows the claim of a block that is not loaded.
+        assertThat(readout(OTHER).reason()).isEmpty();
+        run(500);
+        long paid = readout(OTHER).paidJoules();
+        assertThat(paid).isPositive();
+
+        blocks.load(MAIN, BlockKind.MACHINE, "test:press", older, Face.EAST, first);
+        run(1_100);
+
+        assertThat(readout(MAIN).reason()).isEmpty();
+        assertThat(readout(OTHER).reason()).isEqualTo("technicalcore.structure.incomplete");
+        assertThat(readout(OTHER).paidJoules()).isGreaterThanOrEqualTo(paid);
+    }
+
+    @Test
+    void withoutAWorldToReadNothingIsDecided() {
+        Host host = new Host();
+        host.world = null;
+        load(MAIN, Face.EAST, host);
+
+        run(2_000);
+
+        assertThat(readout(MAIN).reason()).isEqualTo("technicalcore.structure.unknown");
+    }
+
+    private PlacedBlocks<String> grid() {
+        return new PlacedBlocks<>("world", "", lists, new PlacedBlocksTest.TextItems(), new DomainEventBus(log), log);
+    }
+
+    /** A source and cables behind both places a machine can stand. */
+    private void power() {
+        blocks.load(new BlockPos(0, 0, 2), BlockKind.SOURCE, "test:source", null, Face.UP, new Host());
+        for (BlockPos at : List.of(new BlockPos(0, 0, 1), new BlockPos(-1, 0, 1), new BlockPos(-2, 0, 1))) {
+            blocks.load(at, BlockKind.LINE, "test:cable", null, Face.UP, new Host());
+        }
+    }
+
+    private Host press(BlockPos at, Face facing) {
+        Host host = new Host();
+        load(at, facing, host);
+        return host;
+    }
+
+    private void load(BlockPos at, Face facing, Host host) {
+        host.inputs.add("dirt");
+        blocks.load(at, BlockKind.MACHINE, "test:press", null, facing, host);
+    }
+
+    private Readout readout(BlockPos at) {
+        return blocks.readout(at).orElseThrow();
+    }
+
+    private void run(int millis) {
+        for (int i = 0; i < millis / 50; i++) {
+            blocks.step(50);
+        }
+    }
+
+    private final class Host extends PlacedBlocksTest.Host {
+        private Ground world = StructureMachineTest.this.world;
+
+        @Override
+        public Ground ground() {
+            return world;
+        }
+    }
+
+    private static final class World implements Ground {
+        private final Map<BlockPos, String> blocks = new HashMap<>();
+        private final Set<BlockPos> unread = new HashSet<>();
+
+        @Override
+        public Site.Cell cell(BlockPos at) {
+            return unread.contains(at) ? null : new Site.Cell(blocks.getOrDefault(at, Pattern.AIR), at, Set.of(at));
+        }
+
+        @Override
+        public Site.Land land(PlayerId owner, BlockPos at) {
+            return Site.Land.ALLOWED;
+        }
+    }
+}

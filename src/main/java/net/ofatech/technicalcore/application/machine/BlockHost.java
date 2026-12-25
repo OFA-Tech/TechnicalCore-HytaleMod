@@ -15,6 +15,7 @@ import net.ofatech.technicalcore.domain.machine.Slots;
 import net.ofatech.technicalcore.domain.machine.Surroundings;
 import net.ofatech.technicalcore.domain.pipe.Container;
 import net.ofatech.technicalcore.domain.save.SavedData;
+import net.ofatech.technicalcore.domain.structure.Ground;
 
 /**
  * What the game gives one of our blocks.
@@ -36,6 +37,11 @@ public interface BlockHost<S> {
 
     /** Only asked of a machine. */
     Slots<S> slots();
+
+    /** @return what a machine of many blocks can read around it, or null if nothing */
+    default Ground ground() {
+        return null;
+    }
 
     /**
      * Only asked of a machine.

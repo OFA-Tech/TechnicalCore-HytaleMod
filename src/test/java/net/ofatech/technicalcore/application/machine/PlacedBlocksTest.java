@@ -1971,7 +1971,7 @@ class PlacedBlocksTest {
         Map<String, Object> values = new HashMap<>(furnaceWith(1_000, upgrades).values());
         values.put("Type", WASHER);
         values.put("Tanks", tanks);
-        return new SavedData(7, values);
+        return new SavedData(8, values);
     }
 
     private static Recipe<String> washing(Host host) {
@@ -4102,7 +4102,7 @@ class PlacedBlocksTest {
     }
 
     /** Smelts one ore into one bar in a second at 500 W. One fuel burns for four seconds. */
-    static final class Host implements BlockHost<String>, Slots<String> {
+    static class Host implements BlockHost<String>, Slots<String> {
         final List<String> inputs = new ArrayList<>();
         final List<String> outputs = new ArrayList<>();
         int fuel;

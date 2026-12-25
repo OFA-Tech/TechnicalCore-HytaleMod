@@ -285,3 +285,5 @@ lists.diggers = Breakers and placers
 settings.breaker_watts = Block breaker: power (W)
 settings.placer_watts = Block placer: power (W)
 machine.missingIngredient = Waiting for {item}
+structure.incomplete = The structure is not complete
+structure.unknown = Waiting: part of the structure is not loaded

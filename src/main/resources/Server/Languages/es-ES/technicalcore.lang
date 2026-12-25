@@ -285,3 +285,5 @@ lists.diggers = Rompedores y colocadores
 settings.breaker_watts = Rompedor de bloques: potencia (W)
 settings.placer_watts = Colocador de bloques: potencia (W)
 machine.missingIngredient = Esperando {item}
+structure.incomplete = La estructura no está completa
+structure.unknown = Esperando: parte de la estructura no está cargada

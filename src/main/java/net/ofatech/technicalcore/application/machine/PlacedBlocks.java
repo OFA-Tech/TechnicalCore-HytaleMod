@@ -124,6 +124,10 @@ import net.ofatech.technicalcore.domain.rule.SourceRule;
 import net.ofatech.technicalcore.domain.save.Loaded;
 import net.ofatech.technicalcore.domain.save.SaveFormat;
 import net.ofatech.technicalcore.domain.save.SavedData;
+import net.ofatech.technicalcore.domain.structure.Check;
+import net.ofatech.technicalcore.domain.structure.Ground;
+import net.ofatech.technicalcore.domain.structure.Holdings;
+import net.ofatech.technicalcore.domain.structure.Site;
 
 /**
  * Our blocks in the loaded areas of one block grid. It decides what they do, what they save and what they leave behind.
@@ -1341,6 +1345,12 @@ public final class PlacedBlocks<S> {
         private int cold;
 
         private Readout.Missing missing;
+        /** When this structure was completed, saved; 0 while it is not. */
+        private long since;
+        /** Null until looked at. */
+        private Check.State structure;
+
+        private long lookAt;
 
         private int untilNext;
         private int untilFinish;
@@ -1469,10 +1479,64 @@ public final class PlacedBlocks<S> {
             return items == null ? null : new Sleep(machine.data(), lists.changes(), items, clock + SLEEP_MILLIS);
         }
 
+        /** @return whether what is saved changed */
+        private boolean look() {
+            if (entry == null || entry.shape().isEmpty() || clock < lookAt) {
+                return false;
+            }
+            // The first look spreads the later ones of many structures over the steps.
+            lookAt = clock + (structure == null ? 1 + Math.floorMod(pos.hashCode(), LOOK_MILLIS) : LOOK_MILLIS);
+            Block<S> self = blocks.get(pos);
+            Ground ground = host.ground();
+            Check check = ground == null
+                    ? new Check(Check.State.CANNOT_TELL, Set.of(), List.of(), List.of())
+                    : entry.shape().get().check(pos, self.facing, site(ground, self.access.owner()));
+            long before = since;
+            since = holdings.settle(pos, since, check, System.currentTimeMillis());
+            if (structure != check.state()) {
+                structure = check.state();
+                sleep = null;
+                machine.pause(structure != Check.State.COMPLETE);
+            }
+            return since != before;
+        }
+
+        private Site site(Ground ground, PlayerId owner) {
+            return new Site() {
+                @Override
+                public Site.Cell cell(BlockPos at) {
+                    return ground.cell(at);
+                }
+
+                @Override
+                public boolean taken(BlockPos at) {
+                    return holdings.taken(at, pos, since);
+                }
+
+                @Override
+                public Site.Land land(BlockPos at) {
+                    return ground.land(owner, at);
+                }
+            };
+        }
+
+        private boolean paused() {
+            return structure != null && structure != Check.State.COMPLETE;
+        }
+
         @Override
         public boolean step(Step step) {
+            boolean completed = look();
+            if (paused()) {
+                state = MachineState.IDLE;
+                waits = structure == Check.State.CANNOT_TELL
+                        ? "technicalcore.structure.unknown"
+                        : "technicalcore.structure.incomplete";
+                heatAllowed = 0;
+                return completed;
+            }
             if (asleep()) {
-                return false;
+                return completed;
             }
             if (entry != null) {
                 // What was given off a step ago has had its chance.
@@ -1504,7 +1568,7 @@ public final class PlacedBlocks<S> {
             long joules = entry == null ? 0 : step.joules(going.part(watts()));
             heatStep = joules;
             if (joules == 0 && going.thousandths() > 0) {
-                return false;
+                return completed;
             }
             hold = stored() < stored ? HOLD_MILLIS : Math.max(0, hold - step.millis());
             int most = Math.clamp(
@@ -1583,7 +1647,7 @@ public final class PlacedBlocks<S> {
             }
             sleep = fallAsleep(rule);
             // A job that is done but cannot be delivered has been rolled, so it is saved at once.
-            return started > 0 || slots.delivered > 0 || waiting() > waiting || unfinished() < unfinished;
+            return completed || started > 0 || slots.delivered > 0 || waiting() > waiting || unfinished() < unfinished;
         }
 
         /** @return how many jobs its rule has not had its say on */
@@ -2124,6 +2188,9 @@ public final class PlacedBlocks<S> {
             if (misfit) {
                 return "technicalcore.machine.shapeChanged";
             }
+            if (paused()) {
+                return waits;
+            }
             if (data.jobs().isEmpty() && !blocked.isEmpty()) {
                 return blocked;
             }
@@ -2535,6 +2602,12 @@ public final class PlacedBlocks<S> {
         block.entry = entry;
         block.kindEntry = kindOf(entry);
         block.memory = saved == null ? null : saved.values().get("Memory");
+        if (block.body instanceof MachineBody machine
+                && saved != null
+                && saved.values().get(COMPLETED) instanceof Number time) {
+            machine.since = time.longValue();
+            holdings.seen(machine.since);
+        }
         // Electricity is not named: a save that names nothing holds it.
         block.power = otherKind || power == null || power.equals(PowerKind.ELECTRICITY) ? null : power;
         if (block.grid == null) {
@@ -2555,6 +2628,13 @@ public final class PlacedBlocks<S> {
     }
 
     private static final String POWER = "Power";
+
+    private static final String COMPLETED = "Completed";
+
+    /** How old the look at a structure may get. */
+    private static final int LOOK_MILLIS = 1_000;
+
+    private final Holdings holdings = new Holdings(0);
 
     /** The power a block of this entry holds, as its save names it; null for a block that holds none. */
     private static String powerOf(Object entry) {
@@ -3425,6 +3505,7 @@ public final class PlacedBlocks<S> {
     }
 
     private void takeOut(BlockPos pos, Block<S> block) {
+        holdings.release(pos);
         working.remove(pos);
         diggers.remove(pos);
         if (block.body instanceof CableBody<S>) {
@@ -3442,6 +3523,7 @@ public final class PlacedBlocks<S> {
         }
         working.remove(pos);
         diggers.remove(pos);
+        holdings.release(pos);
         detach(pos, block);
         Removed<S> removed = block.body.breakUp(pos);
         return Optional.of(new Removed<>(
@@ -3657,6 +3739,9 @@ public final class PlacedBlocks<S> {
 
     private SavedData stamped(Block<S> block) {
         SavedData data = withMemory(block.body.data(block.access, block.closed), block.memory);
+        if (data != null && block.body instanceof MachineBody machine && machine.since > 0) {
+            data = data.with(COMPLETED, machine.since);
+        }
         // What is off keeps its data as it was; what is empty may take any kind later.
         return data == null || block.body instanceof Off<S> || !holdsPower(data) ? data : data.with(POWER, block.power);
     }

@@ -87,9 +87,16 @@ public final class Machine<S> implements Device {
                 sides);
     }
 
+    private boolean paused;
+
+    /** A paused machine takes no power. */
+    public void pause(boolean pause) {
+        paused = pause;
+    }
+
     @Override
     public long demand() {
-        return broken ? 0 : Math.max(0, capacity - data.energy());
+        return broken || paused ? 0 : Math.max(0, capacity - data.energy());
     }
 
     @Override
