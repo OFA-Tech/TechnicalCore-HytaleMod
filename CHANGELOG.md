@@ -4,6 +4,10 @@
 
 ### Added
 
+- Machines of many blocks, for other mods: a machine can need blocks around it, pauses while they are not all there, and
+  its screen lists what is missing. Mods can also ask what stands around any block (`checkShape`). Saves of machines are
+  new, so an older version refuses them. The example addon's kiln now needs a brick floor and a brick at each side. Not
+  tested in the game yet.
 - A machine holding only part of a recipe says on its screen what it waits for. Not tested in the game yet.
 - A block breaker and a block placer, electric, each reaching the one block its marked side points at. They work only in
   land their owner has claimed, never break containers, machines, crops or a block something may rest on, and ask claims

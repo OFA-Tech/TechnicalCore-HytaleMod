@@ -131,8 +131,9 @@ Additions to the public API, no change to what exists:
 
 - `Shape` (with `Pattern` now), built with a builder that refuses a shape over the limits.
 - A machine type may carry a shape. Addons add such machines the same way as others today.
-- A check that any mod can call for a shape at a block address, with the same answer. World thread only. It changes
-  nothing: it takes no positions and saves nothing.
+- A check that any mod can call for a shape at a block address (`BlocksApi.checkShape`), with the same answer. It may be
+  called from any thread and answers later, like the other block calls. It changes nothing: it takes no positions and
+  saves nothing.
 
 The example addon gets one small shaped machine, built from the public API.
 

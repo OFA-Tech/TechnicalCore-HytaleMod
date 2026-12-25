@@ -337,6 +337,40 @@ if the call throws or `finish` adds more than it may. A job you make up that is 
 that writes a changing value on every call makes the block be saved every time, so write only when something counts.
 A job you make up whose results would not fit even into empty outputs is not started.
 
+## A machine of many blocks
+
+`MachineType.shape(...)` gives a machine a shape: what has to stand around its main block. The machine works only while
+all of it is there. `exampleaddon/`'s kiln has one, a brick floor of three by three and a brick at each side:
+
+```java
+var casing = new Part(new Offset(-1, 0, 0), Set.of("Rock_Stone_Brick"));
+var shape = new Pattern(List.of(casing));
+api.machines().add("mymod", "mymod:kiln", 0, () -> MachineType.of("Furnace", tiers, 2).shape(shape));
+```
+
+- An `Offset` is `(right, up, back)`, seen by somebody who stands in front of the main block and looks at it. The shape
+  turns with the block. A main block that lies down or hangs upside down is not complete.
+- A `Part` names whole block type ids, any of which may stand there. `Pattern.AIR` means nothing may.
+- A pattern has at most 125 parts, each at most 8 blocks from the main block on every axis. The main block is not
+  listed. A large block is listed once, at its main cell.
+- Only the main block holds anything, and pipes and cables connect to it alone. Breaking a part pauses the machine and
+  loses nothing.
+- Two machines cannot use the same place. The one that was complete first keeps it.
+- Every place must be on land nobody claimed, or in a claim the main block's owner owns or is trusted to build in.
+  **A friend who is trusted only through ControlCore's `ClaimFriends` is refused** for now.
+- Other protection mods are not asked about parts, because a structure changes no blocks.
+- On something that moves, a structure always answers that it cannot tell, so the machine waits.
+
+To look without a machine, ask at any block. It takes no place and changes nothing:
+
+```java
+api.blocks().checkShape(at, ownerOrNull, shape).thenAccept(answer -> answer.onSuccess(check -> {
+    // check.state(): COMPLETE, NOT_COMPLETE or CANNOT_TELL; check.wrong() and check.unread() say where
+}));
+```
+
+`CANNOT_TELL` means something could not be read, such as an unloaded area. Do not treat it as not complete.
+
 ## A kind of power of your own
 
 ```java

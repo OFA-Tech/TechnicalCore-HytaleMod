@@ -14,6 +14,15 @@ liquids and gases can go **in**, **out**, **both** or **off**. Electricity is **
 - **No room for the result**: empty the output slots. After you take something out, room is kept for the best recipe
   for one minute.
 
+## Machines of many blocks
+
+Other mods can add machines that need blocks built around them. TechnicalCore itself has none yet. Place the main block
+and open it: the screen lists what is missing and where, seen from the front.
+
+- **The structure is not complete**: build or repair what the screen lists. The machine keeps everything meanwhile.
+- **Waiting: part of the structure is not loaded**: come closer. Nothing is lost.
+- All of it must stand on land nobody claimed, or where the machine's owner may build.
+
 ## Upgrades and privacy
 
 Add an upgrade with **Add upgrade** while you hold it or carry it. **Make private** keeps others out. Admins can
