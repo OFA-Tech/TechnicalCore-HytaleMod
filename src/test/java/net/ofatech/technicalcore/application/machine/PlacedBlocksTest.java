@@ -49,6 +49,7 @@ import net.ofatech.technicalcore.domain.machine.Problem;
 import net.ofatech.technicalcore.domain.machine.Readout;
 import net.ofatech.technicalcore.domain.machine.Recipe;
 import net.ofatech.technicalcore.domain.machine.RecipeType;
+import net.ofatech.technicalcore.domain.machine.SideMode;
 import net.ofatech.technicalcore.domain.machine.Slots;
 import net.ofatech.technicalcore.domain.machine.SourceType;
 import net.ofatech.technicalcore.domain.machine.StoreType;
@@ -2393,6 +2394,36 @@ class PlacedBlocksTest {
 
         assertThat(tanksOf(host)).isEqualTo(List.of(tank(true, "test:water", 300)));
         assertThat(amount(2)).isEqualTo(200);
+    }
+
+    @Test
+    void aPipeFillsATankOnlyThroughASideThatLetsLiquidIn() {
+        Host host = washer(300, 100, List.of());
+        block(2, "test:water", 500);
+        pipe(1, 2, 0);
+        blocks.setSide(at(0), Face.EAST, LIQUIDS, SideMode.OUT);
+
+        run(6_000);
+        assertThat(amount(2)).isEqualTo(500);
+
+        blocks.setSide(at(0), Face.EAST, LIQUIDS, SideMode.IN);
+        run(6_000);
+        assertThat(tanksOf(host)).isEqualTo(List.of(tank(true, "test:water", 300)));
+    }
+
+    @Test
+    void aPipeEmptiesATankOnlyThroughASideThatLetsLiquidOut() {
+        washer(300, 100, List.of(tank(false, "test:mud", 60)));
+        block(2, null, 0);
+        pipe(1, 0, 2);
+        blocks.setSide(at(0), Face.WEST, LIQUIDS, SideMode.IN);
+
+        run(6_000);
+        assertThat(amount(2)).isZero();
+
+        blocks.setSide(at(0), Face.WEST, LIQUIDS, SideMode.OUT);
+        run(6_000);
+        assertThat(amount(2)).isEqualTo(60);
     }
 
     @Test
