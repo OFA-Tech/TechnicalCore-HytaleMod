@@ -74,6 +74,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class PlacedBlocksTest {
 
@@ -2486,6 +2487,85 @@ class PlacedBlocksTest {
         run(10_000);
 
         assertThat(host.inputs).containsExactly("dirt", "dirt", "dirt", "clay", "clay");
+    }
+
+    private static long amountOf(SavedData tank) {
+        return tank.values().get("Amount") instanceof Number amount ? amount.longValue() : 0;
+    }
+
+    private static long inTanks(SavedData machine) {
+        return ((List<?>) machine.values().get("Tanks"))
+                .stream()
+                        .mapToLong(tank -> ((Number) ((Map<?, ?>) tank).get("Amount")).longValue())
+                        .sum();
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, 2})
+    void unloadingEitherEndDuringATransferLosesAndDoublesNothing(int gone) {
+        washer(4_000, 100, List.of());
+        block(2, "test:water", 4_000);
+        pipe(1, 2, 0);
+        run(1_500);
+        assertThat(amount(2)).isPositive().isLessThan(4_000);
+
+        SavedData kept = blocks.unload(at(gone));
+        run(3_000);
+        if (gone == 0) {
+            load(0, BlockKind.MACHINE, WASHER, kept);
+        } else {
+            load(2, BlockKind.TANK, "late:tank", kept);
+        }
+        run(1_000);
+
+        assertThat(inTanks(blocks.unload(at(0))) + amountOf(blocks.unload(at(2))))
+                .isEqualTo(4_000);
+    }
+
+    @Test
+    void breakingTheTankDuringATransferKeepsTheRestInItsItem() {
+        washer(4_000, 100, List.of());
+        block(2, "test:water", 3_000);
+        pipe(1, 2, 0);
+        run(1_500);
+
+        long inItem = amountOf(blocks.remove(at(2)).orElseThrow().item().orElseThrow());
+        run(3_000);
+
+        assertThat(inItem).isPositive().isLessThan(3_000);
+        assertThat(inItem + inTanks(blocks.unload(at(0)))).isEqualTo(3_000);
+    }
+
+    @Test
+    void breakingTheMachineDuringATransferLeavesTheRestInTheTank() {
+        washer(4_000, 100, List.of());
+        block(2, "test:water", 3_000);
+        pipe(1, 2, 0);
+        run(1_500);
+        long left = amount(2);
+
+        blocks.remove(at(0));
+        run(3_000);
+
+        assertThat(left).isPositive().isLessThan(3_000);
+        assertThat(amount(2)).isEqualTo(left);
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, 2})
+    void anEndThatCannotBeSavedForAWhileIsSavedLater(int failing) {
+        Host machine = washer(4_000, 100, List.of());
+        Host source = block(2, "test:water", 3_000);
+        pipe(1, 2, 0);
+        Host broken = failing == 0 ? machine : source;
+        broken.unsavable = true;
+        run(8_000);
+
+        broken.unsavable = false;
+        blocks.saveAll();
+
+        assertThat(inTanks(machine.saved)).isEqualTo(3_000);
+        assertThat(amountOf(source.saved)).isZero();
     }
 
     @Test

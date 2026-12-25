@@ -6,6 +6,7 @@ import java.util.function.Supplier;
 import net.ofatech.technicalcore.domain.liquid.MachineTanks;
 import net.ofatech.technicalcore.domain.liquid.Sink;
 import net.ofatech.technicalcore.domain.liquid.Tank;
+import net.ofatech.technicalcore.domain.liquid.TankData;
 import net.ofatech.technicalcore.domain.pipe.Container;
 
 /**
@@ -72,12 +73,30 @@ final class TankSide implements Container, Sink {
 
     @Override
     public long move(int slot, long most, Container into) {
-        MachineTanks all = tanks.get();
-        long moved = side(all).get(slot).move(0, most, into);
-        if (moved > 0) {
-            keep.accept(all);
+        // Each read is a copy, so the one read first still holds what was there.
+        MachineTanks before = tanks.get();
+        MachineTanks given = tanks.get();
+        Tank source = side(given).get(slot);
+        TankData held = source.data();
+        long offered = Math.min(most, held.amount());
+        if (offered < 1) {
+            return 0;
         }
-        return moved;
+        // The source gives first, so a write that fails leaves nothing in two places.
+        source.drain(offered);
+        keep.accept(given);
+        long taken = 0;
+        try {
+            taken = ((Sink) into).receive(held.content(), offered, held.worth());
+        } finally {
+            if (taken < offered) {
+                if (taken > 0) {
+                    side(before).get(slot).drain(taken);
+                }
+                keep.accept(before);
+            }
+        }
+        return taken;
     }
 
     @Override
