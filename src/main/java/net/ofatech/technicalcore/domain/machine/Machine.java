@@ -1,6 +1,7 @@
 package net.ofatech.technicalcore.domain.machine;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import net.ofatech.technicalcore.domain.energy.Device;
@@ -55,16 +56,27 @@ public final class Machine<S> implements Device {
         if (joules < 0 || joules > demand()) {
             throw new DomainException("The buffer has no room for " + joules + " joules");
         }
-        change(data.energy() + joules, data.job());
+        change(data.energy() + joules, data.jobs());
+    }
+
+    /** An upgrade may change what the buffer holds. Energy above it stays until it is used. */
+    public void resize(long newCapacity) {
+        capacity = typeMissing ? 0 : newCapacity;
+    }
+
+    /** {@link #step(Recipe, Slots, long, int)} for a machine that works on one job at a time. */
+    public MachineState step(Recipe<S> next, Slots<S> slots, long maxJoules) {
+        return step(next, slots, maxJoules, 1);
     }
 
     /**
-     * Works on the current job, or starts the next one.
+     * Starts the next job if there is room for one, works on every job and delivers the finished ones.
      *
      * @param next the recipe the input slots allow, or null
-     * @param maxJoules the most energy it uses in this step
+     * @param maxJoules the most energy each job uses in this step
+     * @param maxJobs how many jobs run at once. Jobs above it, started before it went down, still finish.
      */
-    public MachineState step(Recipe<S> next, Slots<S> slots, long maxJoules) {
+    public MachineState step(Recipe<S> next, Slots<S> slots, long maxJoules, int maxJobs) {
         if (maxJoules < 1) {
             throw new DomainException("A step needs energy to work with, not " + maxJoules);
         }
@@ -74,35 +86,61 @@ public final class Machine<S> implements Device {
         if (typeMissing) {
             return MachineState.TYPE_MISSING;
         }
-        if (data.job() == null) {
-            if (next == null) {
-                return MachineState.IDLE;
+        boolean full = false;
+        if (next != null && data.jobs().size() < maxJobs) {
+            List<S> pending = new ArrayList<>();
+            data.jobs().forEach(job -> pending.addAll(job.results()));
+            pending.addAll(next.results());
+            if (!slots.fits(pending)) {
+                full = true;
+            } else if (slots.take(next.ingredients())) {
+                List<Job<S>> jobs = new ArrayList<>(data.jobs());
+                jobs.add(new Job<>(next.ingredients(), next.results(), next.joules(), 0));
+                change(data.energy(), jobs);
             }
-            if (!slots.fits(next.results())) {
-                return MachineState.OUTPUT_FULL;
-            }
-            if (!slots.take(next.ingredients())) {
-                return MachineState.IDLE;
-            }
-            change(data.energy(), new Job<>(next.ingredients(), next.results(), next.joules(), 0));
         }
-        Job<S> job = data.job();
-        if (!job.done()) {
+        boolean worked = false;
+        boolean starved = false;
+        for (int i = 0; i < data.jobs().size(); i++) {
+            Job<S> job = data.jobs().get(i);
+            if (job.done()) {
+                continue;
+            }
             long pay = Math.min(Math.min(maxJoules, data.energy()), job.joules() - job.paid());
             if (pay == 0) {
-                return MachineState.NO_POWER;
+                starved = true;
+                continue;
             }
-            job = job.pay(pay);
-            change(data.energy() - pay, job);
-            if (!job.done()) {
-                return MachineState.WORKING;
+            List<Job<S>> jobs = new ArrayList<>(data.jobs());
+            jobs.set(i, job.pay(pay));
+            change(data.energy() - pay, jobs);
+            worked |= !jobs.get(i).done();
+        }
+        boolean finished = false;
+        List<Job<S>> left = new ArrayList<>();
+        for (Job<S> job : data.jobs()) {
+            if (job.done() && slots.add(job.results())) {
+                finished = true;
+            } else {
+                full |= job.done();
+                left.add(job);
             }
         }
-        if (!slots.add(job.results())) {
-            return MachineState.OUTPUT_FULL;
+        // The first one now is the last one next time, so little power reaches them all.
+        if (worked || starved) {
+            Collections.rotate(left, -1);
         }
-        change(data.energy(), null);
-        return MachineState.FINISHED;
+        change(data.energy(), left);
+        if (finished) {
+            return MachineState.FINISHED;
+        }
+        if (worked) {
+            return MachineState.WORKING;
+        }
+        if (starved) {
+            return MachineState.NO_POWER;
+        }
+        return full ? MachineState.OUTPUT_FULL : MachineState.IDLE;
     }
 
     /**
@@ -142,7 +180,7 @@ public final class Machine<S> implements Device {
         }
         List<S> all = new ArrayList<>(data.paidForTier());
         all.addAll(paid);
-        data = new MachineData<>(data.tier() + 1, data.upgrades(), all, data.energy(), data.job());
+        data = new MachineData<>(data.tier() + 1, data.upgrades(), all, data.energy(), data.jobs());
         capacity = newCapacity;
     }
 
@@ -150,20 +188,18 @@ public final class Machine<S> implements Device {
     public Broken<S> breakUp() {
         List<S> drops = new ArrayList<>(data.upgrades());
         drops.addAll(data.paidForTier());
-        if (data.job() != null) {
-            drops.addAll(data.job().contents());
-        }
+        data.jobs().forEach(job -> drops.addAll(job.contents()));
         Broken<S> result = new Broken<>(List.copyOf(drops), data.energy());
         broken = true;
-        data = new MachineData<>(1, List.of(), List.of(), 0, null);
+        data = new MachineData<>(1, List.of(), List.of(), 0, List.of());
         return result;
     }
 
     private void change(List<S> upgrades) {
-        data = new MachineData<>(data.tier(), upgrades, data.paidForTier(), data.energy(), data.job());
+        data = new MachineData<>(data.tier(), upgrades, data.paidForTier(), data.energy(), data.jobs());
     }
 
-    private void change(long energy, Job<S> job) {
-        data = new MachineData<>(data.tier(), data.upgrades(), data.paidForTier(), energy, job);
+    private void change(long energy, List<Job<S>> jobs) {
+        data = new MachineData<>(data.tier(), data.upgrades(), data.paidForTier(), energy, jobs);
     }
 }

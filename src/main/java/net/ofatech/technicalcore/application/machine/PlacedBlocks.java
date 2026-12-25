@@ -57,6 +57,8 @@ import net.ofatech.technicalcore.domain.machine.MachineState;
 import net.ofatech.technicalcore.domain.machine.MachineType;
 import net.ofatech.technicalcore.domain.machine.Problem;
 import net.ofatech.technicalcore.domain.machine.Readout;
+import net.ofatech.technicalcore.domain.machine.Recipe;
+import net.ofatech.technicalcore.domain.machine.Slots;
 import net.ofatech.technicalcore.domain.machine.SourceType;
 import net.ofatech.technicalcore.domain.machine.StoreType;
 import net.ofatech.technicalcore.domain.machine.Turning;
@@ -1135,27 +1137,31 @@ public final class PlacedBlocks<S> {
 
         @Override
         public boolean step(Step step) {
+            if (entry != null) {
+                machine.resize(capacity());
+            }
             long joules = entry == null ? 0 : step.joules(watts());
             if (joules == 0) {
                 return false;
             }
-            boolean working = machine.data().job() != null;
-            state = machine.step(working ? null : host.nextRecipe(entry), host.slots(), joules);
-            boolean finished = state == MachineState.FINISHED;
-            boolean started = !working && (finished || machine.data().job() != null);
-            if (started) {
+            int most = Math.max(1, entry.tier(machine.data().tier()).jobs() + change(UpgradeType.JOBS));
+            int before = machine.data().jobs().size();
+            Recipe<S> next = before < most ? priced(host.nextRecipe(entry)) : null;
+            Counting slots = new Counting(host.slots());
+            state = machine.step(next, slots, joules, most);
+            int started = machine.data().jobs().size() + slots.delivered - before;
+            for (int i = 0; i < started; i++) {
                 happened.add(new JobStarted(address(pos), type));
             }
-            if (finished) {
+            for (int i = 0; i < slots.delivered; i++) {
                 happened.add(new JobFinished(address(pos), type));
             }
-            return started || finished;
+            return started > 0 || slots.delivered > 0;
         }
 
         @Override
         public Readout readout(Access access, Set<Face> closed) {
             MachineData<S> data = machine.data();
-            Job<S> job = data.job();
             return new Readout(
                     BlockKind.MACHINE,
                     type,
@@ -1163,10 +1169,10 @@ public final class PlacedBlocks<S> {
                     closed,
                     entry == null ? Readout.State.TYPE_MISSING : shown(),
                     data.energy(),
-                    entry == null ? 0 : entry.tier(data.tier()).capacity(),
+                    entry == null ? 0 : capacity(),
                     entry == null ? 0 : watts(),
-                    job == null ? 0 : job.paid(),
-                    job == null ? 0 : job.joules(),
+                    data.jobs().stream().mapToLong(Job::paid).sum(),
+                    data.jobs().stream().mapToLong(Job::joules).sum(),
                     data.tier(),
                     entry == null
                             ? Map.of()
@@ -1197,16 +1203,69 @@ public final class PlacedBlocks<S> {
         }
 
         private long watts() {
-            long percent = 100;
+            return entry.tier(machine.data().tier()).watts() * percent(UpgradeType.SPEED) / 100;
+        }
+
+        private long capacity() {
+            return Math.max(1, entry.tier(machine.data().tier()).capacity() * percent(UpgradeType.CAPACITY) / 100);
+        }
+
+        /** The job keeps this price, so taking the upgrade out later changes nothing for it. */
+        private Recipe<S> priced(Recipe<S> recipe) {
+            return recipe == null
+                    ? null
+                    : new Recipe<>(
+                            recipe.ingredients(),
+                            recipe.results(),
+                            Math.max(1, recipe.joules() * percent(UpgradeType.ENERGY) / 100));
+        }
+
+        private long percent(String value) {
+            return Math.clamp(100L + change(value), 10, 1_000);
+        }
+
+        /** @return what the upgrades in this machine add up to for a value */
+        private int change(String value) {
+            int sum = 0;
             for (S upgrade : machine.data().upgrades()) {
                 String item = items.id(upgrade);
-                percent += lists.upgrades().all().values().stream()
+                sum += lists.upgrades().all().values().stream()
                         .filter(known -> known.item().equals(item))
-                        .mapToInt(UpgradeType::speedPercent)
+                        .mapToInt(known -> known.changes().getOrDefault(value, 0))
                         .findFirst()
                         .orElse(0);
             }
-            return entry.tier(machine.data().tier()).watts() * percent / 100;
+            return sum;
+        }
+
+        /** Counts the deliveries, each of which ends one job. */
+        private final class Counting implements Slots<S> {
+
+            private final Slots<S> slots;
+            private int delivered;
+
+            private Counting(Slots<S> slots) {
+                this.slots = slots;
+            }
+
+            @Override
+            public boolean take(List<S> ingredients) {
+                return slots.take(ingredients);
+            }
+
+            @Override
+            public boolean fits(List<S> results) {
+                return slots.fits(results);
+            }
+
+            @Override
+            public boolean add(List<S> results) {
+                boolean added = slots.add(results);
+                if (added) {
+                    delivered++;
+                }
+                return added;
+            }
         }
 
         @Override
@@ -1222,7 +1281,7 @@ public final class PlacedBlocks<S> {
 
         @Override
         public boolean empty() {
-            return machine.data().equals(new MachineData<S>(1, List.of(), List.of(), 0, null));
+            return machine.data().equals(new MachineData<S>(1, List.of(), List.of(), 0, List.of()));
         }
     }
 
@@ -1751,7 +1810,7 @@ public final class PlacedBlocks<S> {
     Result<Void> addUpgrade(BlockPos pos, String item, MachineActions.Purse<S> purse) {
         return withMachine(pos, body -> {
             if (lists.upgrades().all().values().stream()
-                    .noneMatch(known -> known.item().equals(item))) {
+                    .noneMatch(known -> known.item().equals(item) && known.changesOurMachines())) {
                 return Result.failure(Error.validation("Machine.NotAnUpgrade", "This item is not an upgrade"));
             }
             if (body.machine.data().upgrades().size() >= body.entry.upgradeSlots()) {
@@ -2294,7 +2353,7 @@ public final class PlacedBlocks<S> {
                 type,
                 machineFormat,
                 saved,
-                new MachineData<>(1, List.of(), List.of(), 0, null));
+                new MachineData<>(1, List.of(), List.of(), 0, List.of()));
         Optional<MachineType> entry = lists.machines().find(type);
         boolean missing = missing(pos, type, entry);
         Body<S> body = new Off<>(BlockKind.MACHINE, type, saved, why(entry), null);

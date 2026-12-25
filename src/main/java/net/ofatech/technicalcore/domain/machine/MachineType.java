@@ -18,15 +18,18 @@ public final class MachineType {
         private final long capacity;
         private final long watts;
         private final Map<String, Integer> price;
+        private final int jobs;
 
-        private Tier(long capacity, long watts, Map<String, Integer> price) {
+        private Tier(long capacity, long watts, Map<String, Integer> price, int jobs) {
             Guard.inRange(capacity, 1, Cable.MAX, "capacity");
             Guard.inRange(watts, 1, Cable.MAX, "watts");
             price = Map.copyOf(price);
             price.forEach((item, count) -> Guard.inRange(count, 1, Integer.MAX_VALUE, "price of " + item));
             this.capacity = capacity;
             this.watts = watts;
+            Guard.inRange(jobs, 1, 64, "jobs");
             this.price = price;
+            this.jobs = jobs;
         }
 
         /**
@@ -35,7 +38,16 @@ public final class MachineType {
          * @param price how many of which item the step up to this tier costs, by item id
          */
         public static Tier of(long capacity, long watts, Map<String, Integer> price) {
-            return new Tier(capacity, watts, price);
+            return new Tier(capacity, watts, price, 1);
+        }
+
+        /** @return the same tier working on this many jobs at once */
+        public Tier jobs(int count) {
+            return new Tier(capacity, watts, price, count);
+        }
+
+        public int jobs() {
+            return jobs;
         }
 
         public long capacity() {
@@ -55,17 +67,18 @@ public final class MachineType {
             return other instanceof Tier type
                     && type.capacity == capacity
                     && type.watts == watts
-                    && type.price.equals(price);
+                    && type.price.equals(price)
+                    && type.jobs == jobs;
         }
 
         @Override
         public int hashCode() {
-            return Objects.hash(capacity, watts, price);
+            return Objects.hash(capacity, watts, price, jobs);
         }
 
         @Override
         public String toString() {
-            return "Tier" + List.of(capacity, watts, price);
+            return "Tier" + List.of(capacity, watts, price, jobs);
         }
     }
 

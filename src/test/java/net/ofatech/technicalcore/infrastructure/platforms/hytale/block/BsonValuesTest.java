@@ -26,7 +26,11 @@ class BsonValuesTest {
                 "mymod:crusher",
                 new Access(PlayerId.of(new UUID(1, 2)), true),
                 new MachineData<>(
-                        2, List.of("speed"), List.of("iron"), 700, new Job<>(List.of("ore"), List.of("bar"), 900, 30)));
+                        2,
+                        List.of("speed"),
+                        List.of("iron"),
+                        700,
+                        List.of(new Job<>(List.of("ore"), List.of("bar"), 900, 30))));
         SavedData saved = format.write(machine);
 
         BsonDocument document =

@@ -26,7 +26,7 @@ class MachineFormatsTest {
             MachineBlock<MachineData<String>> block = new MachineBlock<>(
                     "mymod:crusher",
                     new Access(OWNER, true),
-                    new MachineData<>(2, List.of("speed"), List.of("steel", "steel"), 400, job));
+                    new MachineData<>(2, List.of("speed"), List.of("steel", "steel"), 400, one(job)));
 
             assertThat(MACHINE.read(MACHINE.write(block)).value().value()).isEqualTo(block);
         }
@@ -99,7 +99,7 @@ class MachineFormatsTest {
         MachineBlock<MachineData<String>> block = new MachineBlock<>(
                 "gone:crusher",
                 new Access(OWNER, false),
-                new MachineData<>(2, List.of("speed"), List.of("steel"), 400, job(40)));
+                new MachineData<>(2, List.of("speed"), List.of("steel"), 400, List.of(job(40))));
         SavedData saved = MACHINE.write(block);
 
         Machine<String> machine =
@@ -114,14 +114,51 @@ class MachineFormatsTest {
     @Test
     void breakingAMachineWhoseAddonIsMissingStillGivesItsItemsOnce() {
         Machine<String> machine =
-                Machine.withoutType(new MachineData<>(2, List.of("speed"), List.of("steel"), 400, job(40)));
+                Machine.withoutType(new MachineData<>(2, List.of("speed"), List.of("steel"), 400, List.of(job(40))));
 
         assertThat(machine.breakUp()).isEqualTo(new Machine.Broken<>(List.of("speed", "steel", "ore"), 400));
         assertThat(machine.breakUp().drops()).isEmpty();
         assertThat(machine.step(null, null, 60)).isEqualTo(MachineState.BROKEN);
     }
 
+    @Test
+    void aMachineSavedWithOneJobBeforeSeveralWereAllowedKeepsIt() {
+        var format = MachineFormats.machine((String item) -> item, item -> (String) item);
+        var old = new SavedData(
+                1,
+                java.util.Map.of(
+                        "Type",
+                        "test:furnace",
+                        "Private",
+                        false,
+                        "Tier",
+                        1,
+                        "Upgrades",
+                        List.of(),
+                        "PaidForTier",
+                        List.of(),
+                        "Energy",
+                        5L,
+                        "Job",
+                        java.util.Map.of(
+                                "Ingredients",
+                                List.of("ore"),
+                                "Results",
+                                List.of("bar"),
+                                "Joules",
+                                100L,
+                                "Paid",
+                                40L)));
+
+        assertThat(format.read(old).value().value().data().jobs())
+                .containsExactly(new Job<>(List.of("ore"), List.of("bar"), 100, 40));
+    }
+
     private static Job<String> job(long paid) {
         return new Job<>(List.of("ore"), List.of("bar"), 100, paid);
+    }
+
+    private static <S> List<Job<S>> one(Job<S> job) {
+        return job == null ? List.of() : List.of(job);
     }
 }

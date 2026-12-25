@@ -1330,6 +1330,61 @@ class PlacedBlocksTest {
         return sum;
     }
 
+    @Test
+    void anUpgradeForJobsMakesAMachineWorkOnTwoAtOnce() {
+        lists.upgrades()
+                .add("test", "test:jobs", 0, () -> UpgradeType.of("jobs").change(UpgradeType.JOBS, 1));
+        Host furnace = load(0, BlockKind.MACHINE, FURNACE, furnaceWith(1_000, List.of("jobs")));
+        furnace.inputs.addAll(List.of("ore", "ore"));
+
+        run(100);
+
+        assertThat(furnace.inputs).isEmpty();
+        assertThat(readout(0).jobJoules()).isEqualTo(1_000);
+    }
+
+    @Test
+    void anUpgradeForEnergyMakesAJobCostLessAndTheJobKeepsItsPrice() {
+        lists.upgrades()
+                .add("test", "test:saver", 0, () -> UpgradeType.of("saver").change(UpgradeType.ENERGY, -20));
+        Host furnace = load(0, BlockKind.MACHINE, FURNACE, furnaceWith(1_000, List.of("saver")));
+        furnace.inputs.add("ore");
+        run(50);
+
+        assertThat(readout(0).jobJoules()).isEqualTo(400);
+        blocks.removeUpgrade(at(0), 0, pocket());
+        assertThat(readout(0).jobJoules()).isEqualTo(400);
+    }
+
+    @Test
+    void anUpgradeForCapacityMakesTheBufferLargerAndTakingItOutKeepsTheEnergy() {
+        lists.upgrades().add("test", "test:big", 0, () -> UpgradeType.of("big").change(UpgradeType.CAPACITY, 100));
+        load(0, BlockKind.MACHINE, FURNACE, furnaceWith(2_000, List.of("big")));
+        run(50);
+        assertThat(readout(0).capacity()).isEqualTo(2_000);
+
+        blocks.removeUpgrade(at(0), 0, pocket());
+        run(50);
+
+        assertThat(readout(0).capacity()).isEqualTo(1_000);
+        assertThat(readout(0).energy()).isEqualTo(2_000);
+    }
+
+    private static MachineActions.Purse<String> pocket() {
+        return new MachineActions.Purse<>() {
+            @Override
+            public void give(String stack) {}
+
+            @Override
+            public void giveNew(String item) {}
+
+            @Override
+            public Optional<List<String>> take(Map<String, Integer> items) {
+                return Optional.of(List.of());
+            }
+        };
+    }
+
     private int millisToSmelt(List<String> upgrades) {
         blocks = fresh();
         Host furnace = load(0, BlockKind.MACHINE, FURNACE, furnaceWith(1_000, upgrades));
@@ -1793,7 +1848,7 @@ class PlacedBlocksTest {
 
         @Override
         public boolean take(List<String> ingredients) {
-            return inputs.removeAll(ingredients);
+            return inputs.containsAll(ingredients) && ingredients.stream().allMatch(inputs::remove);
         }
 
         @Override

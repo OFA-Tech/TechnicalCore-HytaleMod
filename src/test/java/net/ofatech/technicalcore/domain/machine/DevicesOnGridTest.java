@@ -23,7 +23,7 @@ class DevicesOnGridTest {
     @Test
     void aGeneratorFillsTheMachineThenTheCableThenTheBattery() {
         Generator generator = new Generator(1_000, 1_000, new GeneratorData(10_000, 0, 0));
-        Machine<String> machine = new Machine<>(1_000, new MachineData<>(1, List.of(), List.of(), 0, null));
+        Machine<String> machine = new Machine<>(1_000, new MachineData<>(1, List.of(), List.of(), 0, List.of()));
         Battery battery = new Battery(BATTERY, 0);
         grid.lines().add(new BlockPos(0, 0, 0), new Cable(1_000, 10_000), ALL, 0);
         grid.attach(new BlockPos(1, 0, 0), generator, ALL);
@@ -47,7 +47,7 @@ class DevicesOnGridTest {
     @Test
     void aBatteryGivesAtMostItsPower() {
         Battery battery = new Battery(BATTERY, 500_000);
-        Machine<String> machine = new Machine<>(100_000, new MachineData<>(1, List.of(), List.of(), 0, null));
+        Machine<String> machine = new Machine<>(100_000, new MachineData<>(1, List.of(), List.of(), 0, List.of()));
         grid.lines().add(new BlockPos(0, 0, 0), new Cable(1_000, 10_000), ALL, 0);
         grid.attach(new BlockPos(1, 0, 0), battery, ALL);
         grid.attach(new BlockPos(-1, 0, 0), machine, ALL);

@@ -26,7 +26,63 @@ class MachineTest {
         assertThat(machine.step(SMELT, slots, 60)).isEqualTo(MachineState.FINISHED);
         assertThat(slots.outputs).containsExactly("bar");
         assertThat(machine.data().energy()).isEqualTo(BUFFER - 100);
-        assertThat(machine.data().job()).isNull();
+        assertThat(machine.data().jobs()).isEmpty();
+    }
+
+    @Test
+    void severalJobsRunAtOnceAndEachPaysItsOwn() {
+        FakeSlots wide = new FakeSlots(2, "ore", "ore");
+        Machine<String> machine = machine(BUFFER);
+
+        machine.step(SMELT, wide, 60, 2);
+        machine.step(SMELT, wide, 30, 2);
+        assertThat(wide.inputs).isEmpty();
+        assertThat(machine.data().jobs()).extracting(Job::paid).containsExactlyInAnyOrder(90L, 30L);
+
+        machine.step(null, wide, 100, 2);
+        assertThat(wide.outputs).containsExactly("bar", "bar");
+        assertThat(machine.data().energy()).isEqualTo(BUFFER - 200);
+    }
+
+    @Test
+    void jobsTakeTurnsWhenThereIsLittlePower() {
+        Machine<String> machine = machine(200);
+        machine.step(SMELT, slots, 1, 2);
+        machine.step(SMELT, slots, 1, 2);
+
+        for (int i = 0; i < 200; i++) {
+            machine.step(null, slots, 60, 2);
+        }
+
+        assertThat(machine.data().jobs())
+                .extracting(Job::paid)
+                .allSatisfy(paid -> assertThat(paid).isGreaterThan(50L));
+    }
+
+    @Test
+    void noJobStartsThatWouldNotFitBesideTheOnesRunning() {
+        FakeSlots small = new FakeSlots(1, "ore", "ore");
+        Machine<String> machine = machine(BUFFER);
+
+        machine.step(SMELT, small, 10, 2);
+        machine.step(SMELT, small, 10, 2);
+
+        assertThat(machine.data().jobs()).hasSize(1);
+        assertThat(small.inputs).containsExactly("ore");
+    }
+
+    @Test
+    void breakingWithSeveralJobsGivesBackEachOnce() {
+        FakeSlots wide = new FakeSlots(2, "ore", "ore");
+        Machine<String> machine = machine(BUFFER);
+        machine.step(SMELT, wide, 10, 2);
+        machine.step(SMELT, wide, 10, 2);
+        wide.outputs.addAll(List.of("x", "x"));
+        machine.step(null, wide, 80, 2);
+        assertThat(machine.data().jobs()).extracting(Job::paid).containsExactlyInAnyOrder(100L, 90L);
+
+        assertThat(machine.breakUp().drops()).containsExactlyInAnyOrder("bar", "ore");
+        assertThat(machine.breakUp().drops()).isEmpty();
     }
 
     @Test
@@ -67,7 +123,7 @@ class MachineTest {
         machine.step(SMELT, slots, 60);
         assertThat(machine.step(SMELT, slots, 60)).isEqualTo(MachineState.WORKING);
         assertThat(machine.step(SMELT, slots, 60)).isEqualTo(MachineState.NO_POWER);
-        assertThat(machine.data().job().paid()).isEqualTo(70);
+        assertThat(machine.data().jobs().getFirst().paid()).isEqualTo(70);
 
         machine.receive(500);
 
@@ -81,7 +137,7 @@ class MachineTest {
         Machine<String> machine = machine(BUFFER);
 
         assertThat(machine.step(SMELT, slots, 60)).isEqualTo(MachineState.IDLE);
-        assertThat(machine.data().job()).isNull();
+        assertThat(machine.data().jobs()).isEmpty();
     }
 
     @Test
@@ -123,8 +179,8 @@ class MachineTest {
 
     @Test
     void breakingWithoutAJobGivesBackUpgradesAndWhatTheTierCost() {
-        Machine<String> machine =
-                new Machine<>(BUFFER, new MachineData<>(2, List.of("speed"), List.of("steel", "steel"), 400, null));
+        Machine<String> machine = new Machine<>(
+                BUFFER, new MachineData<>(2, List.of("speed"), List.of("steel", "steel"), 400, List.of()));
 
         Machine.Broken<String> broken = machine.breakUp();
 
@@ -153,7 +209,7 @@ class MachineTest {
     @Test
     void aSecondBreakGivesNothingAndTheMachineStaysOff() {
         Machine<String> machine =
-                new Machine<>(BUFFER, new MachineData<>(2, List.of("speed"), List.of("steel"), 9, null));
+                new Machine<>(BUFFER, new MachineData<>(2, List.of("speed"), List.of("steel"), 9, List.of()));
         machine.breakUp();
 
         assertThat(machine.breakUp().drops()).isEmpty();
@@ -181,12 +237,13 @@ class MachineTest {
     void aHigherTierKeepsTheJobAndRemembersEverythingPaid() {
         Machine<String> machine = new Machine<>(100, data(100, null));
         machine.step(SMELT, slots, 60);
-        Job<String> job = machine.data().job();
+        Job<String> job = machine.data().jobs().getFirst();
 
         machine.raiseTier(500, List.of("copper"));
         machine.raiseTier(900, List.of("iron"));
 
-        assertThat(machine.data()).isEqualTo(new MachineData<>(3, List.of(), List.of("copper", "iron"), 40, job));
+        assertThat(machine.data())
+                .isEqualTo(new MachineData<>(3, List.of(), List.of("copper", "iron"), 40, List.of(job)));
         assertThat(machine.demand()).isEqualTo(860);
     }
 
@@ -227,7 +284,7 @@ class MachineTest {
                     case 4 -> machine = new Machine<>(BUFFER, machine.data());
                     default -> machine.step(SMELT, items, 1 + random.nextInt(80));
                 }
-                int inside = machine.data().job() == null ? 0 : 1;
+                int inside = machine.data().jobs().size();
                 assertThat(items.inputs.size() + items.outputs.size() + inside)
                         .as("items, seed %s, step %s", seed, step)
                         .isEqualTo(expected);
@@ -250,7 +307,7 @@ class MachineTest {
     }
 
     private static MachineData<String> data(long energy, Job<String> job) {
-        return new MachineData<>(1, List.of(), List.of(), energy, job);
+        return new MachineData<>(1, List.of(), List.of(), energy, one(job));
     }
 
     private static final class FakeSlots implements Slots<String> {
@@ -281,5 +338,9 @@ class MachineTest {
         public boolean add(List<String> results) {
             return fits(results) && outputs.addAll(results);
         }
+    }
+
+    private static <S> List<Job<S>> one(Job<S> job) {
+        return job == null ? List.of() : List.of(job);
     }
 }

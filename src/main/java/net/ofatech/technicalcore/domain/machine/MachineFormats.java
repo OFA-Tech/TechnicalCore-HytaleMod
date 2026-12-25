@@ -50,15 +50,16 @@ public final class MachineFormats {
                     values.put("Upgrades", map(data.upgrades(), writeItem));
                     values.put("PaidForTier", map(data.paidForTier(), writeItem));
                     values.put("Energy", data.energy());
-                    Job<S> job = data.job();
-                    if (job != null) {
+                    if (!data.jobs().isEmpty()) {
                         values.put(
-                                "Job",
-                                Map.of(
-                                        "Ingredients", map(job.ingredients(), writeItem),
-                                        "Results", map(job.results(), writeItem),
-                                        "Joules", job.joules(),
-                                        "Paid", job.paid()));
+                                "Jobs",
+                                data.jobs().stream()
+                                        .map(job -> Map.of(
+                                                "Ingredients", map(job.ingredients(), writeItem),
+                                                "Results", map(job.results(), writeItem),
+                                                "Joules", job.joules(),
+                                                "Paid", job.paid()))
+                                        .toList());
                     }
                 },
                 values -> new MachineData<>(
@@ -66,13 +67,22 @@ public final class MachineFormats {
                         map((List<?>) values.get("Upgrades"), readItem),
                         map((List<?>) values.get("PaidForTier"), readItem),
                         number(values, "Energy"),
-                        values.get("Job") instanceof Map<?, ?> job
-                                ? new Job<>(
-                                        map((List<?>) job.get("Ingredients"), readItem),
-                                        map((List<?>) job.get("Results"), readItem),
-                                        number(job, "Joules"),
-                                        number(job, "Paid"))
-                                : null));
+                        jobs(values, readItem)));
+    }
+
+    /** Machines saved before they could run several jobs have their one under "Job". */
+    private static <S> List<Job<S>> jobs(Map<String, Object> values, Function<Object, S> readItem) {
+        Object saved = values.get("Jobs");
+        Object one = values.get("Job");
+        List<?> all = saved != null ? (List<?>) saved : one != null ? List.of(one) : List.of();
+        return all.stream()
+                .map(each -> (Map<?, ?>) each)
+                .map(job -> new Job<S>(
+                        map((List<?>) job.get("Ingredients"), readItem),
+                        map((List<?>) job.get("Results"), readItem),
+                        number(job, "Joules"),
+                        number(job, "Paid")))
+                .toList();
     }
 
     /** Writes who it belongs to into data that is otherwise kept as it is. */
