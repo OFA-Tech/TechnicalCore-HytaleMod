@@ -3,16 +3,20 @@ package net.ofatech.technicalcore.application.machine;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Random;
+import java.util.Set;
 import net.ofatech.technicalcore.application.addon.AddonLists;
 import net.ofatech.technicalcore.application.event.DomainEventBus;
 import net.ofatech.technicalcore.application.machine.PlacedBlocksTest.Host;
 import net.ofatech.technicalcore.application.machine.PlacedBlocksTest.TextItems;
 import net.ofatech.technicalcore.domain.event.JobFinished;
+import net.ofatech.technicalcore.domain.event.JobStarted;
 import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.line.Face;
 import net.ofatech.technicalcore.domain.liquid.ContentAmount;
@@ -43,8 +47,9 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Random play with liquid recipes in a loop of machines, pipes and a tank. Energy is the worth of what lies in tanks,
- * the buffers and the power paid into running jobs. What a running job took is left out, so the sum can only fall short
- * of the truth, and must never be above what there was when the round began.
+ * the buffers and the power paid into running jobs. The test notes by itself what each running job took, so it never
+ * believes the leftover a job has saved: that one must agree with its note. The sum in sight must never be above what
+ * there was, with what running jobs had taken, when the round began.
  */
 class EnergyLoopTest {
 
@@ -59,6 +64,15 @@ class EnergyLoopTest {
     private PlacedBlocks<String> blocks;
     private final Map<Integer, Host> hosts = new HashMap<>();
     private long[] values;
+    /** The test's own account of the jobs of each machine, in the order they are saved. */
+    private final Map<Integer, List<Account>> accounts = new HashMap<>();
+
+    private int compared;
+
+    private final Set<BlockPos> startedNow = new HashSet<>();
+
+    private record Account(Object kind, long paid, long taken) {}
+
     private int finished;
     // How often the hard cases came up.
     private int inTheTankBlock;
@@ -73,6 +87,7 @@ class EnergyLoopTest {
         for (long seed = 0; seed < 60; seed++) {
             random = new Random(seed);
             hosts.clear();
+            accounts.clear();
             for (int round = 0; round < 15; round++) {
                 play(seed, round);
             }
@@ -88,6 +103,7 @@ class EnergyLoopTest {
                 .count();
         assertThat(cheated).isGreaterThan(100);
         assertThat(added).isGreaterThan(cheated * 2);
+        assertThat(compared).isGreaterThan(1_000);
     }
 
     private void play(long seed, int round) {
@@ -107,7 +123,7 @@ class EnergyLoopTest {
             host(x).saved = new SavedData(data.version(), filled);
         }
         restart();
-        long most = energy() + hidden();
+        long most = energy() + taken();
         for (int op = 0; op < 60; op++) {
             String done = play();
             blocks.saveAll();
@@ -144,6 +160,7 @@ class EnergyLoopTest {
             case 2 -> {
                 interrupted += busy(host) ? 1 : 0;
                 blocks.remove(at(x));
+                accounts.remove(x);
                 Host placed = new Host();
                 placed.saved = machine();
                 hosts.put(x, placed);
@@ -170,7 +187,7 @@ class EnergyLoopTest {
                 }
                 int steps = random.nextInt(1, 40);
                 for (int i = 0; i < steps; i++) {
-                    blocks.step(50);
+                    step();
                 }
                 return steps + " steps, " + host.inputs.size() + " items in " + x;
             }
@@ -194,6 +211,7 @@ class EnergyLoopTest {
         logs.add(log);
         AddonLists lists = new AddonLists(new FakeClashes(), log);
         DomainEventBus bus = new DomainEventBus(log);
+        bus.subscribe(JobStarted.class, event -> startedNow.add(event.at().pos()));
         bus.subscribe(JobFinished.class, event -> finished++);
         lists.machines()
                 .add(
@@ -349,24 +367,102 @@ class EnergyLoopTest {
         return host.saved != null && host.saved.values().get("Jobs") instanceof List<?> jobs && !jobs.isEmpty();
     }
 
-    /** What running jobs took before the round began and can still give back, without what is in sight already. */
-    private long hidden() {
-        long sum = 0;
-        for (Host host : hosts.values()) {
-            if (host.saved != null && host.saved.values().get("Jobs") instanceof List<?> jobs) {
-                for (Object each : jobs) {
-                    Map<?, ?> job = (Map<?, ?>) each;
-                    long made = job.get("Made") instanceof List<?> contents
-                            ? contents.stream()
-                                    .mapToLong(one -> worth((Map<?, ?>) one))
-                                    .sum()
-                            : 0;
-                    long spare = Boolean.TRUE.equals(job.get("Finished")) ? 0 : number(job, "Spare");
-                    sum += made - number(job, "Joules") + spare;
-                }
+    /** One step, with the account of the jobs it started and ended. */
+    private void step() {
+        blocks.saveAll();
+        Map<Integer, List<?>> tanks = new HashMap<>();
+        for (int x = 0; x < MACHINES; x++) {
+            tanks.put(x, saved(hosts.get(x), "Tanks"));
+        }
+        startedNow.clear();
+        blocks.step(50);
+        blocks.saveAll();
+        for (int x = 0; x < MACHINES; x++) {
+            note(x, tanks.get(x));
+        }
+    }
+
+    private void note(int x, List<?> tanksBefore) {
+        List<Account> old = new ArrayList<>(accounts.getOrDefault(x, List.of()));
+        List<Account> now = new ArrayList<>();
+        boolean started = startedNow.contains(at(x));
+        for (Object each : saved(hosts.get(x), "Jobs")) {
+            Map<?, ?> job = (Map<?, ?>) each;
+            Object kind = List.of(job.get("Joules"), job.get("Ingredients"), job.get("Used"));
+            long paid = number(job, "Paid");
+            // The machine turns its job list, so place says nothing. Each job must answer for one note of the test,
+            // or be the one job this step started, and each only once: the one with this leftover, if there is one.
+            List<Account> may = new ArrayList<>(
+                    old.stream().filter(account -> goesOn(account, kind, paid)).toList());
+            Account fresh = started ? new Account(kind, -1, takes(job, tanksBefore)) : null;
+            if (fresh != null) {
+                may.add(fresh);
+            }
+            Account before = may.stream()
+                    .max(Comparator.<Account, Boolean>comparing(account -> saysLeft(job, account.taken()))
+                            .thenComparingLong(Account::paid))
+                    .orElseThrow(() -> new AssertionError("a job from nowhere: " + job));
+            if (!old.remove(before)) {
+                started = false;
+            }
+            long taken = before.taken();
+            now.add(new Account(kind, paid, taken));
+            if (!Boolean.TRUE.equals(job.get("Finished"))) {
+                long left = number(job, "Joules") + taken - made(job);
+                assertThat(number(job, "Spare")).as("saved leftover of %s", job).isEqualTo(left);
+                compared++;
+            } else {
+                assertThat(made(job) - number(job, "Joules"))
+                        .as("given by %s", job)
+                        .isLessThanOrEqualTo(taken);
             }
         }
+        accounts.put(x, now);
+    }
+
+    private static boolean saysLeft(Map<?, ?> job, long taken) {
+        return number(job, "Spare") == number(job, "Joules") + taken - made(job);
+    }
+
+    private static boolean goesOn(Account account, Object kind, long paid) {
+        // A step pays no job more than 250: 500 W at the most the speed upgrades give.
+        return account.kind().equals(kind) && paid >= account.paid() && paid <= account.paid() + 250;
+    }
+
+    /** What a job that just started took out of the input tanks, as they were before. */
+    private long takes(Map<?, ?> job, List<?> tanks) {
+        long sum = 0;
+        for (Object each : (List<?>) job.get("Used")) {
+            Map<?, ?> used = (Map<?, ?>) each;
+            long worth = tanks.stream()
+                    .map(tank -> (Map<?, ?>) tank)
+                    .filter(tank ->
+                            (Boolean) tank.get("Input") && used.get("Content").equals(tank.get("Content")))
+                    .mapToLong(tank -> number(tank, "Worth"))
+                    .findFirst()
+                    .orElseThrow();
+            sum += number(used, "Amount") * Math.min(worth, values[CONTENTS.indexOf((String) used.get("Content"))]);
+        }
         return sum;
+    }
+
+    private long taken() {
+        return accounts.values().stream()
+                .flatMap(List::stream)
+                .mapToLong(Account::taken)
+                .sum();
+    }
+
+    private static long made(Map<?, ?> job) {
+        return job.get("Made") instanceof List<?> made
+                ? made.stream()
+                        .mapToLong(each -> number((Map<?, ?>) each, "Amount") * number((Map<?, ?>) each, "Worth"))
+                        .sum()
+                : 0;
+    }
+
+    private static List<?> saved(Host host, String key) {
+        return host.saved != null && host.saved.values().get(key) instanceof List<?> list ? list : List.of();
     }
 
     private long energy() {
