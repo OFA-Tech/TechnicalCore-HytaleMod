@@ -164,7 +164,9 @@ api.tanks().add("mymod", "mymod:gas_tank", 0, () -> TankType.of(ContentKind.GASE
 api.pipes().add("mymod", "mymod:gas_pipe", 0, () -> PipeType.carrying(ContentKind.GASES, 500_000));
 ```
 
-- A tank holds one content of one kind. Liquids are counted in millilitres and gases in grams.
+- A tank holds one content of one kind. Liquids are counted in millilitres and gases in grams. A tank cannot be of
+  `ContentKind.ITEMS`.
+- Ids of kinds that start with `technicalcore:` are ours: another mod's entry under one is skipped.
 - A pipe moves a kind at the rate it names for it, and moves no kind it does not name. It never moves one kind into a
   container of another. Ours moves items, liquids and gases.
 - Buckets work only with liquid tanks.
