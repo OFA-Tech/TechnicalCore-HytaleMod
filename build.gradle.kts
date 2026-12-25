@@ -107,6 +107,8 @@ tasks.named<Jar>("sourcesJar") {
 
 tasks.test {
     useJUnitPlatform()
+    // ExampleAddonTest reads these, so a change there must run the tests again.
+    inputs.dir("exampleaddon/src")
     // A broken rule may loop or wait for ever; the run then fails instead of hanging.
     timeout.set(Duration.ofMinutes(3))
 }
