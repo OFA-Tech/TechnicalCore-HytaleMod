@@ -403,6 +403,47 @@ class PipeSlotsTest {
         assertThat(steps).allMatch(each -> each < PipeRecipes.MOST_STEPS / 10);
     }
 
+    @Test
+    void oneQuestionHasABudgetAndEveryRecipeStillGetsItsTurn() {
+        List<PipeRecipes.Need<Stack>> hard = new ArrayList<>();
+        for (int i = 0; i < 16; i++) {
+            hard.add(new PipeRecipes.Need<>("any" + i, stack -> true, stack("m" + i, 1), 8));
+        }
+        List<PipeRecipes.Candidate<Stack>> recipes = new ArrayList<>();
+        // One cheap search first, so the budget does not divide evenly into whole ones.
+        List<PipeRecipes.Need<Stack>> tooMuch =
+                List.of(new PipeRecipes.Need<>("x", stack -> true, stack("x", 1), 10_000));
+        recipes.add(new PipeRecipes.Candidate<>("recipes", "test:cheap", () -> tooMuch));
+        for (int i = 0; i < 200; i++) {
+            recipes.add(new PipeRecipes.Candidate<>("recipes", "test:hard" + i, () -> hard));
+        }
+        List<PipeRecipes.Need<Stack>> easy = List.of(new PipeRecipes.Need<>("x", stack -> true, stack("x", 1), 1));
+        recipes.add(new PipeRecipes.Candidate<>("recipes", "test:good", () -> easy));
+        RecordingLog log = new RecordingLog();
+        AddonLists lists = new AddonLists(new FakeClashes(), log);
+        PipeRecipes.Kept<Stack> kept = new PipeRecipes.Kept<>();
+        List<Integer> steps = new ArrayList<>();
+        // Two items asked about in turn, as two pipes at one machine would.
+        Set<String> served = new HashSet<>();
+
+        for (int tick = 0; tick < 100 && served.size() < 2; tick++) {
+            for (String id : List.of("x", "y")) {
+                steps.clear();
+                if (kept.starts(lists, "test:machine", 100, recipes, stack(id, 1), List.of(), 9, items, steps::add)) {
+                    served.add(id);
+                }
+                assertThat(steps.stream().mapToInt(each -> each).sum()).isLessThanOrEqualTo(PipeRecipes.QUESTION_STEPS);
+            }
+            kept.clear();
+        }
+
+        assertThat(served).containsExactlyInAnyOrder("x", "y");
+        assertThat(log.lines)
+                .filteredOn(line -> line.contains("too many hard recipes"))
+                .hasSize(1);
+        assertThat(log.lines).noneMatch(line -> line.contains("cannot run"));
+    }
+
     private static PipeRecipes.Need<Stack> only(String id, int count) {
         return new PipeRecipes.Need<>(id, stack -> stack.id().equals(id), stack(id, 1), count, true);
     }

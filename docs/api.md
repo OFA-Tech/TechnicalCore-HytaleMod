@@ -122,7 +122,8 @@ api.recipes().add("mymod", "mymod:sifting", 0, () -> RecipeType.of(
   iron. Each item still gets only one slot from pipes, so 80 of any metal does not start while only iron is on offer,
   and a recipe that needs more than one stack of one item is filled by hand. Pipes bring nothing while no such choice of items exists.
   The search for that choice is cut off after 2,000 steps and then answers no, which only a recipe with very many
-  overlapping ingredients reaches; the log names such a recipe. A player can still fill such a recipe by hand if it
+  overlapping ingredients reaches; the log names such a recipe. One question of a
+  pipe takes at most 10,000 steps over all recipes; those left out are asked first the next time. A player can still fill such a recipe by hand if it
   fits. Pipes also bring nothing for a recipe with a result that has no item.
 - The log names a listed recipe, once for each machine type, only when it can never run through pipes there: it names
   more different items by id than the machine has input slots, or more of one of them than its stack holds.

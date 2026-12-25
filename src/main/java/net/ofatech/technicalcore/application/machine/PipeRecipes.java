@@ -49,6 +49,8 @@ public final class PipeRecipes {
     public static final class Kept<S> {
         private final Map<List<Object>, List<Candidate<S>>> kept = new HashMap<>();
         private final Map<List<Object>, Boolean> answers = new HashMap<>();
+        /** Where the next question starts. It outlives a clear, or the last recipes would never get their turn. */
+        private final Map<List<Object>, Integer> turns = new HashMap<>();
 
         /** A machine type whose recipes cannot be listed gets none until cleared, and costs no other pipe. */
         public List<Candidate<S>> get(
@@ -75,6 +77,19 @@ public final class PipeRecipes {
                 List<S> present,
                 int inputs,
                 ItemStacks<S> items) {
+            return starts(lists, type, tankPercent, recipes, offered, present, inputs, items, steps -> {});
+        }
+
+        boolean starts(
+                AddonLists lists,
+                String type,
+                long tankPercent,
+                List<Candidate<S>> recipes,
+                S offered,
+                List<S> present,
+                int inputs,
+                ItemStacks<S> items,
+                IntConsumer searched) {
             // Whole stacks of one, because a recipe may tell apart two stacks of one item by their data.
             List<Object> question = List.of(
                     type,
@@ -82,8 +97,14 @@ public final class PipeRecipes {
                     inputs,
                     items.withCount(offered, 1),
                     present.stream().map(stack -> items.withCount(stack, 1)).toList());
-            return answers.computeIfAbsent(
-                    question, key -> PipeRecipes.starts(lists, type, recipes, offered, present, inputs, items));
+            // By the offered item, so two items asked about in turn do not move each other past a recipe.
+            List<Object> turn = List.of(type, tankPercent, items.id(offered));
+            return answers.computeIfAbsent(question, key -> {
+                Answer answer = PipeRecipes.ask(
+                        lists, type, recipes, turns.getOrDefault(turn, 0), offered, present, inputs, items, searched);
+                turns.put(turn, answer.next());
+                return answer.starts();
+            });
         }
 
         public void clear() {
@@ -106,6 +127,11 @@ public final class PipeRecipes {
 
     /** The most steps of one search for a choice of items. Past them the answer is no. */
     static final int MOST_STEPS = 2_000;
+
+    /** The most steps of all the searches of one question together. The recipes left out are first next time. */
+    static final int QUESTION_STEPS = 10_000;
+
+    private record Answer(boolean starts, int next) {}
 
     private PipeRecipes() {}
 
@@ -148,12 +174,50 @@ public final class PipeRecipes {
             int inputs,
             ItemStacks<S> items,
             IntConsumer searched) {
-        return recipes.stream()
-                .anyMatch(recipe -> lists.attempt(
-                                recipe.list(),
-                                recipe.id(),
-                                () -> fits(lists, machine, recipe, offered, present, inputs, items, searched))
-                        .orElse(false));
+        return ask(lists, machine, recipes, 0, offered, present, inputs, items, searched)
+                .starts();
+    }
+
+    /** Asks the recipes in order from {@code from}, round to the one before it. */
+    private static <S> Answer ask(
+            AddonLists lists,
+            String machine,
+            List<Candidate<S>> recipes,
+            int from,
+            S offered,
+            List<S> present,
+            int inputs,
+            ItemStacks<S> items,
+            IntConsumer searched) {
+        int[] left = {QUESTION_STEPS};
+        for (int n = 0; n < recipes.size(); n++) {
+            int at = Math.floorMod(from + n, recipes.size());
+            Candidate<S> recipe = recipes.get(at);
+            int limit = Math.min(MOST_STEPS, left[0]);
+            boolean[] cut = {false};
+            IntConsumer count = steps -> {
+                left[0] -= steps;
+                cut[0] = steps >= limit && limit < MOST_STEPS;
+                searched.accept(steps);
+            };
+            if (lists.attempt(
+                            recipe.list(),
+                            recipe.id(),
+                            () -> fits(lists, machine, recipe, offered, present, inputs, items, limit, count))
+                    .orElse(false)) {
+                return new Answer(true, at);
+            }
+            // A search cut short by the question's budget gets a whole one next time.
+            if (cut[0] || left[0] <= 0 && n + 1 < recipes.size()) {
+                lists.warnOnce(
+                        AddonLists.MACHINES,
+                        machine,
+                        "pipes question",
+                        "Pipes of " + machine + " have too many hard recipes to ask them all at once");
+                return new Answer(false, cut[0] ? at : at + 1);
+            }
+        }
+        return new Answer(false, from);
     }
 
     /**
@@ -168,6 +232,7 @@ public final class PipeRecipes {
             List<S> present,
             int inputs,
             ItemStacks<S> items,
+            int limit,
             IntConsumer searched) {
         List<Need<S>> needs = recipe.needs().get();
         if (needs == null) {
@@ -262,7 +327,8 @@ public final class PipeRecipes {
         List<S> with = new ArrayList<>(full.subList(0, own));
         with.add(full.get(own));
         int[] steps = new int[1];
-        boolean found = new Choice<>(items, covered, samples, full.get(own), another, inputs - own - 1 - unknown, steps)
+        boolean found = new Choice<>(
+                        items, covered, samples, full.get(own), another, inputs - own - 1 - unknown, steps, limit)
                 .from(with, 0);
         searched.accept(steps[0]);
         if (!found && steps[0] >= MOST_STEPS) {
@@ -303,11 +369,12 @@ public final class PipeRecipes {
             S offered,
             boolean another,
             int spare,
-            int[] steps) {
+            int[] steps,
+            int limit) {
 
         /** @param with what lies there, the offered item and the samples chosen so far */
         boolean from(List<S> with, int next) {
-            if (spare < 0 || steps[0] >= MOST_STEPS) {
+            if (spare < 0 || steps[0] >= limit) {
                 return false;
             }
             steps[0]++;
