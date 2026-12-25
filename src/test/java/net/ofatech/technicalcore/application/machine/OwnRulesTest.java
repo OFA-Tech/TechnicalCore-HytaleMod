@@ -36,6 +36,40 @@ class OwnRulesTest {
     }
 
     @Test
+    void aDayWithoutSunlightIsNotCalledNight() {
+        BlockView eclipsed = new BlockView(view().at(), view().owner(), new Sunless(view().around()));
+
+        assertThat(OwnRules.sun(eclipsed)).isEqualTo(Share.none("technicalcore.reason.no_sunlight"));
+    }
+
+    private record Sunless(Surroundings of) implements Surroundings {
+        @Override
+        public int daylight() {
+            return of.daylight();
+        }
+
+        @Override
+        public int sunlight() {
+            return 0;
+        }
+
+        @Override
+        public boolean openSky() {
+            return of.openSky();
+        }
+
+        @Override
+        public int height() {
+            return of.height();
+        }
+
+        @Override
+        public Optional<Liquid> liquid(Face face) {
+            return of.liquid(face);
+        }
+    }
+
+    @Test
     void theWindIsStrongerHigherUpUntilItIsFull() {
         height = 100;
         assertThat(OwnRules.wind(view())).isEqualTo(Share.of(400));

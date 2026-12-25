@@ -58,6 +58,7 @@ state.GEARS_TOO_FAR = Engrenagens demais mudam a velocidade deste eixo
 state.TURNS_AGAINST = Gira contra esta linha
 state.TOO_SLOW = Lento demais para esta linha
 reason.night = É noite
+reason.no_sunlight = Sem luz do sol aqui agora
 reason.no_sky = Precisa de céu aberto acima
 reason.too_low = Não há vento tão embaixo
 reason.no_flowing_water = Não há água corrente ao lado

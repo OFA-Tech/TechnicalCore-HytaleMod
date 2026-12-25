@@ -22,7 +22,12 @@ final class OwnRules {
             return NO_SKY;
         }
         int light = view.around().sunlight();
-        return light > 0 ? Share.of(light) : Share.none("technicalcore.reason.night");
+        if (light > 0) {
+            return Share.of(light);
+        }
+        // A sun strength of 0, such as an eclipse, leaves a day dark.
+        return Share.none(
+                view.around().daylight() > 0 ? "technicalcore.reason.no_sunlight" : "technicalcore.reason.night");
     }
 
     static Share wind(BlockView view) {

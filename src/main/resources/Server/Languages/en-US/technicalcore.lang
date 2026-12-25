@@ -58,6 +58,7 @@ state.GEARS_TOO_FAR = Too many gears change the speed of this shaft
 state.TURNS_AGAINST = Turns against this line
 state.TOO_SLOW = Too slow for this line
 reason.night = It is night
+reason.no_sunlight = No sunlight here now
 reason.no_sky = It needs free sky above it
 reason.too_low = There is no wind this low
 reason.no_flowing_water = No flowing water beside it
