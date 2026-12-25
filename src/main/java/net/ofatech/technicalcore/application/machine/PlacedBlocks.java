@@ -769,20 +769,23 @@ public final class PlacedBlocks<S> {
                     .withMade(contents(ContentKind.GASES, gas, entry.gasAmount()));
             String why = liquid.data().amount() == 0
                     ? "technicalcore.boiler.noWater"
-                    : !rightContents()
-                            ? "technicalcore.boiler.wrongContent"
-                            : cost() == 0
-                                    ? "technicalcore.boiler.cannot"
-                                    : lostValue()
-                                            ? "technicalcore.boiler.noValue"
-                                            : gas.room() == 0
-                                                    ? "technicalcore.boiler.full"
-                                                    : share != null
-                                                                    && share.last()
-                                                                                    .thousandths()
-                                                                            == 0
-                                                            ? share.last().reason()
-                                                            : null;
+                    : !liquid.accepts(entry.liquid())
+                            ? "technicalcore.boiler.wrongLiquid"
+                            : !gas.accepts(entry.gas())
+                                    ? "technicalcore.boiler.wrongGas"
+                                    : cost() == 0
+                                            ? "technicalcore.boiler.noEnergy"
+                                            : lostValue()
+                                                    ? "technicalcore.boiler.noValue"
+                                                    : gas.room() == 0
+                                                            ? "technicalcore.boiler.full"
+                                                            : share != null
+                                                                            && share.last()
+                                                                                            .thousandths()
+                                                                                    == 0
+                                                                    ? share.last()
+                                                                            .reason()
+                                                                    : null;
             return why == null ? now : now.withState(Readout.State.NOT_NOW).withReason(why);
         }
 
@@ -1179,7 +1182,8 @@ public final class PlacedBlocks<S> {
                     "",
                     null,
                     null,
-                    null);
+                    null,
+                    false);
         }
 
         private Readout.State shown() {
@@ -1566,7 +1570,7 @@ public final class PlacedBlocks<S> {
         if (block == null) {
             return Optional.empty();
         }
-        Readout readout = own(block);
+        Readout readout = own(block).withFacesChange(facesChange(block));
         int top = block.body.topCelsius();
         if (top > 0) {
             readout = readout.withHeat(celsiusBeside(pos), top);
@@ -1595,7 +1599,7 @@ public final class PlacedBlocks<S> {
         }
         return celsius <= block.body.neededCelsius()
                 ? readout.withState(Readout.State.NOT_NOW).withReason("technicalcore.boiler.tooCold")
-                : readout;
+                : readout.withState(Readout.State.WORKING);
     }
 
     /** @return the temperature of the hottest heat line connected here, or null if there is none */
@@ -1882,12 +1886,15 @@ public final class PlacedBlocks<S> {
         return block == null ? Set.of() : block.closed;
     }
 
+    private static boolean facesChange(Block<?> block) {
+        return !(block.body instanceof Off<?>)
+                && (block.kind == BlockKind.LINE || block.kind == BlockKind.TANK || block.body.device() != null);
+    }
+
     /** @return whether there is a block here whose faces can change */
     public boolean setFace(BlockPos pos, Face face, boolean open) {
         Block<S> block = blocks.get(pos);
-        if (block == null
-                || block.body instanceof Off<S>
-                || (block.kind != BlockKind.LINE && block.kind != BlockKind.TANK && block.body.device() == null)) {
+        if (block == null || !facesChange(block)) {
             return false;
         }
         Set<Face> closed = EnumSet.noneOf(Face.class);

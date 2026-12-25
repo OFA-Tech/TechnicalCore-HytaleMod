@@ -3,6 +3,7 @@ package net.ofatech.technicalcore.application.machine;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
+import java.util.UUID;
 import net.ofatech.technicalcore.application.addon.AddonLists;
 import net.ofatech.technicalcore.application.event.DomainEventBus;
 import net.ofatech.technicalcore.application.machine.PlacedBlocksTest.TextItems;
@@ -18,6 +19,7 @@ import net.ofatech.technicalcore.domain.machine.BlockKind;
 import net.ofatech.technicalcore.domain.machine.LineType;
 import net.ofatech.technicalcore.domain.machine.MachineBlock;
 import net.ofatech.technicalcore.domain.machine.Readout;
+import net.ofatech.technicalcore.domain.model.PlayerId;
 import net.ofatech.technicalcore.domain.pipe.ContentKind;
 import net.ofatech.technicalcore.domain.pipe.FaceMode;
 import net.ofatech.technicalcore.domain.pipe.Filter;
@@ -168,7 +170,7 @@ class BoilerTest {
         boiler(water(1_000), new TankData("test:other", 5), 0);
         run(2_000);
         assertThat(readout(1).energy()).isEqualTo(900_000);
-        assertThat(readout(0).reason()).isEqualTo("technicalcore.boiler.wrongContent");
+        assertThat(readout(0).reason()).isEqualTo("technicalcore.boiler.wrongGas");
     }
 
     @Test
@@ -178,7 +180,7 @@ class BoilerTest {
         run(2_000);
 
         assertThat(readout(1).energy()).isEqualTo(900_000);
-        assertThat(readout(0).reason()).isEqualTo("technicalcore.boiler.wrongContent");
+        assertThat(readout(0).reason()).isEqualTo("technicalcore.boiler.wrongLiquid");
         ConverterSave save = saved(0);
         assertThat(save.liquid()).isEqualTo(new TankData("test:oil", 1_000));
         assertThat(save.gas()).isEqualTo(TankData.EMPTY);
@@ -266,6 +268,67 @@ class BoilerTest {
     }
 
     @Test
+    void onlyBlocksWhoseFacesCanChangeSayThatTheyCan() {
+        hotPipe(900_000);
+        boiler(water(1_000), TankData.EMPTY, 0);
+        load(2, BlockKind.CONVERTER, "test:engine", data("test:engine", engine(steam(100))));
+
+        for (int x : List.of(0, 1, 2)) {
+            boolean can = readout(x).facesChange();
+            assertThat(blocks.setFace(at(x), Face.UP, false)).as("at %s", x).isEqualTo(can);
+        }
+        assertThat(readout(0).facesChange()).isTrue();
+        assertThat(readout(2).facesChange()).isFalse();
+    }
+
+    @Test
+    void aBoilerThatBoilsAndAnEngineThatTurnsDoNotReadReady() {
+        hotPipe(900_000);
+        boiler(water(1_000), TankData.EMPTY, 0);
+        place(new BlockPos(5, 0, 0), BlockKind.CONVERTER, "test:engine", Face.UP);
+        blocks.remove(new BlockPos(5, 0, 0));
+        load(2, BlockKind.CONVERTER, "test:engine", data("test:engine", engine(steam(1_000))));
+
+        run(10_000);
+
+        assertThat(readout(0).state()).isEqualTo(Readout.State.WORKING);
+        assertThat(readout(2).state()).isEqualTo(Readout.State.TURNING);
+
+        blocks.unload(at(0));
+        boiler(water(1), steam(2_000), 0);
+        run(1_000);
+        assertThat(readout(0).state()).isEqualTo(Readout.State.NOT_NOW);
+    }
+
+    @Test
+    void aBoilerBrokenAndPlacedAgainKeepsTheSameContentsAndBelongsToWhoPlacedIt() {
+        ConverterSave full = new ConverterSave(false, new ConverterData(0, 0), water(900), steam(100), 2_000);
+        breakAndPlace("test:boiler", full, full);
+    }
+
+    @Test
+    void anEngineBrokenAndPlacedAgainKeepsItsSteamAndLosesOnlyItsBuffer() {
+        breakAndPlace(
+                "test:engine",
+                new ConverterSave(false, new ConverterData(500, 0), TankData.EMPTY, steam(100), 2_000),
+                new ConverterSave(false, new ConverterData(0, 0), TankData.EMPTY, steam(100), 2_000));
+    }
+
+    private void breakAndPlace(String type, ConverterSave before, ConverterSave after) {
+        PlayerId owner = new PlayerId(UUID.randomUUID());
+        PlayerId stranger = new PlayerId(UUID.randomUUID());
+        load(0, BlockKind.CONVERTER, type, data(type, before));
+        blocks.own(at(0), owner);
+        SavedData item = blocks.remove(at(0)).orElseThrow().item().orElseThrow();
+        place(at(0), BlockKind.CONVERTER, type, Face.UP);
+        blocks.own(at(0), stranger);
+        load(0, BlockKind.CONVERTER, type, blocks.replace(at(0), BlockKind.CONVERTER, type, item));
+
+        assertThat(blocks.access(at(0))).isEqualTo(new Access(stranger, false));
+        assertThat(saved(0)).isEqualTo(after);
+    }
+
+    @Test
     void aBoilerWhoseGasNothingPricesSaysSo() {
         lists.converters()
                 .add(
@@ -282,7 +345,7 @@ class BoilerTest {
         run(2_000);
 
         assertThat(readout(1).energy()).isEqualTo(900_000);
-        assertThat(readout(0).reason()).isEqualTo("technicalcore.boiler.cannot");
+        assertThat(readout(0).reason()).isEqualTo("technicalcore.boiler.noEnergy");
     }
 
     /** Heat, steam, shaft, cable and back into the same heat pipe, with restarts and one break. */

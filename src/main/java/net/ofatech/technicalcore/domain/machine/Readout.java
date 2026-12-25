@@ -27,6 +27,7 @@ import net.ofatech.technicalcore.domain.pipe.PipeFace;
  * @param reason key of the text that says why an addon's block gives nothing, or empty
  * @param celsius how warm the heat line is that this is, or that it is beside, or null
  * @param topCelsius the highest a block that makes heat can bring its line to, or null for every other block
+ * @param facesChange whether its faces can be closed and opened
  */
 public record Readout(
         BlockKind kind,
@@ -50,7 +51,8 @@ public record Readout(
         String reason,
         Integer celsius,
         Integer topCelsius,
-        Contents made) {
+        Contents made,
+        boolean facesChange) {
 
     /** Which way a converter works. */
     public enum Mode {
@@ -124,7 +126,7 @@ public record Readout(
             long watts) {
         return new Readout(
                 kind, type, access, closed, state, energy, capacity, watts, 0, 0, 0, Map.of(), List.of(), 0, null, null,
-                Map.of(), null, "", null, null, null);
+                Map.of(), null, "", null, null, null, false);
     }
 
     public Readout withState(State other) {
@@ -154,7 +156,8 @@ public record Readout(
                 reason,
                 celsius,
                 topCelsius,
-                made);
+                made,
+                facesChange);
     }
 
     /**
@@ -184,7 +187,8 @@ public record Readout(
                 reason,
                 degrees,
                 top,
-                made);
+                made,
+                facesChange);
     }
 
     /** A warm pipe is never full, so it has no capacity to show. */
@@ -211,7 +215,8 @@ public record Readout(
                 reason,
                 degrees,
                 topCelsius,
-                made);
+                made,
+                facesChange);
     }
 
     public Readout withMode(Mode other) {
@@ -253,7 +258,35 @@ public record Readout(
                 reason,
                 celsius,
                 topCelsius,
-                output);
+                output,
+                facesChange);
+    }
+
+    public Readout withFacesChange(boolean can) {
+        return new Readout(
+                kind,
+                type,
+                access,
+                closed,
+                state,
+                energy,
+                capacity,
+                watts,
+                paidJoules,
+                jobJoules,
+                tier,
+                nextPrice,
+                upgrades,
+                upgradeSlots,
+                mode,
+                turning,
+                pipe,
+                contents,
+                reason,
+                celsius,
+                topCelsius,
+                made,
+                can);
     }
 
     public boolean showsEnergyBar() {
@@ -292,6 +325,7 @@ public record Readout(
                 why,
                 celsius,
                 topCelsius,
-                made);
+                made,
+                facesChange);
     }
 }

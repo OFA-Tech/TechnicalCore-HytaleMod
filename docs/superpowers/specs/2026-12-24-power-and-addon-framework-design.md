@@ -226,7 +226,7 @@ A new list, `recipes()`, holds recipes that Hytale's benches cannot: `Recipe` ge
 - **A machine takes recipes** from a Hytale bench, as now, from our list, or from its own `MachineRule`.
 - **Several tanks:** a machine type lists its tanks, each for input or output, with a kind and a size. A pipe fills only input tanks and takes only from output tanks. Two input tanks never start with the same liquid, the rule we have for slots.
 - **Several jobs at once:** a tier says how many. All jobs share the slots, tanks and buffer, and are served in turn. Each job is taken and paid on its own.
-- **Breaking it** gives back the ingredients of every unfinished job. Liquid in tanks and jobs is lost with a normal machine and stays only in the item of a tank [call].
+- **Breaking it** gives back the ingredients of every unfinished job. Liquid in tanks and jobs is lost with a normal machine and stays only in the item of a tank, a boiler or a steam engine [call]. The boiler and the steam engines keep their water, steam and stored heat like a tank; the energy in an engine's buffer is lost, as with a converter.
 
 ## 7. Upgrades
 
@@ -442,7 +442,7 @@ The lead approved all of them as recommended, except 7.
 | 8 | Can heat or pressure destroy blocks? | No. Everything pauses at its limit |
 | 9 | Is steam better than the plain generator? | Yes, about 17% with the turbine, because it takes four more blocks |
 | 10 | The eleven new blocks of section 8? | Yes. They show every kind, and all else is for addons |
-| 11 | Is liquid in a broken machine lost? | Yes, and the screen says so. Only tanks keep theirs |
+| 11 | Is liquid in a broken machine lost? | Yes, and the screen says so. Tanks, boilers and steam engines keep theirs |
 
 ## 17. Ideas from the other mods, and what I did not read
 

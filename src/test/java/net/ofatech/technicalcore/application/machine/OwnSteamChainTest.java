@@ -55,6 +55,74 @@ class OwnSteamChainTest {
         assertThat(watts()).isCloseTo(900, within(20L));
     }
 
+    /**
+     * The whole chain as it ships. The converters ask for a little less than the steam gives: one directly on the
+     * turbine and one behind gears that turn a quarter as fast.
+     */
+    @Test
+    void aFireboxGivesBetween1100And1170WattsThroughTheTurbine() {
+        PlacedBlocksTest.Host firebox = new PlacedBlocksTest.Host();
+        firebox.fuel = 1_000_000;
+        chain("turbine", null);
+        blocks.load(new BlockPos(1, 0, 1), BlockKind.SOURCE, "technicalcore:firebox", null, Face.UP, firebox);
+        load(new BlockPos(3, 1, 0), BlockKind.GEARBOX, "gearbox", null, Face.UP);
+        converter(new BlockPos(2, 1, 0), Face.EAST, new BlockPos(1, 1, 0), new BlockPos(0, 1, 0));
+        load(new BlockPos(3, 2, 0), BlockKind.SMALL_GEAR, "small_gear", null, Face.UP);
+        load(new BlockPos(4, 2, 0), BlockKind.LARGE_GEAR, "large_gear", null, Face.UP);
+        load(new BlockPos(4, 3, 0), BlockKind.SMALL_GEAR, "small_gear", null, Face.UP);
+        load(new BlockPos(5, 3, 0), BlockKind.LARGE_GEAR, "large_gear", null, Face.UP);
+        converter(new BlockPos(5, 4, 0), Face.DOWN, new BlockPos(5, 5, 0), new BlockPos(5, 6, 0));
+
+        assertThat(watts(300, 600)).isBetween(1_100L, 1_170L);
+    }
+
+    @Test
+    void aClosedLoopOfShippedBlocksEndsWithLessThanItStartedWith() {
+        chain("turbine", CableData.FORMAT.write(new CableData(900_000, java.util.Set.of(), 200)));
+        load(new BlockPos(3, 1, 0), BlockKind.CONVERTER, "converter", null, Face.DOWN);
+        load(new BlockPos(2, 1, 0), BlockKind.LINE, "cable", null, Face.UP);
+        load(new BlockPos(2, 0, 0), BlockKind.CONVERTER, "electric_heater", null, Face.UP);
+
+        long most = 0;
+        long heated = 0;
+        for (int round = 0; round < 600; round++) {
+            run(1_000);
+            most = Math.max(most, total());
+            heated = Math.max(heated, energy(new BlockPos(2, 0, 0)));
+        }
+
+        assertThat(heated).as("power came round to the heater").isPositive();
+        assertThat(most).isLessThanOrEqualTo(900_000);
+        assertThat(total()).isLessThan(900_000);
+    }
+
+    private long energy(BlockPos pos) {
+        return blocks.readout(pos).orElseThrow().energy();
+    }
+
+    /** What is left of the heat, steam and power in the loop. */
+    private long total() {
+        BlockPos boiler = new BlockPos(0, 0, 0);
+        BlockPos turbine = new BlockPos(3, 0, 0);
+        SavedData boiling = blocks.unload(boiler);
+        SavedData turning = blocks.unload(turbine);
+        ConverterSave kettle =
+                ConverterSave.FORMAT.read(boiling).value().value().data();
+        ConverterSave engine =
+                ConverterSave.FORMAT.read(turning).value().value().data();
+        load(boiler, BlockKind.CONVERTER, "boiler", boiling, Face.UP);
+        load(turbine, BlockKind.CONVERTER, "turbine", turning, Face.UP);
+        long total = (kettle.gas().amount() + engine.gas().amount()) * 2_257
+                + kettle.joules()
+                + engine.joules()
+                + engine.data().energy();
+        for (BlockPos pos :
+                List.of(new BlockPos(1, 0, 0), new BlockPos(2, 0, 0), new BlockPos(2, 1, 0), new BlockPos(3, 1, 0))) {
+            total += energy(pos);
+        }
+        return total;
+    }
+
     @Test
     void oneConverterOnTheSlowSteamEngineTakesLittle() {
         steam("steam_engine");
@@ -65,6 +133,10 @@ class OwnSteamChainTest {
 
     /** A boiler on a hot heat pipe, with a gas pipe to the engine. */
     private void steam(String engine) {
+        chain(engine, CableData.FORMAT.write(new CableData(2_000_000, java.util.Set.of(), 1_000)));
+    }
+
+    private void chain(String engine, SavedData heat) {
         BlockPos boiler = new BlockPos(0, 0, 0);
         BlockPos turning = new BlockPos(3, 0, 0);
         load(
@@ -81,12 +153,7 @@ class OwnSteamChainTest {
                                 TankData.EMPTY,
                                 0))),
                 Face.UP);
-        load(
-                new BlockPos(1, 0, 0),
-                BlockKind.LINE,
-                "heat_pipe",
-                CableData.FORMAT.write(new CableData(2_000_000, java.util.Set.of(), 1_000)),
-                Face.UP);
+        load(new BlockPos(1, 0, 0), BlockKind.LINE, "heat_pipe", heat, Face.UP);
         load(turning, BlockKind.CONVERTER, engine, null, Face.UP);
         PlacedBlocksTest.Host pipe = new PlacedBlocksTest.Host();
         pipe.own.put(Face.WEST, boiler);
@@ -106,18 +173,31 @@ class OwnSteamChainTest {
         batteries.add(battery);
     }
 
-    /** @return the electricity stored per second over 100 s, after 60 s to get going */
+    /** A hot pipe with no fire behind it lasts some ten minutes, so this looks at a short stretch. */
     private long watts() {
-        run(60_000);
-        long before = stored();
-        run(100_000);
-        return (stored() - before) / 100;
+        return watts(60, 100);
     }
 
-    private long stored() {
-        return batteries.stream()
-                .mapToLong(pos -> blocks.readout(pos).orElseThrow().energy())
-                .sum();
+    /** @return the electricity stored per second over that many seconds, after the warm-up */
+    private long watts(int warmUp, int seconds) {
+        run(warmUp * 1_000);
+        emptied();
+        long stored = 0;
+        for (int i = 0; i < seconds / 50; i++) {
+            run(50_000);
+            stored += emptied();
+        }
+        return stored / seconds;
+    }
+
+    private long emptied() {
+        long stored = 0;
+        for (BlockPos pos : batteries) {
+            stored += energy(pos);
+            blocks.remove(pos);
+            load(pos, BlockKind.STORE, "battery", null, Face.UP);
+        }
+        return stored;
     }
 
     private int kept(String name) {

@@ -310,8 +310,8 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
                                 .find(now.type())
                                 .filter(source -> source.pressMillis() > 0)
                                 .isPresent());
-        // A source that turns a shaft connects to no cable, and a heat pipe's screen only shows.
-        boolean faces = (now.kind() != BlockKind.SOURCE || now.turning() == null) && !heatPipe(now);
+        // A heat pipe's screen only shows.
+        boolean faces = now.facesChange() && !heatPipe(now);
         commands.set("#FacesA.Visible", faces);
         commands.set("#FacesB.Visible", faces);
         for (Face face : Face.values()) {
@@ -404,10 +404,11 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
                 ? Message.translation("technicalcore.ui.noLiquid")
                 : Message.translation("technicalcore.ui.liquid")
                         .param("liquid", Messages.material(contents.content(), materials.find(contents.content())))
-                        .param("amount", contents.amount() / contents.perUnit());
+                        .param("amount", Contents.shown(contents.amount(), contents.perUnit()));
         commands.set(
                 row + ".TextSpans",
-                text.param("capacity", contents.capacity() / contents.perUnit()).param("unit", contents.unit()));
+                text.param("capacity", Contents.shown(contents.capacity(), contents.perUnit()))
+                        .param("unit", contents.unit()));
         commands.set(row + "Bar.Value", share(contents.amount(), contents.capacity()));
     }
 
