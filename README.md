@@ -4,8 +4,10 @@ A Hytale framework for energy, machines, transport and moving builds: shared eng
 can work together. Built on [ControlCore](https://github.com/OFA-Tech/ControlCore-HytaleMod) and following its
 architecture.
 
-**Status: early development.** Only the base exists: the runtime, the API entry point and the build. There is nothing to
-play yet.
+**Status: in development. Not released, and not yet tested in game.** Built and covered by automated tests: electric,
+turning, heat and steam power; pipes and a liquid tank; machines with sides, upgrades and recipes from other mods; a
+block breaker and placer; and an API for other mods. Moving builds, storage networks and automatic crafting are not
+built. The [wiki](https://github.com/OFA-Tech/TechnicalCore-HytaleMod/wiki) says more.
 
 - Hytale server **0.8.3** (`>=0.8.0 <0.9.0`), Java 25, Gradle 9.8.1 and
   [`com.azuredoom.hytale-tools`](https://github.com/AzureDoom/Hytale-Gradle-Plugin)
@@ -56,6 +58,8 @@ src/main/java/net/ofatech/technicalcore/
 | [docs/components.md](docs/components.md) | Commands, event handlers, modules, tasks, injection |
 | [docs/platforms.md](docs/platforms.md) | Translating new Hytale features; integrating another mod |
 | [docs/api.md](docs/api.md) | Using TechnicalCore's API from another mod; publishing |
+| [docs/commands.md](docs/commands.md) | Every command and the screen that does the same |
+| [docs/in-game-checks.md](docs/in-game-checks.md) | What still has to be checked in the game |
 
 ## Releasing
 

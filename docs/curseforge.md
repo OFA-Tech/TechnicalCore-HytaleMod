@@ -11,19 +11,22 @@
 
 **TechnicalCore** is a framework for technology mods: shared engines and systems, so machines from different mods can work together.
 
-> **Early development.** There is nothing to play yet. This page exists so you can follow the project.
+> **In development. Not released, and not yet tested in game.** There is no download yet.
 
-## Planned
+## Built, waiting for testing in game
 
-- **One energy network** with generators, cables and batteries.
-- **Rotating power**, with a converter to electric power.
-- **One machine base** with tiers, upgrades and side settings.
-- **Transport** for items, fluids and gases, with filters.
-- **Storage networks** and automatic crafting.
-- **A moving-block engine** that other mods can use to build vehicles.
-- A small set of starter blocks: a generator, a cable, a battery, a machine and a storage block.
+- **Power:** electric (generator, solar panel, cable, battery, electric furnace), turning (shafts, gears, engines,
+  windmill, water wheel, hand crank, converter), and heat and steam (firebox, lava collector, boiler, engine, turbine).
+- **Transport:** pipes for items, liquids and gases with filters, and a liquid tank.
+- **Machines:** sides, upgrades, private machines, a block breaker and a block placer.
+- **For mod authors:** add machines, fuels, recipes, pipes, tanks and kinds of power of your own.
 
-It will use [ControlCore](https://www.curseforge.com/hytale/mods/control-core) for settings, permissions and its interface.
+## Planned, not built
+
+- Storage networks and automatic crafting.
+- A moving-block engine that other mods can use to build vehicles.
+
+It needs [ControlCore](https://www.curseforge.com/hytale/mods/control-core) and ScienceCore.
 
 ## Links
 

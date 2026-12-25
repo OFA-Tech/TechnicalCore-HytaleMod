@@ -33,40 +33,37 @@ infrastructure  implementations of ports
 
 ```
 net/ofatech/technicalcore/
-├── Main.java                          plugin entry point (manifest "Main"), delegates to ModRuntime
-├── api/                               TechnicalCoreApi, TechnicalCoreApiProvider, TechnicalCoreEvents
+├── Main.java                     plugin entry point (manifest "Main"), delegates to ModRuntime
+├── api/                          TechnicalCoreApi, BlocksApi, AddonList, events
 ├── domain/
-│   ├── result/                        Result, Error, ErrorType
-│   ├── model/                         PlayerId, PlayerInfo
-│   ├── event/                         DomainEvent, CancellableEvent, Subscription,
-│   │                                  PlayerJoined, PlayerLeft
-│   ├── guard/                         Guard, DomainException
-│   └── ports/
-│       ├── platform/                  Platform, PortBinder, ModPlatform, CapabilityBinder, Capabilities
-│       ├── game/                      Players, Messenger, Permissions, Scheduler, PlayerData
-│       ├── command/                   CommandSpec, ArgSpec, ArgType, CommandContext, CommandSender,
-│       │                              CommandHandler, CommandRegistrar, Reply
-│       ├── event/                     EventPublisher
-│       ├── mods/                      ModLookup
-│       ├── capability/                Economy (offered by other mods)
-│       └── system/                    Clock, Log
+│   ├── machine/                  machines, generators, batteries, recipes, upgrades, diggers, saved formats
+│   ├── energy/                   power lines of electricity, heat and addon kinds
+│   ├── rotation/                 shafts, gears, engines, converters
+│   ├── pipe/, liquid/            pipes, filters, tanks, buckets
+│   ├── rule/                     what an addon's own code may answer (MachineRule and the others)
+│   ├── line/, save/, event/      block positions and lines, saved data, events
+│   ├── result/, guard/, model/   Result and Error, checks, player types
+│   └── ports/                    everything external: platform, game, command, event, mods, capability, system
 ├── application/
-│   ├── component/                     ModCommand, ModEventHandler, FeatureModule, ModTask,
-│   │                                  TaskSchedule, ModuleContext
-│   ├── runtime/                       ModRuntime, ComponentIndex, Injector, CapabilityRegistry,
-│   │                                  TechnicalCoreApiService
-│   ├── event/                         DomainEventBus
-│   └── persistence/                   PlayerDataFlushTask
+│   ├── machine/                  PlacedBlocks (our loaded blocks of one world), MachineActions, OwnBlocks
+│   ├── addon/                    what other mods added, and pipe permission rules
+│   ├── player/                   leaving players
+│   ├── component/, runtime/      components, injection, lifecycle
+│   └── event/, persistence/      event bus, player data flush
 └── infrastructure/
-    ├── system/                        SystemClock
-    ├── persistence/                   JsonPlayerDataStore
-    └── platforms/
-        └── hytale/                    HytalePlatform + block/ command/ event/ log/ mapping/ mods/
-                                       player/ world/
+    ├── system/                   SystemClock
+    ├── persistence/              JsonPlayerDataStore
+    └── platforms/hytale/         HytalePlatform + block/ command/ event/ log/ mapping/ mods/ player/ world/
 ```
 
 Tests mirror this under `src/test/java/...`, plus `architecture/` (ArchUnit) and `fakes/` (in-memory
-ports and `FakePlatform`).
+ports and `FakePlatform`). `exampleaddon/` shows an addon that uses only the public API; `testplugin/` is a probe for
+checks in the game.
+
+## Changing blocks
+
+Only `platforms/hytale/block/HytaleBlockChanger` places or breaks blocks, through ControlCore's `blockChanges()`, so
+claims and other mods are asked. `ShaftVisuals` only changes how our own shafts look. A test holds this.
 
 ## Rules
 
@@ -98,6 +95,7 @@ handlers) may live in `platforms/hytale/` and call our services. List each one h
 
 - `block/BlockSystems`: loads, saves, ticks and removes our blocks through `PlacedBlocks`.
 - `block/GuardSystems`: refuses breaking a private block and learns who places one.
+- `block/WorldBlocks`: hands the breaker's and placer's block changes to their world, after the tick.
 
 ## Lifecycle
 

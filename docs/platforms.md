@@ -28,6 +28,18 @@ A platform contains translations only, never feature logic.
 The last two are not Hytale code, but `HytalePlatform.bind` creates them because it knows the data
 folder.
 
+`HytalePlatform` also binds ControlCore's clashes and settings, and uses ScienceCore's materials. Blocks are in
+`platforms/hytale/block/`:
+
+| What | Where |
+|---|---|
+| Loading, saving, ticking and guarding blocks | `BlockSystems`, `GuardSystems`, `OwnBlock`, `BsonValues` |
+| What a block may see and touch | `HytaleBlockHost`, `BlockContainer`, `HytaleSurroundings`, `HytaleItems`, `Buckets` |
+| Screens | `MachinePage`, `PipePage`, `LinesPage`, `AdminPages`, `UseQuestion` |
+| Commands | `OwnCommands`, `LinesCommand` |
+| Calls from other mods | `HytaleBlocks`, `BlockCalls` |
+| Block changes and looks | `WorldBlocks`, `HytaleBlockChanger`, `ShaftVisuals` |
+
 ### Updating Hytale
 
 1. Bump `hytale_version`, `server_version` and `manifestServerVersion` in `gradle.properties`.

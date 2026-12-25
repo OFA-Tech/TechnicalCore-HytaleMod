@@ -80,6 +80,10 @@ Game events available today: `PlayerJoined`, `PlayerLeft`. A `PlayerLeft` handle
 twice for one leave; the event is not sent for a connection that a newer one has replaced. To get a new Hytale event, translate it in
 `platforms/hytale/event/HytaleGameEvents` (see [platforms.md](platforms.md)).
 
+Blocks do not go through these components: `platforms/hytale/block/` loads and ticks them and calls
+`application/machine/PlacedBlocks`. Today the only `FeatureModule` is `OwnBlocks` (our blocks and their settings) and
+the only `ModTask` saves player data.
+
 ## Feature modules
 
 ```java
