@@ -16,4 +16,9 @@ public interface Slots<S> {
 
     /** @return whether the results were put into the output slots */
     boolean add(List<S> results);
+
+    /** @return how many items lie in the output slots */
+    default long stored() {
+        return 0;
+    }
 }

@@ -69,6 +69,13 @@ public final class ItemSlots<S> implements Slots<S> {
     }
 
     @Override
+    public long stored() {
+        return copy(inputs, outputs).stream()
+                .mapToLong(stack -> stack == null ? 0 : items.count(stack))
+                .sum();
+    }
+
+    @Override
     public boolean fits(List<S> results) {
         return put(copy(inputs, outputs), results);
     }

@@ -26,6 +26,13 @@ class ItemSlotsTest {
     }
 
     @Test
+    void countsTheItemsInTheOutputSlotsOnly() {
+        put(ore(9), null, bar(2), coal(3));
+
+        assertThat(slots.stored()).isEqualTo(5);
+    }
+
+    @Test
     void takesNothingIfOneIngredientIsMissing() {
         put(ore(3), null, null, null);
 

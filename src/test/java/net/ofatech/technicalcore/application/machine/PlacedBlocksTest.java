@@ -2754,6 +2754,7 @@ class PlacedBlocksTest {
     }
 
     private static final String MUD = "test:mud";
+    private static final RecipeType.Ingredient ORE = new RecipeType.Ingredient("ore", 1);
 
     /** One item, once for each of {@code count}, into as many bars. */
     private void addPressing(String id, String item, int count, int bars) {
@@ -2783,6 +2784,74 @@ class PlacedBlocksTest {
 
         assertThat(host.outputs).containsExactly("bar");
         assertThat(host.inputs).containsExactly("ore", "ore");
+    }
+
+    /** A furnace with a full output of two, whose best recipe makes {@code big} and the other one bar. */
+    private Host waiting(int big) {
+        addPressing("test:big", "ore", 2, big);
+        addPressing("test:small", "dirt", 1, 1);
+        Host host = load(0, BlockKind.MACHINE, FURNACE, furnaceWith(1_000, List.of()));
+        host.room = 2;
+        host.outputs.addAll(List.of("old", "old"));
+        host.inputs.addAll(List.of("ore", "ore"));
+        host.inputs.addAll(Collections.nCopies(50, "dirt"));
+        return host;
+    }
+
+    @Test
+    void theBestRecipeStartsInTheEndWhileTheOutputKeepsBeingEmptiedOneByOne() {
+        Host host = waiting(2);
+
+        for (int i = 0; i < 10; i++) {
+            run(10_000);
+            if (!host.outputs.isEmpty()) {
+                host.outputs.removeFirst();
+            }
+        }
+
+        assertThat(host.inputs).doesNotContain("ore");
+    }
+
+    @Test
+    void aRecipeThatNeverGetsRoomDoesNotStopTheOthersForGood() {
+        Host host = waiting(3);
+        run(1_000);
+        host.outputs.removeFirst();
+
+        run(50_000);
+        assertThat(host.outputs).containsExactly("old");
+
+        run(20_000);
+        assertThat(host.outputs).containsExactly("old", "bar");
+    }
+
+    @Test
+    void theRoomThatOpensInAnOutputTankIsKeptForTheBestRecipeToo() {
+        addLate();
+        addWasher(1_000, 60);
+        lists.addOwnRecipe("technicalcore:big", 0, washingType(Collections.nCopies(2, ORE), 0, 60));
+        lists.addOwnRecipe("technicalcore:small", 0, washingType(List.of(new RecipeType.Ingredient("dirt", 1)), 0, 30));
+        Host host = load(0, BlockKind.MACHINE, WASHER, washer(List.of(), List.of(tank(false, "test:mud", 60))));
+        block(2, null, 0);
+        lists.pipes().add("late", "late:slow", 0, () -> PipeType.carrying(LIQUIDS, 10));
+        Host pipe = load(
+                1,
+                BlockKind.PIPE,
+                "late:slow",
+                PipeSave.FORMAT.write(new MachineBlock<>(
+                        "late:slow",
+                        Access.NOBODY,
+                        PipeSave.NEW
+                                .with(Face.EAST, PipeFace.of(FaceMode.PULL, Filter.NONE))
+                                .with(Face.WEST, PipeFace.of(FaceMode.PUSH, Filter.NONE)))));
+        pipe.own.put(Face.EAST, at(0));
+        pipe.own.put(Face.WEST, at(2));
+        host.inputs.addAll(List.of("ore", "ore"));
+        host.inputs.addAll(Collections.nCopies(20, "dirt"));
+
+        run(30_000);
+
+        assertThat(host.inputs).doesNotContain("ore");
     }
 
     @Test
@@ -3414,6 +3483,11 @@ class PlacedBlocksTest {
             List<String> left = new ArrayList<>(inputs);
             return ingredients.stream().allMatch(left::remove)
                     && ingredients.stream().allMatch(inputs::remove);
+        }
+
+        @Override
+        public long stored() {
+            return outputs.size();
         }
 
         @Override

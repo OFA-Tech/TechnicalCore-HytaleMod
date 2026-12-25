@@ -1151,12 +1151,26 @@ public final class PlacedBlocks<S> {
     }
 
     /** Its {@code entry} is null if the addon is gone. */
+    /** See {@code MachineBody.hold}. */
+    private static final int HOLD_MILLIS = 60_000;
+
     private final class MachineBody implements Body<S> {
         /** Why a listed recipe with its ingredients does not run while nothing else can, as a text key, or empty. */
         private String blocked = "";
 
         /** Why a job waits for a tank, as a text key, or empty. */
         private String waits = "";
+
+        /** Items and millilitres in the outputs after the last step, to tell when something was taken out. */
+        private long stored;
+
+        /**
+         * How much longer nothing starts instead of the best recipe, which waits for room.
+         *
+         * <p>shortcut: an output emptied less than once a minute may never make room for it; keep the hold longer if
+         * that happens in real setups.
+         */
+        private int hold;
 
         /** Its entry has no tank for something saved, so it is treated like a machine without its entry. */
         private boolean misfit;
@@ -1190,6 +1204,7 @@ public final class PlacedBlocks<S> {
             if (joules == 0) {
                 return false;
             }
+            hold = stored() < stored ? HOLD_MILLIS : Math.max(0, hold - step.millis());
             int most = Math.clamp(
                     entry.tier(machine.data().tier()).jobs() + change(UpgradeType.JOBS), 1, MachineType.Tier.MAX_JOBS);
             int before = machine.data().jobs().size();
@@ -1209,10 +1224,19 @@ public final class PlacedBlocks<S> {
                 for (int i = 0; i < slots.delivered; i++) {
                     happened.add(new JobFinished(address(pos), type));
                 }
+                stored = stored();
             }
             waits = waits(tanks, next);
             // A job that is done but cannot be delivered has been rolled, so it is saved at once.
             return started > 0 || slots.delivered > 0 || waiting() > waiting;
+        }
+
+        private long stored() {
+            return machine.data().tanks().stream()
+                            .filter(tank -> !tank.input())
+                            .mapToLong(tank -> tank.data().amount())
+                            .sum()
+                    + host.slots().stored();
         }
 
         @Override
@@ -1528,11 +1552,12 @@ public final class PlacedBlocks<S> {
 
         /**
          * The best recipe. While its results have no room, another may start instead, but only one that takes nothing
-         * of what it would take, so a full output never turns an input into something else.
+         * of what it would take, so a full output never turns an input into something else. Once something is taken out,
+         * the room is kept for the best one, so a smaller recipe cannot use it up bit by bit.
          */
         private Recipe<S> recipe() {
             Recipe<S> best = choose(any -> true);
-            if (best == null || room(best)) {
+            if (best == null || room(best) || hold > 0) {
                 return best;
             }
             Set<String> taken = best.ingredients().stream().map(items::id).collect(Collectors.toSet());
