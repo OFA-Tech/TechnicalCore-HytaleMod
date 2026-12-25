@@ -26,6 +26,7 @@ import net.ofatech.technicalcore.domain.structure.Offset;
 import net.ofatech.technicalcore.domain.structure.Part;
 import net.ofatech.technicalcore.domain.structure.Pattern;
 import net.ofatech.technicalcore.domain.structure.Site;
+import net.ofatech.technicalcore.domain.structure.Wrong;
 import net.ofatech.technicalcore.fakes.FakeClashes;
 import net.ofatech.technicalcore.fakes.RecordingLog;
 import org.junit.jupiter.api.Test;
@@ -79,10 +80,13 @@ class StructureMachineTest {
         assertThat(readout(MAIN).reason()).isEqualTo("technicalcore.structure.incomplete");
         assertThat(readout(MAIN).energy()).isZero();
         assertThat(host.inputs).containsExactly("dirt");
+        assertThat(readout(MAIN).wrong())
+                .containsExactly(new Wrong(CASING, new Offset(0, 0, 1), Set.of("casing"), Wrong.Why.BLOCK));
 
         world.blocks.put(CASING, "casing");
         run(5_000);
 
+        assertThat(readout(MAIN).wrong()).isEmpty();
         assertThat(host.outputs).containsExactly("bar");
     }
 

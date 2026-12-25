@@ -129,6 +129,7 @@ import net.ofatech.technicalcore.domain.structure.Ground;
 import net.ofatech.technicalcore.domain.structure.Holdings;
 import net.ofatech.technicalcore.domain.structure.Pattern;
 import net.ofatech.technicalcore.domain.structure.Site;
+import net.ofatech.technicalcore.domain.structure.Wrong;
 
 /**
  * Our blocks in the loaded areas of one block grid. It decides what they do, what they save and what they leave behind.
@@ -1353,6 +1354,7 @@ public final class PlacedBlocks<S> {
 
         private long lookAt;
         private long changes;
+        private List<Wrong> wrong = List.of();
 
         private int untilNext;
         private int untilFinish;
@@ -1498,6 +1500,7 @@ public final class PlacedBlocks<S> {
             Check check = ground == null
                     ? new Check(Check.State.CANNOT_TELL, Set.of(), List.of(), List.of())
                     : entry.shape().get().check(pos, self.facing, site(ground, self.access.owner()));
+            wrong = check.wrong();
             long before = since;
             since = holdings.settle(pos, since, check, System.currentTimeMillis());
             if (structure != check.state()) {
@@ -2147,9 +2150,11 @@ public final class PlacedBlocks<S> {
                                     .sum(),
                             sides(closed),
                             data.jobs().stream().map(this::jobLine).toList(),
-                            null)
+                            null,
+                            List.of())
                     .withReason(reason(data))
-                    .withMissing(missing);
+                    .withMissing(missing)
+                    .withWrong(wrong);
         }
 
         private Readout.JobLine jobLine(Job<S> job) {

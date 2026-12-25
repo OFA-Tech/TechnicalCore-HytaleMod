@@ -8,17 +8,22 @@ import java.util.Optional;
 import java.util.Set;
 import net.ofatech.sciencecore.api.MaterialsApi;
 import net.ofatech.sciencecore.domain.model.material.Material;
+import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.liquid.ContentAmount;
 import net.ofatech.technicalcore.domain.machine.Access;
 import net.ofatech.technicalcore.domain.machine.BlockKind;
 import net.ofatech.technicalcore.domain.machine.ItemMatch;
 import net.ofatech.technicalcore.domain.machine.Readout;
 import net.ofatech.technicalcore.domain.pipe.ContentKind;
+import net.ofatech.technicalcore.domain.structure.Offset;
+import net.ofatech.technicalcore.domain.structure.Pattern;
+import net.ofatech.technicalcore.domain.structure.Wrong;
 import org.junit.jupiter.api.Test;
 
 /** What the status line of a machine says while it waits. A plain item needs the game's item list: in-game check 54. */
 class MachinePageTest {
 
+    private static final BlockPos MAIN = new BlockPos(0, 0, 0);
     private static final String KEY = "technicalcore.machine.missingIngredient";
 
     private final MaterialsApi materials = (MaterialsApi) Proxy.newProxyInstance(
@@ -38,6 +43,22 @@ class MachinePageTest {
     void aLiquidIsNamedAsItsMaterial() {
         assertThat(item(Readout.Missing.of(new ContentAmount(ContentKind.LIQUIDS, "test:oil", 100))).rawText)
                 .isEqualTo("Oil");
+    }
+
+    @Test
+    void aWrongPlaceSaysWhatBelongsThereAndWhereSeenFromTheFront() {
+        Wrong air = new Wrong(MAIN, new Offset(-2, -1, 3), Set.of(Pattern.AIR), Wrong.Why.FORBIDDEN);
+
+        FormattedMessage line = MachinePage.wrongLine(air).getFormattedMessage();
+
+        assertThat(line.messageId).isEqualTo("technicalcore.structure.forbidden");
+        FormattedMessage place = line.messageParams.get("place");
+        assertThat(place.messageId).isEqualTo("technicalcore.structure.place");
+        assertThat(place.messageParams.get("blocks").children[1].messageId)
+                .isEqualTo("technicalcore.structure.nothing");
+        assertThat(place.messageParams.get("sideways").messageId).isEqualTo("technicalcore.structure.left");
+        assertThat(place.messageParams.get("vertical").messageId).isEqualTo("technicalcore.structure.down");
+        assertThat(place.messageParams.get("depth").messageId).isEqualTo("technicalcore.structure.back");
     }
 
     private FormattedMessage item(Readout.Missing missing) {

@@ -8,6 +8,7 @@ import net.ofatech.technicalcore.domain.liquid.ContentAmount;
 import net.ofatech.technicalcore.domain.liquid.Contents;
 import net.ofatech.technicalcore.domain.pipe.ContentKind;
 import net.ofatech.technicalcore.domain.pipe.PipeFace;
+import net.ofatech.technicalcore.domain.structure.Wrong;
 
 /**
  * What can be shown about one block. Screens, commands and later goggles all use this.
@@ -36,6 +37,7 @@ import net.ofatech.technicalcore.domain.pipe.PipeFace;
  * @param sides of a machine, what each face lets through, empty for every other block
  * @param jobs of a machine in no fixed order, empty for every other block; {@code paidJoules} and
  *     {@code jobJoules} are their sums
+ * @param wrong why a machine of many blocks is not complete, empty otherwise
  * @param missing what an idle machine waits for beside what is in its inputs, or null
  */
 public record Readout(
@@ -68,7 +70,8 @@ public record Readout(
         long heatGiven,
         List<Channel> sides,
         List<JobLine> jobs,
-        Missing missing) {
+        Missing missing,
+        List<Wrong> wrong) {
 
     /** An item or a content; exactly one is set. */
     public record Missing(ItemMatch item, ContentAmount content) {
@@ -174,7 +177,8 @@ public record Readout(
             long watts) {
         return new Readout(
                 kind, type, access, closed, state, energy, capacity, watts, 0, 0, 0, Map.of(), List.of(), 0, null, null,
-                Map.of(), null, "", null, null, null, false, Map.of(), false, List.of(), 0, List.of(), List.of(), null);
+                Map.of(), null, "", null, null, null, false, Map.of(), false, List.of(), 0, List.of(), List.of(), null,
+                List.of());
     }
 
     public Readout withState(State other) {
@@ -212,7 +216,8 @@ public record Readout(
                 heatGiven,
                 sides,
                 jobs,
-                missing);
+                missing,
+                wrong);
     }
 
     /**
@@ -250,7 +255,8 @@ public record Readout(
                 heatGiven,
                 sides,
                 jobs,
-                missing);
+                missing,
+                wrong);
     }
 
     /** A warm pipe is never full, so it has no capacity to show. */
@@ -285,7 +291,8 @@ public record Readout(
                 heatGiven,
                 sides,
                 jobs,
-                missing);
+                missing,
+                wrong);
     }
 
     public Readout withMode(Mode other) {
@@ -335,7 +342,8 @@ public record Readout(
                 heatGiven,
                 sides,
                 jobs,
-                missing);
+                missing,
+                wrong);
     }
 
     public Readout withFacesChange(boolean can) {
@@ -369,7 +377,8 @@ public record Readout(
                 heatGiven,
                 sides,
                 jobs,
-                missing);
+                missing,
+                wrong);
     }
 
     public Readout withHeatGiven(long joules) {
@@ -403,7 +412,8 @@ public record Readout(
                 joules,
                 sides,
                 jobs,
-                missing);
+                missing,
+                wrong);
     }
 
     public Readout withChances(Map<String, Integer> odds) {
@@ -437,7 +447,8 @@ public record Readout(
                 heatGiven,
                 sides,
                 jobs,
-                missing);
+                missing,
+                wrong);
     }
 
     public Readout withMissing(Missing what) {
@@ -471,7 +482,43 @@ public record Readout(
                 heatGiven,
                 sides,
                 jobs,
-                what);
+                what,
+                wrong);
+    }
+
+    public Readout withWrong(List<Wrong> places) {
+        return new Readout(
+                kind,
+                type,
+                access,
+                closed,
+                state,
+                energy,
+                capacity,
+                watts,
+                paidJoules,
+                jobJoules,
+                tier,
+                nextPrice,
+                upgrades,
+                upgradeSlots,
+                mode,
+                turning,
+                pipe,
+                contents,
+                reason,
+                celsius,
+                topCelsius,
+                made,
+                facesChange,
+                chances,
+                losesContents,
+                tanks,
+                heatGiven,
+                sides,
+                jobs,
+                missing,
+                places);
     }
 
     public boolean showsEnergyBar() {
@@ -518,6 +565,7 @@ public record Readout(
                 heatGiven,
                 sides,
                 jobs,
-                missing);
+                missing,
+                wrong);
     }
 }

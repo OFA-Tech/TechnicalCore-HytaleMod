@@ -23,6 +23,7 @@ import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.function.Predicate;
 import net.ofatech.sciencecore.api.MaterialsApi;
 import net.ofatech.technicalcore.application.addon.AddonLists;
@@ -47,6 +48,9 @@ import net.ofatech.technicalcore.domain.pipe.ContentKind;
 import net.ofatech.technicalcore.domain.ports.system.Log;
 import net.ofatech.technicalcore.domain.result.Result;
 import net.ofatech.technicalcore.domain.rotation.LineSpeed;
+import net.ofatech.technicalcore.domain.structure.Offset;
+import net.ofatech.technicalcore.domain.structure.Pattern;
+import net.ofatech.technicalcore.domain.structure.Wrong;
 import net.ofatech.technicalcore.infrastructure.platforms.hytale.mapping.Messages;
 
 /** The screen of a machine, generator, battery, engine, converter or tank. It only shows and asks; {@link MachineActions} checks every click. */
@@ -345,6 +349,7 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
         commands.set("#JobBar.Visible", now.jobJoules() > 0);
         commands.set("#JobBar.Value", share(now.paidJoules(), now.jobJoules()));
         drawChances(commands, now);
+        drawStructure(commands, now);
         commands.set("#HeatGiven.Visible", now.heatGiven() > 0);
         if (now.heatGiven() > 0) {
             commands.set(
@@ -419,6 +424,56 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
         commands.set(
                 "#Chance.TextSpans",
                 Message.translation("technicalcore.ui.chance").param("chances", list));
+    }
+
+    /** How many wrong places the page names. */
+    private static final int MOST_PLACES = 10;
+
+    private static void drawStructure(UICommandBuilder commands, Readout now) {
+        commands.set("#Structure.Visible", !now.wrong().isEmpty());
+        if (now.wrong().isEmpty()) {
+            return;
+        }
+        Message list = Message.raw("");
+        String between = "";
+        for (Wrong wrong : now.wrong().stream().limit(MOST_PLACES).toList()) {
+            list.insert(between).insert(wrongLine(wrong));
+            between = "\n";
+        }
+        int more = now.wrong().size() - MOST_PLACES;
+        if (more > 0) {
+            list.insert(between)
+                    .insert(Message.translation("technicalcore.structure.more").param("count", more));
+        }
+        commands.set("#Structure.TextSpans", list);
+    }
+
+    /** Where a wrong place is, as somebody sees it who stands in front of the main block. */
+    static Message wrongLine(Wrong wrong) {
+        if (wrong.why() == Wrong.Why.UPRIGHT) {
+            return Message.translation("technicalcore.structure.upright");
+        }
+        Message blocks = Message.raw("");
+        String between = "";
+        for (String id : wrong.wanted().stream().sorted().toList()) {
+            blocks.insert(between)
+                    .insert(id.equals(Pattern.AIR) ? Message.translation("technicalcore.structure.nothing") : name(id));
+            between = " / ";
+        }
+        Offset at = wrong.offset();
+        Message place = Message.translation("technicalcore.structure.place")
+                .param("blocks", blocks)
+                .param("sideways", distance(at.right(), "right", "left"))
+                .param("vertical", distance(at.up(), "up", "down"))
+                .param("depth", distance(at.back(), "back", "front"));
+        return Message.translation(
+                        "technicalcore.structure." + wrong.why().name().toLowerCase(Locale.ROOT))
+                .param("place", place);
+    }
+
+    private static Message distance(int blocks, String positive, String negative) {
+        return Message.translation("technicalcore.structure." + (blocks < 0 ? negative : positive))
+                .param("count", Math.abs(blocks));
     }
 
     private static boolean heatPipe(Readout readout) {
