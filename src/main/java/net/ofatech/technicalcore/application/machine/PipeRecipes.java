@@ -265,6 +265,14 @@ public final class PipeRecipes {
         boolean found = new Choice<>(items, covered, samples, full.get(own), another, inputs - own - 1 - unknown, steps)
                 .from(with, 0);
         searched.accept(steps[0]);
+        if (!found && steps[0] >= MOST_STEPS) {
+            lists.warnOnce(
+                    recipe.list(),
+                    recipe.id(),
+                    "pipes gave up " + machine,
+                    "Pipes brought nothing for recipe " + recipe.id() + " in " + machine
+                            + ": the search for what to bring was cut off");
+        }
         return found;
     }
 

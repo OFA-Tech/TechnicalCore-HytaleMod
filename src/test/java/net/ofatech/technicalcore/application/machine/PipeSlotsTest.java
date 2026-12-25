@@ -361,7 +361,8 @@ class PipeSlotsTest {
             needs.add(new PipeRecipes.Need<>("any" + i, stack -> true, stack("m" + i, 1), 8));
         }
         List<Integer> steps = new ArrayList<>();
-        AddonLists lists = new AddonLists(new FakeClashes(), new RecordingLog());
+        RecordingLog log = new RecordingLog();
+        AddonLists lists = new AddonLists(new FakeClashes(), log);
         var hard = new PipeRecipes.Candidate<Stack>("recipes", "test:hard", () -> needs);
 
         boolean starts = PipeRecipes.starts(
@@ -370,6 +371,7 @@ class PipeSlotsTest {
         System.out.println("STEPS hard " + steps + " " + starts);
         assertThat(starts).isFalse();
         assertThat(steps).containsExactly(PipeRecipes.MOST_STEPS);
+        assertThat(log.lines).singleElement().asString().contains("test:hard").doesNotContain("cannot run");
     }
 
     /** 200 recipes that share one tag ingredient, with many items known for it. */
