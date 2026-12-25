@@ -32,6 +32,47 @@ class PipeSaveTest {
     }
 
     @Test
+    void keepsPrioritiesSpreadsAmountsAndEntriesOfModsThatAreGone() {
+        Filter filter = Filter.of(List.of("gone:ore", "#Gone=Tag"), false).withAmount("#Gone=Tag", 7);
+        var pipe = new MachineBlock<>(
+                "test:pipe",
+                PRIVATE,
+                new PipeSave(Map.of(
+                        Face.UP, PipeFace.of(FaceMode.PULL, filter).withSpread(Spread.FURTHEST),
+                        Face.DOWN,
+                                PipeFace.of(FaceMode.PUSH, filter.withAllBut(true))
+                                        .withPriority(-4))));
+
+        SavedData saved = PipeSave.FORMAT.write(pipe);
+
+        assertThat(saved.version()).isEqualTo(2);
+        assertThat(PipeSave.FORMAT.read(saved).value().value()).isEqualTo(pipe);
+    }
+
+    @Test
+    void aPipeSavedByVersion1WorksAsItDidThen() {
+        // What PipeSave.FORMAT of version 1 wrote for one pulling face, printed by running it at commit 0ffca30.
+        SavedData saved = new SavedData(
+                1,
+                Map.of(
+                        "Owner",
+                        "00000000-0000-0001-0000-000000000002",
+                        "Type",
+                        "test:pipe",
+                        "Faces",
+                        Map.of("UP", Map.of("Ids", List.of("ore", "coal"), "Mode", "PULL", "AllBut", true)),
+                        "Private",
+                        true));
+
+        assertThat(PipeSave.FORMAT.read(saved).value().value())
+                .isEqualTo(new MachineBlock<>(
+                        "test:pipe",
+                        PRIVATE,
+                        new PipeSave(Map.of(
+                                Face.UP, PipeFace.of(FaceMode.PULL, Filter.of(List.of("ore", "coal"), true))))));
+    }
+
+    @Test
     void aFaceNobodyChangedIsNotSaved() {
         var changed = new PipeSave(Map.of(Face.UP, PipeFace.CONNECT));
 

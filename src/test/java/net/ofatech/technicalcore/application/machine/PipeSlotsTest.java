@@ -888,4 +888,19 @@ class PipeSlotsTest {
         assertThat(chest(from).move(0, 1, chest(to))).isEqualTo(1);
         assertThat(to.slots).containsExactly(stack("cell#full", 1));
     }
+
+    @Test
+    void anAmountCountsTheSlotsOfTheSideAPipeUses() {
+        PipeSlots<Stack> machine = PipeSlots.machine(
+                items, new Box(stack("iron", 5), stack("coal", 2), stack("iron", 30)), 2, 3, any -> true);
+        PipeSlots<Stack> chest = chest(new Box(stack("iron", 5), stack("coal", 2), stack("iron", 30)));
+
+        assertThat(machine.count("iron", true, 100)).isEqualTo(5);
+        assertThat(machine.count("iron", false, 100)).isEqualTo(30);
+        assertThat(chest.count("iron", true, 100)).isEqualTo(35);
+        assertThat(chest.count("iron", false, 100)).isEqualTo(35);
+        assertThat(chest.count("iron", false, 7)).isEqualTo(7);
+        assertThat(chest.offeredMatches(1, "coal")).isTrue();
+        assertThat(chest.offeredMatches(1, "iron")).isFalse();
+    }
 }

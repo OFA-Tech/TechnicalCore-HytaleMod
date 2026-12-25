@@ -111,6 +111,11 @@ public final class Tank implements Container, Sink {
     }
 
     @Override
+    public long count(String entry, boolean into, long upTo) {
+        return entry.equals(data.content()) ? Math.min(data.amount(), upTo) : 0;
+    }
+
+    @Override
     public long move(int slot, long most, Container into) {
         long offered = Math.min(most, data.amount());
         long millilitres =

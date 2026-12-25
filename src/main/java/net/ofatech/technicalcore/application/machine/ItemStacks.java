@@ -11,6 +11,10 @@ public interface ItemStacks<S> {
     String id(S stack);
 
     /** @return the id a pipe's filter knows the item by: for a full bucket its liquid, otherwise the item itself */
+    default boolean matches(S stack, String entry) {
+        return entry.equals(filterId(stack));
+    }
+
     default String filterId(S stack) {
         return id(stack);
     }

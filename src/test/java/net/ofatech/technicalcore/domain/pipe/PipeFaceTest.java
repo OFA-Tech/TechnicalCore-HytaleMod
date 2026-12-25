@@ -1,9 +1,14 @@
 package net.ofatech.technicalcore.domain.pipe;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.stream.IntStream;
+import net.ofatech.technicalcore.domain.guard.DomainException;
+import net.ofatech.technicalcore.domain.machine.ItemFacts;
 import org.junit.jupiter.api.Test;
 
 class PipeFaceTest {
@@ -17,6 +22,42 @@ class PipeFaceTest {
             face = face.next();
             assertThat(face).isEqualTo(PipeFace.of(mode, ore));
         }
+    }
+
+    @Test
+    void theModesKeepThePriorityAndTheSpread() {
+        PipeFace face = PipeFace.of(FaceMode.PUSH, Filter.NONE).withPriority(-9).withSpread(Spread.FURTHEST);
+
+        assertThat(face.next().priority()).isEqualTo(-9);
+        assertThat(face.next().spread()).isEqualTo(Spread.FURTHEST);
+        assertThat(PipeFace.CONNECT.priority()).isZero();
+        assertThat(PipeFace.CONNECT.spread()).isEqualTo(Spread.ROUND_ROBIN);
+    }
+
+    @Test
+    void aPriorityGoesFromMinusNineToNine() {
+        assertThatThrownBy(() -> PipeFace.CONNECT.withPriority(10)).isInstanceOf(DomainException.class);
+        assertThatThrownBy(() -> PipeFace.CONNECT.withPriority(-10)).isInstanceOf(DomainException.class);
+    }
+
+    @Test
+    void anAmountBelongsToAnEntryAndGoesWithIt() {
+        Filter filter = Filter.of(List.of("ore", "coal"), false).withAmount("ore", 5);
+
+        assertThat(filter.amount("ore")).isEqualTo(5);
+        assertThat(filter.amount("coal")).isZero();
+        assertThat(filter.withAmount("bar", 3)).isEqualTo(filter);
+        assertThat(filter.without("ore").with("ore").amount("ore")).isZero();
+        assertThat(filter.withAmount("ore", 0)).isEqualTo(Filter.of(List.of("ore", "coal"), false));
+        assertThatThrownBy(() -> filter.withAmount("ore", -1)).isInstanceOf(DomainException.class);
+    }
+
+    @Test
+    void allButHasNoAmountsAndSwitchingBackKeepsThem() {
+        Filter filter = Filter.of(List.of("ore"), false).withAmount("ore", 5);
+
+        assertThat(filter.withAllBut(true).amount("ore")).isZero();
+        assertThat(filter.withAllBut(true).withAllBut(false)).isEqualTo(filter);
     }
 
     @Test
@@ -36,5 +77,17 @@ class PipeFaceTest {
 
         assertThat(filter.without("ore")).isEqualTo(Filter.of(List.of("coal"), true));
         assertThat(filter.without("bar")).isEqualTo(filter);
+    }
+
+    @Test
+    void aHashEntryNamesATagOrAResourceType() {
+        var item = new ItemFacts("Iron", Optional::empty, Map.of("Type", new String[] {"Ore"}), List.of("Metal"));
+
+        assertThat(Filter.tagged("#Type=Ore", item)).isTrue();
+        assertThat(Filter.tagged("#Metal", item)).isTrue();
+        assertThat(Filter.tagged("#Type=Ingot", item)).isFalse();
+        assertThat(Filter.tagged("#Wood", item)).isFalse();
+        assertThat(Filter.tagged("#=", item)).isFalse();
+        assertThat(Filter.tagged("Metal", item)).isFalse();
     }
 }

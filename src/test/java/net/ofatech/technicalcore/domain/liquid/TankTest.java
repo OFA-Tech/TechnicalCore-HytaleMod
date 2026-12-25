@@ -149,4 +149,13 @@ class TankTest {
     private static Tank tank(TankData data) {
         return new Tank(ContentKind.LIQUIDS, 1_000, data);
     }
+
+    @Test
+    void anAmountCountsOnlyItsOwnLiquid() {
+        Tank tank = tank(new TankData(WATER, 900));
+
+        assertThat(tank.count(WATER, true, 1_000)).isEqualTo(900);
+        assertThat(tank.count(WATER, false, 500)).isEqualTo(500);
+        assertThat(tank.count(OIL, true, 1_000)).isZero();
+    }
 }

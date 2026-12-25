@@ -4456,4 +4456,26 @@ class PlacedBlocksTest {
             assertThat(whole).isPositive();
         }
     }
+
+    @Test
+    void aPipeAmountFillsAMachineTankUpToItAndLeavesThatMuchBehind() {
+        Host host = washer(300, 100, List.of());
+        Host source = block(2, "test:water", 500);
+        Filter upTo = Filter.of(List.of("test:water"), false).withAmount("test:water", 120);
+        Filter leave = Filter.of(List.of("test:water"), false).withAmount("test:water", 420);
+        pipe(1, 2, 0);
+        blocks.setPipeFace(at(1), Face.EAST, PipeFace.of(FaceMode.PULL, leave));
+        blocks.setPipeFace(at(1), Face.WEST, PipeFace.of(FaceMode.PUSH, upTo));
+
+        run(10_000);
+
+        assertThat(tanksOf(host)).isEqualTo(List.of(tank(true, "test:water", 80)));
+        assertThat(amount(2)).isEqualTo(420);
+
+        blocks.setPipeFace(at(1), Face.EAST, PipeFace.of(FaceMode.PULL, Filter.NONE));
+        run(10_000);
+
+        assertThat(tanksOf(host)).isEqualTo(List.of(tank(true, "test:water", 120)));
+        assertThat(amount(2)).isEqualTo(380);
+    }
 }

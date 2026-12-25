@@ -2958,6 +2958,16 @@ public final class PlacedBlocks<S> {
         }
 
         @Override
+        public boolean offeredMatches(int slot, String entry) {
+            return of.offeredMatches(slot, entry);
+        }
+
+        @Override
+        public long count(String entry, boolean into, long upTo) {
+            return Math.clamp(of.count(entry, into, upTo), -1, upTo);
+        }
+
+        @Override
         public long move(int slot, long most, Container into) {
             return of.move(slot, most, into);
         }

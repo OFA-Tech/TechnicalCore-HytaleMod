@@ -72,6 +72,16 @@ final class TankSide implements Container, Sink {
     }
 
     @Override
+    public long count(String entry, boolean into, long upTo) {
+        long sum = side(tanks.get()).stream()
+                .map(Tank::data)
+                .filter(data -> entry.equals(data.content()))
+                .mapToLong(TankData::amount)
+                .sum();
+        return Math.min(sum, upTo);
+    }
+
+    @Override
     public long move(int slot, long most, Container into) {
         // Each read is a copy, so the one read first still holds what was there.
         MachineTanks before = tanks.get();

@@ -3,8 +3,13 @@ package net.ofatech.technicalcore.infrastructure.platforms.hytale.block;
 import com.hypixel.hytale.codec.ExtraInfo;
 import com.hypixel.hytale.server.core.asset.type.item.config.Item;
 import com.hypixel.hytale.server.core.inventory.ItemStack;
+import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.stream.Stream;
 import net.ofatech.technicalcore.application.machine.ItemStacks;
+import net.ofatech.technicalcore.domain.machine.ItemFacts;
+import net.ofatech.technicalcore.domain.pipe.Filter;
 
 final class HytaleItems implements ItemStacks<ItemStack> {
 
@@ -16,6 +21,24 @@ final class HytaleItems implements ItemStacks<ItemStack> {
     @Override
     public String filterId(ItemStack stack) {
         return Buckets.liquidIn(stack.getItemId());
+    }
+
+    @Override
+    public boolean matches(ItemStack stack, String entry) {
+        if (!entry.startsWith("#")) {
+            return ItemStacks.super.matches(stack, entry);
+        }
+        var data = stack.getItem().getData();
+        var types = stack.getItem().getResourceTypes();
+        return Filter.tagged(
+                entry,
+                new ItemFacts(
+                        stack.getItemId(),
+                        Optional::empty,
+                        data == null ? Map.of() : data.getRawTags(),
+                        types == null
+                                ? List.of()
+                                : Stream.of(types).map(type -> type.id).toList()));
     }
 
     @Override

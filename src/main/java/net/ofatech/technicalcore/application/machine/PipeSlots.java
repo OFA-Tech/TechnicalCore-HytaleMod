@@ -108,6 +108,22 @@ public final class PipeSlots<S> implements Container {
     }
 
     @Override
+    public boolean offeredMatches(int slot, String entry) {
+        S stack = box.get(firstOutput + slot);
+        return stack != null && items.matches(stack, entry);
+    }
+
+    @Override
+    public long count(String entry, boolean into, long upTo) {
+        long sum = 0;
+        for (int slot = into ? 0 : firstOutput; slot < (into ? inputs : size) && sum < upTo; slot++) {
+            S stack = box.get(slot);
+            sum += stack != null && items.matches(stack, entry) ? items.count(stack) : 0;
+        }
+        return Math.min(sum, upTo);
+    }
+
+    @Override
     public long move(int slot, long most, Container into) {
         @SuppressWarnings("unchecked") // the game has one kind of item stack, and a pipe never mixes cargo
         PipeSlots<S> to = (PipeSlots<S>) into;

@@ -17,6 +17,8 @@ import net.ofatech.technicalcore.domain.line.Face;
 import net.ofatech.technicalcore.domain.machine.Access;
 import net.ofatech.technicalcore.domain.model.PlayerId;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class PipeGridTest {
 
@@ -35,6 +37,29 @@ class PipeGridTest {
         private final Set<Integer> locked = new HashSet<>();
         private int looks;
         private RuntimeException failure;
+        private boolean countless;
+
+        @Override
+        public boolean offeredMatches(int slot, String entry) {
+            return matches(ids[slot], entry);
+        }
+
+        @Override
+        public long count(String entry, boolean into, long upTo) {
+            if (countless) {
+                return -1;
+            }
+            long sum = 0;
+            for (int i = 0; i < ids.length; i++) {
+                sum += ids[i] != null && matches(ids[i], entry) ? counts[i] : 0;
+            }
+            return Math.min(sum, upTo);
+        }
+
+        private static boolean matches(String id, String entry) {
+            return entry.equals(id)
+                    || entry.equals("#Type=Ore") && Set.of("iron", "gold").contains(id);
+        }
 
         private Chest(int slots, long room) {
             ids = new String[slots];
@@ -476,6 +501,279 @@ class PipeGridTest {
         grid.add(at(1), RATE, Access.NOBODY, Map.of(Face.WEST, pull()));
         grid.add(at(2), RATE, Access.NOBODY, Map.of());
         grid.add(at(3), RATE, Access.NOBODY, Map.of(Face.EAST, push()));
+    }
+
+    @Test
+    void aTagEntryLetsEverythingItNamesPass() {
+        Chest from = chest(at(0), 100).with(0, "iron", 8).with(1, "stone", 8).with(2, "gold", 8);
+        Chest to = chest(at(4), 100);
+        row(pull(), push(Filter.of(List.of("#Type=Ore"), false)));
+
+        seconds(20);
+
+        assertThat(to.count("iron") + to.count("gold")).isEqualTo(16);
+        assertThat(from.count("stone")).isEqualTo(8);
+    }
+
+    @Test
+    void allButATagKeepsItBack() {
+        Chest from = chest(at(0), 100).with(0, "iron", 8).with(1, "stone", 8);
+        Chest to = chest(at(4), 100);
+        row(pull(Filter.of(List.of("#Type=Ore"), true)), push());
+
+        seconds(20);
+
+        assertThat(to.count("stone")).isEqualTo(8);
+        assertThat(from.count("iron")).isEqualTo(8);
+    }
+
+    @Test
+    void aPushAmountFillsUpToItAndNoFurther() {
+        chest(at(0), 100).with(0, "iron", 100);
+        Chest to = chest(at(4), 100).with(0, "iron", 2);
+        row(pull(), push(Filter.of(List.of("iron"), false).withAmount("iron", 13)));
+
+        seconds(20);
+
+        assertThat(to.count("iron")).isEqualTo(13);
+    }
+
+    @Test
+    void aPullAmountLeavesThatManyBehind() {
+        Chest from = chest(at(0), 100).with(0, "iron", 60).with(1, "iron", 40);
+        Chest to = chest(at(4), 100);
+        row(pull(Filter.of(List.of("iron"), false).withAmount("iron", 13)), push());
+
+        seconds(30);
+
+        assertThat(from.count("iron")).isEqualTo(13);
+        assertThat(to.count("iron")).isEqualTo(87);
+    }
+
+    @Test
+    void anItemThatSeveralEntriesMatchObeysTheStrictest() {
+        chest(at(0), 100).with(0, "iron", 100);
+        Chest to = chest(at(4), 100);
+        Filter both = Filter.of(List.of("iron", "#Type=Ore"), false)
+                .withAmount("iron", 20)
+                .withAmount("#Type=Ore", 50);
+        row(pull(), push(both));
+
+        seconds(20);
+
+        assertThat(to.count("iron")).isEqualTo(20);
+    }
+
+    @Test
+    void aTagAmountCountsEverythingItMatches() {
+        chest(at(0), 100).with(0, "iron", 100);
+        Chest to = chest(at(4), 100).with(0, "gold", 6);
+        row(pull(), push(Filter.of(List.of("#Type=Ore"), false).withAmount("#Type=Ore", 10)));
+
+        seconds(20);
+
+        assertThat(to.count("iron")).isEqualTo(4);
+    }
+
+    @Test
+    void twoPullFacesOnOneChestNeverTakeBelowTheAmount() {
+        Chest from = chest(at(0), 100).with(0, "iron", 100);
+        chests.put(at(1).next(Face.DOWN), from);
+        Chest to = chest(at(4), 100);
+        PipeFace keep = pull(Filter.of(List.of("iron"), false).withAmount("iron", 13));
+        grid.add(at(1), RATE, Access.NOBODY, Map.of(Face.WEST, keep, Face.DOWN, keep));
+        grid.add(at(2), RATE, Access.NOBODY, Map.of());
+        grid.add(at(3), RATE, Access.NOBODY, Map.of(Face.EAST, push()));
+
+        seconds(30);
+
+        assertThat(from.count("iron")).isEqualTo(13);
+        assertThat(to.count("iron")).isEqualTo(87);
+    }
+
+    @Test
+    void twoLinesOnOneChestNeverTakeBelowTheAmount() {
+        Chest from = chest(at(0), 100).with(0, "iron", 100);
+        BlockPos other = new BlockPos(0, 1, 0);
+        chests.put(other, from);
+        Chest one = chest(at(2), 100);
+        Chest two = chest(new BlockPos(2, 1, 0), 100);
+        PipeFace keep = pull(Filter.of(List.of("iron"), false).withAmount("iron", 13));
+        grid.add(at(1), RATE, Access.NOBODY, Map.of(Face.WEST, keep, Face.EAST, push(), Face.UP, closed()));
+        grid.add(other.next(Face.EAST), RATE, Access.NOBODY, Map.of(Face.WEST, keep, Face.EAST, push()));
+
+        seconds(30);
+
+        assertThat(from.count("iron")).isEqualTo(13);
+        assertThat(one.count("iron") + two.count("iron")).isEqualTo(87);
+    }
+
+    @Test
+    void twoPushFacesOnOneChestNeverFillPastTheAmount() {
+        chest(at(0), 100).with(0, "iron", 100);
+        Chest to = chest(at(4), 100);
+        chests.put(at(3).next(Face.DOWN), to);
+        PipeFace upTo = push(Filter.of(List.of("iron"), false).withAmount("iron", 13));
+        grid.add(at(1), RATE, Access.NOBODY, Map.of(Face.WEST, pull()));
+        grid.add(at(2), RATE, Access.NOBODY, Map.of());
+        grid.add(at(3), RATE, Access.NOBODY, Map.of(Face.EAST, upTo, Face.DOWN, upTo));
+
+        seconds(20);
+
+        assertThat(to.count("iron")).isEqualTo(13);
+    }
+
+    @Test
+    void aBlockThatCannotBeCountedMovesNothingWhereAnAmountIsSet() {
+        Chest from = chest(at(0), 100).with(0, "iron", 100);
+        Chest to = chest(at(4), 100);
+        to.countless = true;
+        row(pull(), push(Filter.of(List.of("iron"), false).withAmount("iron", 13)));
+
+        seconds(20);
+
+        assertThat(from.count("iron")).isEqualTo(100);
+    }
+
+    @Test
+    void theHigherPriorityIsFilledFirstAndBeatsANamingFace() {
+        chest(at(0), 100).with(0, "iron", 40);
+        Chest named = chest(at(2).next(Face.DOWN), 100);
+        Chest high = chest(at(4), 100);
+        grid.add(at(1), RATE, Access.NOBODY, Map.of(Face.WEST, pull()));
+        grid.add(at(2), RATE, Access.NOBODY, Map.of(Face.DOWN, push(Filter.of(List.of("iron"), false))));
+        grid.add(at(3), RATE, Access.NOBODY, Map.of(Face.EAST, push().withPriority(1)));
+
+        seconds(20);
+
+        assertThat(high.count("iron")).isEqualTo(40);
+        assertThat(named.count("iron")).isZero();
+    }
+
+    @Test
+    void aFullTargetOfHigherPriorityLetsTheNextOneHaveTheItems() {
+        chest(at(0), 100).with(0, "iron", 40);
+        chest(at(4), 1, 5).with(0, "stone", 5);
+        Chest low = chest(at(2).next(Face.DOWN), 100);
+        grid.add(at(1), RATE, Access.NOBODY, Map.of(Face.WEST, pull()));
+        grid.add(at(2), RATE, Access.NOBODY, Map.of(Face.DOWN, push().withPriority(-3)));
+        grid.add(at(3), RATE, Access.NOBODY, Map.of(Face.EAST, push().withPriority(9)));
+
+        seconds(20);
+
+        assertThat(low.count("iron")).isEqualTo(40);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"NEAREST, true", "FURTHEST, false"})
+    void nearestAndFurthestAreCountedAlongThePipes(Spread spread, boolean near) {
+        chest(at(0), 100).with(0, "iron", 40);
+        // A U of pipes: the far end is closer through the air than the near push face.
+        Chest along3 = chest(new BlockPos(4, 1, 0), 100);
+        Chest along6 = chest(new BlockPos(0, 2, 0), 100);
+        grid.add(at(1), RATE, Access.NOBODY, Map.of(Face.WEST, pull().withSpread(spread)));
+        grid.add(at(2), RATE, Access.NOBODY, Map.of());
+        grid.add(at(3), RATE, Access.NOBODY, Map.of());
+        grid.add(new BlockPos(3, 1, 0), RATE, Access.NOBODY, Map.of(Face.EAST, push()));
+        grid.add(new BlockPos(3, 2, 0), RATE, Access.NOBODY, Map.of());
+        grid.add(new BlockPos(2, 2, 0), RATE, Access.NOBODY, Map.of());
+        grid.add(new BlockPos(1, 2, 0), RATE, Access.NOBODY, Map.of(Face.WEST, push()));
+
+        seconds(20);
+
+        assertThat((near ? along3 : along6).count("iron")).isEqualTo(40);
+    }
+
+    @Test
+    void equalDistancesKeepOneOrder() {
+        chest(at(0), 100).with(0, "iron", 40);
+        Chest up = chest(at(2).next(Face.UP), 100);
+        Chest down = chest(at(2).next(Face.DOWN), 100);
+        grid.add(at(1), RATE, Access.NOBODY, Map.of(Face.WEST, pull().withSpread(Spread.NEAREST)));
+        grid.add(at(2), RATE, Access.NOBODY, Map.of(Face.UP, push(), Face.DOWN, push()));
+
+        seconds(20);
+
+        assertThat(List.of(up.count("iron"), down.count("iron"))).containsExactlyInAnyOrder(40L, 0L);
+    }
+
+    @Test
+    void inTurnSharesBetweenTheTargets() {
+        chest(at(0), 100).with(0, "iron", 32);
+        Chest up = chest(at(2).next(Face.UP), 100);
+        Chest down = chest(at(2).next(Face.DOWN), 100);
+        grid.add(at(1), RATE, Access.NOBODY, Map.of(Face.WEST, pull()));
+        grid.add(at(2), RATE, Access.NOBODY, Map.of(Face.UP, push(), Face.DOWN, push()));
+
+        seconds(20);
+
+        assertThat(up.count("iron")).isEqualTo(16);
+        assertThat(down.count("iron")).isEqualTo(16);
+    }
+
+    /** More full targets than one try looks at, in front of the only free one, in whatever order the spread has. */
+    @ParameterizedTest
+    @CsvSource({"ROUND_ROBIN, 0", "NEAREST, 0", "FURTHEST, 0", "ROUND_ROBIN, 1", "NEAREST, 1", "FURTHEST, 1"})
+    void aFreeTargetBehindManyFullOnesIsReached(Spread spread, int priorityOfTheFull) {
+        chest(at(0), 100).with(0, "iron", 40);
+        int last = PipeGrid.LOOKS_PER_TRY * 2 + 5;
+        // Furthest looks from the far end, so there the free one is the nearest.
+        int free = spread == Spread.FURTHEST ? 1 : last;
+        Chest target = null;
+        for (int x = 1; x <= last; x++) {
+            Chest below = chest(at(x).next(Face.DOWN), 1, 5);
+            Map<Face, PipeFace> faces = new HashMap<>();
+            if (x == free) {
+                target = chest(at(x).next(Face.DOWN), 100);
+                faces.put(Face.DOWN, push());
+            } else {
+                below.with(0, "stone", 5);
+                faces.put(Face.DOWN, push().withPriority(priorityOfTheFull));
+            }
+            if (x == 1) {
+                faces.put(Face.WEST, pull().withSpread(spread));
+            }
+            grid.add(at(x), RATE, Access.NOBODY, faces);
+        }
+
+        seconds(60);
+
+        assertThat(target.count("iron")).isEqualTo(40);
+    }
+
+    @Test
+    void withAFixedOrderANearTargetThatFreesUpIsFirstAgain() {
+        chest(at(0), 200).with(0, "iron", 200);
+        Chest near = chest(at(2).next(Face.DOWN), 1, 50).with(0, "stone", 50);
+        Chest far = chest(at(4), 200);
+        grid.add(at(1), RATE, Access.NOBODY, Map.of(Face.WEST, pull().withSpread(Spread.NEAREST)));
+        grid.add(at(2), RATE, Access.NOBODY, Map.of(Face.DOWN, push()));
+        grid.add(at(3), RATE, Access.NOBODY, Map.of(Face.EAST, push()));
+        seconds(5);
+        near.counts[0] = 0;
+
+        seconds(3);
+
+        assertThat(near.count("iron")).isEqualTo(24);
+        assertThat(far.count("iron")).isPositive();
+    }
+
+    private void row(PipeFace from, PipeFace to) {
+        grid.add(at(1), RATE, Access.NOBODY, Map.of(Face.WEST, from));
+        grid.add(at(2), RATE, Access.NOBODY, Map.of());
+        grid.add(at(3), RATE, Access.NOBODY, Map.of(Face.EAST, to));
+    }
+
+    private static PipeFace pull(Filter filter) {
+        return PipeFace.of(FaceMode.PULL, filter);
+    }
+
+    private static PipeFace push(Filter filter) {
+        return PipeFace.of(FaceMode.PUSH, filter);
+    }
+
+    private static PipeFace closed() {
+        return PipeFace.of(FaceMode.CLOSED, ALL);
     }
 
     /** @return the seconds after the first try in which the chest was looked at */

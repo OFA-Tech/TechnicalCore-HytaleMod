@@ -139,7 +139,7 @@ final class PipePage extends InteractiveCustomUIPage<PipePage.Event> implements 
         Filter filter = seen.filter();
         return switch (event.action) {
             case "Mode" -> Result.success(seen.next());
-            case "AllBut" -> Result.success(PipeFace.of(seen.mode(), Filter.of(filter.ids(), !filter.allBut())));
+            case "AllBut" -> Result.success(seen.withFilter(filter.withAllBut(!filter.allBut())));
             case "Remove" -> {
                 boolean known = event.slot != null
                         && event.slot >= 0

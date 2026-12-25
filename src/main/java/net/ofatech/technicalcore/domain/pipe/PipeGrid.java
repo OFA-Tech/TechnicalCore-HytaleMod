@@ -1,15 +1,24 @@
 package net.ofatech.technicalcore.domain.pipe;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.NavigableMap;
+import java.util.NavigableSet;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Queue;
+import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 import net.ofatech.technicalcore.domain.guard.DomainException;
 import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.line.Face;
@@ -53,7 +62,11 @@ public final class PipeGrid {
     /** Pipes that load together start this far apart, so they do not all work in the same step. */
     private static final int MILLIS_APART = 50;
 
-    private record Port(BlockPos pos, Face face, Filter filter) {}
+    private record Port(BlockPos pos, Face face, PipeFace setting) {
+        private Filter filter() {
+            return setting.filter();
+        }
+    }
 
     private static final class Pull {
         private final Port port;
@@ -69,6 +82,10 @@ public final class PipeGrid {
         private int target;
         /** How many slots in a row had nothing that could move. */
         private int slotsDone;
+        /** For a fixed order: how many pipes away each pipe is, and each group of targets in that order. */
+        private Map<BlockPos, Integer> distances;
+
+        private final Map<Targets, List<Port>> ordered = new HashMap<>();
 
         private Pull(Port port, PipeType rate, String cargo, long nextTry) {
             this.port = port;
@@ -103,14 +120,17 @@ public final class PipeGrid {
         /** Null means the ports have to be collected again. */
         private List<Pull> pulls;
 
-        private final Map<String, Targets> named = new HashMap<>();
-        private final Targets others = new Targets();
+        /** The pushing faces that name entries, and the rest by priority, highest first. */
+        private final List<Port> naming = new ArrayList<>();
+
+        private final NavigableMap<Integer, Targets> others = new TreeMap<>(Comparator.reverseOrder());
+        /** The groups of targets for an id, in the order they are served. Made when the id is first seen. */
+        private final Map<String, List<Targets>> groups = new HashMap<>();
+
         private Throwable pausedBy;
     }
 
     private record Pipe(List<Pull> pulls, List<Port> pushes) {}
-
-    private static final Targets NO_TARGETS = new Targets();
 
     private final Lines lines = new Lines();
     private final Map<BlockPos, Pipe> pipes = new HashMap<>();
@@ -130,7 +150,7 @@ public final class PipeGrid {
         List<Port> pushes = new ArrayList<>();
         for (Face face : Face.values()) {
             PipeFace setting = faces.getOrDefault(face, PipeFace.CONNECT);
-            Port port = new Port(pos, face, setting.filter());
+            Port port = new Port(pos, face, setting);
             switch (setting.mode()) {
                 case CONNECT -> joints.put(face, group);
                 case PULL -> {
@@ -237,15 +257,13 @@ public final class PipeGrid {
         line.members().stream().sorted().map(pipes::get).forEach(pipe -> {
             state.pulls.addAll(pipe.pulls);
             for (Port port : pipe.pushes) {
-                if (port.filter.names()) {
-                    port.filter.ids().stream()
-                            .distinct()
-                            .forEach(id -> state.named
-                                    .computeIfAbsent(id, key -> new Targets())
-                                    .ports
-                                    .add(port));
+                if (port.filter().names()) {
+                    state.naming.add(port);
                 } else {
-                    state.others.ports.add(port);
+                    state.others
+                            .computeIfAbsent(port.setting.priority(), level -> new Targets())
+                            .ports
+                            .add(port);
                 }
             }
         });
@@ -254,7 +272,74 @@ public final class PipeGrid {
             pull.wait = MILLIS_PER_TRY;
             pull.nextTry = clock + Math.max(0, pull.nextTry - clock) % MILLIS_PER_TRY;
             pull.slotsDone = 0;
+            pull.distances = null;
+            pull.ordered.clear();
         }
+    }
+
+    /** By priority, and among equal ones the faces that name it before the others. */
+    private static List<Targets> groups(Known line, String key, Predicate<String> matches) {
+        return line.groups.computeIfAbsent(key, ignored -> {
+            NavigableMap<Integer, Targets> named = new TreeMap<>(Comparator.reverseOrder());
+            line.naming.stream()
+                    .filter(port -> port.filter().accepts(matches))
+                    .forEach(port -> named.computeIfAbsent(port.setting.priority(), level -> new Targets())
+                            .ports
+                            .add(port));
+            NavigableSet<Integer> levels = new TreeSet<>(Comparator.reverseOrder());
+            levels.addAll(named.keySet());
+            levels.addAll(line.others.keySet());
+            return levels.stream()
+                    .flatMap(level -> Stream.of(named.get(level), line.others.get(level)))
+                    .filter(Objects::nonNull)
+                    .toList();
+        });
+    }
+
+    /** @return the group's targets, nearest or furthest first; equal ones by position, then side */
+    private List<Port> ordered(Pull pull, Targets group) {
+        return pull.ordered.computeIfAbsent(group, ignored -> {
+            if (pull.distances == null) {
+                pull.distances = distances(pull.port.pos);
+            }
+            Comparator<Port> away = Comparator.comparing(port -> pull.distances.get(port.pos));
+            if (pull.port.setting.spread() == Spread.FURTHEST) {
+                away = away.reversed();
+            }
+            return group.ports.stream()
+                    .sorted(away.thenComparing(Port::pos).thenComparing(Port::face))
+                    .toList();
+        });
+    }
+
+    private Map<BlockPos, Integer> distances(BlockPos from) {
+        Map<BlockPos, Integer> distances = new HashMap<>();
+        distances.put(from, 0);
+        Queue<BlockPos> next = new ArrayDeque<>(List.of(from));
+        while (!next.isEmpty()) {
+            BlockPos pos = next.remove();
+            for (BlockPos beside : lines.connected(pos)) {
+                if (distances.putIfAbsent(beside, distances.get(pos) + 1) == null) {
+                    next.add(beside);
+                }
+            }
+        }
+        return distances;
+    }
+
+    /** @return how much of {@code most} the amounts of a face allow to move out of, or into, this block */
+    private static long allowed(
+            long most, Neighbours neighbours, Port port, Predicate<String> matches, Container block, boolean into) {
+        long allowed = most;
+        for (String entry : port.filter().ids()) {
+            long amount = port.filter().amount(entry);
+            if (amount > 0 && matches.test(entry)) {
+                long upTo = into ? amount : amount + most;
+                long there = guarded(neighbours, port, () -> block.count(entry, into, upTo), -1L);
+                allowed = there < 0 ? 0 : Math.min(allowed, into ? amount - there : there - amount);
+            }
+        }
+        return allowed;
     }
 
     private void attempt(Known line, Pull pull, Neighbours neighbours) {
@@ -288,25 +373,38 @@ public final class PipeGrid {
             }
             int slot = pull.slot;
             String id = guarded(neighbours, pull.port, () -> source.offered(slot), null);
-            Targets named = line.named.getOrDefault(id, NO_TARGETS);
-            int targets = named.ports.size() + line.others.ports.size();
-            if (id == null || !pull.port.filter.accepts(id) || pull.target >= targets) {
+            // Ids are compared here; only a tag or a resource type needs the block that offers the item.
+            Predicate<String> matches = entry -> entry.startsWith("#")
+                    ? guarded(neighbours, pull.port, () -> source.offeredMatches(slot, entry), false)
+                    : entry.equals(id);
+            if (id == null || !pull.port.filter().accepts(matches)) {
                 pull.nextSlot();
                 continue;
             }
-            boolean byName = pull.target < named.ports.size();
-            Targets group = byName ? named : line.others;
-            int index = byName ? pull.target : pull.target - named.ports.size();
-            Port port = group.get(index);
+            long spare = allowed(left, neighbours, pull.port, matches, source, false);
+            List<Targets> groups = groups(line, pull.cargo + " " + id, matches);
+            int index = pull.target;
+            int group = 0;
+            while (group < groups.size() && index >= groups.get(group).ports.size()) {
+                index -= groups.get(group++).ports.size();
+            }
+            if (spare <= 0 || group == groups.size()) {
+                pull.nextSlot();
+                continue;
+            }
+            Targets targets = groups.get(group);
+            boolean inTurn = pull.port.setting.spread() == Spread.ROUND_ROBIN;
+            Port port = inTurn ? targets.get(index) : ordered(pull, targets).get(index);
             pull.target++;
-            if (!port.filter.accepts(id)) {
+            if (!port.filter().accepts(matches)) {
                 continue;
             }
             Optional<Container> target = found.computeIfAbsent(port, find);
             long moved = 0;
             if (target.isPresent()) {
                 try {
-                    moved = source.move(pull.slot, left, target.get());
+                    long fits = allowed(spare, neighbours, port, matches, target.get(), true);
+                    moved = fits <= 0 ? 0 : source.move(slot, fits, target.get());
                 } catch (RuntimeException | LinkageError | StackOverflowError | AssertionError e) {
                     // Which of the two threw is not known, so whichever is not ours is named.
                     if (!neighbours.failed(port.pos, port.face, e)
@@ -317,7 +415,9 @@ public final class PipeGrid {
             }
             if (moved > 0) {
                 left -= moved;
-                group.served(index);
+                if (inTurn) {
+                    targets.served(index);
+                }
                 pull.target = 0;
                 pull.slotsDone = 0;
             }
