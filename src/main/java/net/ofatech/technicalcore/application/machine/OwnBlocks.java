@@ -13,6 +13,7 @@ import net.ofatech.technicalcore.application.component.FeatureModule;
 import net.ofatech.technicalcore.application.component.ModuleContext;
 import net.ofatech.technicalcore.domain.energy.PowerKind;
 import net.ofatech.technicalcore.domain.event.Subscription;
+import net.ofatech.technicalcore.domain.liquid.ContentEnergy;
 import net.ofatech.technicalcore.domain.liquid.TankType;
 import net.ofatech.technicalcore.domain.machine.LineType;
 import net.ofatech.technicalcore.domain.machine.MachineType;
@@ -29,7 +30,7 @@ import net.ofatech.technicalcore.domain.rotation.LineSpeed;
 @AutoService(FeatureModule.class)
 public final class OwnBlocks implements FeatureModule {
 
-    private static final String MOD = "technicalcore";
+    public static final String MOD = "technicalcore";
 
     /** Far above any sensible value, and low enough that a line of such blocks cannot overflow. */
     private static final int MOST = 1_000_000_000;
@@ -39,6 +40,13 @@ public final class OwnBlocks implements FeatureModule {
 
     private static final int FIREBOX_CELSIUS = 600;
     private static final int LAVA_CELSIUS = 700;
+    private static final int BOILER_CELSIUS = 120;
+    /** 2,257 of the 2,613 J it takes to make a gram of steam from cold water come back. */
+    private static final int BOILER_KEPT = 864;
+
+    private static final int STEAM_JOULES_PER_GRAM = 2_257;
+    private static final int ENGINE_GRAMS = 1_000;
+    public static final String STEAM = MOD + ":steam";
     private static final int HEATER_CELSIUS = 600;
 
     private final AddonLists lists;
@@ -106,6 +114,14 @@ public final class OwnBlocks implements FeatureModule {
         int heatPipeLoss =
                 number("heat-pipe-loss", 100, MOST, "Heat pipe: milliwatts lost for each degree above the air");
         int heaterWatts = number("heater-watts", 2_000, (int) Engine.MAX_FORCE, "Electric heater: power it takes (W)");
+        int boilerWatts = number("boiler-watts", 3_000, (int) Engine.MAX_FORCE, "Boiler: heat it takes (W)");
+        int steamForce =
+                number("steam-engine-force", 6_000, (int) Engine.MAX_FORCE, "Steam engine: force (J per turn)");
+        int steamSpeed =
+                number("steam-engine-speed", 10, LineSpeed.MAX_RPM, "Steam engine: top speed (turns per minute)");
+        int turbineForce = number("turbine-force", 1_500, (int) Engine.MAX_FORCE, "Steam turbine: force (J per turn)");
+        int turbineSpeed =
+                number("turbine-speed", 60, LineSpeed.MAX_RPM, "Steam turbine: top speed (turns per minute)");
         int speedPercent = number("speed-percent", 50, 1_000, "Speed upgrade: extra speed (%)");
 
         added.add(lists.sources()
@@ -154,6 +170,29 @@ public final class OwnBlocks implements FeatureModule {
         added.add(lists.converters().add(MOD, MOD + ":converter", 0, () -> converter(converterForce, converterSpeed)));
         added.add(lists.converters()
                 .add(MOD, MOD + ":electric_heater", 0, () -> ConverterType.heating(heaterWatts, HEATER_CELSIUS)));
+        added.add(lists.contentEnergies().add(MOD, STEAM, 0, () -> ContentEnergy.of(STEAM_JOULES_PER_GRAM)));
+        added.add(lists.converters()
+                .add(
+                        MOD,
+                        MOD + ":boiler",
+                        0,
+                        () -> ConverterType.boiling(
+                                        OwnRules.WATER, STEAM, boilerWatts, BOILER_CELSIUS, 1_000_000, 2_000)
+                                .kept(BOILER_KEPT)));
+        added.add(lists.converters()
+                .add(
+                        MOD,
+                        MOD + ":steam_engine",
+                        0,
+                        () -> ConverterType.expanding(STEAM, ENGINE_GRAMS, steamForce, steamSpeed)
+                                .kept(400)));
+        added.add(lists.converters()
+                .add(
+                        MOD,
+                        MOD + ":turbine",
+                        0,
+                        () -> ConverterType.expanding(STEAM, ENGINE_GRAMS, turbineForce, turbineSpeed)
+                                .kept(500)));
         added.add(lists.pipes()
                 .add(
                         MOD,

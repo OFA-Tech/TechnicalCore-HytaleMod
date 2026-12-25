@@ -89,6 +89,25 @@ class ScreenTextsTest {
                 .containsExactlyInAnyOrderElementsOf(wanted);
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"en-US", "pt-BR", "es-ES"})
+    void everyWaitOfABoilerAndASteamEngineHasAText(String language) throws IOException {
+        Set<String> wanted = new TreeSet<>();
+        Pattern waits = Pattern.compile("\"technicalcore\\.((?:boiler|engine)\\.\\w+)\"");
+        try (Stream<Path> files = Files.walk(Path.of("src/main/java"))) {
+            for (Path file :
+                    files.filter(path -> path.toString().endsWith(".java")).toList()) {
+                waits.matcher(Files.readString(file)).results().forEach(found -> wanted.add(found.group(1)));
+            }
+        }
+        assertThat(wanted).contains("boiler.tooCold", "engine.noSteam");
+
+        assertThat(Files.readAllLines(LANGUAGES.resolve(language).resolve("technicalcore.lang")).stream()
+                        .filter(line -> line.startsWith("boiler.") || line.startsWith("engine."))
+                        .map(line -> line.split(" = ", 2)[0]))
+                .containsExactlyInAnyOrderElementsOf(wanted);
+    }
+
     /** ControlCore shows these. Its English text is in the code, so the file must say the same. */
     @ParameterizedTest
     @ValueSource(strings = {"en-US", "pt-BR", "es-ES"})

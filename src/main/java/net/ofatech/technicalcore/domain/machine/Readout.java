@@ -257,7 +257,7 @@ public record Readout(
     }
 
     public boolean showsEnergyBar() {
-        return contents == null && !(kind == BlockKind.LINE && celsius != null);
+        return kind != BlockKind.TANK && !(kind == BlockKind.LINE && celsius != null);
     }
 
     public boolean showsBuckets() {

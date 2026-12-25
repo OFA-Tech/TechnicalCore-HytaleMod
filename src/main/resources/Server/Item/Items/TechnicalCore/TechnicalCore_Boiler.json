@@ -1,0 +1,85 @@
+{
+  "TranslationProperties": {
+    "Name": "technicalcore.items.TechnicalCore_Boiler.name",
+    "Description": "technicalcore.items.TechnicalCore_Boiler.description"
+  },
+  "MaxStack": 50,
+  "Icon": "Icons/ItemsGenerated/Metal_Bronze.png",
+  "Categories": [
+    "Blocks.Metal"
+  ],
+  "PlayerAnimationsId": "Block",
+  "BlockType": {
+    "Material": "Solid",
+    "DrawType": "Cube",
+    "HitboxType": "Full",
+    "InteractionHint": "server.interactionHints.openDoor",
+    "Interactions": {
+      "Use": {
+        "Interactions": [
+          {
+            "Type": "OpenCustomUI",
+            "Page": {
+              "Id": "TechnicalCore_Machine"
+            }
+          }
+        ]
+      }
+    },
+    "Textures": [
+      {
+        "All": "BlockTextures/Metal_Bronze.png",
+        "Weight": 1
+      }
+    ],
+    "Gathering": {
+      "Breaking": {
+        "GatherType": "Rocks",
+        "DropList": "Empty"
+      }
+    },
+    "BlockParticleSetId": "Metal",
+    "BlockSoundSetId": "Metal",
+    "PhysicalMaterialId": "Metal",
+    "BlockEntity": {
+      "Components": {
+        "TechnicalCoreBlock": {
+          "Kind": "Converter",
+          "Type": "technicalcore:boiler"
+        }
+      }
+    },
+    "ConnectedBlockRuleSet": {
+      "Type": "Patterned",
+      "RuleSetId": "TechnicalCore_Machine",
+      "TemplatedShapes": {
+        "Machine": {
+          "State": "default"
+        }
+      }
+    }
+  },
+  "Recipe": {
+    "Input": [
+      {
+        "ItemId": "Ingredient_Bar_Copper",
+        "Quantity": 4
+      },
+      {
+        "ItemId": "Ingredient_Bar_Iron",
+        "Quantity": 10
+      }
+    ],
+    "OutputQuantity": 1,
+    "BenchRequirement": [
+      {
+        "Type": "Crafting",
+        "Id": "Workbench",
+        "Categories": [
+          "Workbench_Crafting"
+        ]
+      }
+    ],
+    "TimeSeconds": 3
+  }
+}

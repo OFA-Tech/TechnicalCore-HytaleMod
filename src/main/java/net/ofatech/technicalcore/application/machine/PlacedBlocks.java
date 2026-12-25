@@ -1554,11 +1554,14 @@ public final class PlacedBlocks<S> {
 
     private Readout boiling(BlockPos pos, Block<S> block, Readout readout) {
         Integer celsius = celsiusBeside(pos);
-        if (celsius != null) {
-            readout = readout.withCelsius(celsius);
+        readout = readout.withHeat(celsius, block.body.neededCelsius());
+        if (readout.state() != Readout.State.READY) {
+            return readout;
         }
-        boolean cold = celsius == null || celsius <= block.body.neededCelsius();
-        return cold && readout.state() == Readout.State.READY
+        if (celsius == null) {
+            return readout.withState(Readout.State.NOT_NOW).withReason("technicalcore.boiler.noHeat");
+        }
+        return celsius <= block.body.neededCelsius()
                 ? readout.withState(Readout.State.NOT_NOW).withReason("technicalcore.boiler.tooCold")
                 : readout;
     }

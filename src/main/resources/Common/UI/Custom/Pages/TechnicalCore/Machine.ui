@@ -60,6 +60,15 @@ $C.@PageOverlay {
         @Anchor = (Bottom: 8);
       }
 
+      Label #Made {
+        Style: @TextStyle;
+        Anchor: (Height: 22);
+      }
+
+      $C.@ProgressBar #MadeBar {
+        @Anchor = (Bottom: 8);
+      }
+
       Group #Buckets {
         LayoutMode: Left;
         Anchor: (Height: 40);

@@ -55,6 +55,11 @@ class OwnBlocksTest {
         settings.values.put("technicalcore:heat-pipe-watts", 19);
         settings.values.put("technicalcore:heat-pipe-loss", 20);
         settings.values.put("technicalcore:heater-watts", 21);
+        settings.values.put("technicalcore:boiler-watts", 22);
+        settings.values.put("technicalcore:steam-engine-force", 6_000);
+        settings.values.put("technicalcore:steam-engine-speed", 23);
+        settings.values.put("technicalcore:turbine-force", 1_200);
+        settings.values.put("technicalcore:turbine-speed", 24);
 
         new OwnBlocks(lists, settings.api).setup(null);
 
@@ -85,6 +90,16 @@ class OwnBlocksTest {
         assertThat(lists.lines().find("technicalcore:heat_pipe"))
                 .contains(LineType.of(PowerKind.HEAT, 18, 19).loses(20));
         assertThat(lists.converters().find("technicalcore:electric_heater")).contains(ConverterType.heating(21, 600));
+        assertThat(lists.converters().find("technicalcore:boiler"))
+                .contains(ConverterType.boiling("controlcore:water", "technicalcore:steam", 22, 120, 1_000_000, 2_000)
+                        .kept(864));
+        assertThat(lists.converters().find("technicalcore:steam_engine"))
+                .contains(ConverterType.expanding("technicalcore:steam", 1_000, 6_000, 23)
+                        .kept(400));
+        assertThat(lists.converters().find("technicalcore:turbine"))
+                .contains(ConverterType.expanding("technicalcore:steam", 1_000, 1_200, 24)
+                        .kept(500));
+        assertThat(lists.energyValue("technicalcore:steam")).isEqualTo(2_257);
     }
 
     /** What is in the buffer is lost when the block breaks. */
@@ -100,7 +115,7 @@ class OwnBlocksTest {
     @Test
     void everyValueASettingAllowsMakesAWorkingBlock() {
         new OwnBlocks(lists, settings.api).setup(null);
-        assertThat(settings.registered).hasSize(28);
+        assertThat(settings.registered).hasSize(33);
 
         for (boolean highest : new boolean[] {false, true}) {
             settings.registered.forEach((id, definition) -> settings.values.put(id, limit(definition, highest)));
@@ -109,12 +124,12 @@ class OwnBlocksTest {
 
             new OwnBlocks(fresh, settings.api).setup(null);
 
-            assertThat(log.contains("Skipped")).as("highest: " + highest).isFalse();
+            assertThat(log.lines).as("highest: " + highest).isEmpty();
             assertThat(fresh.sources().all()).hasSize(8);
             assertThat(fresh.lines().all()).hasSize(2);
             assertThat(fresh.stores().all()).hasSize(1);
             assertThat(fresh.machines().all()).hasSize(1);
-            assertThat(fresh.converters().all()).hasSize(2);
+            assertThat(fresh.converters().all()).hasSize(5);
             assertThat(fresh.pipes().all()).hasSize(1);
             assertThat(fresh.tanks().all()).hasSize(1);
         }

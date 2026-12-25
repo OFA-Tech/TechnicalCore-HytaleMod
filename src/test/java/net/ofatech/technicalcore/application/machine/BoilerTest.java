@@ -83,6 +83,11 @@ class BoilerTest {
         run(1_000);
         assertThat(readout(0).reason()).isEqualTo("technicalcore.boiler.tooCold");
         assertThat(readout(0).celsius()).isEqualTo(100);
+        assertThat(readout(0).topCelsius()).isEqualTo(120);
+
+        SavedData pipe = blocks.unload(at(1));
+        assertThat(readout(0).reason()).isEqualTo("technicalcore.boiler.noHeat");
+        load(1, BlockKind.LINE, "test:heatpipe", pipe);
 
         blocks.unload(at(0));
         boiler(TankData.EMPTY, TankData.EMPTY, 0);

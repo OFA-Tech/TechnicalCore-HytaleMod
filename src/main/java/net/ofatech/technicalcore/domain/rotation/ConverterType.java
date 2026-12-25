@@ -110,8 +110,8 @@ public final class ConverterType {
         Guard.notNull(gas, "gas");
         Guard.inRange(gasAmount, 1, Engine.MAX_FORCE, "gasAmount");
         long watts = FuelEngine.watts(new Engine(1, force, topSpeed));
-        return new ConverterType(
-                new Values(Math.max(1_000, watts / 2), force, topSpeed, KEPT, null, 0, 0, null, gas, 0, gasAmount));
+        long buffer = Math.clamp(watts / 2, 1_000, Engine.MAX_FORCE);
+        return new ConverterType(new Values(buffer, force, topSpeed, KEPT, null, 0, 0, null, gas, 0, gasAmount));
     }
 
     /** @param thousandths how much of the energy is left after converting, 1 to 1,000 */

@@ -284,9 +284,13 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
     }
 
     private void drawReadout(UICommandBuilder commands, Readout now) {
-        commands.set(
-                "#State.TextSpans",
-                Message.translation(now.reason().isEmpty() ? "technicalcore.state." + now.state() : now.reason()));
+        Message state =
+                Message.translation(now.reason().isEmpty() ? "technicalcore.state." + now.state() : now.reason());
+        if (now.celsius() != null && now.topCelsius() != null) {
+            state = state.param("celsius", now.celsius().intValue())
+                    .param("needed", now.topCelsius().intValue());
+        }
+        commands.set("#State.TextSpans", state);
         drawEnergy(commands, now);
         commands.set(
                 "#Power.TextSpans",
@@ -336,13 +340,16 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
         Integer top = now.topCelsius();
         Message text;
         float bar = 0;
+        // Only a boiler makes something from heat: it needs a temperature, the others reach at most one.
+        boolean needs = now.made() != null;
         if (top != null && celsius != null) {
-            text = Message.translation("technicalcore.ui.temperatureOf")
+            text = Message.translation(needs ? "technicalcore.ui.temperatureNeeds" : "technicalcore.ui.temperatureOf")
                     .param("celsius", celsius.intValue())
                     .param("top", top.intValue());
             bar = HeatLoad.share(celsius, top);
         } else if (top != null) {
-            text = Message.translation("technicalcore.ui.noHeatPipe").param("top", top.intValue());
+            text = Message.translation(needs ? "technicalcore.ui.needsHeatPipe" : "technicalcore.ui.noHeatPipe")
+                    .param("top", top.intValue());
         } else if (celsius != null) {
             text = Message.translation("technicalcore.ui.temperature").param("celsius", celsius.intValue());
         } else {
@@ -376,29 +383,32 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
                                 : "technicalcore.ui.makeToShaft"));
     }
 
-    /** A tank shows its liquid in place of energy. */
+    /** A tank shows its liquid in place of energy, a boiler and a steam engine show theirs below it. */
     private void drawContents(UICommandBuilder commands, Readout now) {
-        Contents contents = now.contents();
-        boolean tank = contents != null;
+        boolean tank = now.kind() == BlockKind.TANK && now.contents() != null;
         for (String energy : List.of("#Energy", "#Power")) {
             commands.set(energy + ".Visible", !tank);
         }
-        for (String liquid : List.of("#Liquid", "#LiquidBar")) {
-            commands.set(liquid + ".Visible", tank);
-        }
+        drawContent(commands, "#Liquid", now.contents());
+        drawContent(commands, "#Made", now.made());
         commands.set("#Buckets.Visible", now.showsBuckets());
-        if (tank) {
-            Message text = contents.content() == null
-                    ? Message.translation("technicalcore.ui.noLiquid")
-                    : Message.translation("technicalcore.ui.liquid")
-                            .param("liquid", Messages.material(contents.content(), materials.find(contents.content())))
-                            .param("amount", contents.amount() / contents.perUnit());
-            commands.set(
-                    "#Liquid.TextSpans",
-                    text.param("capacity", contents.capacity() / contents.perUnit())
-                            .param("unit", contents.unit()));
-            commands.set("#LiquidBar.Value", share(contents.amount(), contents.capacity()));
+    }
+
+    private void drawContent(UICommandBuilder commands, String row, Contents contents) {
+        commands.set(row + ".Visible", contents != null);
+        commands.set(row + "Bar.Visible", contents != null);
+        if (contents == null) {
+            return;
         }
+        Message text = contents.content() == null
+                ? Message.translation("technicalcore.ui.noLiquid")
+                : Message.translation("technicalcore.ui.liquid")
+                        .param("liquid", Messages.material(contents.content(), materials.find(contents.content())))
+                        .param("amount", contents.amount() / contents.perUnit());
+        commands.set(
+                row + ".TextSpans",
+                text.param("capacity", contents.capacity() / contents.perUnit()).param("unit", contents.unit()));
+        commands.set(row + "Bar.Value", share(contents.amount(), contents.capacity()));
     }
 
     private static Readout.Mode other(Readout.Mode mode) {

@@ -46,6 +46,7 @@ class BlockFilesTest {
         assertThat(items.keySet())
                 .containsExactly(
                         "TechnicalCore_Battery",
+                        "TechnicalCore_Boiler",
                         "TechnicalCore_Cable",
                         "TechnicalCore_Converter",
                         "TechnicalCore_Electric_Furnace",
@@ -62,8 +63,10 @@ class BlockFilesTest {
                         "TechnicalCore_Pipe",
                         "TechnicalCore_Shaft",
                         "TechnicalCore_Solar_Panel",
+                        "TechnicalCore_Steam_Engine",
                         "TechnicalCore_Storage_Crate",
                         "TechnicalCore_Tank",
+                        "TechnicalCore_Turbine",
                         "TechnicalCore_Upgrade_Speed",
                         "TechnicalCore_Water_Wheel",
                         "TechnicalCore_Windmill");
@@ -164,8 +167,9 @@ class BlockFilesTest {
                 .removeIf(block ->
                         !PARTS.contains(block.kind()) && !turnsAShaft(block) && block.kind() != BlockKind.CONVERTER
                                 || block.kind() == BlockKind.GEARBOX
-                                || block.type().equals("technicalcore:electric_heater"));
-        assertThat(turning).hasSize(8);
+                                || block.type().equals("technicalcore:electric_heater")
+                                || block.type().equals("technicalcore:boiler"));
+        assertThat(turning).hasSize(10);
 
         for (String id : turning.keySet()) {
             BsonDocument type = blockType(id);

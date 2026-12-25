@@ -58,8 +58,15 @@ lines name their kind of power. Only the kinds in `PowerKind` work so far; a blo
 pipe opens the page `TechnicalCore_Pipe` instead. A pipe puts each item into only one input slot of a machine, so one
 ingredient never takes the room of another. Ingredients of different recipes can still fill all input slots: set a filter
 on the pushing face for that. A recipe that needs more of one item than a slot holds must be filled by hand. Fuels
-and upgrades need only an entry that names an item. If your mod is removed, its blocks stay, switched off, with everything in
-them.
+and upgrades need only an entry that names an item. 
+When an entry is added, replaced or taken out while the server runs, the placed blocks of that type follow at once.
+When it is gone, because your mod was removed or the entry closed, the blocks stay, do nothing, say "addon missing" and
+keep what they saved.
+
+Two mods that add the same id clash: the higher priority wins, then the mod id, and admins see it in ControlCore's
+clash list. This also holds for our machines, pipes, tanks and other entries under `technicalcore:` ids, so another mod
+can replace them on purpose. Only our kinds of content are kept for us. The mod id is the one you pass: we take it on
+trust.
 
 ## A source with your own code
 
@@ -105,6 +112,13 @@ An electric heater is a converter too: `ConverterType.heating(watts, celsius)`. 
 keeps all of it, and warms its heat pipes only while they are colder than `celsius`. It has no way to switch around.
 `kept` and `rule` work as above.
 
+A boiler and a steam engine are converters too:
+
+- `ConverterType.boiling(water, steam, watts, celsius, waterAmount, steamAmount)` takes heat from a heat pipe hotter
+  than `celsius`, and makes one gram of steam from each millilitre of water. It takes no heat without water, without
+  room for steam, or for a gas that has no energy value. `kept` says how much of the steam's energy the heat pays for.
+- `ConverterType.expanding(steam, steamAmount, force, topSpeed)` turns a shaft with the energy of its gas.
+
 ## A source that burns your own things
 
 ```java
@@ -139,8 +153,8 @@ api.sources().add("mymod", "mymod:burner", 0, () -> SourceType.of("technicalcore
 A heat pipe is a line: `LineType.of(PowerKind.HEAT, joulesPerDegree, watts).loses(milliwatts)`, where `loses` is what one
 pipe gives the air each second for each degree it is warmer than the air. A heat source is
 `SourceType.heating(watts, celsius)`: it burns fuel unless you give it a rule, and gives only while its line is colder
-than `celsius`. Nothing takes heat out of a line yet. The readout of a block that makes heat
-has the highest it reaches in `topCelsius()`, and in
+than `celsius`. A boiler takes heat out of a line. The readout of a block that makes heat
+has the highest it reaches in `topCelsius()` (for a boiler, the temperature it needs more than), and in
 `celsius()` the temperature of the hottest line connected to it, or null without one. The readout of a heat pipe has
 the temperature in `celsius()`, the line's
 joules in `energy()` and a `capacity()` of 0, because a warm pipe is never full. Temperatures are whole degrees. Saved
