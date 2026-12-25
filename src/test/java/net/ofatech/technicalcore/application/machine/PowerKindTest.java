@@ -10,6 +10,7 @@ import net.ofatech.technicalcore.application.addon.AddonLists;
 import net.ofatech.technicalcore.application.event.DomainEventBus;
 import net.ofatech.technicalcore.application.machine.PlacedBlocksTest.Host;
 import net.ofatech.technicalcore.application.machine.PlacedBlocksTest.TextItems;
+import net.ofatech.technicalcore.domain.energy.CableData;
 import net.ofatech.technicalcore.domain.energy.LineFlow;
 import net.ofatech.technicalcore.domain.energy.LineRule;
 import net.ofatech.technicalcore.domain.energy.PowerKind;
@@ -161,6 +162,45 @@ class PowerKindTest {
         run(50);
 
         assertThat(blocks.readout(at(2)).orElseThrow().state()).isEqualTo(Readout.State.TYPE_MISSING);
+    }
+
+    @Test
+    void cutJoinedUnloadedAndRestartedItsLinesLoseNothing() {
+        kind(LineRule.likeElectricity());
+        lists.lines().add("test", "test:vein", 0, () -> LineType.of(MANA, 1_000, 10_000));
+        blocks.load(
+                at(0),
+                BlockKind.LINE,
+                "test:vein",
+                CableData.FORMAT.write(new CableData(300, Set.of())),
+                Face.UP,
+                new Host());
+        blocks.load(
+                at(1),
+                BlockKind.LINE,
+                "test:vein",
+                CableData.FORMAT.write(new CableData(100, Set.of())),
+                Face.UP,
+                new Host());
+        run(50);
+
+        blocks.setFace(at(0), Face.EAST, false);
+        run(50);
+        assertThat(energy(0) + energy(1)).isEqualTo(400);
+        blocks.setFace(at(0), Face.EAST, true);
+        run(50);
+        // Joined, each of them shows the whole line.
+        assertThat(energy(0)).isEqualTo(400);
+
+        var first = blocks.unload(at(0));
+        var second = blocks.unload(at(1));
+        PlacedBlocks<String> restarted =
+                new PlacedBlocks<>("world", "", lists, new TextItems(), new DomainEventBus(log), log);
+        restarted.load(at(0), BlockKind.LINE, "test:vein", first, Face.UP, new Host());
+        restarted.load(at(1), BlockKind.LINE, "test:vein", second, Face.UP, new Host());
+        restarted.step(50);
+
+        assertThat(restarted.readout(at(0)).orElseThrow().energy()).isEqualTo(400);
     }
 
     @Test
