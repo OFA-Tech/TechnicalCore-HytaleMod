@@ -673,6 +673,9 @@ public final class PlacedBlocks<S> {
         private final Device heating = new Device() {
             @Override
             public long demand() {
+                if (!canMake()) {
+                    return 0;
+                }
                 long units = Math.min(liquid.data().amount(), gas.room());
                 long wanted = Math.max(0, units * cost() - heated);
                 return Math.min(allowed, wanted);
@@ -708,6 +711,10 @@ public final class PlacedBlocks<S> {
             return Math.ceilDiv(lists.energyValue(entry.gas()) * 1_000, entry.kept());
         }
 
+        private boolean canMake() {
+            return cost() > 0 && gas.accepts(entry.gas());
+        }
+
         @Override
         public boolean step(Step step) {
             allowed = 0;
@@ -722,7 +729,7 @@ public final class PlacedBlocks<S> {
             long cost = cost();
             long worth = lists.energyValue(entry.gas());
             gas.price(worth);
-            if (cost == 0 || !gas.accepts(entry.gas())) {
+            if (!canMake()) {
                 return false;
             }
             long units = Math.min(Math.min(heated / cost, liquid.data().amount()), gas.room());
@@ -742,11 +749,13 @@ public final class PlacedBlocks<S> {
                     .withMade(contents(ContentKind.GASES, gas, entry.gasAmount()));
             String why = liquid.data().amount() == 0
                     ? "technicalcore.boiler.noWater"
-                    : gas.room() == 0
-                            ? "technicalcore.boiler.full"
-                            : share != null && share.last().thousandths() == 0
-                                    ? share.last().reason()
-                                    : null;
+                    : !canMake()
+                            ? "technicalcore.boiler.cannot"
+                            : gas.room() == 0
+                                    ? "technicalcore.boiler.full"
+                                    : share != null && share.last().thousandths() == 0
+                                            ? share.last().reason()
+                                            : null;
             return why == null ? now : now.withState(Readout.State.NOT_NOW).withReason(why);
         }
 

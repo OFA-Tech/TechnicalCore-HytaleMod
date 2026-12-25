@@ -135,6 +135,17 @@ class TankTest {
         assertThat(to.data()).isEqualTo(new TankData(OIL, 100, 7));
     }
 
+    @Test
+    void mixingNeverRaisesTheValueOfWhatIsStored() {
+        Tank high = tank(new TankData(OIL, 100, 4_000));
+        tank(new TankData(OIL, 100, 2_000)).move(0, 100, high);
+        assertThat(high.data()).isEqualTo(new TankData(OIL, 200, 2_000));
+
+        Tank unpriced = tank(new TankData(OIL, 100));
+        tank(new TankData(OIL, 100, 2_000)).move(0, 100, unpriced);
+        assertThat(unpriced.data()).isEqualTo(new TankData(OIL, 200, 2_000));
+    }
+
     private static Tank tank(TankData data) {
         return new Tank(ContentKind.LIQUIDS, 1_000, data);
     }

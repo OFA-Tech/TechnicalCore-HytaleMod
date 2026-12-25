@@ -2,6 +2,7 @@ package net.ofatech.technicalcore.application.machine;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.List;
 import net.ofatech.technicalcore.application.addon.AddonLists;
 import net.ofatech.technicalcore.application.event.DomainEventBus;
 import net.ofatech.technicalcore.application.machine.PlacedBlocksTest.TextItems;
@@ -16,6 +17,11 @@ import net.ofatech.technicalcore.domain.machine.BlockKind;
 import net.ofatech.technicalcore.domain.machine.LineType;
 import net.ofatech.technicalcore.domain.machine.MachineBlock;
 import net.ofatech.technicalcore.domain.machine.Readout;
+import net.ofatech.technicalcore.domain.pipe.ContentKind;
+import net.ofatech.technicalcore.domain.pipe.FaceMode;
+import net.ofatech.technicalcore.domain.pipe.Filter;
+import net.ofatech.technicalcore.domain.pipe.PipeFace;
+import net.ofatech.technicalcore.domain.pipe.PipeType;
 import net.ofatech.technicalcore.domain.rotation.ConverterData;
 import net.ofatech.technicalcore.domain.rotation.ConverterSave;
 import net.ofatech.technicalcore.domain.rotation.ConverterType;
@@ -128,6 +134,107 @@ class BoilerTest {
         assertThat(used).isPositive();
         assertThat(save.data().energy() * 1_000 + save.data().thousandths())
                 .isEqualTo((used * 2_257 - save.joules()) * 400);
+    }
+
+    @Test
+    void aBoilerThatCannotWorkTakesNoHeat() {
+        hotPipe(900_000);
+        boiler(TankData.EMPTY, TankData.EMPTY, 0);
+        run(2_000);
+        blocks.unload(at(0));
+        boiler(water(1_000), steam(2_000), 0);
+        run(2_000);
+        assertThat(readout(1).energy()).isEqualTo(900_000);
+
+        blocks.unload(at(0));
+        boiler(water(1_000), new TankData("test:other", 5), 0);
+        run(2_000);
+        assertThat(readout(1).energy()).isEqualTo(900_000);
+        assertThat(readout(0).reason()).isEqualTo("technicalcore.boiler.cannot");
+    }
+
+    @Test
+    void aBoilerWhoseGasNothingPricesSaysSo() {
+        lists.converters()
+                .add(
+                        "test",
+                        "test:odd",
+                        0,
+                        () -> ConverterType.boiling(WATER, "test:odd_gas", 3_000, 120, 1_000_000, 2_000));
+        hotPipe(900_000);
+        load(
+                0,
+                BlockKind.CONVERTER,
+                "test:odd",
+                data("test:odd", new ConverterSave(false, new ConverterData(0, 0), water(10), TankData.EMPTY, 0)));
+        run(2_000);
+
+        assertThat(readout(1).energy()).isEqualTo(900_000);
+        assertThat(readout(0).reason()).isEqualTo("technicalcore.boiler.cannot");
+    }
+
+    /** Heat, steam, shaft, cable and back into the same heat pipe, with restarts and one break. */
+    @Test
+    void theWholeChainInALoopNeverMakesEnergy() {
+        lists.lines().add("test", "test:cable", 0, () -> LineType.of(PowerKind.ELECTRICITY, 5_000, 10_000));
+        lists.converters().add("test", "test:heater", 0, () -> ConverterType.heating(2_000, 600));
+        lists.converters().add("test", "test:dynamo", 0, () -> ConverterType.of(1_000, 6_000, 60));
+        lists.pipes().add("test", "test:gaspipe", 0, () -> PipeType.carrying(ContentKind.GASES, 100));
+        BlockPos engine = new BlockPos(3, 0, 0);
+        BlockPos dynamo = new BlockPos(3, 1, 0);
+        hotPipe(900_000);
+        boiler(water(1_000), TankData.EMPTY, 0);
+        place(new BlockPos(2, 1, 0), BlockKind.LINE, "test:cable", Face.UP);
+        place(new BlockPos(2, 0, 0), BlockKind.CONVERTER, "test:heater", Face.UP);
+        place(engine, BlockKind.CONVERTER, "test:engine", Face.UP);
+        place(dynamo, BlockKind.CONVERTER, "test:dynamo", Face.DOWN);
+        PlacedBlocksTest.Host pipe = new PlacedBlocksTest.Host();
+        pipe.own.put(Face.WEST, at(0));
+        pipe.own.put(Face.EAST, engine);
+        blocks.load(at(10), BlockKind.PIPE, "test:gaspipe", null, Face.UP, pipe);
+        blocks.setPipeFace(at(10), Face.WEST, PipeFace.of(FaceMode.PULL, Filter.NONE));
+        blocks.setPipeFace(at(10), Face.EAST, PipeFace.of(FaceMode.PUSH, Filter.NONE));
+
+        long heated = 0;
+        for (int round = 0; round < 200; round++) {
+            run(500);
+            SavedData boilerData = blocks.unload(at(0));
+            SavedData engineData = blocks.unload(engine);
+            ConverterSave boiler =
+                    ConverterSave.FORMAT.read(boilerData).value().value().data();
+            ConverterSave turning =
+                    ConverterSave.FORMAT.read(engineData).value().value().data();
+            long total = (boiler.gas().amount() + turning.gas().amount()) * 2_257
+                    + boiler.joules()
+                    + turning.joules()
+                    + turning.data().energy();
+            for (BlockPos pos : List.of(at(1), new BlockPos(2, 0, 0), new BlockPos(2, 1, 0), dynamo)) {
+                total += blocks.readout(pos).orElseThrow().energy();
+            }
+            assertThat(total).as("round %s", round).isLessThanOrEqualTo(900_000);
+            heated = Math.max(
+                    heated, blocks.readout(new BlockPos(2, 1, 0)).orElseThrow().energy());
+            load(0, BlockKind.CONVERTER, "test:boiler", boilerData);
+            blocks.load(engine, BlockKind.CONVERTER, "test:engine", engineData, Face.UP, new PlacedBlocksTest.Host());
+            if (round == 20) {
+                SavedData item = blocks.remove(engine).orElseThrow().item().orElseThrow();
+                place(engine, BlockKind.CONVERTER, "test:engine", Face.UP);
+                blocks.load(
+                        engine,
+                        BlockKind.CONVERTER,
+                        "test:engine",
+                        blocks.replace(engine, BlockKind.CONVERTER, "test:engine", item),
+                        Face.UP,
+                        new PlacedBlocksTest.Host());
+            }
+        }
+
+        assertThat(heated).as("power came round to the cable").isPositive();
+        assertThat(saved(0).liquid().amount()).isLessThan(1_000);
+    }
+
+    private void place(BlockPos pos, BlockKind kind, String type, Face facing) {
+        blocks.load(pos, kind, type, null, facing, new PlacedBlocksTest.Host());
     }
 
     private static ConverterSave engine(TankData steam) {
