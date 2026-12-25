@@ -2,6 +2,7 @@ package net.ofatech.technicalcore.domain.machine;
 
 import java.util.List;
 import net.ofatech.technicalcore.domain.energy.Cable;
+import net.ofatech.technicalcore.domain.guard.DomainException;
 import net.ofatech.technicalcore.domain.guard.Guard;
 
 /**
@@ -35,5 +36,8 @@ public record Recipe<S>(List<S> ingredients, List<S> results, long joules, List<
         results = List.copyOf(results);
         chances = List.copyOf(chances);
         Guard.inRange(joules, 1, Cable.MAX, "joules");
+        if (!chances.isEmpty() && chances.size() != results.size()) {
+            throw new DomainException("A recipe has a chance for each result or none at all");
+        }
     }
 }

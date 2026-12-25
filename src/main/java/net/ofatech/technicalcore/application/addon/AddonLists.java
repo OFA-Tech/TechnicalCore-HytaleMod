@@ -3,10 +3,10 @@ package net.ofatech.technicalcore.application.addon;
 import java.util.Comparator;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BooleanSupplier;
-import java.util.stream.Stream;
 import net.ofatech.controlcore.api.ClashesApi;
 import net.ofatech.controlcore.domain.model.text.Text;
 import net.ofatech.technicalcore.api.AddonList;
@@ -30,6 +30,7 @@ public final class AddonLists {
 
     private final ClashesApi clashes;
     private final Log log;
+    private final Set<String> warned = ConcurrentHashMap.newKeySet();
     private final AtomicLong changes = new AtomicLong();
     private final AddonList<MachineType> machines;
     private final AddonList<SourceType> sources;
@@ -121,11 +122,11 @@ public final class AddonLists {
         return recipes;
     }
 
-    /** @return what the listed recipes of a machine take, so pipes can bring it */
-    public Stream<RecipeType.Ingredient> ingredients(MachineType machine) {
-        return recipes.all().values().stream()
-                .filter(recipe -> recipe.bench().equals(machine.bench()))
-                .flatMap(recipe -> recipe.ingredients().stream());
+    /** Logs a warning the first time for each key. */
+    public void warnOnce(String key, String message) {
+        if (warned.add(key)) {
+            log.warn(message);
+        }
     }
 
     public AddonList<ConverterType> converters() {

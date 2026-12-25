@@ -291,8 +291,92 @@ class RecipeListTest {
                 "test:other",
                 RecipeType.of("Anvil", 500, List.of(new Ingredient("iron", 1)), List.of(new Result("nail", 1, 1_000))));
 
-        assertThat(lists.ingredients(lists.machines().find(PRESS).orElseThrow()))
-                .containsExactly(new Ingredient("rock", 1));
+        assertThat(pipeBrings("rock", 1)).isTrue();
+        assertThat(pipeBrings("iron", 1)).isFalse();
+    }
+
+    @Test
+    void pipesBringNothingForARecipeWithAResultTheMachineCannotMake() {
+        recipe(
+                "test:plate",
+                RecipeType.of(
+                        "Press",
+                        500,
+                        List.of(new Ingredient("rock", 1)),
+                        List.of(new Result(ItemMatch.material("controlcore:iron", "plate"), 1, 1_000))));
+
+        assertThat(pipeBrings("rock", 1)).isFalse();
+        host.preferred.put("controlcore:iron plate", "plate_a");
+        assertThat(pipeBrings("rock", 1)).isTrue();
+    }
+
+    @Test
+    void pipesBringNothingForARecipeThatNeedsMoreOfAnItemThanOneStack() {
+        recipe("test:big", takes(new Ingredient("rock", 40), new Ingredient("rock", 25)));
+        recipe("test:broad", takes(new Ingredient(ItemMatch.resourceType("Rocks"), 65)));
+
+        assertThat(pipeBrings("rock", 2)).isFalse();
+        assertThat(pipeBrings("rock", 2)).isFalse();
+        assertThat(log.lines.stream().filter(line -> line.contains("test:big"))).hasSize(1);
+        assertThat(log.lines.stream().filter(line -> line.contains("test:broad")))
+                .hasSize(1);
+    }
+
+    @Test
+    void pipesBringNothingForARecipeWithMoreIngredientsThanInputSlots() {
+        recipe("test:two", takes(new Ingredient("rock", 1), new Ingredient("coal", 1)));
+
+        assertThat(pipeBrings("rock", 1)).isFalse();
+        assertThat(pipeBrings("rock", 2)).isTrue();
+    }
+
+    @Test
+    void aRecipeThatThrowsIsSkippedAloneAndLoggedOnce() {
+        recipe(
+                "test:bad",
+                RecipeType.of(
+                        "Press",
+                        500,
+                        List.of(new Ingredient("rock", 1), new Ingredient("coal", 1)),
+                        List.of(new Result("Empty", 1, 1_000))));
+        recipe("test:gems", gems());
+        host.inputs.add("rock");
+        host.inputs.add("coal");
+
+        run(2_000);
+
+        assertThat(host.outputs).contains("sand");
+        assertThat(log.lines.stream().filter(line -> line.contains("test:bad"))).hasSize(1);
+        assertThat(pipeBrings("rock", 2)).isTrue();
+    }
+
+    @Test
+    void aRecipeHasAsManyChancesAsResultsOrNone() {
+        assertThatThrownBy(() ->
+                        new Recipe<>(List.of("a"), List.of("b", "c"), 100, List.of(500), new Recipe.Rank(1, 1, "x")))
+                .isInstanceOf(DomainException.class);
+    }
+
+    private static RecipeType takes(Ingredient... ingredients) {
+        return RecipeType.of("Press", 500, List.of(ingredients), List.of(new Result("sand", 1, 1_000)));
+    }
+
+    private boolean pipeBrings(String offered, int inputs) {
+        ItemStacks<String> stacks = new TextItems() {
+            @Override
+            public int maxCount(String stack) {
+                return 64;
+            }
+        };
+        return ListedRecipes.pipeBrings(
+                lists,
+                lists.machines().find(PRESS).orElseThrow(),
+                offered,
+                inputs,
+                (what, stack) ->
+                        what.by() == ItemMatch.By.RESOURCE_TYPE || what.name().equals(stack),
+                host,
+                stacks);
     }
 
     @Test
@@ -381,6 +465,25 @@ class RecipeListTest {
         fuel("ccc", "test:other", 5, wood, 3);
 
         assertThat(burns(subject("wood_log", "Fuel_Wood"))).isEqualTo(2);
+    }
+
+    @Test
+    void theHigherPriorityWinsAlsoWhenItsModComesLater() {
+        ItemMatch wood = ItemMatch.item("wood_log");
+        fuel("aaa", "aaa:low", 1, wood, 1);
+        fuel("zzz", "zzz:high", 20, wood, 2);
+
+        assertThat(burns(subject("wood_log", "Fuel_Wood"))).isEqualTo(2);
+    }
+
+    @Test
+    void aClosedEntryTakesItsPriorityWithIt() {
+        ItemMatch wood = ItemMatch.item("wood_log");
+        fuel("aaa", "test:same", 1, wood, 1);
+        fuel("zzz", "test:same", 9, wood, 2).close();
+        fuel("ccc", "test:other", 5, wood, 3);
+
+        assertThat(burns(subject("wood_log", "Fuel_Wood"))).isEqualTo(3);
     }
 
     private Subscription fuel(String mod, String id, int priority, ItemMatch match, long millis) {

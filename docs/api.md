@@ -108,6 +108,10 @@ api.recipes().add("mymod", "mymod:sifting", 0, () -> RecipeType.of(
 - When several recipes fit, the one with more ingredients is made, then the one that names more exact items (a
   bench recipe may not), then the lower id.
 - A recipe has at most 16 ingredients.
+- Pipes give each item one input slot. They bring nothing for a recipe that needs more of one item than a stack
+  holds, or more different ingredients than the machine has input slots; a player can still fill such a recipe by
+  hand if it fits. The log names the recipe once. They also bring nothing for a recipe with a result that has no item.
+- A recipe the game throws an error on is skipped and logged once; the other recipes of the bench go on.
 - A recipe with a result the game does not know is left out.
 - The upgrade value `technicalcore:chance` raises every chance that is not certain, in percent of the chance.
 
@@ -270,6 +274,18 @@ content id. Every block of ours uses that one value on both sides.
 - A bucket keeps no value, so it cannot fill from, or empty, a liquid that carries energy.
 - What pipes move is saved every 5 seconds, one area apart from another. A crash can lose or double what moved since
   then, the same limit as for energy.
+
+## Saved fields of note
+
+| Field | Where | Holds |
+|---|---|---|
+| `Heat` | a boiler's data | joules of heat taken in, not used yet |
+| `Opened` | a steam engine's data | joules taken out of its steam, not used yet |
+| `Chances` | a job in a machine's data | the chance of each result, in thousandths; gone once rolled |
+
+Older data has one `Joules` field instead of `Heat` and `Opened`. With water saved beside it, it is read as a boiler's
+heat, and with a buffer and no water as an engine's. With neither it cannot be told apart: the block stays off with its
+data kept, and only admins can touch it.
 
 ## Renaming your entries
 

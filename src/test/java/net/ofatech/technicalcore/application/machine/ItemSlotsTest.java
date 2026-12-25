@@ -64,6 +64,13 @@ class ItemSlotsTest {
     }
 
     @Test
+    void anIngredientMovesNoMoreThanItHad() {
+        put(ore(1), coal(5), null, null);
+
+        assertThat(slots.pick(List.of(need(1, "ore", "coal"), need(3, "ore")))).isEmpty();
+    }
+
+    @Test
     void theIngredientListedFirstGetsAnItemBothCanUse() {
         put(coal(1), ore(1), null, null);
 

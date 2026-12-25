@@ -105,10 +105,14 @@ public final class Machine<S> implements Device {
             pending.addAll(next.results());
             if (!slots.fits(pending)) {
                 full = true;
-            } else if (slots.take(next.ingredients())) {
-                List<Job<S>> jobs = new ArrayList<>(data.jobs());
-                jobs.add(new Job<>(next.ingredients(), next.results(), next.joules(), 0, next.chances()));
-                change(data.energy(), jobs);
+            } else {
+                // Built first: a job that cannot be made must not cost its ingredients.
+                Job<S> job = new Job<>(next.ingredients(), next.results(), next.joules(), 0, next.chances());
+                if (slots.take(next.ingredients())) {
+                    List<Job<S>> jobs = new ArrayList<>(data.jobs());
+                    jobs.add(job);
+                    change(data.energy(), jobs);
+                }
             }
         }
         boolean worked = false;

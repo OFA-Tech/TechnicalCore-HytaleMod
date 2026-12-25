@@ -25,6 +25,7 @@ import net.ofatech.controlcore.api.MaterialsApi;
 import net.ofatech.technicalcore.application.addon.AddonLists;
 import net.ofatech.technicalcore.application.machine.BlockHost;
 import net.ofatech.technicalcore.application.machine.ItemSlots;
+import net.ofatech.technicalcore.application.machine.ListedRecipes;
 import net.ofatech.technicalcore.application.machine.PipeSlots;
 import net.ofatech.technicalcore.domain.energy.Cable;
 import net.ofatech.technicalcore.domain.line.Face;
@@ -233,8 +234,8 @@ final class HytaleBlockHost implements BlockHost<ItemStack> {
                                         .flatMap(recipe -> Stream.of(recipe.getInput()))
                                         .anyMatch(material ->
                                                 need(material).matches().test(stack))
-                                || lists.ingredients(machine)
-                                        .anyMatch(ingredient -> matches(ingredient.what(), stack)));
+                                || ListedRecipes.pipeBrings(
+                                        lists, machine, stack, own.inputs(), this::matches, this, items));
             default -> false;
         };
     }

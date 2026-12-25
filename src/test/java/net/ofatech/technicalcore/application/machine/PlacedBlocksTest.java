@@ -1795,7 +1795,7 @@ class PlacedBlocksTest {
                         joules));
     }
 
-    static final class TextItems implements ItemStacks<String> {
+    static class TextItems implements ItemStacks<String> {
         boolean unwritable;
 
         @Override
@@ -1909,6 +1909,9 @@ class PlacedBlocksTest {
 
         @Override
         public String stack(String item, int count) {
+            if ("Empty".equals(item)) {
+                throw new IllegalArgumentException("itemId cannot be BlockTypeKey.EMPTY!");
+            }
             return item;
         }
 

@@ -1263,33 +1263,30 @@ public final class PlacedBlocks<S> {
                         || best != null && best.rank().compareTo(rank) <= 0) {
                     continue;
                 }
-                Optional<List<S>> taken = host.pick(type.ingredients().stream()
-                        .sorted(Comparator.comparing(
-                                ingredient -> ingredient.what().by()))
-                        .toList());
-                if (taken.isEmpty()) {
-                    continue;
+                try {
+                    Optional<List<S>> taken = host.pick(type.ingredients().stream()
+                            .sorted(Comparator.comparing(
+                                    ingredient -> ingredient.what().by()))
+                            .toList());
+                    if (taken.isEmpty()) {
+                        continue;
+                    }
+                    List<S> results = ListedRecipes.results(type, host);
+                    // A result without an item would take the ingredients and give nothing.
+                    if (results == null) {
+                        noResult = true;
+                        continue;
+                    }
+                    List<Integer> chances = type.results().stream()
+                            .map(RecipeType.Result::chance)
+                            .toList();
+                    best = new Recipe<>(taken.get(), results, type.joules(), chances, rank);
+                } catch (RuntimeException | java.lang.Error e) {
+                    ListedRecipes.skip(lists, listed.getKey(), e);
                 }
-                List<S> results = type.results().stream().map(this::result).toList();
-                // A result without an item would take the ingredients and give nothing.
-                if (results.stream().anyMatch(Objects::isNull)) {
-                    noResult = true;
-                    continue;
-                }
-                List<Integer> chances =
-                        type.results().stream().map(RecipeType.Result::chance).toList();
-                best = new Recipe<>(taken.get(), results, type.joules(), chances, rank);
             }
             noResult &= best == null;
             return best;
-        }
-
-        private S result(RecipeType.Result result) {
-            ItemMatch what = result.what();
-            String item = what.by() == ItemMatch.By.ITEM
-                    ? what.name()
-                    : host.preferred(what.name(), what.form()).orElse(null);
-            return item == null ? null : host.stack(item, result.count());
         }
 
         /** The job keeps this price, so taking the upgrade out later changes nothing for it. */
