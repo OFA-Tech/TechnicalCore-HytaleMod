@@ -268,6 +268,7 @@ ui.next = Next
 reason.no_owner = Nobody is known to own it
 reason.other_chunk = It cannot reach into the next chunk
 reason.not_your_claim = It works only in land its owner has claimed
+reason.claims_unreadable = Waiting: the land claims cannot be read
 reason.nothing_there = No block to break
 reason.kept_block = That block is never broken by a machine
 reason.supports_block = Something may be resting on that block

@@ -3908,6 +3908,9 @@ public final class PlacedBlocks<S> {
 
         /** @return why this machine may not touch these places, or null */
         private String barred(BlockChanger<S> changer, PlayerId owner, Set<BlockPos> cells) {
+            if (!changer.claimsReadable()) {
+                return "technicalcore.reason.claims_unreadable";
+            }
             for (BlockPos cell : cells) {
                 if (cell.x() >> 5 != pos.x() >> 5 || cell.z() >> 5 != pos.z() >> 5) {
                     return "technicalcore.reason.other_chunk";

@@ -5,12 +5,16 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.lang.reflect.Proxy;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import net.ofatech.controlcore.api.ClaimsApi;
 import net.ofatech.controlcore.domain.model.claim.ChunkSpot;
 import net.ofatech.controlcore.domain.model.claim.Claim;
+import net.ofatech.controlcore.domain.model.claim.ClaimInfo;
+import net.ofatech.controlcore.domain.model.claim.Trust;
 import net.ofatech.technicalcore.domain.model.PlayerId;
+import net.ofatech.technicalcore.domain.structure.Site;
 import org.junit.jupiter.api.Test;
 
 class HytaleBlockChangerTest {
@@ -39,5 +43,56 @@ class HytaleBlockChangerTest {
         assertThat(HytaleBlockChanger.owns(claims, PlayerId.of(owner), own)).isTrue();
         assertThat(HytaleBlockChanger.owns(claims, PlayerId.of(owner), new ChunkSpot("world", 1, 0)))
                 .isFalse();
+    }
+
+    @Test
+    void anUnreadableClaimsFileIsNoPermission() {
+        UUID owner = UUID.randomUUID();
+        for (ClaimsApi.Problem problem : ClaimsApi.Problem.values()) {
+            ClaimsApi claims = asked(Map.of("problem", Optional.of(problem)));
+
+            assertThat(HytaleBlockChanger.claimsReadable(claims)).isFalse();
+            // Nothing else is asked, so the yes that mayBuild gives then cannot count.
+            assertThat(HytaleBlockChanger.land(claims, PlayerId.of(owner), "world", 0, 0))
+                    .isEqualTo(Site.Land.UNKNOWN);
+        }
+        assertThat(HytaleBlockChanger.claimsReadable(asked(Map.of("problem", Optional.empty()))))
+                .isTrue();
+    }
+
+    @Test
+    void aStructureStandsOnUnclaimedOwnedOrTrustedLand() {
+        PlayerId owner = PlayerId.of(UUID.randomUUID());
+        var them = net.ofatech.controlcore.domain.model.PlayerId.of(owner.value());
+        var other = net.ofatech.controlcore.domain.model.PlayerId.of(UUID.randomUUID());
+        Claim theirs = Claim.of("home", "Home", Optional.of(other), new ChunkSpot("world", 0, 0), Instant.EPOCH);
+
+        assertThat(land(owner, Optional.empty())).isEqualTo(Site.Land.ALLOWED);
+        assertThat(land(null, Optional.empty())).isEqualTo(Site.Land.ALLOWED);
+        assertThat(land(owner, Optional.of(ClaimInfo.of(theirs, true)))).isEqualTo(Site.Land.FORBIDDEN);
+        assertThat(land(owner, Optional.of(ClaimInfo.of(theirs.ownedBy(Optional.of(them)), true))))
+                .isEqualTo(Site.Land.ALLOWED);
+        assertThat(land(owner, Optional.of(ClaimInfo.of(theirs.trusting(them, Optional.of(Trust.BUILD)), true))))
+                .isEqualTo(Site.Land.ALLOWED);
+        assertThat(land(owner, Optional.of(ClaimInfo.of(theirs.trusting(them, Optional.of(Trust.USE)), true))))
+                .isEqualTo(Site.Land.FORBIDDEN);
+        assertThat(land(null, Optional.of(ClaimInfo.of(theirs.ownedBy(Optional.empty()), true))))
+                .isEqualTo(Site.Land.FORBIDDEN);
+    }
+
+    private static Site.Land land(PlayerId owner, Optional<ClaimInfo> there) {
+        return HytaleBlockChanger.land(asked(Map.of("problem", Optional.empty(), "at", there)), owner, "world", 0, 0);
+    }
+
+    /** Fails on every question it has no answer for. */
+    private static ClaimsApi asked(Map<String, Object> answers) {
+        return (ClaimsApi) Proxy.newProxyInstance(
+                ClaimsApi.class.getClassLoader(), new Class<?>[] {ClaimsApi.class}, (proxy, method, args) -> {
+                    Object answer = answers.get(method.getName());
+                    if (answer == null) {
+                        throw new AssertionError("Asked " + method.getName());
+                    }
+                    return answer;
+                });
     }
 }

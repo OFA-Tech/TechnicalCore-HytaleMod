@@ -29,6 +29,7 @@ public final class FakeBlockChanger implements BlockChanger<String> {
 
     public boolean busy;
     public boolean claimsBroken;
+    public boolean claimsUnreadable;
     public boolean prepareBroken;
     /** How often a claim was asked about. */
     public int claimAsks;
@@ -46,6 +47,11 @@ public final class FakeBlockChanger implements BlockChanger<String> {
         }
         Spot spot = spots.getOrDefault(at, world.containsKey(at) ? Spot.BLOCK : Spot.EMPTY);
         return new Look(spot, cells(at, ""));
+    }
+
+    @Override
+    public boolean claimsReadable() {
+        return !claimsUnreadable;
     }
 
     @Override

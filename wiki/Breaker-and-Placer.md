@@ -13,6 +13,7 @@ Both run on electric power and reach **one block**: the one their marked top sid
 ## Where they work
 
 - Only in land their **owner has claimed**. Admin mode does not widen this.
+- While ControlCore cannot read its claims file, they wait and keep everything.
 - Never into the next chunk (a 32 block square).
 - Claims and other mods can refuse, through ControlCore. While the owner is away, other mods are not asked about a
   placement; claims and ControlCore's block guards still are.

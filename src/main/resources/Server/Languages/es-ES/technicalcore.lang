@@ -268,6 +268,7 @@ ui.next = Siguiente
 reason.no_owner = No se sabe quién es su dueño
 reason.other_chunk = No alcanza el chunk de al lado
 reason.not_your_claim = Solo trabaja en terreno reclamado por su dueño
+reason.claims_unreadable = Esperando: no se pueden leer los terrenos reclamados
 reason.nothing_there = No hay bloque que romper
 reason.kept_block = Una máquina nunca rompe ese bloque
 reason.supports_block = Algo puede estar apoyado en ese bloque

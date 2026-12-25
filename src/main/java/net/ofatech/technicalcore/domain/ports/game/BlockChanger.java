@@ -36,6 +36,11 @@ public interface BlockChanger<S> {
     /** @return whether the place is in a claim this player owns; trust in another claim does not count */
     boolean owns(PlayerId owner, BlockPos at);
 
+    /** @return false while the claims cannot be read, when no answer about land may be trusted */
+    default boolean claimsReadable() {
+        return true;
+    }
+
     /** A block that was asked for and may be broken now. */
     interface Break<S> {
 

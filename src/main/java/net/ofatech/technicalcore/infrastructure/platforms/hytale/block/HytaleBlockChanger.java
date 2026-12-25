@@ -20,12 +20,14 @@ import net.ofatech.controlcore.domain.model.block.BlockActor;
 import net.ofatech.controlcore.domain.model.block.BlockDrop;
 import net.ofatech.controlcore.domain.model.block.BlockSpot;
 import net.ofatech.controlcore.domain.model.claim.ChunkSpot;
+import net.ofatech.controlcore.domain.model.claim.Trust;
 import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.model.PlayerId;
 import net.ofatech.technicalcore.domain.ports.game.BlockChanger;
 import net.ofatech.technicalcore.domain.ports.system.Log;
 import net.ofatech.technicalcore.domain.result.Error;
 import net.ofatech.technicalcore.domain.result.Result;
+import net.ofatech.technicalcore.domain.structure.Site;
 
 /**
  * Our only way to change a block of the world. Every change goes through ControlCore, which asks claims and other mods.
@@ -119,6 +121,39 @@ final class HytaleBlockChanger implements BlockChanger<ItemStack> {
     /** Only the owner's own claims: asking whether he may build there would let admin mode in. */
     static boolean owns(ClaimsApi claims, PlayerId owner, ChunkSpot chunk) {
         return claims.of(their(owner)).stream().anyMatch(claim -> claim.chunks().contains(chunk));
+    }
+
+    @Override
+    public boolean claimsReadable() {
+        return claimsReadable(claims);
+    }
+
+    static boolean claimsReadable(ClaimsApi claims) {
+        return claims.problem().isEmpty();
+    }
+
+    /**
+     * Whether a structure of {@code owner}, or of nobody if null, may stand at a block. Not {@code mayBuild}, which lets
+     * admin mode in and says yes while the claims cannot be read.
+     */
+    static Site.Land land(ClaimsApi claims, PlayerId owner, String world, int x, int z) {
+        if (!claimsReadable(claims)) {
+            return Site.Land.UNKNOWN;
+        }
+        var there = claims.at(world, x, z);
+        if (there.isEmpty()) {
+            return Site.Land.ALLOWED;
+        }
+        if (owner == null) {
+            return Site.Land.FORBIDDEN;
+        }
+        var them = their(owner);
+        boolean may = there.get().owner().equals(Optional.of(them))
+                || there.get()
+                        .full()
+                        .map(claim -> claim.trusted().get(them) == Trust.BUILD)
+                        .orElse(false);
+        return may ? Site.Land.ALLOWED : Site.Land.FORBIDDEN;
     }
 
     @Override

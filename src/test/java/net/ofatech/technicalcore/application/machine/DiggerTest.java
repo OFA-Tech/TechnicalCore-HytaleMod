@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
@@ -242,6 +243,41 @@ class DiggerTest {
         run(50);
 
         assertThat(world.world).isEmpty();
+    }
+
+    @Test
+    void theBreakerWaitsWhileTheClaimsFileCannotBeRead() {
+        build(Action.BREAK);
+        world.world.put(AHEAD, "rock");
+        waitsForTheClaimsFile();
+        assertThat(world.world).isEmpty();
+    }
+
+    @Test
+    void thePlacerWaitsWhileTheClaimsFileCannotBeRead() {
+        build(Action.PLACE);
+        host.inputs.add("rock");
+        waitsForTheClaimsFile();
+        assertThat(world.world).containsKey(AHEAD);
+    }
+
+    /** ControlCore then answers yes to who may build, which a machine must not take as permission. */
+    private void waitsForTheClaimsFile() {
+        world.claimsUnreadable = true;
+        Map<BlockPos, String> before = Map.copyOf(world.world);
+        List<String> held = List.copyOf(host.inputs);
+
+        run(20_000);
+
+        assertThat(world.world).isEqualTo(before);
+        assertThat(host.inputs).isEqualTo(held);
+        assertThat(world.asked).isEmpty();
+        assertThat(world.claimAsks).isZero();
+        assertThat(blocks.readout(at(2)).orElseThrow().energy()).isEqualTo(500);
+        assertThat(reason()).isEqualTo("technicalcore.reason.claims_unreadable");
+
+        world.claimsUnreadable = false;
+        run(5_000);
     }
 
     @Test
