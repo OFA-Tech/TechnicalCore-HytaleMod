@@ -6,6 +6,8 @@ import net.ofatech.technicalcore.domain.ports.system.Log;
 
 public final class RecordingLog implements Log {
 
+    public boolean errorFails;
+
     public final List<String> lines = new CopyOnWriteArrayList<>();
 
     @Override
@@ -34,6 +36,9 @@ public final class RecordingLog implements Log {
 
     @Override
     public void error(String message, Throwable cause) {
+        if (errorFails) {
+            throw new IllegalStateException("no log");
+        }
         if (nextErrorFails) {
             nextErrorFails = false;
             throw new IllegalStateException("broken log");

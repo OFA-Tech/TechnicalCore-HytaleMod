@@ -368,9 +368,8 @@ class PipeSlotsTest {
         boolean starts = PipeRecipes.starts(
                 lists, "test:machine", List.of(hard), stack("x", 1), List.of(), 9, items, steps::add);
 
-        System.out.println("STEPS hard " + steps + " " + starts);
         assertThat(starts).isFalse();
-        assertThat(steps).containsExactly(PipeRecipes.MOST_STEPS);
+        assertThat(steps).containsExactly(2_000);
         assertThat(log.lines).singleElement().asString().contains("test:hard").doesNotContain("cannot run");
     }
 
@@ -399,8 +398,26 @@ class PipeSlotsTest {
             PipeRecipes.starts(lists, "test:machine", recipes, stack("log5", 1), present, inputs, items, steps::add);
         }
 
-        System.out.println("STEPS ordinary " + steps.stream().mapToInt(i -> i).max());
-        assertThat(steps).allMatch(each -> each < PipeRecipes.MOST_STEPS / 10);
+        assertThat(steps).allMatch(each -> each < 200);
+    }
+
+    @Test
+    void anAnswerIsKeptUntilTheNextClearAndThenAskedAgain() {
+        List<PipeRecipes.Need<Stack>> need = List.of(new PipeRecipes.Need<>("x", stack -> true, stack("x", 1), 1));
+        var recipes = List.of(new PipeRecipes.Candidate<>("recipes", "test:one", () -> need));
+        AddonLists lists = new AddonLists(new FakeClashes(), new RecordingLog());
+        PipeRecipes.Kept<Stack> kept = new PipeRecipes.Kept<>();
+        List<Integer> searches = new ArrayList<>();
+        Runnable ask = () ->
+                kept.starts(lists, "test:machine", 100, recipes, stack("x", 1), List.of(), 9, items, searches::add);
+
+        ask.run();
+        ask.run();
+        assertThat(searches).hasSize(1);
+        kept.clear();
+        ask.run();
+
+        assertThat(searches).hasSize(2);
     }
 
     @Test

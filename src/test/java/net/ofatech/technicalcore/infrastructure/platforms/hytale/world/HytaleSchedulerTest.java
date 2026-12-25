@@ -4,7 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Duration;
+import net.ofatech.technicalcore.application.runtime.ModRuntime;
 import net.ofatech.technicalcore.domain.ports.system.Log;
+import net.ofatech.technicalcore.fakes.FakePlatform;
 import net.ofatech.technicalcore.fakes.RecordingLog;
 import org.junit.jupiter.api.Test;
 
@@ -56,6 +58,50 @@ class HytaleSchedulerTest {
         now += Duration.ofSeconds(1).toNanos();
         task.run();
         assertThat(log.lines).hasSize(2);
+    }
+
+    @Test
+    void aFirstLineThatCouldNotBeWrittenIsWrittenTheNextTime() {
+        Runnable task = scheduler.safe(
+                () -> {
+                    throw new IllegalStateException("x");
+                },
+                true);
+
+        log.errorFails = true;
+        task.run();
+        log.errorFails = false;
+        task.run();
+
+        assertThat(log.lines).singleElement().asString().startsWith("ERROR");
+    }
+
+    @Test
+    void aRepeatingTaskOfTheModThatRunsOutOfMemoryIsNamed() {
+        FakePlatform platform = new FakePlatform();
+        ModRuntime runtime = new ModRuntime(platform, HytaleSchedulerTest.class.getClassLoader());
+        runtime.setup();
+        runtime.start();
+        platform.playerData.flushError = new OutOfMemoryError("full");
+        Runnable task = scheduler.safe(platform.scheduler.entries.getFirst().work, true);
+
+        task.run();
+        task.run();
+
+        assertThat(platform.log.lines)
+                .filteredOn(line -> line.contains("PlayerDataFlushTask"))
+                .hasSize(1);
+        platform.playerData.flushError = null;
+        runtime.shutdown();
+    }
+
+    @Test
+    void theDefaultClockIsTheOneThatNeverGoesBack() {
+        long before = System.nanoTime();
+
+        long read = new HytaleScheduler(null, log).nanos.getAsLong();
+
+        assertThat(read).isBetween(before, System.nanoTime());
     }
 
     @Test

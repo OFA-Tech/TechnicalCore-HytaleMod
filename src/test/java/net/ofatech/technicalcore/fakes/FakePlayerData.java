@@ -11,6 +11,7 @@ public final class FakePlayerData implements PlayerData {
     private final Map<String, String> values = new ConcurrentHashMap<>();
     public int flushes;
     public boolean flushFails;
+    public Error flushError;
 
     @Override
     public Optional<String> get(PlayerId player, String key) {
@@ -30,6 +31,9 @@ public final class FakePlayerData implements PlayerData {
     @Override
     public void flush() {
         flushes++;
+        if (flushError != null) {
+            throw flushError;
+        }
         if (flushFails) {
             throw new IllegalStateException("disk full");
         }

@@ -108,14 +108,8 @@ public final class Machine<S> implements Device {
         }
         boolean full = false;
         if (next != null && data.jobs().size() < maxJobs) {
-            List<S> pending = new ArrayList<>();
-            data.jobs().forEach(job -> pending.addAll(job.results()));
-            pending.addAll(next.results());
-            List<MachineTanks.Output> poured = new ArrayList<>();
-            data.jobs().forEach(job -> poured.addAll(job.made()));
-            poured.addAll(next.made());
             OptionalLong energyIn = tanks.energyOf(next.used());
-            if (!slots.fits(pending) || !tanks.fits(poured)) {
+            if (!room(next, slots, tanks)) {
                 full = true;
             } else if (energyIn.isPresent() && covers(energyIn.getAsLong(), next.joules(), next.made())) {
                 // Built first: a job that cannot be made must not cost its ingredients.
@@ -184,6 +178,17 @@ public final class Machine<S> implements Device {
             return MachineState.NO_POWER;
         }
         return full ? MachineState.OUTPUT_FULL : MachineState.IDLE;
+    }
+
+    /** Whether everything the running jobs and this one make has somewhere to go. */
+    public boolean room(Recipe<S> next, Slots<S> slots, MachineTanks tanks) {
+        List<S> pending = new ArrayList<>();
+        data.jobs().forEach(job -> pending.addAll(job.results()));
+        pending.addAll(next.results());
+        List<MachineTanks.Output> poured = new ArrayList<>();
+        data.jobs().forEach(job -> poured.addAll(job.made()));
+        poured.addAll(next.made());
+        return slots.fits(pending) && tanks.fits(poured);
     }
 
     private static <S> boolean deliver(Job<S> job, Slots<S> slots, MachineTanks tanks) {

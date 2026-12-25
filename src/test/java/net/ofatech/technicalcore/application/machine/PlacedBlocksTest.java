@@ -3,6 +3,7 @@ package net.ofatech.technicalcore.application.machine;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
@@ -13,7 +14,9 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.BiFunction;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
+import java.util.stream.LongStream;
 import net.ofatech.controlcore.domain.model.text.Text;
 import net.ofatech.technicalcore.application.addon.AddonLists;
 import net.ofatech.technicalcore.application.event.DomainEventBus;
@@ -70,6 +73,7 @@ import net.ofatech.technicalcore.fakes.RecordingLog;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.MethodSource;
 
 class PlacedBlocksTest {
 
@@ -1900,7 +1904,7 @@ class PlacedBlocksTest {
     }
 
     @Test
-    void pipesBringNothingForARecipeThatTakesContents() {
+    void pipesBringNothingForARecipeTheMachineRefuses() {
         addWasher(1_000, 1_000);
         var dirt = List.of(new RecipeType.Ingredient("dirt", 1));
         lists.addOwnRecipe("technicalcore:wet", 0, washingType(dirt, 40, 30));
@@ -1908,7 +1912,11 @@ class PlacedBlocksTest {
         MachineType washer = lists.machines().find(WASHER).orElseThrow();
 
         assertThat(ListedRecipes.candidates(
-                        lists, washer, (what, stack) -> true, new Host(), new BlockHost.Tanks(100, Set.of())))
+                        lists,
+                        washer,
+                        (what, stack) -> true,
+                        new Host(),
+                        new BlockHost.Tanks(100, Set.of("technicalcore:wet"))))
                 .extracting(PipeRecipes.Candidate::id)
                 .containsExactly("technicalcore:dry");
     }
@@ -2181,26 +2189,6 @@ class PlacedBlocksTest {
     }
 
     @Test
-    void aJobWhoseTankUpgradeIsTakenOutWaitsAndLosesNothing() {
-        addBiggerTanks();
-        addWasher(1_000, 20);
-        addWashing("technicalcore", "technicalcore:wash", List.of(new RecipeType.Ingredient("dirt", 1)), 40);
-        Host host = load(0, BlockKind.MACHINE, WASHER, washer(List.of("big"), List.of(tank(true, "test:water", 40))));
-        host.inputs.add("dirt");
-        run(100);
-        blocks.removeUpgrade(at(0), 0, pocket());
-
-        run(5_000);
-
-        assertThat(host.outputs).isEmpty();
-        assertThat((List<?>) host.saved.values().get("Jobs")).hasSize(1);
-        assertThat(blocks.readout(at(0)).orElseThrow().reason()).isEqualTo("technicalcore.machine.tankTooSmall");
-        assertThat(blocks.addUpgrade(at(0), "big", pocket()).isSuccess()).isTrue();
-        run(5_000);
-        assertThat(host.outputs).containsExactly("bar");
-    }
-
-    @Test
     void pipesJudgeARecipeByTheTanksAsTheyAre() {
         addWasher(1_000, 20);
         addWashing("technicalcore", "technicalcore:wash", List.of(new RecipeType.Ingredient("dirt", 1)), 0);
@@ -2433,7 +2421,221 @@ class PlacedBlocksTest {
 
         blocks.mayTouch(at(1), Face.EAST, FaceMode.PULL);
 
-        assertThat(pipe.tanks.ready()).isEqualTo(ready ? Set.of("technicalcore:wash") : Set.of());
+        assertThat(pipe.tanks.refused()).isEqualTo(ready ? Set.of() : Set.of("technicalcore:wash"));
+    }
+
+    private static final String MUD = "test:mud";
+
+    /** One item, once for each of {@code count}, into as many bars. */
+    private void addPressing(String id, String item, int count, int bars) {
+        lists.recipes()
+                .add(
+                        "test",
+                        id,
+                        0,
+                        () -> new RecipeType(
+                                "Furnace",
+                                500,
+                                Collections.nCopies(count, new RecipeType.Ingredient(item, 1)),
+                                Collections.nCopies(bars, new RecipeType.Result("bar", 1, 1_000)),
+                                List.of(),
+                                List.of()));
+    }
+
+    @Test
+    void aRecipeWithNoRoomForItsResultsLetsOneThatTakesNothingOfItsStart() {
+        addPressing("test:big", "ore", 2, 2);
+        addPressing("test:small", "dirt", 1, 1);
+        Host host = load(0, BlockKind.MACHINE, FURNACE, furnaceWith(1_000, List.of()));
+        host.room = 1;
+        host.inputs.addAll(List.of("ore", "ore", "dirt"));
+
+        run(10_000);
+
+        assertThat(host.outputs).containsExactly("bar");
+        assertThat(host.inputs).containsExactly("ore", "ore");
+    }
+
+    @Test
+    void aFullOutputNeverTurnsTheSameItemIntoSomethingElse() {
+        addPressing("test:big", "dirt", 2, 2);
+        addPressing("test:small", "dirt", 1, 1);
+        Host host = load(0, BlockKind.MACHINE, FURNACE, furnaceWith(1_000, List.of()));
+        host.room = 1;
+        host.inputs.addAll(List.of("dirt", "dirt"));
+
+        run(10_000);
+
+        assertThat(host.inputs).containsExactly("dirt", "dirt");
+        assertThat(blocks.readout(at(0)).orElseThrow().state()).isEqualTo(Readout.State.OUTPUT_FULL);
+    }
+
+    @Test
+    void aFullOutputNeverTurnsTheSameLiquidIntoSomethingElse() {
+        addWasher(1_000, 1_000);
+        addPressing("test:unused", "stone", 1, 1);
+        for (var each : List.of(Map.entry("ore", 2), Map.entry("dirt", 1))) {
+            lists.addOwnRecipe(
+                    "technicalcore:" + each.getKey(),
+                    0,
+                    new RecipeType(
+                            "Furnace",
+                            500,
+                            Collections.nCopies(each.getValue(), new RecipeType.Ingredient(each.getKey(), 1)),
+                            Collections.nCopies(each.getValue(), new RecipeType.Result("bar", 1, 1_000)),
+                            List.of(new ContentAmount(LIQUIDS, "test:water", 10)),
+                            List.of()));
+        }
+        Host host = load(0, BlockKind.MACHINE, WASHER, washer(List.of(), List.of(tank(true, "test:water", 100))));
+        host.room = 1;
+        host.inputs.addAll(List.of("ore", "ore", "dirt"));
+
+        run(10_000);
+
+        assertThat(host.inputs).containsExactly("ore", "ore", "dirt");
+    }
+
+    @Test
+    void aBenchRecipeWithNoRoomLetsAListedOneStartAndTheOtherWayRound() {
+        addPressing("test:big", "dirt", 2, 2);
+        Host host = load(0, BlockKind.MACHINE, FURNACE, furnaceWith(1_000, List.of()));
+        host.room = 1;
+        host.inputs.addAll(List.of("dirt", "dirt", "ore"));
+
+        run(10_000);
+
+        assertThat(host.inputs).containsExactly("dirt", "dirt");
+
+        addPressing("test:small", "sand", 1, 1);
+        Host other = load(1, BlockKind.MACHINE, FURNACE, furnaceWith(1_000, List.of()));
+        other.contents = new Recipe<>(List.of("iron"), List.of("bar", "bar"), 500, List.of(), other.benchRank);
+        other.room = 1;
+        other.inputs.addAll(List.of("iron", "sand"));
+
+        run(10_000);
+
+        assertThat(other.inputs).containsExactly("iron");
+    }
+
+    private Host pouring(List<Map<String, Object>> tanks) {
+        addBiggerTanks();
+        addLate();
+        addWasher(1_000, 20);
+        addWashing("technicalcore", "technicalcore:wash", List.of(new RecipeType.Ingredient("dirt", 1)), 0);
+        Host host = load(0, BlockKind.MACHINE, WASHER, washer(List.of("big"), tanks));
+        host.inputs.add("dirt");
+        run(50);
+        assertThat(host.inputs).isEmpty();
+        assertThat(blocks.removeUpgrade(at(0), 0, pocket()).isSuccess()).isTrue();
+        return host;
+    }
+
+    @Test
+    void aJobWhoseTankBecameTooSmallPoursOverItsSizeAndFinishes() {
+        Host host = pouring(List.of());
+
+        run(10_000);
+
+        assertThat(host.outputs).containsExactly("bar");
+        assertThat(tanksOf(host)).isEqualTo(List.of(tank(false, MUD, 30)));
+    }
+
+    @Test
+    void aJobTooLargeForItsTankWaitsUntilTheTankIsEmpty() {
+        Host host = pouring(List.of(tank(false, MUD, 5)));
+
+        run(10_000);
+
+        assertThat(host.outputs).isEmpty();
+        assertThat(blocks.readout(at(0)).orElseThrow().reason()).isEqualTo("technicalcore.machine.tankFull");
+
+        block(2, null, 0);
+        pipe(1, 0, 2);
+        run(30_000);
+
+        assertThat(host.outputs).containsExactly("bar");
+        assertThat(amount(2)).isEqualTo(35);
+    }
+
+    @ParameterizedTest
+    @MethodSource("seeds")
+    void theMachineAndItsPipesAgreeWhichRecipeMayRun(long seed) {
+        Random random = new Random(seed);
+        addBiggerTanks();
+        addLate();
+        lists.upgrades()
+                .add("test", "test:saver", 0, () -> UpgradeType.of("saver").change(UpgradeType.ENERGY, -80));
+        addWasher(20 + random.nextInt(60), 20 + random.nextInt(60));
+        long water = random.nextInt(3) * 30;
+        long mud = random.nextInt(3) * 30;
+        lists.contentEnergies().add("test", "test:water", 0, () -> ContentEnergy.of(1 + random.nextInt(3)));
+        lists.contentEnergies().add("test", MUD, 0, () -> ContentEnergy.of(1 + random.nextInt(30)));
+        lists.addOwnRecipe(
+                "technicalcore:wash", 0, washingType(List.of(new RecipeType.Ingredient("dirt", 1)), water, mud));
+        List<String> upgrades = List.of(List.of(), List.of("big"), List.of("saver")).get(random.nextInt(3)).stream()
+                .map(String.class::cast)
+                .toList();
+        Host host = load(0, BlockKind.MACHINE, WASHER, washer(upgrades, List.of(tank(true, "test:water", 200))));
+        Host pipe = load(1, BlockKind.PIPE, "late:pipe", null);
+        pipe.own.put(Face.EAST, at(0));
+        blocks.mayTouch(at(1), Face.EAST, FaceMode.PULL);
+        boolean brought = !ListedRecipes.candidates(
+                        lists, lists.machines().find(WASHER).orElseThrow(), (what, stack) -> true, host, pipe.tanks)
+                .isEmpty();
+        host.inputs.add("dirt");
+
+        run(50);
+
+        assertThat(host.inputs.isEmpty()).isEqualTo(brought);
+    }
+
+    private static LongStream seeds() {
+        return LongStream.range(0, 80);
+    }
+
+    @Test
+    void theObjectOfOurRecipeIsOnlyOursUnderItsOwnId() {
+        RecipeType recipe = washingType(List.of(new RecipeType.Ingredient("dirt", 1)), 40, 0);
+        Subscription ours = lists.addOwnRecipe("technicalcore:wash", 0, recipe);
+        lists.recipes().add("late", "late:copy", 0, () -> recipe);
+
+        assertThat(lists.runnableRecipes()).containsOnlyKeys("technicalcore:wash");
+
+        ours.close();
+        lists.recipes().add("technicalcore", "technicalcore:wash", 0, () -> recipe);
+
+        assertThat(lists.runnableRecipes()).isEmpty();
+    }
+
+    @Test
+    void theRawTableRefusesContentsUnderOurModIdToo() {
+        clashes.<RecipeType>table("technicalcore:recipes", Text.key("test", "test"))
+                .put(
+                        "technicalcore",
+                        "technicalcore:sneak",
+                        0,
+                        washingType(List.of(new RecipeType.Ingredient("dirt", 1)), 0, 30));
+
+        assertThat(lists.runnableRecipes()).isEmpty();
+    }
+
+    @Test
+    void anOldTankTooSmallGoesAlsoWithAnEmptyBuffer() {
+        addBiggerTanks();
+        addWasher(1_000, 20);
+        addWashing("technicalcore", "technicalcore:wash", List.of(new RecipeType.Ingredient("dirt", 1)), 40);
+        Map<String, Object> saved = new HashMap<>(
+                washer(List.of(), List.of(tank(true, "test:water", 40))).values());
+        saved.put("Energy", 0L);
+        Host host = load(0, BlockKind.MACHINE, WASHER, new SavedData(3, saved));
+        host.inputs.add("dirt");
+        run(1_000);
+        assertThat(blocks.readout(at(0)).orElseThrow().reason()).isEqualTo("technicalcore.machine.tankTooSmall");
+
+        assertThat(blocks.addUpgrade(at(0), "big", pocket()).isSuccess()).isTrue();
+        run(1_000);
+
+        assertThat(blocks.readout(at(0)).orElseThrow().reason()).isNotEqualTo("technicalcore.machine.tankTooSmall");
     }
 
     @Test
@@ -2848,16 +3050,15 @@ class PlacedBlocksTest {
         }
 
         @Override
-        public Recipe<String> nextRecipe(MachineType type) {
-            if (contents != null) {
+        public Recipe<String> nextRecipe(MachineType type, Predicate<Recipe<String>> wanted) {
+            if (contents != null && wanted.test(contents)) {
                 return contents;
             }
             if (failing) {
                 throw new IllegalStateException("broken addon");
             }
-            return inputs.contains("ore")
-                    ? new Recipe<>(List.of("ore"), List.of("bar"), 500, List.of(), benchRank)
-                    : null;
+            Recipe<String> ore = new Recipe<>(List.of("ore"), List.of("bar"), 500, List.of(), benchRank);
+            return inputs.contains("ore") && wanted.test(ore) ? ore : null;
         }
 
         @Override

@@ -18,7 +18,7 @@ public final class HytaleScheduler implements Scheduler {
     // Hytale runs timed tasks in parallel since 0.8; the services behind them expect one at a time.
     private final ReentrantLock turn = new ReentrantLock(true);
 
-    private final LongSupplier nanos;
+    final LongSupplier nanos;
 
     public HytaleScheduler(TaskRegistry tasks, Log log) {
         this(tasks, log, System::nanoTime);

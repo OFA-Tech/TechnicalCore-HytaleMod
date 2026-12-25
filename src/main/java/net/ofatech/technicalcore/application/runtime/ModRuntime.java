@@ -42,7 +42,7 @@ public final class ModRuntime {
     private final Platform platform;
     private final ComponentIndex index;
     private final Injector injector;
-    private final LongSupplier nanos;
+    final LongSupplier nanos;
     private final CapabilityRegistry capabilities = new CapabilityRegistry();
     final List<Subscription> subscriptions = new ArrayList<>();
     private final List<FeatureModule> modules = new ArrayList<>();
@@ -150,6 +150,8 @@ public final class ModRuntime {
             guarded(action, work);
         } catch (VirtualMachineError e) {
             passedOn.add(e);
+        } catch (RuntimeException | Error e) {
+            // The log itself failed, so there is nothing to say it with.
         }
     }
 
@@ -215,8 +217,9 @@ public final class ModRuntime {
             try {
                 work.run();
             } catch (RuntimeException | Error e) {
-                RuleCalls.rethrowIfTheMachines(e);
+                // Named here first: the scheduler's own line cannot say which task it was.
                 failures.log(log, action, e);
+                RuleCalls.rethrowIfTheMachines(e);
             }
         };
     }

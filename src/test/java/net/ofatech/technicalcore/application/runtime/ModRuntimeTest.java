@@ -246,6 +246,30 @@ class ModRuntimeTest {
     }
 
     @Test
+    void aLogThatFailsSkipsNoOtherCleanUp() {
+        runtime.setup();
+        AtomicBoolean closed = new AtomicBoolean();
+        runtime.subscriptions.addFirst(() -> {
+            throw new IllegalStateException("no close");
+        });
+        runtime.subscriptions.add(() -> closed.set(true));
+        platform.log.errorFails = true;
+
+        runtime.shutdown();
+
+        assertThat(closed).isTrue();
+    }
+
+    @Test
+    void theDefaultClockIsTheOneThatNeverGoesBack() {
+        long before = System.nanoTime();
+
+        long read = new ModRuntime(platform, ModRuntimeTest.class.getClassLoader()).nanos.getAsLong();
+
+        assertThat(read).isBetween(before, System.nanoTime());
+    }
+
+    @Test
     void laterErrorsOfTheMachineAreKeptWithTheFirst() {
         runtime.setup();
         OutOfMemoryError first = new OutOfMemoryError();

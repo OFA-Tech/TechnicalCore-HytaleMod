@@ -17,10 +17,10 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.stream.Stream;
 import net.ofatech.controlcore.api.MaterialsApi;
 import net.ofatech.technicalcore.application.addon.AddonLists;
@@ -90,7 +90,7 @@ final class HytaleBlockHost implements BlockHost<ItemStack> {
 
     /** Takes the recipe with the most ingredients, as Hytale's own furnace does. */
     @Override
-    public Recipe<ItemStack> nextRecipe(MachineType type) {
+    public Recipe<ItemStack> nextRecipe(MachineType type, Predicate<Recipe<ItemStack>> wanted) {
         ItemSlots<ItemStack> slots = slots();
         if (slots.empty()) {
             return null;
@@ -104,7 +104,7 @@ final class HytaleBlockHost implements BlockHost<ItemStack> {
                                 recipe.getId(),
                                 () -> fill(recipe, slots, type.tier(1).watts()))
                         .orElse(null))
-                .filter(Objects::nonNull)
+                .filter(recipe -> recipe != null && wanted.test(recipe))
                 .findFirst()
                 .orElse(null);
     }

@@ -23,9 +23,9 @@ public final class RepeatedFailure {
         try {
             long now = nanos.getAsLong();
             if (!told) {
+                log.error("Failed to " + action, failure);
                 told = true;
                 at = now;
-                log.error("Failed to " + action, failure);
             } else if (now - at >= MINUTE) {
                 at = now;
                 log.warn("Still failing to " + action + ": " + failure);

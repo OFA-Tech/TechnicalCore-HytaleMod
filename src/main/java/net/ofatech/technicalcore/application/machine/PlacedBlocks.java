@@ -18,6 +18,8 @@ import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.function.IntSupplier;
 import java.util.function.LongSupplier;
+import java.util.function.Predicate;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import net.ofatech.technicalcore.api.AddonList;
@@ -1208,17 +1210,17 @@ public final class PlacedBlocks<S> {
         @Override
         public BlockHost.Tanks forPipes() {
             if (entry == null || misfit) {
-                return Body.super.forPipes();
+                return new BlockHost.Tanks(100, lists.runnableRecipes().keySet());
             }
-            long percent = percent(UpgradeType.CAPACITY);
             MachineTanks tanks = tanks();
-            Set<String> ready = lists.runnableRecipes().entrySet().stream()
-                    .filter(listed -> !listed.getValue().used().isEmpty()
-                            && runs(listed.getKey(), listed.getValue())
-                            && tanks.energyOf(listed.getValue().used()).isPresent())
+            Set<String> refused = lists.runnableRecipes().entrySet().stream()
+                    .filter(listed -> !runs(
+                            listed.getKey(),
+                            listed.getValue(),
+                            () -> tanks.energyOf(listed.getValue().used())))
                     .map(Map.Entry::getKey)
                     .collect(Collectors.toSet());
-            return new BlockHost.Tanks(percent, ready);
+            return new BlockHost.Tanks(percent(UpgradeType.CAPACITY), refused);
         }
 
         @Override
@@ -1248,29 +1250,54 @@ public final class PlacedBlocks<S> {
                     .filter(listed -> listed.getValue().used().stream()
                                     .anyMatch(used -> used.kind().equals(kind)
                                             && used.content().equals(content))
-                            && runs(listed.getKey(), listed.getValue()))
+                            && runs(listed.getKey(), listed.getValue(), () -> energyWhenThere(listed.getValue())))
                     .map(Map.Entry::getValue);
         }
 
-        /** Whether the machine takes this recipe up once everything it needs is there. */
-        private boolean runs(String id, RecipeType recipe) {
+        /**
+         * The one answer, for the machine and its pipes, to whether this recipe may run now.
+         *
+         * @param results what a job gives, or null if a result has no item
+         * @param energyIn the energy of the liquids it takes, empty if they are not there or are too much to count
+         * @return why not, as a text key, or empty
+         */
+        private String refusal(RecipeType recipe, List<S> results, OptionalLong energyIn) {
+            if (!ListedRecipes.hasTanksFor(entry, recipe, percent(UpgradeType.CAPACITY))) {
+                return "technicalcore.machine.tankTooSmall";
+            }
+            // A result without an item would take the ingredients and give nothing.
+            if (results == null) {
+                return "technicalcore.machine.noResult";
+            }
+            if (energyIn.isEmpty() || !Machine.covers(energyIn.getAsLong(), price(recipe.joules()), made(recipe))) {
+                return "technicalcore.machine.tooMuchEnergy";
+            }
+            return "";
+        }
+
+        /** Whether the machine takes this recipe up, given the energy of its liquids. */
+        private boolean runs(String id, RecipeType recipe, Supplier<OptionalLong> energyIn) {
             try {
-                if (!recipe.bench().equals(entry.bench())
-                        || !ListedRecipes.hasTanksFor(entry, recipe, percent(UpgradeType.CAPACITY))
-                        || ListedRecipes.results(recipe, host) == null) {
-                    return false;
-                }
+                return recipe.bench().equals(entry.bench())
+                        && refusal(recipe, ListedRecipes.results(recipe, host), energyIn.get())
+                                .isEmpty();
+            } catch (RuntimeException | java.lang.Error e) {
+                lists.skip(AddonLists.RECIPES, id, e);
+                return false;
+            }
+        }
+
+        /** The energy of its liquids once they are there. */
+        private OptionalLong energyWhenThere(RecipeType recipe) {
+            try {
                 long energy = 0;
                 for (ContentAmount used : recipe.used()) {
                     energy =
                             Math.addExact(energy, Math.multiplyExact(used.amount(), lists.energyValue(used.content())));
                 }
-                return Machine.covers(energy, price(recipe.joules()), made(recipe));
+                return OptionalLong.of(energy);
             } catch (ArithmeticException e) {
-                return false;
-            } catch (RuntimeException | java.lang.Error e) {
-                lists.skip(AddonLists.RECIPES, id, e);
-                return false;
+                return OptionalLong.empty();
             }
         }
 
@@ -1344,10 +1371,7 @@ public final class PlacedBlocks<S> {
             for (Job<S> job : machine.data().jobs()) {
                 made.addAll(job.made());
                 if (job.done() && !tanks.fits(job.made())) {
-                    if (!tanks.couldHold(job.made())) {
-                        if (ListedRecipes.couldPour(entry, job.made(), ListedRecipes.LARGEST_PERCENT)) {
-                            return "technicalcore.machine.tankTooSmall";
-                        }
+                    if (!tanks.couldHold(job.made()) && !tanks.hasTankForEach(job.made())) {
                         if (reported.add("noTank " + pos)) {
                             log.warn(type + " at " + pos
                                     + ": a finished job waits, no output tank of this machine can hold what it made");
@@ -1458,9 +1482,34 @@ public final class PlacedBlocks<S> {
             return Math.max(1, entry.tier(machine.data().tier()).capacity() * percent(UpgradeType.CAPACITY) / 100);
         }
 
-        /** The one of the bench, or one of our list that comes before it. */
+        /**
+         * The best recipe. While its results have no room, another may start instead, but only one that takes nothing
+         * of what it would take, so a full output never turns an input into something else.
+         */
         private Recipe<S> recipe() {
-            Recipe<S> best = host.nextRecipe(entry);
+            Recipe<S> best = choose(any -> true);
+            if (best == null || room(best)) {
+                return best;
+            }
+            Set<String> taken = best.ingredients().stream().map(items::id).collect(Collectors.toSet());
+            Set<List<String>> used = best.used().stream()
+                    .map(each -> List.of(each.kind(), each.content()))
+                    .collect(Collectors.toSet());
+            Recipe<S> other =
+                    choose(each -> each.ingredients().stream().noneMatch(stack -> taken.contains(items.id(stack)))
+                            && each.used().stream().noneMatch(one -> used.contains(List.of(one.kind(), one.content())))
+                            && room(each));
+            blocked = "";
+            return other == null ? best : other;
+        }
+
+        private boolean room(Recipe<S> recipe) {
+            return machine.room(recipe, host.slots(), tanks());
+        }
+
+        /** The one of the bench, or one of our list that comes before it. */
+        private Recipe<S> choose(Predicate<Recipe<S>> wanted) {
+            Recipe<S> best = host.nextRecipe(entry, wanted);
             blocked = "";
             for (var listed : lists.runnableRecipes().entrySet()) {
                 RecipeType type = listed.getValue();
@@ -1495,28 +1544,20 @@ public final class PlacedBlocks<S> {
                     if (taken.isEmpty()) {
                         continue;
                     }
-                    if (small) {
-                        blocked = "technicalcore.machine.tankTooSmall";
-                        continue;
-                    }
                     List<S> results = ListedRecipes.results(type, host);
-                    // A result without an item would take the ingredients and give nothing.
-                    if (results == null) {
-                        blocked = "technicalcore.machine.noResult";
-                        continue;
-                    }
                     List<Integer> chances = type.results().stream()
                             .map(RecipeType.Result::chance)
                             .toList();
-                    List<MachineTanks.Output> made = made(type);
-                    // Asked here too, so that a refused recipe hides no other one. Enough is there, so no
-                    // energy means too much to count.
-                    OptionalLong energyIn = tanks().energyOf(type.used());
-                    if (energyIn.isEmpty() || !Machine.covers(energyIn.getAsLong(), price(type.joules()), made)) {
-                        blocked = "technicalcore.machine.tooMuchEnergy";
+                    String refusal = refusal(type, results, tanks().energyOf(type.used()));
+                    if (!refusal.isEmpty()) {
+                        blocked = refusal;
                         continue;
                     }
-                    best = new Recipe<>(taken.get(), results, type.joules(), chances, rank, type.used(), made);
+                    Recipe<S> found =
+                            new Recipe<>(taken.get(), results, type.joules(), chances, rank, type.used(), made(type));
+                    if (wanted.test(found)) {
+                        best = found;
+                    }
                 } catch (RuntimeException | java.lang.Error e) {
                     lists.skip(AddonLists.RECIPES, listed.getKey(), e);
                 }

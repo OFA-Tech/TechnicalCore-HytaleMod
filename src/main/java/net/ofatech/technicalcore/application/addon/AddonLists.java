@@ -1,8 +1,6 @@
 package net.ofatech.technicalcore.application.addon;
 
-import java.util.Collections;
 import java.util.Comparator;
-import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -69,9 +67,8 @@ public final class AddonLists {
     /** Contents nothing priced, by the count of list changes at which that was seen. */
     private final Map<String, Long> unpriced = new ConcurrentHashMap<>();
 
-    /** By identity, so a copy made elsewhere is not one of ours. */
-    private final Set<RecipeType> ownContents =
-            Collections.synchronizedSet(Collections.newSetFromMap(new IdentityHashMap<>()));
+    /** By id and by identity: a copy made elsewhere, or our object under another id, is not ours. */
+    private final Map<String, RecipeType> ownContents = new ConcurrentHashMap<>();
 
     private final PipeRules pipeRules;
     private volatile Ranked rankedFuels;
@@ -90,7 +87,7 @@ public final class AddonLists {
         upgrades = list("upgrades", "Machine upgrades", "upgrade");
         recipes = list(RECIPES, "Recipes", "recipe", false, (modId, recipe) -> {
             // Closed until the energy check of the design's section 6 is reported.
-            if (hasContents(recipe) && !ownContents.contains(recipe)) {
+            if (hasContents(recipe) && ownContents.values().stream().noneMatch(own -> own == recipe)) {
                 throw new DomainException("Recipes with liquids or gases are not open to other mods yet");
             }
         });
@@ -180,8 +177,12 @@ public final class AddonLists {
 
     /** Not in the API: the only way in for a recipe with liquids or gases. */
     public Subscription addOwnRecipe(String entryId, int priority, RecipeType recipe) {
-        ownContents.add(recipe);
-        return recipes.add("technicalcore", entryId, priority, () -> recipe);
+        ownContents.put(entryId, recipe);
+        Subscription added = recipes.add("technicalcore", entryId, priority, () -> recipe);
+        return () -> {
+            ownContents.remove(entryId, recipe);
+            added.close();
+        };
     }
 
     /**
@@ -193,7 +194,7 @@ public final class AddonLists {
     public Map<String, RecipeType> runnableRecipes() {
         Map<String, RecipeType> runnable = new LinkedHashMap<>();
         recipes.all().forEach((id, recipe) -> {
-            if (hasContents(recipe) && !ownContents.contains(recipe)) {
+            if (hasContents(recipe) && ownContents.get(id) != recipe) {
                 warnOnce(
                         RECIPES,
                         id,

@@ -95,8 +95,7 @@ public final class ListedRecipes {
             BlockHost.Tanks tanks) {
         return lists.runnableRecipes().entrySet().stream()
                 .filter(listed -> listed.getValue().bench().equals(machine.bench())
-                        // Without its liquid the items would wait for one that may never come.
-                        && (listed.getValue().used().isEmpty() || tanks.ready().contains(listed.getKey()))
+                        && !tanks.refused().contains(listed.getKey())
                         && hasTanksFor(machine, listed.getValue(), tanks.percent()))
                 .map(listed -> new PipeRecipes.Candidate<S>(AddonLists.RECIPES, listed.getKey(), () -> {
                     RecipeType type = listed.getValue();

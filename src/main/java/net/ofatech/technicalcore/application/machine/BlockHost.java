@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.line.Face;
 import net.ofatech.technicalcore.domain.machine.MachineType;
@@ -40,7 +41,7 @@ public interface BlockHost<S> {
      *
      * @return the recipe its input slots allow, or null. Its energy is the recipe's time at the power of the first tier.
      */
-    Recipe<S> nextRecipe(MachineType type);
+    Recipe<S> nextRecipe(MachineType type, Predicate<Recipe<S>> wanted);
 
     /** @return the items for these ingredients, left where they are, or empty if some are missing */
     default Optional<List<S>> pick(List<RecipeType.Ingredient> ingredients) {
@@ -92,7 +93,7 @@ public interface BlockHost<S> {
      * What a pipe must know of a machine's tanks.
      *
      * @param percent how large they are now
-     * @param ready the listed recipes whose liquids are there for a job
+     * @param refused the listed recipes it would not run now, so a pipe brings nothing for them
      */
-    record Tanks(long percent, Set<String> ready) {}
+    record Tanks(long percent, Set<String> refused) {}
 }

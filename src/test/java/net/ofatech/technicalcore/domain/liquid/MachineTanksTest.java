@@ -85,6 +85,32 @@ class MachineTanksTest {
                 .isInstanceOf(net.ofatech.technicalcore.domain.guard.DomainException.class);
     }
 
+    @Test
+    void whatNoEmptyTankWouldHoldIsPouredOverOneFreeTankForEachContent() {
+        Tank one = tank(LIQUIDS, 10, TankData.EMPTY);
+        Tank two = tank(LIQUIDS, 10, TankData.EMPTY);
+        MachineTanks tanks = tanks(List.of(), List.of(one, two));
+
+        assertThat(tanks.add(List.of(out(LIQUIDS, WATER, 30), out(LIQUIDS, OIL, 5))))
+                .isTrue();
+
+        assertThat(List.of(one.data().content(), two.data().content())).containsExactly(WATER, OIL);
+        assertThat(List.of(one.data().amount(), two.data().amount())).containsExactly(30L, 5L);
+    }
+
+    @Test
+    void pouringOverWaitsUntilEveryContentHasAFreeTank() {
+        Tank one = tank(LIQUIDS, 10, TankData.EMPTY);
+        Tank two = tank(LIQUIDS, 10, new TankData(WATER, 1));
+        MachineTanks tanks = tanks(List.of(), List.of(one, two));
+
+        assertThat(tanks.add(List.of(out(LIQUIDS, WATER, 30), out(LIQUIDS, OIL, 5))))
+                .isFalse();
+
+        assertThat(one.data()).isEqualTo(TankData.EMPTY);
+        assertThat(two.data().amount()).isEqualTo(1);
+    }
+
     private static Tank tank(String kind, long capacity, TankData data) {
         return new Tank(kind, capacity, data);
     }

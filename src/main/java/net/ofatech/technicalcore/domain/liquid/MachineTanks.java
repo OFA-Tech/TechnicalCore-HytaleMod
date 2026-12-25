@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.OptionalLong;
@@ -155,12 +156,44 @@ public record MachineTanks(List<Tank> inputs, List<Tank> outputs, ToLongFunction
 
     /** @return false, adding nothing, if not all of it fits */
     public boolean add(List<Output> results) {
-        return fits(results)
-                && fill(
-                        outputs,
-                        results.stream()
-                                .map(result -> new Output(result.kind(), capped(result.data())))
-                                .toList());
+        List<Output> poured = results.stream()
+                .map(result -> new Output(result.kind(), capped(result.data())))
+                .toList();
+        if (fits(results)) {
+            return fill(outputs, poured);
+        }
+        // What no empty tank would hold, as after an upgrade is taken out, would wait for ever.
+        return !couldHold(results) && pourOver(copies(), poured) && pourOver(outputs, poured);
+    }
+
+    /** @return whether there is a tank of its kind for each content, whatever is in them */
+    public boolean hasTankForEach(List<Output> results) {
+        return pourOver(outputs.stream().map(Tank::emptied).toList(), results);
+    }
+
+    /** Each content into an empty tank of its own, whatever its size. */
+    private static boolean pourOver(List<Tank> tanks, List<Output> results) {
+        Map<List<String>, TankData> contents = new LinkedHashMap<>();
+        for (Output result : results) {
+            contents.merge(
+                    List.of(result.kind(), result.data().content()),
+                    result.data(),
+                    (one, other) -> new TankData(
+                            one.content(), one.amount() + other.amount(), Math.min(one.worth(), other.worth())));
+        }
+        for (var content : contents.entrySet()) {
+            Tank free = tanks.stream()
+                    .filter(tank -> tank.cargo().equals(content.getKey().getFirst())
+                            && tank.data().content() == null
+                            && tank.accepts(content.getValue().content()))
+                    .findFirst()
+                    .orElse(null);
+            if (free == null) {
+                return false;
+            }
+            free.restore(content.getValue());
+        }
+        return true;
     }
 
     /** The value a job saved may be from an earlier run. */
