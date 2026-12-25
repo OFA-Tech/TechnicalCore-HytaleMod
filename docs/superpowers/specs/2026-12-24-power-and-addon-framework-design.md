@@ -475,7 +475,7 @@ Two electric blocks. The **block breaker** breaks the block it faces and keeps t
 
 - The actor is always `BlockActor.machine(modId, owner of the block, position of the block)`. Trusted players of the machine do not count. A block without an owner changes nothing.
 - ControlCore asks in this order: its switch, its limit, the claims, the guards of other mods, the world's rules and the game's block events.
-- **Owner online and in the same world:** the machine may do what the owner may do by hand: unclaimed land, own claims, claims with build trust. Other protection mods hear the game's break or place event in the owner's name. An admin with admin mode on can therefore dig in others' claims.
+- **Owner online and in the same world:** the machine may do what the owner may do by hand: unclaimed land, own claims, claims with build trust. Other protection mods hear the game's break or place event in the owner's name. ControlCore counts an admin's admin mode here, so their machine could dig in others' claims. We do not want that (see the readings below).
 - **Owner offline or in another world:** only in claims the owner owns. Build trust in another claim is not enough, and nobody owns a server claim. Other mods can refuse through `blockChanges().guard`; a break also sends a damage event they can cancel. **A place sends no event**, so a protection mod without a guard cannot refuse it inside the owner's own claim.
 - **Claim's edge:** claims are whole chunks (32 by 32, all heights). Every cell of a large block must be allowed. The claims are asked again after the other mods.
 - A claim does not cover flowing liquids or falling blocks.
@@ -483,7 +483,8 @@ Two electric blocks. The **block breaker** breaks the block it faces and keeps t
 ### Never broken, never replaced
 
 - Any block with state: containers (also empty ones), our own blocks, cables and pipes, other mods' machines (`Blocks.HasContent`).
-- Blocks without gathering data and worlds that forbid breaking or placing. That this covers every unbreakable block is a guess.
+- Blocks without gathering data, blocks of gather type `Unbreakable`, and worlds that forbid breaking or placing.
+- A target that another block may be resting on (see the readings below).
 - Growing crops. ControlCore would allow them; we refuse, because farming is not part of this.
 - The placer only fills empty space and never replaces anything.
 - The placer refuses items with their own data (a filled tank would lose its contents) and blocks that have state (a chest or machine placed by nobody would have no owner).
@@ -503,7 +504,7 @@ Each change is one task on the world thread.
 - **Place:** take one item, pay the energy and save the machine. `place`. Refused: put the item back. An error or an unclear answer: the item is gone, and one log line says so.
 - **Full output:** the breaker asks only while at least 3 output slots are empty. Without that rule it would roll the drops again each second until a rare one fits.
 - **Unloaded chunk:** `Blocks.NotLoaded`; the machine waits. It never loads a chunk.
-- **Crash:** nothing of ours orders when Hytale writes chunks. If the machine and the target are written apart, a crash can lose or double what changed between the two writes. The plan limits the target to the machine's own chunk (question 1), which removes this if Hytale writes a chunk in one piece (a guess).
+- **Crash:** nothing of ours orders when Hytale writes chunks. If the machine and the target are written apart, a crash can lose or double what changed between the two writes. The plan limits the target to the machine's own chunk (question 1). That does not close it: see the readings below.
 - **Small loss that remains:** energy already paid for a change that throws, and a placed item whose outcome is unclear.
 
 ### Energy and limits
@@ -534,7 +535,7 @@ Each change is one task on the world thread.
 
 | # | Question | Recommendation |
 |---|---|---|
-| 1 | May a machine reach into another chunk? | No. It closes the crash case and costs one screen message at chunk edges |
+| 1 | May a machine reach into another chunk? | No. One claim and one loaded chunk to check. It does not close the crash case |
 | 2 | Ship exactly a breaker and a placer, range 1, no filter? | Yes |
 | 3 | An own on/off switch besides ControlCore's? | No. Add it if admins ask |
 | 4 | May machines break growing crops? | No, until farming machines are designed |
@@ -542,3 +543,23 @@ Each change is one task on the world thread.
 | 6 | Should History show block changes? | No |
 | 7 | May addon rules pick blocks up to 5 away? | Yes, inside the own chunk |
 | 8 | Is a place without an event, for an absent owner in the own claim, acceptable? | Yes; it is ControlCore's default and only touches the owner's land |
+| 9 | May the breaker take a block that others may rest on? | No. It costs most tree trunks and branches; yes would let a break drop blocks, a chest with its contents included, maybe outside the claim |
+| 10 | May an admin's machine use their admin mode? | Never |
+
+### What reading the code showed
+
+Hytale 0.8.3 decompiled source, game assets, ControlCore 0.26 and 0.27. **Read, not run.**
+
+**Chunk writing: not one piece.** A new world uses RocksDb chunk storage (`Priority.DEFAULT` in `Universe`; one local server world's config says the same). Its saver is `IChunkSaver.Cubic`, and `SectionSavingSystem` saves a section's blocks (`saveSection`) and its block components, where a machine's state lives (`saveBlockComponentSection`), as separate asynchronous writes with separate dirty flags. So a crash can keep one and not the other, also inside one chunk: a broken block's items can be lost, or doubled. The same-chunk rule only means both are usually queued by the same saving pass. Our save order cannot fix this, and the screen and docs must not promise "never doubled" across a crash. The older `IndexedStorage` writes a whole column as one blob (`IndexedStorageFile.writeBlob`), without forcing it to disk unless `FlushOnWrite` is on.
+
+**Support: a break can take neighbours with it.** ControlCore removes a block with `PERFORM_BLOCK_UPDATE` (`HytaleWorldBlocks.set`), which marks the blocks around it as ticking (`BlockOperations.updateBlockArea`), across chunk edges too. A later world tick (`BlockPhysicsUtil.applyBlockPhysics`) then breaks, destroys or drops as a falling block whatever lost its support. That is not a ControlCore change, so claims and guards are never asked, and it can chain (support distances of 4 to 8 exist) and cross a claim edge. Chests, benches and doors can have support rules. Connected blocks next to the target are also reshaped (`ConnectedBlocksUtil`).
+
+So the breaker refuses a target when any block touching any of its cells, diagonals included, has a support rule (`BlockType.hasSupport()`). Nothing then loses support through it. About 1,300 block types have a rule, including 212 of 443 `Wood_` blocks, so this limits what a breaker can take (question 9). Reshaping of connected neighbours stays.
+
+**Unbreakable blocks: gathering data does not cover them.** `Rock_Bedrock` has none, but 12 blocks of gather type `Unbreakable` (mostly portals) have it, so ControlCore's check passes them; only the two with state are refused. We refuse the gather type ourselves. ControlCore should too.
+
+**Admin mode: a machine gets it today.** `ClaimService.lets` answers yes for an admin in admin mode, and `BlockChangeService` uses it for machines, in 0.26 and in 0.27. It applies while the owner is in the same world. There is no option to leave it out. Two ways:
+1. ControlCore counts admin mode only for a player's own actions, not for `BlockActor.Kind.MACHINE`. Preferred: one rule for every mod.
+2. `BlockWork` also asks `claims().at(...)` and goes on only in unclaimed land, the owner's claim, or a claim that trusts the owner to build. It misses trust that other mods give through `ClaimFriends`, so it refuses more than it should. Whether that reader gets the trust list is not checked.
+
+**0.27 against the plan's other statements:** nothing changes them. In the block code, 0.27 refuses on any error while asking other mods, not only runtime ones, and its text says a placement without a player body is not put to them through game events. Claims gain a limit on trusted players and a check on names. History is as written above.
