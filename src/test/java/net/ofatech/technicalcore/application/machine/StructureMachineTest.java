@@ -30,6 +30,8 @@ import net.ofatech.technicalcore.domain.structure.Wrong;
 import net.ofatech.technicalcore.fakes.FakeClashes;
 import net.ofatech.technicalcore.fakes.RecordingLog;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /** A machine of many blocks. It faces east, so its casing stands at the west of it. */
 class StructureMachineTest {
@@ -194,6 +196,35 @@ class StructureMachineTest {
         assertThat(readout(OTHER).paidJoules()).isGreaterThanOrEqualTo(paid);
     }
 
+    /** The claim at the older main block cannot be read, or the block both share has unloaded. */
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void theOlderKeepsItsTimeAndTheSharedBlockThroughATimeWhenNothingCanBeTold(boolean claims) {
+        world.blocks.put(CASING, "casing");
+        Host first = press(MAIN, Face.EAST);
+        run(100);
+        press(OTHER, Face.WEST);
+        run(1_500);
+        SavedData older = blocks.unload(MAIN);
+        blocks.load(MAIN, BlockKind.MACHINE, "test:press", older, Face.EAST, first);
+        run(1_500);
+
+        (claims ? world.unclaimable : world.unread).add(claims ? MAIN : CASING);
+        world.changes++;
+        run(3_000);
+        assertThat(readout(MAIN).reason()).isEqualTo("technicalcore.structure.unknown");
+        assertThat(readout(OTHER).reason()).isNotEmpty();
+        world.unclaimable.clear();
+        world.unread.clear();
+        world.changes++;
+        run(3_000);
+
+        assertThat(readout(MAIN).reason()).isEmpty();
+        assertThat(readout(OTHER).reason()).isEqualTo("technicalcore.structure.incomplete");
+        assertThat(blocks.unload(MAIN).values().get("Completed"))
+                .isEqualTo(older.values().get("Completed"));
+    }
+
     @Test
     void withoutAWorldToReadNothingIsDecided() {
         Host host = new Host();
@@ -250,6 +281,7 @@ class StructureMachineTest {
     private static final class World implements Ground {
         private final Map<BlockPos, String> blocks = new HashMap<>();
         private final Set<BlockPos> unread = new HashSet<>();
+        private final Set<BlockPos> unclaimable = new HashSet<>();
         private long changes;
 
         @Override
@@ -264,7 +296,7 @@ class StructureMachineTest {
 
         @Override
         public Site.Land land(PlayerId owner, BlockPos at) {
-            return Site.Land.ALLOWED;
+            return unclaimable.contains(at) ? Site.Land.UNKNOWN : Site.Land.ALLOWED;
         }
     }
 }

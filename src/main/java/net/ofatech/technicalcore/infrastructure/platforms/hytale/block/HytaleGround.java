@@ -1,9 +1,11 @@
 package net.ofatech.technicalcore.infrastructure.platforms.hytale.block;
 
 import com.hypixel.hytale.server.core.universe.world.storage.ChunkGrid;
+import java.util.function.Supplier;
 import net.ofatech.controlcore.api.ControlCoreApi;
 import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.model.PlayerId;
+import net.ofatech.technicalcore.domain.ports.system.Log;
 import net.ofatech.technicalcore.domain.structure.Ground;
 import net.ofatech.technicalcore.domain.structure.Site;
 
@@ -17,8 +19,12 @@ final class HytaleGround implements Ground {
 
     private final ChunkGrid grid;
 
-    HytaleGround(ChunkGrid grid) {
+    private final Log log;
+    private boolean failed;
+
+    HytaleGround(ChunkGrid grid, Log log) {
         this.grid = grid;
+        this.log = log;
     }
 
     @Override
@@ -37,10 +43,23 @@ final class HytaleGround implements Ground {
         if (!grid.isMainChunkGrid()) {
             return Site.Land.UNKNOWN;
         }
+        return ask(
+                at,
+                () -> HytaleBlockChanger.land(
+                        ControlCoreApi.get().claims(), owner, grid.getWorld().getName(), at.x(), at.z()));
+    }
+
+    /** A question that fails answers "can't tell", and is logged once until one works again. */
+    Site.Land ask(BlockPos at, Supplier<Site.Land> question) {
         try {
-            return HytaleBlockChanger.land(
-                    ControlCoreApi.get().claims(), owner, grid.getWorld().getName(), at.x(), at.z());
+            Site.Land land = question.get();
+            failed = false;
+            return land;
         } catch (RuntimeException | LinkageError e) {
+            if (!failed) {
+                failed = true;
+                log.warn("The claim at " + at + " cannot be asked, so the structure there waits: " + e);
+            }
             return Site.Land.UNKNOWN;
         }
     }
