@@ -113,8 +113,8 @@ class OwnSteamChainTest {
         load(boiler, BlockKind.CONVERTER, "boiler", boiling, Face.UP);
         load(turbine, BlockKind.CONVERTER, "turbine", turning, Face.UP);
         long total = (kettle.gas().amount() + engine.gas().amount()) * 2_257
-                + kettle.joules()
-                + engine.joules()
+                + kettle.heat()
+                + engine.opened()
                 + engine.data().energy();
         for (BlockPos pos :
                 List.of(new BlockPos(1, 0, 0), new BlockPos(2, 0, 0), new BlockPos(2, 1, 0), new BlockPos(3, 1, 0))) {
@@ -151,6 +151,7 @@ class OwnSteamChainTest {
                                 new ConverterData(0, 0),
                                 new TankData(OwnRules.WATER, 1_000_000),
                                 TankData.EMPTY,
+                                0,
                                 0))),
                 Face.UP);
         load(new BlockPos(1, 0, 0), BlockKind.LINE, "heat_pipe", heat, Face.UP);

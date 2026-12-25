@@ -18,6 +18,9 @@ public final class MachineType {
         private final long capacity;
         private final long watts;
         private final Map<String, Integer> price;
+        /** Upgrades cannot go past it either. */
+        public static final int MAX_JOBS = 64;
+
         private final int jobs;
 
         private Tier(long capacity, long watts, Map<String, Integer> price, int jobs) {
@@ -27,7 +30,7 @@ public final class MachineType {
             price.forEach((item, count) -> Guard.inRange(count, 1, Integer.MAX_VALUE, "price of " + item));
             this.capacity = capacity;
             this.watts = watts;
-            Guard.inRange(jobs, 1, 64, "jobs");
+            Guard.inRange(jobs, 1, MAX_JOBS, "jobs");
             this.price = price;
             this.jobs = jobs;
         }

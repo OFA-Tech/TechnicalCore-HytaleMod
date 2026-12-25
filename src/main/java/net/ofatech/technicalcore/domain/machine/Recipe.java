@@ -1,7 +1,8 @@
 package net.ofatech.technicalcore.domain.machine;
 
 import java.util.List;
-import net.ofatech.technicalcore.domain.guard.DomainException;
+import net.ofatech.technicalcore.domain.energy.Cable;
+import net.ofatech.technicalcore.domain.guard.Guard;
 
 /**
  * One thing a machine can make.
@@ -33,8 +34,6 @@ public record Recipe<S>(List<S> ingredients, List<S> results, long joules, List<
         ingredients = List.copyOf(ingredients);
         results = List.copyOf(results);
         chances = List.copyOf(chances);
-        if (joules < 1) {
-            throw new DomainException("A recipe must cost energy, not " + joules);
-        }
+        Guard.inRange(joules, 1, Cable.MAX, "joules");
     }
 }

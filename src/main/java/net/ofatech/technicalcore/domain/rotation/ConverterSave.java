@@ -14,9 +14,11 @@ import net.ofatech.technicalcore.domain.save.SaveFormat;
  * @param toShaft whether it turns a shaft with electricity, instead of the other way round
  * @param liquid what a boiler has to boil
  * @param gas what a boiler has made or an engine has to run on
- * @param joules heat a boiler has taken in, or energy an engine has taken out of its gas, not used yet
+ * @param heat heat a boiler has taken in, not used yet
+ * @param opened energy an engine has taken out of its gas, not used yet
  */
-public record ConverterSave(boolean toShaft, ConverterData data, TankData liquid, TankData gas, long joules) {
+public record ConverterSave(
+        boolean toShaft, ConverterData data, TankData liquid, TankData gas, long heat, long opened) {
 
     public static final ConverterSave NEW = new ConverterSave(false, new ConverterData(0, 0));
 
@@ -27,28 +29,41 @@ public record ConverterSave(boolean toShaft, ConverterData data, TankData liquid
                 values.put("Thousandths", save.data.thousandths());
                 put(values, "Liquid", save.liquid);
                 put(values, "Gas", save.gas);
-                if (save.joules > 0) {
-                    values.put("Joules", save.joules);
+                if (save.heat > 0) {
+                    values.put("Heat", save.heat);
+                }
+                if (save.opened > 0) {
+                    values.put("Opened", save.opened);
                 }
             },
-            values -> new ConverterSave(
-                    (Boolean) values.get("ToShaft"),
-                    new ConverterData(number(values, "Energy"), (int) number(values, "Thousandths")),
-                    tank(values, "Liquid"),
-                    tank(values, "Gas"),
-                    values.containsKey("Joules") ? number(values, "Joules") : 0));
+            ConverterSave::read);
 
     public ConverterSave {
         Guard.notNull(data, "data");
         Guard.notNull(liquid, "liquid");
         Guard.notNull(gas, "gas");
-        if (joules < 0) {
-            throw new DomainException("A converter cannot hold " + joules + " joules");
+        if (heat < 0 || opened < 0) {
+            throw new DomainException("A converter cannot hold " + Math.min(heat, opened) + " joules");
         }
     }
 
     public ConverterSave(boolean toShaft, ConverterData data) {
-        this(toShaft, data, TankData.EMPTY, TankData.EMPTY, 0);
+        this(toShaft, data, TankData.EMPTY, TankData.EMPTY, 0, 0);
+    }
+
+    private static ConverterSave read(Map<String, Object> values) {
+        ConverterData data = new ConverterData(number(values, "Energy"), (int) number(values, "Thousandths"));
+        TankData liquid = tank(values, "Liquid");
+        long heat = values.containsKey("Heat") ? number(values, "Heat") : 0;
+        long opened = values.containsKey("Opened") ? number(values, "Opened") : 0;
+        // "Joules" did not say which of the two it was. Only a boiler has liquid, only an engine a buffer; when neither
+        // tells, it counts as both, so no shape takes it and it stays as it is.
+        if (values.containsKey("Joules")) {
+            boolean engine = data.energy() > 0 || data.thousandths() > 0;
+            heat = engine ? 0 : number(values, "Joules");
+            opened = liquid.equals(TankData.EMPTY) ? number(values, "Joules") : 0;
+        }
+        return new ConverterSave((Boolean) values.get("ToShaft"), data, liquid, tank(values, "Gas"), heat, opened);
     }
 
     private static void put(Map<String, Object> values, String name, TankData tank) {

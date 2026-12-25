@@ -21,6 +21,7 @@ public final class UpgradeType {
     /** Jobs at once, as a number. */
     public static final String JOBS = "technicalcore:jobs";
 
+    /** How likely the results by chance are, in percent. */
     public static final String CHANCE = "technicalcore:chance";
 
     private final String item;

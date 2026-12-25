@@ -2,6 +2,7 @@ package net.ofatech.technicalcore.application.machine;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -196,8 +197,8 @@ class RenameAndShapeTest {
             TankData steam = new TankData(STEAM, 100, 2_257);
             return switch (this) {
                 case CONVERTER, HEATER -> new ConverterSave(false, buffer);
-                case BOILER -> new ConverterSave(false, new ConverterData(0, 0), water, steam, 7);
-                case ENGINE -> new ConverterSave(false, buffer, TankData.EMPTY, steam, 7);
+                case BOILER -> new ConverterSave(false, new ConverterData(0, 0), water, steam, 7, 0);
+                case ENGINE -> new ConverterSave(false, buffer, TankData.EMPTY, steam, 0, 7);
             };
         }
 
@@ -208,7 +209,8 @@ class RenameAndShapeTest {
             return !(this == BOILER && buffer)
                     && !(this != BOILER && !save.liquid().equals(TankData.EMPTY))
                     && !(this != BOILER && this != ENGINE && !save.gas().equals(TankData.EMPTY))
-                    && !(this != BOILER && this != ENGINE && save.joules() > 0);
+                    && !(this != BOILER && save.heat() > 0)
+                    && !(this != ENGINE && save.opened() > 0);
         }
     }
 
@@ -235,6 +237,70 @@ class RenameAndShapeTest {
                 }
             }
         }
+    }
+
+    @Test
+    void joulesThatCannotBeToldToBeHeatOrSteamEnergyStayWhereTheyAre() {
+        for (Shape shape : List.of(Shape.BOILER, Shape.ENGINE)) {
+            String type = "test:unmarked_" + shape.ordinal();
+            lists.converters().add("test", type, 0, shape::entry);
+            SavedData data = withJoules(type, new ConverterData(0, 0), TankData.EMPTY);
+            load(BlockKind.CONVERTER, type, data);
+
+            assertThat(state()).as(type).isEqualTo(Readout.State.UNREADABLE);
+            assertThat(blocks.unload(at)).isEqualTo(data);
+        }
+    }
+
+    @Test
+    void anOldSaveIsTakenByTheShapeItsOtherContentsName() {
+        lists.converters().add("test", "test:old_boiler", 0, Shape.BOILER::entry);
+        lists.converters().add("test", "test:old_engine", 0, Shape.ENGINE::entry);
+
+        load(
+                BlockKind.CONVERTER,
+                "test:old_boiler",
+                withJoules("test:old_boiler", new ConverterData(0, 0), new TankData("controlcore:water", 5, 0)));
+        assertThat(state()).isNotEqualTo(Readout.State.UNREADABLE);
+        blocks.unload(at);
+
+        load(
+                BlockKind.CONVERTER,
+                "test:old_engine",
+                withJoules("test:old_engine", new ConverterData(3, 0), TankData.EMPTY));
+        assertThat(state()).isNotEqualTo(Readout.State.UNREADABLE);
+    }
+
+    @Test
+    void heatNeverBecomesAnEnginesEnergyAndTheOtherWayRound() {
+        for (boolean heat : new boolean[] {true, false}) {
+            Shape other = heat ? Shape.ENGINE : Shape.BOILER;
+            String type = "test:swap_" + heat;
+            lists.converters().add("test", type, 0, other::entry);
+            SavedData data = ConverterSave.FORMAT.write(new MachineBlock<>(
+                    type,
+                    OWNED,
+                    new ConverterSave(
+                            false,
+                            new ConverterData(0, 0),
+                            TankData.EMPTY,
+                            TankData.EMPTY,
+                            heat ? 7 : 0,
+                            heat ? 0 : 7)));
+
+            load(BlockKind.CONVERTER, type, data);
+
+            assertThat(state()).as(type).isEqualTo(Readout.State.UNREADABLE);
+            assertThat(blocks.unload(at)).isEqualTo(data);
+        }
+    }
+
+    private SavedData withJoules(String type, ConverterData buffer, TankData liquid) {
+        SavedData data = ConverterSave.FORMAT.write(
+                new MachineBlock<>(type, OWNED, new ConverterSave(false, buffer, liquid, TankData.EMPTY, 0, 0)));
+        Map<String, Object> values = new HashMap<>(data.values());
+        values.put("Joules", 7L);
+        return new SavedData(data.version(), values);
     }
 
     @Test
@@ -274,7 +340,7 @@ class RenameAndShapeTest {
                 new TankData("test:smoke", 100, 5_000),
                 new TankData("test:priced", 100, 1_000))) {
             for (String type : List.of("test:boiler", "test:engine")) {
-                ConverterSave save = new ConverterSave(false, new ConverterData(0, 0), TankData.EMPTY, other, 0);
+                ConverterSave save = new ConverterSave(false, new ConverterData(0, 0), TankData.EMPTY, other, 0, 0);
                 load(BlockKind.CONVERTER, type, ConverterSave.FORMAT.write(new MachineBlock<>(type, OWNED, save)));
                 blocks.step(50);
 
@@ -294,7 +360,7 @@ class RenameAndShapeTest {
     void anEngineSaysWhyItsSteamGivesNothing() {
         lists.converters().add("test", "test:engine", 0, Shape.ENGINE::entry);
         ConverterSave save =
-                new ConverterSave(false, new ConverterData(0, 0), TankData.EMPTY, new TankData(STEAM, 100), 0);
+                new ConverterSave(false, new ConverterData(0, 0), TankData.EMPTY, new TankData(STEAM, 100), 0, 0);
         SavedData data = ConverterSave.FORMAT.write(new MachineBlock<>("test:engine", OWNED, save));
         load(BlockKind.CONVERTER, "test:engine", data);
         assertThat(blocks.readout(at).orElseThrow().reason()).isEqualTo("technicalcore.engine.noEnergy");

@@ -68,6 +68,25 @@ clash list. This also holds for our machines, pipes, tanks and other entries und
 can replace them on purpose. Only our kinds of content are kept for us. The mod id is the one you pass: we take it on
 trust.
 
+## Upgrades
+
+`upgrades()` names the items a machine takes as upgrades. `UpgradeType.of(item, speedPercent)` is a speed upgrade;
+`UpgradeType.of(item).change(value, by)` changes these values, and one upgrade may change several:
+
+| Value | What it changes | `by` |
+| --- | --- | --- |
+| `UpgradeType.SPEED` | work per second, and the power used with it | percent |
+| `UpgradeType.ENERGY` | joules for each job, set when the job starts | percent |
+| `UpgradeType.CAPACITY` | what the buffer holds | percent |
+| `UpgradeType.CHANCE` | how likely the results by chance are | percent |
+| `UpgradeType.JOBS` | jobs at once | a number |
+
+- `by` is from -1000 to 1000 and adds up over all upgrades in a machine. A percentage ends up between 10 and 1000 %.
+- A tier says how many jobs it works on at once, `Tier.of(capacity, watts, price).jobs(2)`, 1 to 64. Upgrades keep
+  the sum between 1 and 64.
+- Each running job takes up to the machine's watts, and the screen shows what all of them take together.
+- Jobs that are already running finish when a `JOBS` upgrade is taken out. No new one starts until there is room.
+
 ## Recipes with chance results
 
 `recipes()` holds what a Hytale bench cannot: results that only come sometimes.

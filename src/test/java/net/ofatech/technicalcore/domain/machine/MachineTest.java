@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
+import net.ofatech.technicalcore.domain.energy.Cable;
 import net.ofatech.technicalcore.domain.guard.DomainException;
 import org.junit.jupiter.api.Test;
 
@@ -278,6 +279,8 @@ class MachineTest {
     void impossibleNumbersAreRefused() {
         assertThatThrownBy(() -> new Recipe<>(List.of("ore"), List.of("bar"), 0))
                 .isInstanceOf(DomainException.class);
+        assertThatThrownBy(() -> new Recipe<>(List.of("ore"), List.of("bar"), Cable.MAX + 1))
+                .isInstanceOf(DomainException.class);
         assertThatThrownBy(() -> data(-1, null)).isInstanceOf(DomainException.class);
         assertThatThrownBy(() -> new Job<>(List.of(), List.of(), 10, 11)).isInstanceOf(DomainException.class);
         assertThatThrownBy(() -> machine(1).step(SMELT, slots, 0)).isInstanceOf(DomainException.class);
@@ -287,11 +290,12 @@ class MachineTest {
     void randomPlayNeverCreatesOrLosesAnItem() {
         for (long seed = 1; seed <= 500; seed++) {
             Random random = new Random(seed);
-            FakeSlots items = new FakeSlots(2);
+            FakeSlots items = new FakeSlots(3);
+            int jobs = 1;
             Machine<String> machine = machine(0);
             int expected = 0;
             for (int step = 1; step <= 300; step++) {
-                switch (random.nextInt(6)) {
+                switch (random.nextInt(9)) {
                     case 0 -> {
                         items.inputs.add("ore");
                         expected++;
@@ -300,7 +304,15 @@ class MachineTest {
                     case 2 -> expected -= items.outputs.isEmpty() ? 0 : remove(items.outputs);
                     case 3 -> machine.receive(random.nextLong(machine.demand() / 10 + 1));
                     case 4 -> machine = new Machine<>(BUFFER, machine.data());
-                    default -> machine.step(SMELT, items, 1 + random.nextInt(80));
+                    case 5 -> jobs = 1 + random.nextInt(3);
+                    case 6 -> items.outputSlots = random.nextInt(5);
+                    case 7 -> {
+                        if (random.nextInt(10) == 0) {
+                            expected -= machine.breakUp().drops().size();
+                            machine = machine(0);
+                        }
+                    }
+                    default -> machine.step(SMELT, items, 1 + random.nextInt(80), jobs);
                 }
                 int inside = machine.data().jobs().size();
                 assertThat(items.inputs.size() + items.outputs.size() + inside)
@@ -329,7 +341,7 @@ class MachineTest {
     }
 
     private static final class FakeSlots implements Slots<String> {
-        private final int outputSlots;
+        private int outputSlots;
         private final List<String> inputs;
         private final List<String> outputs = new ArrayList<>();
 
@@ -340,7 +352,8 @@ class MachineTest {
 
         @Override
         public boolean take(List<String> ingredients) {
-            if (!inputs.containsAll(ingredients)) {
+            List<String> left = new ArrayList<>(inputs);
+            if (!ingredients.stream().allMatch(left::remove)) {
                 return false;
             }
             ingredients.forEach(inputs::remove);

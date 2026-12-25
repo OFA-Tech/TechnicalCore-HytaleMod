@@ -721,7 +721,7 @@ public final class PlacedBlocks<S> {
             this.share = share;
             liquid = new Tank(ContentKind.LIQUIDS, entry.liquidAmount(), saved.liquid(), entry.liquid());
             gas = gasTank(entry, saved.gas());
-            heated = saved.joules();
+            heated = saved.heat();
         }
 
         /** @return the heat one unit of gas costs, or 0 if nothing says what it carries */
@@ -819,7 +819,7 @@ public final class PlacedBlocks<S> {
         }
 
         private ConverterSave saved() {
-            return new ConverterSave(false, new ConverterData(0, 0), liquid.data(), gas.data(), heated);
+            return new ConverterSave(false, new ConverterData(0, 0), liquid.data(), gas.data(), heated, 0);
         }
 
         @Override
@@ -856,7 +856,7 @@ public final class PlacedBlocks<S> {
             this.share = share;
             converter = new Converter(entry.capacity(), entry.force(), entry.kept(), saved.data());
             gas = gasTank(entry, saved.gas());
-            opened = saved.joules();
+            opened = saved.opened();
         }
 
         @Override
@@ -933,7 +933,7 @@ public final class PlacedBlocks<S> {
         }
 
         private ConverterSave saved() {
-            return new ConverterSave(false, converter.data(), TankData.EMPTY, gas.data(), opened);
+            return new ConverterSave(false, converter.data(), TankData.EMPTY, gas.data(), 0, opened);
         }
 
         @Override
@@ -950,7 +950,7 @@ public final class PlacedBlocks<S> {
                             ? MachineItems.converter(
                                     type,
                                     new ConverterSave(
-                                            false, new ConverterData(0, 0), TankData.EMPTY, gas.data(), opened))
+                                            false, new ConverterData(0, 0), TankData.EMPTY, gas.data(), 0, opened))
                             : Optional.empty(),
                     converter.data().energy());
         }
@@ -1155,7 +1155,8 @@ public final class PlacedBlocks<S> {
             if (joules == 0) {
                 return false;
             }
-            int most = Math.max(1, entry.tier(machine.data().tier()).jobs() + change(UpgradeType.JOBS));
+            int most = Math.clamp(
+                    entry.tier(machine.data().tier()).jobs() + change(UpgradeType.JOBS), 1, MachineType.Tier.MAX_JOBS);
             int before = machine.data().jobs().size();
             Recipe<S> next = before < most ? priced(recipe()) : null;
             Counting slots = new Counting(host.slots());
@@ -1187,7 +1188,7 @@ public final class PlacedBlocks<S> {
                     entry == null ? Readout.State.TYPE_MISSING : shown(),
                     data.energy(),
                     entry == null ? 0 : capacity(),
-                    entry == null ? 0 : watts(),
+                    entry == null ? 0 : watts() * Math.max(1, data.jobs().size() - waiting()),
                     data.jobs().stream().mapToLong(Job::paid).sum(),
                     data.jobs().stream().mapToLong(Job::joules).sum(),
                     data.tier(),
@@ -1233,7 +1234,7 @@ public final class PlacedBlocks<S> {
         }
 
         private long watts() {
-            return entry.tier(machine.data().tier()).watts() * percent(UpgradeType.SPEED) / 100;
+            return Math.max(1, entry.tier(machine.data().tier()).watts() * percent(UpgradeType.SPEED) / 100);
         }
 
         private long capacity() {
@@ -1274,7 +1275,7 @@ public final class PlacedBlocks<S> {
                     : new Recipe<>(
                             recipe.ingredients(),
                             recipe.results(),
-                            Math.max(1, recipe.joules() * percent(UpgradeType.ENERGY) / 100),
+                            Math.clamp(recipe.joules() * percent(UpgradeType.ENERGY) / 100, 1, Cable.MAX),
                             recipe.chances().stream()
                                     .map(chance -> chance >= 1_000
                                             ? chance
@@ -2363,10 +2364,12 @@ public final class PlacedBlocks<S> {
     /** Whether this shape has a place for everything saved, so that nothing is erased at the next save. */
     private static boolean fits(ConverterType entry, ConverterSave save) {
         boolean boiler = entry.gas() != null && entry.celsius() > 0;
-        if (boiler ? save.data().energy() > 0 : !save.liquid().equals(TankData.EMPTY)) {
+        if (boiler
+                ? save.data().energy() > 0 || save.opened() > 0
+                : !save.liquid().equals(TankData.EMPTY) || save.heat() > 0) {
             return false;
         }
-        return entry.gas() != null || save.gas().equals(TankData.EMPTY) && save.joules() == 0;
+        return entry.gas() != null || save.gas().equals(TankData.EMPTY) && save.opened() == 0;
     }
 
     private Body<S> converterBody(

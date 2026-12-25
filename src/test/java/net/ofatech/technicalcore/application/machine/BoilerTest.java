@@ -76,7 +76,7 @@ class BoilerTest {
         assertThat(grams).isPositive();
         assertThat(save.liquid().amount() + grams).isEqualTo(1_000);
         assertThat(save.gas().worth()).isEqualTo(2_257);
-        assertThat(pipe + save.joules() + grams * 2_613).isEqualTo(500_000);
+        assertThat(pipe + save.heat() + grams * 2_613).isEqualTo(500_000);
     }
 
     @Test
@@ -113,7 +113,7 @@ class BoilerTest {
 
         ConverterSave save = saved(0);
         assertThat(save.liquid().amount() + save.gas().amount()).isEqualTo(1_000);
-        assertThat(readout(1).energy() + save.joules() + save.gas().amount() * 2_613)
+        assertThat(readout(1).energy() + save.heat() + save.gas().amount() * 2_613)
                 .isEqualTo(900_000);
     }
 
@@ -141,7 +141,7 @@ class BoilerTest {
         long used = 100 - save.gas().amount();
         assertThat(used).isPositive();
         assertThat(save.data().energy() * 1_000 + save.data().thousandths())
-                .isEqualTo((used * 2_257 - save.joules()) * 400);
+                .isEqualTo((used * 2_257 - save.opened()) * 400);
     }
 
     @Test
@@ -205,7 +205,7 @@ class BoilerTest {
 
         ConverterSave save = saved(0);
         assertThat(save.data().energy()).isZero();
-        assertThat(save.joules()).isZero();
+        assertThat(save.opened()).isZero();
         assertThat(save.gas().amount())
                 .as("used up, so that it does not stay for ever")
                 .isLessThan(100);
@@ -234,7 +234,7 @@ class BoilerTest {
         ConverterSave save = saved(0);
         assertThat(save.liquid()).isEqualTo(water(1_000));
         assertThat(save.gas()).isEqualTo(steam(5));
-        assertThat(save.joules()).isEqualTo(7);
+        assertThat(save.heat()).isEqualTo(7);
     }
 
     @Test
@@ -302,7 +302,7 @@ class BoilerTest {
 
     @Test
     void aBoilerBrokenAndPlacedAgainKeepsTheSameContentsAndBelongsToWhoPlacedIt() {
-        ConverterSave full = new ConverterSave(false, new ConverterData(0, 0), water(900), steam(100), 2_000);
+        ConverterSave full = new ConverterSave(false, new ConverterData(0, 0), water(900), steam(100), 2_000, 0);
         breakAndPlace("test:boiler", full, full);
     }
 
@@ -310,8 +310,8 @@ class BoilerTest {
     void anEngineBrokenAndPlacedAgainKeepsItsSteamAndLosesOnlyItsBuffer() {
         breakAndPlace(
                 "test:engine",
-                new ConverterSave(false, new ConverterData(500, 0), TankData.EMPTY, steam(100), 2_000),
-                new ConverterSave(false, new ConverterData(0, 0), TankData.EMPTY, steam(100), 2_000));
+                new ConverterSave(false, new ConverterData(500, 0), TankData.EMPTY, steam(100), 0, 2_000),
+                new ConverterSave(false, new ConverterData(0, 0), TankData.EMPTY, steam(100), 0, 2_000));
     }
 
     private void breakAndPlace(String type, ConverterSave before, ConverterSave after) {
@@ -341,7 +341,7 @@ class BoilerTest {
                 0,
                 BlockKind.CONVERTER,
                 "test:odd",
-                data("test:odd", new ConverterSave(false, new ConverterData(0, 0), water(10), TankData.EMPTY, 0)));
+                data("test:odd", new ConverterSave(false, new ConverterData(0, 0), water(10), TankData.EMPTY, 0, 0)));
         run(2_000);
 
         assertThat(readout(1).energy()).isEqualTo(900_000);
@@ -380,8 +380,8 @@ class BoilerTest {
             ConverterSave turning =
                     ConverterSave.FORMAT.read(engineData).value().value().data();
             long total = (boiler.gas().amount() + turning.gas().amount()) * 2_257
-                    + boiler.joules()
-                    + turning.joules()
+                    + boiler.heat()
+                    + turning.opened()
                     + turning.data().energy();
             for (BlockPos pos : List.of(at(1), new BlockPos(2, 0, 0), new BlockPos(2, 1, 0), dynamo)) {
                 total += blocks.readout(pos).orElseThrow().energy();
@@ -413,7 +413,7 @@ class BoilerTest {
     }
 
     private static ConverterSave engine(TankData steam) {
-        return new ConverterSave(false, new ConverterData(0, 0), TankData.EMPTY, steam, 0);
+        return new ConverterSave(false, new ConverterData(0, 0), TankData.EMPTY, steam, 0, 0);
     }
 
     private void hotPipe(long joules) {
@@ -429,7 +429,7 @@ class BoilerTest {
                 0,
                 BlockKind.CONVERTER,
                 "test:boiler",
-                data("test:boiler", new ConverterSave(false, new ConverterData(0, 0), water, steam, joules)));
+                data("test:boiler", new ConverterSave(false, new ConverterData(0, 0), water, steam, joules, 0)));
     }
 
     private static SavedData data(String type, ConverterSave save) {

@@ -26,6 +26,7 @@ import net.ofatech.technicalcore.application.addon.AddonLists;
 import net.ofatech.technicalcore.application.machine.BlockHost;
 import net.ofatech.technicalcore.application.machine.ItemSlots;
 import net.ofatech.technicalcore.application.machine.PipeSlots;
+import net.ofatech.technicalcore.domain.energy.Cable;
 import net.ofatech.technicalcore.domain.line.Face;
 import net.ofatech.technicalcore.domain.machine.FuelType;
 import net.ofatech.technicalcore.domain.machine.MachineType;
@@ -224,7 +225,7 @@ final class HytaleBlockHost implements BlockHost<ItemStack> {
                 .map(HytaleBlockHost::need)
                 .toList();
         List<ItemStack> results = CraftingManager.getOutputItemStacks(recipe);
-        long joules = Math.max(1, Math.round((double) recipe.getTimeSeconds() * watts));
+        long joules = Math.clamp(Math.round((double) recipe.getTimeSeconds() * watts), 1, Cable.MAX);
         return needs.isEmpty() || results.isEmpty()
                 ? null
                 : slots.pick(needs)

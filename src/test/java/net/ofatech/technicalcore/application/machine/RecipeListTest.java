@@ -11,6 +11,7 @@ import net.ofatech.technicalcore.application.addon.AddonLists;
 import net.ofatech.technicalcore.application.event.DomainEventBus;
 import net.ofatech.technicalcore.application.machine.PlacedBlocksTest.Host;
 import net.ofatech.technicalcore.application.machine.PlacedBlocksTest.TextItems;
+import net.ofatech.technicalcore.domain.energy.Cable;
 import net.ofatech.technicalcore.domain.event.Subscription;
 import net.ofatech.technicalcore.domain.guard.DomainException;
 import net.ofatech.technicalcore.domain.line.BlockPos;
@@ -290,6 +291,23 @@ class RecipeListTest {
 
         assertThat(lists.ingredients(lists.machines().find(PRESS).orElseThrow()))
                 .containsExactly(new Ingredient("rock", 1));
+    }
+
+    @Test
+    void anEnergyUpgradeOnTheDearestRecipeStaysAtTheLimit() {
+        lists.upgrades()
+                .add("test", "test:dear", 0, () -> UpgradeType.of("dear").change(UpgradeType.ENERGY, 900));
+        blocks.remove(at);
+        host = load(powered(List.of("dear")));
+        recipe(
+                "test:dear",
+                RecipeType.of(
+                        "Press", Cable.MAX, List.of(new Ingredient("rock", 1)), List.of(new Result("sand", 1, 1_000))));
+        host.inputs.add("rock");
+
+        run(100);
+
+        assertThat(blocks.readout(at).orElseThrow().jobJoules()).isEqualTo(Cable.MAX);
     }
 
     @Test

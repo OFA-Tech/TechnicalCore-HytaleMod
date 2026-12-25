@@ -1371,6 +1371,69 @@ class PlacedBlocksTest {
         assertThat(readout(0).energy()).isEqualTo(2_000);
     }
 
+    @Test
+    void aMachineSlowedBelowOneWattStillWorks() {
+        lists.machines()
+                .add(
+                        "test",
+                        "test:weak",
+                        0,
+                        () -> MachineType.of("Furnace", List.of(MachineType.Tier.of(1_000, 5, Map.of())), 1));
+        lists.upgrades()
+                .add("test", "test:slow", 0, () -> UpgradeType.of("slow").change(UpgradeType.SPEED, -90));
+        Host weak = load(0, BlockKind.MACHINE, "test:weak", typed("test:weak", furnaceWith(1_000, List.of("slow"))));
+        weak.inputs.add("ore");
+
+        run(3_000);
+
+        assertThat(readout(0).watts()).isEqualTo(1);
+        assertThat(readout(0).paidJoules()).isPositive();
+    }
+
+    @Test
+    void upgradesNeverGiveMoreJobsThanATierMayHave() {
+        lists.upgrades()
+                .add("test", "test:many", 0, () -> UpgradeType.of("many").change(UpgradeType.JOBS, 100));
+        lists.upgrades()
+                .add("test", "test:dear", 0, () -> UpgradeType.of("dear").change(UpgradeType.ENERGY, 900));
+        Host furnace = load(0, BlockKind.MACHINE, FURNACE, furnaceWith(10_000_000, List.of("many", "dear")));
+        for (int i = 0; i < 70; i++) {
+            furnace.inputs.add("ore");
+        }
+
+        run(70 * 50);
+
+        assertThat(furnace.inputs).hasSize(6);
+        assertThat(readout(0).jobJoules()).isEqualTo(64 * 5_000);
+    }
+
+    @Test
+    void takingOutAJobsUpgradeLetsTheRunningJobsFinishAndStartsNoNewOne() {
+        lists.upgrades()
+                .add("test", "test:jobs", 0, () -> UpgradeType.of("jobs").change(UpgradeType.JOBS, 1));
+        Host furnace = load(0, BlockKind.MACHINE, FURNACE, furnaceWith(100_000, List.of("jobs")));
+        furnace.inputs.addAll(List.of("ore", "ore", "ore"));
+        run(100);
+        assertThat(furnace.inputs).hasSize(1);
+        assertThat(readout(0).watts()).isEqualTo(1_000);
+
+        blocks.removeUpgrade(at(0), 0, pocket());
+        run(500);
+
+        assertThat(furnace.inputs).hasSize(1);
+        assertThat(readout(0).jobJoules()).isEqualTo(1_000);
+        run(1_000);
+        assertThat(furnace.outputs).hasSize(2);
+        run(2_000);
+        assertThat(furnace.outputs).hasSize(3);
+    }
+
+    private static SavedData typed(String type, SavedData saved) {
+        Map<String, Object> values = new HashMap<>(saved.values());
+        values.put("Type", type);
+        return new SavedData(saved.version(), values);
+    }
+
     private static MachineActions.Purse<String> pocket() {
         return new MachineActions.Purse<>() {
             @Override
@@ -1868,7 +1931,9 @@ class PlacedBlocksTest {
 
         @Override
         public boolean take(List<String> ingredients) {
-            return inputs.containsAll(ingredients) && ingredients.stream().allMatch(inputs::remove);
+            List<String> left = new ArrayList<>(inputs);
+            return ingredients.stream().allMatch(left::remove)
+                    && ingredients.stream().allMatch(inputs::remove);
         }
 
         @Override
