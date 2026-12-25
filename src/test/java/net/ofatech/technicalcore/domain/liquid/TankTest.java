@@ -124,6 +124,17 @@ class TankTest {
         assertThatThrownBy(() -> new TankData("Mod:Water", 1)).isInstanceOf(DomainException.class);
     }
 
+    @Test
+    void theValueStaysWithWhatIsLeftAndWhatIsMoved() {
+        Tank from = tank(new TankData(OIL, 300, 7));
+        Tank to = tank(TankData.EMPTY);
+
+        from.move(0, 100, to);
+
+        assertThat(from.data()).isEqualTo(new TankData(OIL, 200, 7));
+        assertThat(to.data()).isEqualTo(new TankData(OIL, 100, 7));
+    }
+
     private static Tank tank(TankData data) {
         return new Tank(ContentKind.LIQUIDS, 1_000, data);
     }
