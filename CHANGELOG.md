@@ -4,6 +4,7 @@
 
 ### Added
 
+- A machine holding only part of a recipe says on its screen what it waits for. Not tested in the game yet.
 - A block breaker and a block placer, electric, each reaching the one block its marked side points at. They work only in
   land their owner has claimed, never break containers, machines, crops or a block something may rest on, and ask claims
   and other mods through ControlCore. Addons can add their own (`diggers()`). Needs ControlCore 0.26.0. Not tested in the

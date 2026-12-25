@@ -143,7 +143,8 @@ api.recipes().add("mymod", "mymod:sifting", 0, () -> RecipeType.of(
 - The log names a listed recipe, once for each machine type, only when it can never run through pipes there: it names
   more different items by id than the machine has input slots, or more of one of them than its stack holds.
 - With several recipes, a pipe can start a slot for one whose other ingredient never comes. The machine then waits
-  until a player empties the slot. A filter on the pipe face that feeds the machine prevents this, if it lets through
+  until a player empties the slot; pipes never take anything back out of an input. The machine's screen and
+  `Readout.missing` name what it waits for. A filter on the pipe face that feeds the machine prevents this, if it lets through
   only what one recipe needs.
 - A recipe or fuel that causes an error is skipped, and logged once for each kind of error; the others go on. A machine
   type whose recipes cannot be listed gets nothing from pipes.

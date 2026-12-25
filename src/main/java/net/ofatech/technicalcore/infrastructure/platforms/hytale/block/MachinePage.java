@@ -36,6 +36,7 @@ import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.line.Face;
 import net.ofatech.technicalcore.domain.liquid.Contents;
 import net.ofatech.technicalcore.domain.machine.BlockKind;
+import net.ofatech.technicalcore.domain.machine.ItemMatch;
 import net.ofatech.technicalcore.domain.machine.Readout;
 import net.ofatech.technicalcore.domain.machine.SideMode;
 import net.ofatech.technicalcore.domain.machine.TankLine;
@@ -330,6 +331,9 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
             state = state.param("celsius", now.celsius().intValue())
                     .param("needed", now.topCelsius().intValue());
         }
+        if (now.missing() != null) {
+            state = state.param("item", lacked(now.missing()));
+        }
         commands.set("#State.TextSpans", state);
         drawEnergy(commands, now);
         commands.set(
@@ -569,6 +573,17 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
                 button,
                 EventData.of("Action", action).append("Value", value),
                 false);
+    }
+
+    private Message lacked(Readout.Missing missing) {
+        if (missing.content() != null) {
+            // The same name the tank lines of this page give it.
+            return content(missing.content().content());
+        }
+        // A group of items has no name of its own in the game, so its id is shown.
+        return missing.item().by() == ItemMatch.By.ITEM
+                ? name(missing.item().name())
+                : Message.raw(missing.item().name().replace('_', ' '));
     }
 
     private static Message name(String itemId) {

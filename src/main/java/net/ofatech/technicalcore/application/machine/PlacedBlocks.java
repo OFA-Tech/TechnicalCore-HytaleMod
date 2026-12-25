@@ -1341,6 +1341,8 @@ public final class PlacedBlocks<S> {
         /** The temperature a waiting job needs more than, or 0. */
         private int cold;
 
+        private Readout.Missing missing;
+
         private int untilNext;
         private int untilFinish;
         /** Why its rule holds a finished job, as a text key, or empty. */
@@ -1477,6 +1479,7 @@ public final class PlacedBlocks<S> {
                 // What was given off a step ago has had its chance.
                 heatLost |= machine.loseHeat() > 0;
                 cold = 0;
+                missing = null;
             }
             if (entry != null) {
                 machine.resize(capacity());
@@ -1560,6 +1563,16 @@ public final class PlacedBlocks<S> {
                     cold = needed;
                     waits = "technicalcore.machine.tooCold";
                 }
+            }
+            // A machine with a rule takes what its rule says, which nobody else can tell.
+            if (rule == null
+                    && next == null
+                    && waits.isEmpty()
+                    && state == MachineState.IDLE
+                    && machine.data().jobs().isEmpty()
+                    && !host.items().isEmpty()) {
+                missing = lacked();
+                waits = missing == null ? "" : "technicalcore.machine.missingIngredient";
             }
             heated = false;
             heatAllowed = heats() ? machine.heatWanted(heatStep) : 0;
@@ -2051,8 +2064,10 @@ public final class PlacedBlocks<S> {
                                     .mapToLong(job -> job.heat().gives())
                                     .sum(),
                             sides(closed),
-                            data.jobs().stream().map(this::jobLine).toList())
-                    .withReason(reason(data));
+                            data.jobs().stream().map(this::jobLine).toList(),
+                            null)
+                    .withReason(reason(data))
+                    .withMissing(missing);
         }
 
         private Readout.JobLine jobLine(Job<S> job) {
@@ -2175,6 +2190,66 @@ public final class PlacedBlocks<S> {
                 return best;
             }
             return other == null ? best : other;
+        }
+
+        /** @return what the recipe that is closest to starting still lacks, or null */
+        private Readout.Missing lacked() {
+            BlockHost.Partial best = host.partial(entry).orElse(null);
+            for (var listed : lists.runnableRecipes().entrySet()) {
+                RecipeType type = listed.getValue();
+                if (!type.bench().equals(entry.bench())
+                        || !ListedRecipes.hasTanksFor(entry, type, ListedRecipes.LARGEST_PERCENT)) {
+                    continue;
+                }
+                try {
+                    BlockHost.Partial found = partial(listed.getKey(), type);
+                    if (found != null && (best == null || closer(found, best))) {
+                        best = found;
+                    }
+                } catch (RuntimeException | java.lang.Error e) {
+                    lists.skip(AddonLists.RECIPES, listed.getKey(), e);
+                }
+            }
+            return best == null ? null : best.missing();
+        }
+
+        private static boolean closer(BlockHost.Partial one, BlockHost.Partial other) {
+            return one.met() != other.met()
+                    ? one.met() > other.met()
+                    : one.rank().compareTo(other.rank()) < 0;
+        }
+
+        private BlockHost.Partial partial(String id, RecipeType type) {
+            int met = 0;
+            boolean some = false;
+            Readout.Missing first = null;
+            for (var ingredient : type.ingredients()) {
+                if (host.pick(List.of(ingredient)).isPresent()) {
+                    met++;
+                    some = true;
+                } else {
+                    some |= host.pick(List.of(new RecipeType.Ingredient(ingredient.what(), 1)))
+                            .isPresent();
+                    first = first == null ? Readout.Missing.of(ingredient.what()) : first;
+                }
+            }
+            for (ContentAmount used : type.used()) {
+                if (holds(List.of(used), false)) {
+                    met++;
+                    some = true;
+                } else {
+                    some |= holds(List.of(used), true);
+                    first = first == null ? Readout.Missing.of(used) : first;
+                }
+            }
+            int exact = (int) type.ingredients().stream()
+                    .filter(ingredient -> ingredient.what().by() == ItemMatch.By.ITEM)
+                    .count();
+            var rank = new Recipe.Rank(
+                    type.ingredients().size() + type.used().size(),
+                    exact + type.used().size(),
+                    id);
+            return some && first != null ? new BlockHost.Partial(met, rank, first) : null;
         }
 
         /** Recipes that take nothing of what this one takes. */

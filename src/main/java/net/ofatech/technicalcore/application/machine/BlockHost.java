@@ -8,6 +8,7 @@ import java.util.function.Predicate;
 import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.line.Face;
 import net.ofatech.technicalcore.domain.machine.MachineType;
+import net.ofatech.technicalcore.domain.machine.Readout;
 import net.ofatech.technicalcore.domain.machine.Recipe;
 import net.ofatech.technicalcore.domain.machine.RecipeType;
 import net.ofatech.technicalcore.domain.machine.Slots;
@@ -72,6 +73,18 @@ public interface BlockHost<S> {
      */
     default Object itemsNow() {
         return null;
+    }
+
+    /**
+     * A recipe that something in the inputs belongs to, but that lacks something else.
+     *
+     * @param met how many of its ingredients are there in full
+     */
+    record Partial(int met, Recipe.Rank rank, Readout.Missing missing) {}
+
+    /** @return the bench recipe that is closest to starting, if one lacks only part of what it takes */
+    default Optional<Partial> partial(MachineType type) {
+        return Optional.empty();
     }
 
     /** @return ids of what is in its input slots */

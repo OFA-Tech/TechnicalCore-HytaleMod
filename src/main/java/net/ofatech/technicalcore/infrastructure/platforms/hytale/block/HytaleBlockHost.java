@@ -37,6 +37,7 @@ import net.ofatech.technicalcore.domain.machine.BlockKind;
 import net.ofatech.technicalcore.domain.machine.ItemFacts;
 import net.ofatech.technicalcore.domain.machine.ItemMatch;
 import net.ofatech.technicalcore.domain.machine.MachineType;
+import net.ofatech.technicalcore.domain.machine.Readout;
 import net.ofatech.technicalcore.domain.machine.Recipe;
 import net.ofatech.technicalcore.domain.machine.RecipeType;
 import net.ofatech.technicalcore.domain.machine.Surroundings;
@@ -108,6 +109,39 @@ final class HytaleBlockHost implements BlockHost<ItemStack> {
                 .filter(recipe -> recipe != null && wanted.test(recipe))
                 .findFirst()
                 .orElse(null);
+    }
+
+    @Override
+    public Optional<Partial> partial(MachineType type) {
+        ItemSlots<ItemStack> slots = slots();
+        return recipes(type)
+                .map(recipe -> lists.attempt(AddonLists.BENCH, recipe.getId(), () -> partial(recipe, slots))
+                        .orElse(null))
+                .filter(found -> found != null)
+                .min(Comparator.comparingInt((Partial found) -> -found.met()).thenComparing(Partial::rank));
+    }
+
+    private static Partial partial(CraftingRecipe recipe, ItemSlots<ItemStack> slots) {
+        int met = 0;
+        boolean some = false;
+        ItemMatch first = null;
+        for (MaterialQuantity material : recipe.getInput()) {
+            ItemSlots.Need<ItemStack> need = need(material);
+            if (slots.pick(List.of(need)).isPresent()) {
+                met++;
+                some = true;
+                continue;
+            }
+            some |= slots.pick(List.of(new ItemSlots.Need<>(need.matches(), 1))).isPresent();
+            // shortcut: an input named only by a tag index has no name to show, so such a recipe is not reported.
+            ItemMatch named = material.getItemId() != null
+                    ? ItemMatch.item(material.getItemId())
+                    : material.getResourceTypeId() != null
+                            ? ItemMatch.resourceType(material.getResourceTypeId())
+                            : null;
+            first = first == null ? named : first;
+        }
+        return some && first != null ? new Partial(met, rank(recipe), Readout.Missing.of(first)) : null;
     }
 
     private static Recipe.Rank rank(CraftingRecipe recipe) {

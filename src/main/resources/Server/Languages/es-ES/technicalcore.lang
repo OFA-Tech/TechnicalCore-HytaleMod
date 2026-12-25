@@ -283,3 +283,4 @@ items.TechnicalCore_Block_Placer.description = Coloca un bloque en el sitio al q
 lists.diggers = Rompedores y colocadores
 settings.breaker_watts = Rompedor de bloques: potencia (W)
 settings.placer_watts = Colocador de bloques: potencia (W)
+machine.missingIngredient = Esperando {item}

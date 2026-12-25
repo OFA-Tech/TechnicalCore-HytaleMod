@@ -36,6 +36,7 @@ import net.ofatech.technicalcore.domain.pipe.PipeFace;
  * @param sides of a machine, what each face lets through, empty for every other block
  * @param jobs of a machine in no fixed order, empty for every other block; {@code paidJoules} and
  *     {@code jobJoules} are their sums
+ * @param missing what an idle machine waits for beside what is in its inputs, or null
  */
 public record Readout(
         BlockKind kind,
@@ -66,7 +67,20 @@ public record Readout(
         List<TankLine> tanks,
         long heatGiven,
         List<Channel> sides,
-        List<JobLine> jobs) {
+        List<JobLine> jobs,
+        Missing missing) {
+
+    /** An item or a content; exactly one is set. */
+    public record Missing(ItemMatch item, ContentAmount content) {
+
+        public static Missing of(ItemMatch item) {
+            return new Missing(item, null);
+        }
+
+        public static Missing of(ContentAmount content) {
+            return new Missing(null, content);
+        }
+    }
 
     /**
      * A started job of a machine.
@@ -160,7 +174,7 @@ public record Readout(
             long watts) {
         return new Readout(
                 kind, type, access, closed, state, energy, capacity, watts, 0, 0, 0, Map.of(), List.of(), 0, null, null,
-                Map.of(), null, "", null, null, null, false, Map.of(), false, List.of(), 0, List.of(), List.of());
+                Map.of(), null, "", null, null, null, false, Map.of(), false, List.of(), 0, List.of(), List.of(), null);
     }
 
     public Readout withState(State other) {
@@ -197,7 +211,8 @@ public record Readout(
                 tanks,
                 heatGiven,
                 sides,
-                jobs);
+                jobs,
+                missing);
     }
 
     /**
@@ -234,7 +249,8 @@ public record Readout(
                 tanks,
                 heatGiven,
                 sides,
-                jobs);
+                jobs,
+                missing);
     }
 
     /** A warm pipe is never full, so it has no capacity to show. */
@@ -268,7 +284,8 @@ public record Readout(
                 tanks,
                 heatGiven,
                 sides,
-                jobs);
+                jobs,
+                missing);
     }
 
     public Readout withMode(Mode other) {
@@ -317,7 +334,8 @@ public record Readout(
                 tanks,
                 heatGiven,
                 sides,
-                jobs);
+                jobs,
+                missing);
     }
 
     public Readout withFacesChange(boolean can) {
@@ -350,7 +368,8 @@ public record Readout(
                 tanks,
                 heatGiven,
                 sides,
-                jobs);
+                jobs,
+                missing);
     }
 
     public Readout withHeatGiven(long joules) {
@@ -383,7 +402,8 @@ public record Readout(
                 tanks,
                 joules,
                 sides,
-                jobs);
+                jobs,
+                missing);
     }
 
     public Readout withChances(Map<String, Integer> odds) {
@@ -416,7 +436,42 @@ public record Readout(
                 tanks,
                 heatGiven,
                 sides,
-                jobs);
+                jobs,
+                missing);
+    }
+
+    public Readout withMissing(Missing what) {
+        return new Readout(
+                kind,
+                type,
+                access,
+                closed,
+                state,
+                energy,
+                capacity,
+                watts,
+                paidJoules,
+                jobJoules,
+                tier,
+                nextPrice,
+                upgrades,
+                upgradeSlots,
+                mode,
+                turning,
+                pipe,
+                contents,
+                reason,
+                celsius,
+                topCelsius,
+                made,
+                facesChange,
+                chances,
+                losesContents,
+                tanks,
+                heatGiven,
+                sides,
+                jobs,
+                what);
     }
 
     public boolean showsEnergyBar() {
@@ -462,6 +517,7 @@ public record Readout(
                 tanks,
                 heatGiven,
                 sides,
-                jobs);
+                jobs,
+                missing);
     }
 }

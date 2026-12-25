@@ -283,3 +283,4 @@ items.TechnicalCore_Block_Placer.description = Places a block where its marked s
 lists.diggers = Breakers and placers
 settings.breaker_watts = Block breaker: power (W)
 settings.placer_watts = Block placer: power (W)
+machine.missingIngredient = Waiting for {item}

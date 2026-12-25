@@ -3393,6 +3393,49 @@ class PlacedBlocksTest {
     private static final RecipeType.Ingredient ORE = new RecipeType.Ingredient("ore", 1);
 
     /** One item, once for each of {@code count}, into as many bars. */
+    @Test
+    void anIngredientWhosePartnerIsNotThereWaitsAndTheScreenNamesThePartner() {
+        lists.recipes()
+                .add(
+                        "test",
+                        "test:alloy",
+                        0,
+                        () -> new RecipeType(
+                                "Furnace",
+                                500,
+                                List.of(new RecipeType.Ingredient("copper", 1), new RecipeType.Ingredient("tin", 2)),
+                                List.of(new RecipeType.Result("bronze", 1, 1_000)),
+                                List.of(),
+                                List.of()));
+        Host host = load(0, BlockKind.MACHINE, FURNACE, furnaceWith(2_000, List.of()));
+        host.inputs.addAll(List.of("copper", "tin"));
+
+        run(2_000);
+
+        assertThat(host.inputs).containsExactly("copper", "tin");
+        assertThat(readout(0).reason()).isEqualTo("technicalcore.machine.missingIngredient");
+        assertThat(readout(0).missing()).isEqualTo(Readout.Missing.of(ItemMatch.item("tin")));
+
+        host.inputs.add("tin");
+        run(2_000);
+
+        assertThat(host.inputs).isEmpty();
+        assertThat(readout(0).reason()).isEmpty();
+        assertThat(readout(0).missing()).isNull();
+    }
+
+    @Test
+    void theBenchRecipeThatLacksSomethingIsNamedToo() {
+        Host host = load(0, BlockKind.MACHINE, FURNACE, furnaceWith(2_000, List.of()));
+        host.partial = new BlockHost.Partial(
+                1, new Recipe.Rank(2, 2, "bench"), Readout.Missing.of(ItemMatch.resourceType("Wood_Trunk")));
+        host.inputs.add("stick");
+
+        run(2_000);
+
+        assertThat(readout(0).missing()).isEqualTo(host.partial.missing());
+    }
+
     private void addPressing(String id, String item, int count, int bars) {
         lists.recipes()
                 .add(
@@ -4162,6 +4205,13 @@ class PlacedBlocksTest {
         }
 
         int recipeAsks;
+
+        Partial partial;
+
+        @Override
+        public Optional<Partial> partial(MachineType type) {
+            return Optional.ofNullable(partial);
+        }
 
         boolean untold;
 
