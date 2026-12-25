@@ -46,17 +46,19 @@ class MachineTest {
 
     @Test
     void jobsTakeTurnsWhenThereIsLittlePower() {
+        FakeSlots wide = new FakeSlots(2, "ore", "ore");
         Machine<String> machine = machine(2);
-        machine.step(SMELT, slots, 1, 2);
-        machine.step(SMELT, slots, 1, 2);
+        machine.step(SMELT, wide, 1, 2);
+        machine.step(SMELT, wide, 1, 2);
 
         // The first two steps emptied most of the buffer. Now it gets less in each step than one job takes.
-        machine.step(null, slots, 1_000, 2);
+        machine.step(null, wide, 1_000, 2);
         for (int i = 0; i < 10; i++) {
             machine.receive(10);
-            machine.step(null, slots, 60, 2);
+            machine.step(null, wide, 60, 2);
         }
 
+        assertThat(machine.data().jobs()).hasSize(2);
         assertThat(machine.data().jobs())
                 .extracting(Job::paid)
                 .allSatisfy(paid -> assertThat(paid).isGreaterThanOrEqualTo(50L));
