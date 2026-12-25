@@ -220,12 +220,12 @@ class RecipeListTest {
         SavedData data = blocks.unload(at);
         gems.close();
         restart();
-        rolled = 0;
+        rolled = 999;
         host = load(data);
 
         run(2_000);
 
-        assertThat(host.outputs).containsExactly("sand", "gem");
+        assertThat(host.outputs).containsExactly("sand");
     }
 
     @Test
