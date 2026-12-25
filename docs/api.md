@@ -257,6 +257,49 @@ A boiler and a steam engine are converters too:
 - If your entry stays under its id but can no longer hold what a placed block has inside, such as a boiler that becomes
   a plain converter, the block is off and keeps everything until an entry that fits is back.
 
+## A machine with your own code
+
+`MachineType.rule(...)` gives a machine a `MachineRule`. `exampleaddon/` has a full one: every fifth job of its tannery
+gives one more, counted in the block's memory, and an upgrade with a value of its own changes how often.
+
+```java
+api.machines().add("mymod", "mymod:kiln", 0, () -> MachineType.of("Furnace", tiers, 2)
+        .rule(new MachineRule() {
+            @Override
+            public Next next(MachineView view) {
+                return view.block().around().openSky() ? Next.usual() : Next.none("mymod.needs_sky");
+            }
+
+            @Override
+            public Finish finish(MachineView view, JobView job) {
+                return Finish.giveResults();
+            }
+        }));
+```
+
+- `next` answers `Next.usual()` (bench and listed recipes, as without a rule), `Next.job(recipe)` (a job you make up;
+  its bench is not looked at, and its ingredients must be in the input slots) or `Next.none(textKey)`. It is asked while
+  the machine has room for another job, when its slots, tanks or upgrades changed, and otherwise once a second.
+- `share` works as for a source, and says whether started jobs go on and how fast.
+- `finish` is asked once when the work of a job is done: `Finish.giveResults()`, `Finish.add(items, contents)` or
+  `Finish.waiting(textKey)`, which asks again after a second.
+- A job you make up passes the same checks as a listed recipe. Contents that `finish` adds count against what went
+  into that job beyond what it already pours; more than that stops the block. So does adding more than the output
+  slots or tanks could ever hold. As for recipes, **items carry no energy in this check**: never turn contents or power
+  into a fuel item or a charged battery.
+- You cannot take results away, and a job or an addition has at most 16 results.
+- Pipes know only bench and listed recipes. They bring nothing for a job you make up.
+- The thread, the time limit of five slow calls and what happens when your code fails are as for a source.
+- `view.block()` has the position, owner, surroundings, item ids in the input slots, tier, the sum of each upgrade
+  value and the memory. `view.tanks()` is what the screen shows of the tanks.
+- A machine takes an upgrade that changes only values of your own if it has a rule. Name them with your mod id.
+
+**Memory** is what one block remembers, also for rules of sources and converters:
+`view.block().memory().read()` and `.write(new SavedData(version, values))`, with maps, lists, texts, numbers and
+booleans. Its size is at most 4096: each key and text counts its length, and each value 8 more; writing more stops the
+block. It is saved with the block, kept while your mod is missing, and gone when the block is broken. A write is dropped
+if the call throws or `finish` adds more than it may. A job you make up that is then refused still keeps it.
+
 ## A source that burns your own things
 
 ```java

@@ -7,8 +7,8 @@ import net.ofatech.technicalcore.domain.guard.DomainException;
 import net.ofatech.technicalcore.domain.save.SavedData;
 
 /**
- * What one block remembers for its addon. It is saved with the block. What a call writes is kept only if its answer is
- * accepted. Write it and read it with a {@link net.ofatech.technicalcore.domain.save.SaveFormat} of your own.
+ * What one block remembers for its addon. It is saved with the block. What a call writes is dropped if the call
+ * fails. Write it and read it with a {@link net.ofatech.technicalcore.domain.save.SaveFormat} of your own.
  */
 public final class Memory {
 

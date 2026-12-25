@@ -4,6 +4,8 @@
 
 ### Added
 
+- Other mods can give a machine code of its own (`MachineRule`): it makes up jobs, holds them, adds to their results
+  and remembers things per block. Sources and converters remember too. Not tested in the game yet.
 - A block whose saved data cannot be read can be used and broken by admins only.
 - The base of TechnicalCore: mod identity, runtime, public API entry point (`TechnicalCoreApi`), build and release
   workflows.

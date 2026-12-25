@@ -69,6 +69,8 @@ Each row is a guess from the 0.8.3 source. "Steps" are the numbered checks in `t
 | 43 | A finished job too large for its tank after a capacity upgrade is taken out is poured over the size into empty tanks; one that only lacks room waits and says so | Take the upgrade out during a job, with full and with empty output tanks | Correct `Machine.step` or `MachineTanks` |
 | 44 | A full output lets another recipe start that takes none of the same items or contents, for a bench recipe and for a listed one; taking from the output then keeps the room for the best recipe for a minute, and the screen says so; a recipe that would not fit empty outputs keeps no room, and the screen says why | Fill the output, then offer the ingredients of a second recipe | Correct `PlacedBlocks.recipe` |
 | 45 | An addon's code reads the block types beside its block: the right id on each side, nothing for air or an area that is not loaded, and on a moving grid the blocks of that grid | A source with a rule that logs `view.around().block(face)`, at a chunk edge and on a ship | Correct `HytaleSurroundings.block` |
+| 46 | The tannery of `exampleaddon/` gives one more on every fifth job, on every fourth with an iron bar as upgrade, and keeps its count over a restart and a chunk unload | Install the example addon, tan 10 hides, restart between | Correct the rule code in `PlacedBlocks.MachineBody` or the saved `Memory` |
+| 47 | A rule that waits or answers none shows its text on the machine screen, and a rule that throws stops only its own machine with one log line, on the thread of its world | A test addon with such a rule in two worlds | Correct `MachinePage` or `MachineBody.step` |
 
 ## Who can remove a private machine
 
