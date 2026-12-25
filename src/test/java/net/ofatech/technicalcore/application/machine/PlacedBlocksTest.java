@@ -2583,6 +2583,30 @@ class PlacedBlocksTest {
         assertThat(log.lines).filteredOn(line -> line.contains("another mod")).isNotEmpty();
     }
 
+    @Test
+    void aTargetThatKeepsThrowingIsTriedLessAndLessOften() {
+        addLate();
+        block(2, "test:water", 100_000);
+        Host host = pipe(1, 2, 0);
+        host.own.remove(Face.WEST);
+        Foreign foreign = new Foreign(0);
+        foreign.breaks = "receive";
+        host.beside.put(Face.WEST, foreign);
+
+        List<Integer> tries = new ArrayList<>();
+        for (int millis = 0; millis < 60_000 && tries.size() < 6; millis += 250) {
+            int before = foreign.calls;
+            run(250);
+            if (foreign.calls > before) {
+                tries.add(millis);
+            }
+        }
+
+        assertThat(tries).hasSize(6);
+        assertThat(tries.get(5) - tries.get(4)).isGreaterThanOrEqualTo(8_000);
+        assertThat(tries.get(1) - tries.get(0)).isLessThan(4_000);
+    }
+
     @ParameterizedTest
     @CsvSource({"cargo, false", "identity, false", "slots, false", "offered, false", "move, false", "move, true"})
     void aForeignSourceThatThrowsDropsOutAlone(String method, boolean after) {
