@@ -324,17 +324,18 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
                 });
     }
 
-    private void drawReadout(UICommandBuilder commands, Readout now) {
+    Message stateLine(Readout now) {
         Message state =
                 Message.translation(now.reason().isEmpty() ? "technicalcore.state." + now.state() : now.reason());
         if (now.celsius() != null && now.topCelsius() != null) {
             state = state.param("celsius", now.celsius().intValue())
                     .param("needed", now.topCelsius().intValue());
         }
-        if (now.missing() != null) {
-            state = state.param("item", lacked(now.missing()));
-        }
-        commands.set("#State.TextSpans", state);
+        return now.missing() == null ? state : state.param("item", lacked(now.missing()));
+    }
+
+    private void drawReadout(UICommandBuilder commands, Readout now) {
+        commands.set("#State.TextSpans", stateLine(now));
         drawEnergy(commands, now);
         commands.set(
                 "#Power.TextSpans",
