@@ -1366,8 +1366,7 @@ public final class PlacedBlocks<S> {
                     continue;
                 }
                 boolean small = !ListedRecipes.hasTanksFor(entry, type, percent(UpgradeType.CAPACITY));
-                // A recipe that does not fit only matters while there is nothing else to run.
-                if (best != null && (small || best.rank().compareTo(rank) <= 0)) {
+                if (best != null && best.rank().compareTo(rank) <= 0) {
                     continue;
                 }
                 try {

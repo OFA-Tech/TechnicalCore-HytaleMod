@@ -514,6 +514,9 @@ class RecipeListTest {
             for (int again = 0; again < 2; again++) {
                 assertThat(kept.starts(lists, "press", 100, recipes, "rock", List.of(), 2, stacks))
                         .isTrue();
+                // Other tanks are another question.
+                assertThat(kept.starts(lists, "press", 200, List.of(), "rock", List.of(), 2, stacks))
+                        .isFalse();
                 assertThat(kept.starts(lists, "press", 100, recipes, "coal", List.of(), 2, stacks))
                         .isFalse();
                 assertThat(kept.starts(lists, "press", 100, recipes, "rock", List.of("coal"), 2, stacks))

@@ -52,6 +52,7 @@ import net.ofatech.technicalcore.domain.machine.UpgradeType;
 import net.ofatech.technicalcore.domain.model.PlayerId;
 import net.ofatech.technicalcore.domain.pipe.Container;
 import net.ofatech.technicalcore.domain.pipe.ContentKind;
+import net.ofatech.technicalcore.domain.pipe.FaceMode;
 import net.ofatech.technicalcore.domain.pipe.PipeSave;
 import net.ofatech.technicalcore.domain.pipe.PipeType;
 import net.ofatech.technicalcore.domain.rotation.ConverterData;
@@ -2053,6 +2054,35 @@ class PlacedBlocksTest {
         var one = new PipeRecipes.Candidate<String>("recipes", "test:one", List::of);
         assertThat(kept.get(lists, WASHER, 100, List::of)).isEmpty();
         assertThat(kept.get(lists, WASHER, 200, () -> List.of(one))).hasSize(1);
+    }
+
+    @Test
+    void aMachineWithSomethingElseToRunDoesNotSayThatATankIsTooSmall() {
+        addWasher(20, 100);
+        var dirt = List.of(new RecipeType.Ingredient("dirt", 1));
+        addWashing("technicalcore", "technicalcore:a", dirt, 40);
+        addWashing("technicalcore", "technicalcore:b", dirt, 10);
+        Host host = load(0, BlockKind.MACHINE, WASHER, washer(List.of(), List.of(tank(true, "test:water", 20))));
+        host.full = true;
+        host.inputs.add("dirt");
+
+        run(1_000);
+
+        assertThat(blocks.readout(at(0)).orElseThrow().reason()).isNotEqualTo("technicalcore.machine.tankTooSmall");
+    }
+
+    @Test
+    void aPipeIsToldHowLargeTheTanksOfAMachineAreNow() {
+        addBiggerTanks();
+        addLate();
+        addWasher(1_000, 20);
+        load(0, BlockKind.MACHINE, WASHER, washer(List.of("big"), List.of()));
+        Host pipe = load(1, BlockKind.PIPE, "late:pipe", null);
+        pipe.own.put(Face.values()[0], at(0));
+
+        blocks.mayTouch(at(1), Face.values()[0], FaceMode.PULL);
+
+        assertThat(pipe.tankPercent).isEqualTo(200);
     }
 
     @Test
