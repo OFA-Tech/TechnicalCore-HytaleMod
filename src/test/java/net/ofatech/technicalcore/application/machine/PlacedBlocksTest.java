@@ -2072,6 +2072,18 @@ class PlacedBlocksTest {
     }
 
     @Test
+    void aTankIsNotCalledTooSmallForALiquidThatIsNotThere() {
+        addWasher(1_000, 20);
+        addWashing("technicalcore", "technicalcore:wash", List.of(new RecipeType.Ingredient("dirt", 1)), 40);
+        Host host = load(0, BlockKind.MACHINE, WASHER, washer(List.of(), List.of()));
+        host.inputs.add("dirt");
+
+        run(1_000);
+
+        assertThat(blocks.readout(at(0)).orElseThrow().reason()).isNotEqualTo("technicalcore.machine.tankTooSmall");
+    }
+
+    @Test
     void aPipeIsToldHowLargeTheTanksOfAMachineAreNow() {
         addBiggerTanks();
         addLate();
