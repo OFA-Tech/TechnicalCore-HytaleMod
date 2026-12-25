@@ -17,6 +17,14 @@ public interface Surroundings {
     /** @return the light of the sun from the time of day alone, 0 to 1,000 */
     int daylight();
 
+    /**
+     * What a solar panel goes by: the {@link #daylight} times how strong the sun is in this world, never above 1,000.
+     * The same as the daylight unless a mod added a sun strength.
+     */
+    default int sunlight() {
+        return daylight();
+    }
+
     /** @return whether nothing opaque is above the block */
     boolean openSky();
 

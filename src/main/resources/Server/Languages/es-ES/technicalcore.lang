@@ -186,6 +186,7 @@ lists.pipes = Tuberías
 lists.tanks = Tanques
 lists.contentKinds = Tipos de contenido
 lists.powerKinds = Tipos de energía
+lists.sunStrengths = Intensidad del sol
 lists.users = Consumidores de energía
 lists.contentEnergies = Energía de los contenidos
 contents.items = Objetos

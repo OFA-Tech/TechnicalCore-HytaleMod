@@ -9,11 +9,14 @@ import net.ofatech.technicalcore.domain.rule.BlockView;
 final class CallSurroundings implements Surroundings {
 
     private final Surroundings of;
+    private final double sun;
     private final Thread during = Thread.currentThread();
     private volatile boolean over;
 
-    CallSurroundings(Surroundings of) {
+    /** @param sun how strong the sun is here, Earth being 1 */
+    CallSurroundings(Surroundings of, double sun) {
         this.of = of;
+        this.sun = sun;
     }
 
     static void end(BlockView view) {
@@ -32,6 +35,11 @@ final class CallSurroundings implements Surroundings {
     @Override
     public int daylight() {
         return open().daylight();
+    }
+
+    @Override
+    public int sunlight() {
+        return (int) Math.min(1_000, Math.round(open().daylight() * sun));
     }
 
     @Override

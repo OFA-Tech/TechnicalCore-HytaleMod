@@ -10,6 +10,8 @@
   keeps it. Saves now name the kind, so an older version refuses them.
 - Fixed: an addon's line rule cannot create or lose energy by changing its answer or blocks while asked; our own kinds
   of power cannot be redefined; a failing line is logged once; one slow kind does not pause another.
+- Added: a mod can say how strong the sun is in each world (`sunStrengths()`). Solar panels, ours and those that read
+  `around().sunlight()`, follow it up to their rating. Without such a mod nothing changes.
 - Fixed: an older version refuses a block whose addon keeps a memory, instead of dropping it; a recipe that can never
   fit the outputs no longer holds back another one; a job made up by an addon that can never fit is not started;
   another mod's container that keeps throwing is tried less often; an addon cannot use what is around a block later.

@@ -7,6 +7,7 @@ import net.ofatech.technicalcore.api.TechnicalCoreApi;
 import net.ofatech.technicalcore.api.TechnicalCoreEvents;
 import net.ofatech.technicalcore.application.addon.AddonLists;
 import net.ofatech.technicalcore.domain.energy.PowerKind;
+import net.ofatech.technicalcore.domain.energy.SunStrength;
 import net.ofatech.technicalcore.domain.event.Subscription;
 import net.ofatech.technicalcore.domain.liquid.ContentEnergy;
 import net.ofatech.technicalcore.domain.liquid.TankType;
@@ -109,6 +110,11 @@ public final class TechnicalCoreApiService implements TechnicalCoreApi {
     @Override
     public AddonList<PowerKind> powerKinds() {
         return lists.powerKinds();
+    }
+
+    @Override
+    public AddonList<SunStrength> sunStrengths() {
+        return lists.sunStrengths();
     }
 
     @Override

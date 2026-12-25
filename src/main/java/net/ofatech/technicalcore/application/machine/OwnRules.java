@@ -21,7 +21,7 @@ final class OwnRules {
         if (!view.around().openSky()) {
             return NO_SKY;
         }
-        int light = view.around().daylight();
+        int light = view.around().sunlight();
         return light > 0 ? Share.of(light) : Share.none("technicalcore.reason.night");
     }
 

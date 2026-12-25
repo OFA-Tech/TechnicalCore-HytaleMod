@@ -3,6 +3,8 @@ package net.ofatech.technicalcore.application.machine;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -11,6 +13,8 @@ import net.ofatech.technicalcore.application.event.DomainEventBus;
 import net.ofatech.technicalcore.application.machine.PlacedBlocksTest.Host;
 import net.ofatech.technicalcore.application.machine.PlacedBlocksTest.TextItems;
 import net.ofatech.technicalcore.domain.energy.PowerKind;
+import net.ofatech.technicalcore.domain.energy.SunStrength;
+import net.ofatech.technicalcore.domain.event.Subscription;
 import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.line.Face;
 import net.ofatech.technicalcore.domain.machine.BlockKind;
@@ -41,6 +45,8 @@ class SourceRuleTest {
     private int daylight = 1_000;
     private int asked;
     private BlockView seen;
+    private int light;
+    private int seenDaylight;
     private boolean broken;
 
     private Share sun(BlockView view) {
@@ -49,7 +55,8 @@ class SourceRuleTest {
         if (broken) {
             throw new IllegalStateException("addon bug");
         }
-        int light = view.around().daylight();
+        light = view.around().sunlight();
+        seenDaylight = view.around().daylight();
         return light == 0 ? Share.none("test.night") : Share.of(light);
     }
 
@@ -141,6 +148,105 @@ class SourceRuleTest {
         run(50);
 
         assertThat(refused[0]).isTrue();
+    }
+
+    /** The daylight a panel is told, five seconds after it was placed. */
+    private int lightUnder(SunStrength sun) {
+        lists.sunStrengths().add("test", "test:planets", 0, () -> sun);
+        panel(this::sun);
+        load(0, PANEL, null);
+        run(5_000);
+        return light;
+    }
+
+    @Test
+    void aWeakerSunGivesLessDaylight() {
+        daylight = 1_000;
+        assertThat(lightUnder(world -> 0.43)).isEqualTo(430);
+        // The time of day alone, as documented.
+        assertThat(seenDaylight).isEqualTo(1_000);
+        assertThat(readout(0).energy()).isEqualTo(430);
+        assertThat(blocks.problems()).isEmpty();
+    }
+
+    @Test
+    void aStrongerSunNeverGivesMoreThanFullDaylight() {
+        daylight = 100;
+        assertThat(lightUnder(world -> 6.7)).isEqualTo(670);
+
+        daylight = 1_000;
+        run(5_000);
+        assertThat(light).isEqualTo(1_000);
+    }
+
+    @Test
+    void nightStaysNightUnderAnySun() {
+        daylight = 0;
+        assertThat(lightUnder(world -> 6.7)).isZero();
+    }
+
+    @Test
+    void anAnswerThatMakesNoSenseCountsAsEarthAndIsLoggedOnce() {
+        for (double wrong : new double[] {-1, Double.NaN, Double.POSITIVE_INFINITY, 101}) {
+            log.lines.clear();
+            Subscription added = lists.sunStrengths().add("test", "test:planets", 0, () -> world -> wrong);
+            panel(this::sun);
+            load(0, PANEL, null);
+
+            run(15_000);
+
+            assertThat(light).as("%s", wrong).isEqualTo(1_000);
+            assertThat(log.lines).as("%s", wrong).hasSize(1);
+            blocks.unload(at(0));
+            added.close();
+        }
+    }
+
+    @Test
+    void aSunThatThrowsOrIsSlowCountsAsEarth() {
+        assertThat(lightUnder(world -> {
+                    throw new AssertionError("addon");
+                }))
+                .isEqualTo(1_000);
+
+        lists.sunStrengths().add("test", "test:planets", 0, () -> world -> {
+            nanos += 11_000_000;
+            return 0.5;
+        });
+        run(5_000);
+
+        assertThat(light).isEqualTo(1_000);
+        assertThat(blocks.problems()).isEmpty();
+    }
+
+    @Test
+    void theSunIsAskedOnceASecondForAWorldAndNotForEachPanel() {
+        List<String> worlds = new ArrayList<>();
+        lightUnder(world -> {
+            worlds.add(world);
+            return 1;
+        });
+        load(2, PANEL, null);
+        run(50);
+        assertThat(worlds).containsExactly("world");
+
+        nanos += 1_000_000_000;
+        run(5_000);
+        assertThat(worlds).hasSize(2);
+    }
+
+    @Test
+    void theSunWithTheHighestPriorityCountsUntilItIsTakenOut() {
+        lists.sunStrengths().add("test", "test:low", 0, () -> world -> 0.5);
+        Subscription high = lists.sunStrengths().add("test", "test:high", 5, () -> world -> 0.2);
+        panel(this::sun);
+        load(0, PANEL, null);
+        run(5_000);
+        assertThat(light).isEqualTo(200);
+
+        high.close();
+        run(5_000);
+        assertThat(light).isEqualTo(500);
     }
 
     @Test

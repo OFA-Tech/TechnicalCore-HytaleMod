@@ -7,7 +7,7 @@ API survives Hytale updates.
 
 | Type | Purpose |
 |---|---|
-| `TechnicalCoreApi` | entry point: `get()`, `find()`, `apiVersion()`, `events()`, `blocks()`, `guardPipes()` and the lists `machines()`, `sources()`, `stores()`, `lines()`, `fuels()`, `upgrades()`, `recipes()`, `converters()`, `pipes()`, `tanks()`, `contentKinds()`, `contentEnergies()`, `powerKinds()`, `users()` |
+| `TechnicalCoreApi` | entry point: `get()`, `find()`, `apiVersion()`, `events()`, `blocks()`, `guardPipes()` and the lists `machines()`, `sources()`, `stores()`, `lines()`, `fuels()`, `upgrades()`, `recipes()`, `converters()`, `pipes()`, `tanks()`, `contentKinds()`, `contentEnergies()`, `powerKinds()`, `users()`, `sunStrengths()` |
 | `TechnicalCoreEvents` | `subscribe(eventType, listener)` returning a closable `Subscription` |
 | `AddonList<T>` | a list other mods add entries to; a broken entry is skipped and named in the log |
 | `BlocksApi` | read a placed block, or change it for a player |
@@ -208,7 +208,7 @@ A source burns fuel unless you give it a rule. Then your code decides how much o
 ```java
 api.sources().add("mymod", "mymod:panel", 0, () -> SourceType.of(PowerKind.ELECTRICITY, 200)
         .rule(view -> view.around().openSky()
-                ? Share.of(view.around().daylight())
+                ? Share.of(view.around().sunlight())
                 : Share.none("mymod.no_sky")));
 ```
 
@@ -227,6 +227,19 @@ api.sources().add("mymod", "mymod:panel", 0, () -> SourceType.of(PowerKind.ELECT
 `SourceType.turnedByHand(force, topSpeed, pressMillis)` turns a shaft for a while after a player presses the button on its
 screen, or after `api.blocks().press(player, at)`. Pressing again before that starts the time again and adds nothing. The
 shaft reacts to a press at once, not only every 5 seconds. It takes no rule.
+
+## How strong the sun is
+
+A mod that knows its planets can say it, and solar panels follow:
+
+```java
+api.sunStrengths().add("mymod", "mymod:planets", 0, () -> world -> world.equals("mars") ? 0.43 : 1);
+```
+
+- 1 is Earth, and every world is 1 while no mod says otherwise. The first entry by priority, then mod id, is asked.
+- It is asked for a world at most once a second. An answer outside 0 to 100, an error or more than 10 ms counts as 1.
+- `around().sunlight()` is the daylight times this, never above 1,000, so a panel never gives more than its rating.
+  Night stays night. `around().daylight()` stays the time of day alone.
 
 ## A converter with your own code
 

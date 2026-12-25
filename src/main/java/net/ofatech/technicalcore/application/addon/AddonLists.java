@@ -10,12 +10,15 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BooleanSupplier;
+import java.util.function.LongSupplier;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 import net.ofatech.controlcore.api.ClashesApi;
 import net.ofatech.controlcore.domain.model.text.Text;
 import net.ofatech.technicalcore.api.AddonList;
 import net.ofatech.technicalcore.domain.energy.PowerKind;
+import net.ofatech.technicalcore.domain.energy.SunStrength;
+import net.ofatech.technicalcore.domain.guard.DomainException;
 import net.ofatech.technicalcore.domain.liquid.ContentAmount;
 import net.ofatech.technicalcore.domain.liquid.ContentEnergy;
 import net.ofatech.technicalcore.domain.liquid.TankType;
@@ -64,12 +67,17 @@ public final class AddonLists {
     private final AddonList<ContentKind> contentKinds;
     private final AddonList<PowerKind> powerKinds;
     private final AddonList<ContentEnergy> contentEnergies;
+    private final AddonList<SunStrength> sunStrengths;
     private final Map<String, Long> energyValues = new ConcurrentHashMap<>();
     /** Contents nothing priced, by the count of list changes at which that was seen. */
     private final Map<String, Long> unpriced = new ConcurrentHashMap<>();
 
     private final PipeRules pipeRules;
     private volatile Ranked rankedFuels;
+    private final Map<String, Sun> suns = new ConcurrentHashMap<>();
+
+    /** @param at the {@link #changes} the sun was asked at */
+    private record Sun(long at, long asked, double strength) {}
 
     /** @param at the {@link #changes} this order was made at */
     private record Ranked(long at, List<Map.Entry<String, FuelType>> fuels) {}
@@ -91,6 +99,7 @@ public final class AddonLists {
         contentKinds = list("contentKinds", "Kinds of contents", "content kind", true);
         contentEnergies = list("contentEnergies", "Energy in contents", "content energy");
         powerKinds = list("powerKinds", "Kinds of power", "power kind", true);
+        sunStrengths = list("sunStrengths", "Sun strength", "sun strength");
         pipeRules = new PipeRules(log);
     }
 
@@ -263,6 +272,47 @@ public final class AddonLists {
 
     public AddonList<PowerKind> powerKinds() {
         return powerKinds;
+    }
+
+    public AddonList<SunStrength> sunStrengths() {
+        return sunStrengths;
+    }
+
+    /**
+     * @param nanos a clock that never goes back
+     * @return how strong the sun of a world is, Earth being 1; asked again after a second or a change of the lists
+     */
+    public double sunStrength(String world, LongSupplier nanos) {
+        long at = changes.get();
+        long now = nanos.getAsLong();
+        Sun last = suns.get(world);
+        if (last == null || last.at() != at || now - last.asked() >= 1_000_000_000) {
+            // Not inside compute: no lock of ours is held while the addon's code runs.
+            last = new Sun(at, now, askSun(world, nanos));
+            suns.put(world, last);
+        }
+        return last.strength();
+    }
+
+    private double askSun(String world, LongSupplier nanos) {
+        List<Map.Entry<String, SunStrength>> ranked = ((AddonListService<SunStrength>) sunStrengths).ranked();
+        if (ranked.isEmpty()) {
+            return 1;
+        }
+        String id = ranked.getFirst().getKey();
+        return attempt("sunStrengths", id, () -> {
+                    long start = nanos.getAsLong();
+                    double answer = ranked.getFirst().getValue().of(world);
+                    if (nanos.getAsLong() - start > 10_000_000) {
+                        throw new DomainException("Too slow: its answer took more than 10 ms");
+                    }
+                    // Said this way round, so that not a number fails too.
+                    if (!(answer >= 0 && answer <= 100)) {
+                        throw new DomainException("Its answer must be 0 to 100");
+                    }
+                    return answer;
+                })
+                .orElse(1.0);
     }
 
     public AddonList<ContentKind> contentKinds() {

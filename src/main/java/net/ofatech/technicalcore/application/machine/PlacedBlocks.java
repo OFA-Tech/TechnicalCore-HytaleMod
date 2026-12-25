@@ -3458,7 +3458,7 @@ public final class PlacedBlocks<S> {
         return new BlockView(
                 address(pos),
                 access(pos).owner(),
-                new CallSurroundings(host.around()),
+                new CallSurroundings(host.around(), lists.sunStrength(world, nanos)),
                 host.items(),
                 tier,
                 Map.copyOf(upgrades),
