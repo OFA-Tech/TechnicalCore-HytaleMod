@@ -5,3 +5,5 @@ items.TechnicalCoreExample_Mana_Crystal.description = Makes mana at night.
 items.TechnicalCoreExample_Mana_Vein.name = Mana Vein
 items.TechnicalCoreExample_Mana_Vein.description = Carries mana.
 day = Works only at night
+items.TechnicalCoreExample_Kiln.name = Example Kiln
+items.TechnicalCoreExample_Kiln.description = Makes charcoal with the heat of a pipe beside it.

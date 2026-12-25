@@ -5,3 +5,5 @@ items.TechnicalCoreExample_Mana_Crystal.description = Genera maná de noche.
 items.TechnicalCoreExample_Mana_Vein.name = Vena de maná
 items.TechnicalCoreExample_Mana_Vein.description = Transporta maná.
 day = Solo funciona de noche
+items.TechnicalCoreExample_Kiln.name = Horno de ejemplo
+items.TechnicalCoreExample_Kiln.description = Hace carbón con el calor de un tubo al lado.

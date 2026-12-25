@@ -11,6 +11,8 @@ import net.ofatech.technicalcore.domain.liquid.MachineTanks;
  * @param energy joules in its own buffer
  * @param jobs the started jobs
  * @param tanks what its tanks hold
+ * @param heat joules that delivered jobs give off and no line has taken yet
+ * @param heatCelsius how hot that heat is
  */
 public record MachineData<S>(
         int tier,
@@ -18,7 +20,19 @@ public record MachineData<S>(
         List<S> paidForTier,
         long energy,
         List<Job<S>> jobs,
-        List<MachineTanks.Stored> tanks) {
+        List<MachineTanks.Stored> tanks,
+        long heat,
+        int heatCelsius) {
+    public MachineData(
+            int tier,
+            List<S> upgrades,
+            List<S> paidForTier,
+            long energy,
+            List<Job<S>> jobs,
+            List<MachineTanks.Stored> tanks) {
+        this(tier, upgrades, paidForTier, energy, jobs, tanks, 0, 0);
+    }
+
     /** A machine with nothing in any tank. */
     public MachineData(int tier, List<S> upgrades, List<S> paidForTier, long energy, List<Job<S>> jobs) {
         this(tier, upgrades, paidForTier, energy, jobs, List.of());
@@ -36,7 +50,7 @@ public record MachineData<S>(
                 != tanks.size()) {
             throw new DomainException("A tank is saved twice");
         }
-        if (tier < 1 || energy < 0) {
+        if (tier < 1 || energy < 0 || heat < 0) {
             throw new DomainException("Impossible machine: tier " + tier + ", " + energy + " joules");
         }
     }

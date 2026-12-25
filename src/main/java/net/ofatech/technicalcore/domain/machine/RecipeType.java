@@ -15,6 +15,7 @@ import net.ofatech.technicalcore.domain.liquid.ContentAmount;
  * @param joules energy one job costs
  * @param used what one job takes from the input tanks
  * @param made what one job always pours into the output tanks
+ * @param heat the temperature it needs and the heat it gives off
  */
 public record RecipeType(
         String bench,
@@ -22,7 +23,8 @@ public record RecipeType(
         List<Ingredient> ingredients,
         List<Result> results,
         List<ContentAmount> used,
-        List<ContentAmount> made) {
+        List<ContentAmount> made,
+        RecipeHeat heat) {
 
     /** The most ingredients of one recipe, so that finding who gets which item stays quick. */
     public static final int MAX_INGREDIENTS = 16;
@@ -62,6 +64,7 @@ public record RecipeType(
     public RecipeType {
         Guard.notBlank(bench, "bench");
         Guard.inRange(joules, 1, Cable.MAX, "joules");
+        Guard.notNull(heat, "heat");
         ingredients = List.copyOf(ingredients);
         results = List.copyOf(results);
         used = List.copyOf(used);
@@ -86,6 +89,30 @@ public record RecipeType(
                     (one, more) -> new ContentAmount(one.kind(), one.content(), one.amount() + more.amount()));
         }
         return List.copyOf(once.values());
+    }
+
+    public RecipeType(
+            String bench,
+            long joules,
+            List<Ingredient> ingredients,
+            List<Result> results,
+            List<ContentAmount> used,
+            List<ContentAmount> made) {
+        this(bench, joules, ingredients, results, used, made, RecipeHeat.NONE);
+    }
+
+    /** @return the same recipe, run only with heat hotter than this */
+    public RecipeType needsHeat(int celsius) {
+        return with(new RecipeHeat(celsius, heat.gives(), heat.givenCelsius()));
+    }
+
+    /** @return the same recipe, giving off heat when its results are delivered */
+    public RecipeType givesHeat(long joules, int celsius) {
+        return with(new RecipeHeat(heat.needs(), joules, celsius));
+    }
+
+    private RecipeType with(RecipeHeat other) {
+        return new RecipeType(bench, joules, ingredients, results, used, made, other);
     }
 
     public RecipeType(String bench, long joules, List<Ingredient> ingredients, List<Result> results) {

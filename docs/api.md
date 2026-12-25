@@ -150,6 +150,22 @@ api.recipes().add("mymod", "mymod:sifting", 0, () -> RecipeType.of(
 - A recipe with a result the game does not know is left out.
 - The upgrade value `technicalcore:chance` raises every chance that is not certain, in percent of the chance.
 
+## Recipes with heat
+
+`recipe.needsHeat(celsius)` asks for a lowest temperature and `recipe.givesHeat(joules, celsius)` gives heat off when
+the results are delivered. Rotation stays refused.
+
+- A machine takes heat only with `MachineType.power(PowerKind.HEAT)`: the joules of the job come from the heat pipes
+  beside it, and only from a line hotter than the temperature of the job. Below it the job waits and keeps its progress.
+  Such a machine has no buffer. A recipe with a temperature does not start on a machine that runs on anything else.
+- Heat given off goes into the heat pipes beside the machine, on any machine. A line that only takes part keeps the rest
+  waiting in the machine. Heat that no line can take at all is lost, and the screen says so. This is the one result that
+  does not have to fit: items and contents still all have to.
+- A recipe gives heat above 20 and at most 600 °C. With a temperature of its own it gives none hotter than it needs; on a
+  machine that runs on heat, a recipe without one gives none.
+- The one energy check counts it: what a job pours out and the heat it gives are no more than the contents it uses and
+  the power it pays. Items carry no energy in that check.
+
 ## Liquids and gases in recipes
 
 A `RecipeType` can also take contents from a machine's input tanks (`used`) and pour contents into its output

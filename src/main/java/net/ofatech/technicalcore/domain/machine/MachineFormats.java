@@ -53,8 +53,11 @@ public final class MachineFormats {
             Function<S, Object> writeItem, Function<Object, S> readItem) {
         return format(
                 // Version 2 may hold contents in a job, version 3 in tanks, version 4 a memory and finished jobs. An
-                // older jar would drop them, so it reads them as too new. Version 5 names the kind of power.
+                // older jar would drop them, so it reads them as too new. Version 5 names the kind of power, version 6
+                // may
+                // hold heat.
                 List.of(
+                        UnaryOperator.identity(),
                         UnaryOperator.identity(),
                         UnaryOperator.identity(),
                         UnaryOperator.identity(),
@@ -74,6 +77,10 @@ public final class MachineFormats {
                     if (!data.tanks().isEmpty()) {
                         values.put("Tanks", map(data.tanks(), MachineFormats::tank));
                     }
+                    if (data.heat() > 0) {
+                        values.put("Heat", data.heat());
+                        values.put("HeatAt", data.heatCelsius());
+                    }
                 },
                 values -> new MachineData<>(
                         Math.toIntExact(number(values, "Tier")),
@@ -81,7 +88,9 @@ public final class MachineFormats {
                         map((List<?>) values.get("PaidForTier"), readItem),
                         number(values, "Energy"),
                         jobs(values, readItem),
-                        contents(values, "Tanks", MachineFormats::tank)));
+                        contents(values, "Tanks", MachineFormats::tank),
+                        values.get("Heat") == null ? 0 : number(values, "Heat"),
+                        values.get("HeatAt") == null ? 0 : Math.toIntExact(number(values, "HeatAt"))));
     }
 
     private static <S> Map<String, Object> job(Job<S> job, Function<S, Object> writeItem) {
@@ -112,6 +121,13 @@ public final class MachineFormats {
         }
         if (job.finished()) {
             saved.put("Finished", true);
+        }
+        if (job.heat().needs() > 0) {
+            saved.put("Needs", job.heat().needs());
+        }
+        if (job.heat().gives() > 0) {
+            saved.put("Heat", job.heat().gives());
+            saved.put("HeatAt", job.heat().givenCelsius());
         }
         return saved;
     }
@@ -164,7 +180,11 @@ public final class MachineFormats {
                                                 number(each, "Amount"),
                                                 TankData.savedWorth(each)))),
                         job.get("Spare") == null ? 0 : number(job, "Spare"),
-                        Boolean.TRUE.equals(job.get("Finished"))))
+                        Boolean.TRUE.equals(job.get("Finished")),
+                        new RecipeHeat(
+                                job.get("Needs") == null ? 0 : Math.toIntExact(number(job, "Needs")),
+                                job.get("Heat") == null ? 0 : number(job, "Heat"),
+                                job.get("HeatAt") == null ? 0 : Math.toIntExact(number(job, "HeatAt")))))
                 .toList();
     }
 

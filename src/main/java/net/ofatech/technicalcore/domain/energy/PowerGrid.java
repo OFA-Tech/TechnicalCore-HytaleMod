@@ -167,7 +167,7 @@ public final class PowerGrid {
                             .map(device -> new HeatLoad.Side(device.demand(), device.celsius()))
                             .toList(),
                     attached.stream()
-                            .map(device -> new HeatLoad.Side(device.offer(), device.celsius()))
+                            .map(device -> new HeatLoad.Side(device.offer(), device.offerCelsius()))
                             .toList());
             return (stored, perDegree, limit) -> {
                 HeatLoss loss =

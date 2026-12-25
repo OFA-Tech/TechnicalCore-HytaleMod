@@ -7,6 +7,7 @@ import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.IntSupplier;
+import java.util.function.Predicate;
 import java.util.function.UnaryOperator;
 import net.ofatech.technicalcore.domain.energy.Device;
 import net.ofatech.technicalcore.domain.guard.DomainException;
@@ -33,6 +34,9 @@ public final class Machine<S> implements Device {
     private boolean broken;
 
     private boolean paysContents = true;
+    private boolean paysHeat = true;
+    /** Whether a line took heat since the last {@link #loseHeat}, so a loaded machine gets one try. */
+    private boolean heatTaken = true;
 
     /** @param capacity joules its own buffer holds */
     public Machine(long capacity, MachineData<S> data) {
@@ -133,7 +137,7 @@ public final class Machine<S> implements Device {
             OptionalLong energyIn = tanks.energyOf(next.used());
             if (!room(next, slots, tanks)) {
                 full = true;
-            } else if (energyIn.isPresent() && covers(energyIn.getAsLong(), counted(next.joules()), next.made())) {
+            } else if (energyIn.isPresent() && covers(energyIn.getAsLong(), next.joules(), next.made(), next.heat())) {
                 // Built first: a job that cannot be made must not cost its ingredients.
                 Job<S> job = new Job<>(
                         next.ingredients(),
@@ -143,8 +147,9 @@ public final class Machine<S> implements Device {
                         next.chances(),
                         next.used(),
                         next.made(),
-                        spare(energyIn.getAsLong(), counted(next.joules()), next.made()),
-                        false);
+                        spare(energyIn.getAsLong(), next.joules(), next.made(), next.heat()),
+                        false,
+                        next.heat());
                 Runnable undo = tanks.snapshot();
                 boolean taken = false;
                 try {
@@ -198,6 +203,8 @@ public final class Machine<S> implements Device {
                 // Off the list at once: a later delivery that throws must not bring this one twice.
                 left.remove(i);
                 change(data.energy(), left, tanks);
+                // No save runs between the two: the machine is saved after its step.
+                give(job.heat());
                 finished = true;
             } else {
                 full |= job.done();
@@ -245,13 +252,116 @@ public final class Machine<S> implements Device {
         return given;
     }
 
-    /** Says that the power this machine pays does not count as energy in what it pours out. */
-    public void powerPaysNoContents() {
-        paysContents = false;
+    /**
+     * Says which energy this machine can make of the power it pays.
+     *
+     * @param contents whether it counts as energy in what the machine pours out
+     * @param heat whether it can come out again as heat
+     */
+    public void pays(boolean contents, boolean heat) {
+        paysContents = contents;
+        paysHeat = heat;
     }
 
-    private long counted(long joules) {
-        return paysContents ? joules : 0;
+    /** The one energy check of a job: what it pours and the heat it gives are no more than what goes in. */
+    public boolean covers(long energyIn, long joules, List<MachineTanks.Output> made, RecipeHeat heat) {
+        return covers(energyIn, paysContents ? joules : 0, made)
+                && covers(energyIn - heat.gives(), paysHeat ? joules : 0, made);
+    }
+
+    /** @return the temperature the first unpaid job needs, or -1 if no job is unpaid */
+    public int heatNeeded() {
+        return data.jobs().stream()
+                .filter(job -> !job.done())
+                .mapToInt(job -> job.heat().needs())
+                .findFirst()
+                .orElse(-1);
+    }
+
+    /**
+     * @param most the most heat each job takes in this step
+     * @return what the unpaid jobs can take from a line hotter than {@link #heatNeeded()}
+     */
+    public long heatWanted(long most) {
+        return data.jobs().stream()
+                .filter(servedByHeat())
+                .mapToLong(job -> Math.min(most, job.joules() - job.paid()))
+                .sum();
+    }
+
+    /** Pays heat straight into the jobs, so the temperature it was taken at is the one they need. */
+    public void heat(long joules, long most, IntSupplier roll) {
+        List<Job<S>> jobs = new ArrayList<>(data.jobs());
+        Predicate<Job<S>> served = servedByHeat();
+        long left = joules;
+        for (int i = 0; i < jobs.size() && left > 0; i++) {
+            Job<S> job = jobs.get(i);
+            if (served.test(job)) {
+                long pay = Math.min(Math.min(most, job.joules() - job.paid()), left);
+                jobs.set(i, job.pay(pay, roll));
+                left -= pay;
+            }
+        }
+        change(data.energy(), jobs);
+    }
+
+    private Predicate<Job<S>> servedByHeat() {
+        int needed = heatNeeded();
+        return job -> !job.done() && job.heat().needs() <= needed;
+    }
+
+    /** @return joules of heat the jobs delivered and no line has taken yet */
+    public long heatOwed() {
+        return data.heat();
+    }
+
+    /** @return how hot the owed heat is, the lowest of the jobs it came from */
+    public int heatCelsius() {
+        return data.heatCelsius();
+    }
+
+    public void takeHeat(long joules) {
+        if (joules > 0) {
+            owe(data.heat() - joules, data.heatCelsius());
+            heatTaken = true;
+        }
+    }
+
+    /**
+     * Called once a step. Heat that no line took any of since the last call has nowhere to go; a line that only takes
+     * it slowly keeps the rest waiting.
+     *
+     * @return the heat that is now gone
+     */
+    public long loseHeat() {
+        boolean taken = heatTaken;
+        heatTaken = false;
+        if (taken || data.heat() == 0) {
+            return 0;
+        }
+        long lost = data.heat();
+        owe(0, 0);
+        return lost;
+    }
+
+    private void owe(long heat, int celsius) {
+        data = new MachineData<>(
+                data.tier(),
+                data.upgrades(),
+                data.paidForTier(),
+                data.energy(),
+                data.jobs(),
+                data.tanks(),
+                heat,
+                heat == 0 ? 0 : celsius);
+    }
+
+    private void give(RecipeHeat given) {
+        if (given.gives() > 0) {
+            owe(
+                    Math.addExact(data.heat(), given.gives()),
+                    data.heat() == 0 ? given.givenCelsius() : Math.min(data.heatCelsius(), given.givenCelsius()));
+        }
     }
 
     /** An energy too large to count pays for nothing. */
@@ -264,10 +374,17 @@ public final class Machine<S> implements Device {
         }
     }
 
-    /** Only asked of a job that {@link #covers} allows. A number too large to count is nothing left over. */
-    private static long spare(long energyIn, long joules, List<MachineTanks.Output> made) {
+    /**
+     * What a rule may still add in contents. Only asked of a job that {@link #covers} allows. A number too large to
+     * count is nothing left over.
+     */
+    private long spare(long energyIn, long joules, List<MachineTanks.Output> made, RecipeHeat heat) {
         try {
-            return Math.subtractExact(joules, Math.subtractExact(energy(made), energyIn));
+            long poured = Math.subtractExact(energy(made), energyIn);
+            long contents = Math.subtractExact(paysContents ? joules : 0, poured);
+            long all = Math.subtractExact(paysHeat ? joules : 0, Math.addExact(poured, heat.gives()));
+            // Without heat only the first counts, as before heat existed.
+            return heat.gives() == 0 ? contents : Math.min(contents, all);
         } catch (ArithmeticException e) {
             return 0;
         }
@@ -318,7 +435,15 @@ public final class Machine<S> implements Device {
         }
         List<S> all = new ArrayList<>(data.paidForTier());
         all.addAll(paid);
-        data = new MachineData<>(data.tier() + 1, data.upgrades(), all, data.energy(), data.jobs(), data.tanks());
+        data = new MachineData<>(
+                data.tier() + 1,
+                data.upgrades(),
+                all,
+                data.energy(),
+                data.jobs(),
+                data.tanks(),
+                data.heat(),
+                data.heatCelsius());
         capacity = newCapacity;
     }
 
@@ -334,11 +459,27 @@ public final class Machine<S> implements Device {
     }
 
     private void change(List<S> upgrades) {
-        data = new MachineData<>(data.tier(), upgrades, data.paidForTier(), data.energy(), data.jobs(), data.tanks());
+        data = new MachineData<>(
+                data.tier(),
+                upgrades,
+                data.paidForTier(),
+                data.energy(),
+                data.jobs(),
+                data.tanks(),
+                data.heat(),
+                data.heatCelsius());
     }
 
     private void change(long energy, List<Job<S>> jobs) {
-        data = new MachineData<>(data.tier(), data.upgrades(), data.paidForTier(), energy, jobs, data.tanks());
+        data = new MachineData<>(
+                data.tier(),
+                data.upgrades(),
+                data.paidForTier(),
+                energy,
+                jobs,
+                data.tanks(),
+                data.heat(),
+                data.heatCelsius());
     }
 
     /** What a pipe moved in or out of the tanks. */
@@ -355,6 +496,8 @@ public final class Machine<S> implements Device {
                 data.paidForTier(),
                 energy,
                 jobs,
-                tanks.none() ? data.tanks() : tanks.stored());
+                tanks.none() ? data.tanks() : tanks.stored(),
+                data.heat(),
+                data.heatCelsius());
     }
 }

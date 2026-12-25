@@ -73,6 +73,7 @@ import net.ofatech.technicalcore.domain.machine.MachineType;
 import net.ofatech.technicalcore.domain.machine.Problem;
 import net.ofatech.technicalcore.domain.machine.Readout;
 import net.ofatech.technicalcore.domain.machine.Recipe;
+import net.ofatech.technicalcore.domain.machine.RecipeHeat;
 import net.ofatech.technicalcore.domain.machine.RecipeType;
 import net.ofatech.technicalcore.domain.machine.Slots;
 import net.ofatech.technicalcore.domain.machine.SourceType;
@@ -1323,6 +1324,17 @@ public final class PlacedBlocks<S> {
         /** What the answer was given for. */
         private List<Object> answeredFor;
 
+        /** The most heat each job takes in this step, on a machine that runs on heat. */
+        private long heatStep;
+        /** Heat all jobs together may still take in this step, however many pipes offer it. */
+        private long heatAllowed;
+        /** Whether heat went into a job since the last step. */
+        private boolean heated;
+        /** Whether no line took all the heat of the last delivery. */
+        private boolean heatLost;
+        /** The temperature a waiting job needs more than, or 0. */
+        private int cold;
+
         private int untilNext;
         private int untilFinish;
         /** Why its rule holds a finished job, as a text key, or empty. */
@@ -1348,11 +1360,85 @@ public final class PlacedBlocks<S> {
 
         @Override
         public Device device() {
-            return machine;
+            return entry != null && heats() ? heating : machine;
+        }
+
+        @Override
+        public Device second() {
+            return entry == null || heats() ? null : giving;
+        }
+
+        private boolean heats() {
+            return PowerKind.HEAT.equals(entry.power());
+        }
+
+        /** Takes heat for its jobs, and gives theirs back into the same pipes. */
+        private final Device heating = new Device() {
+            @Override
+            public long demand() {
+                return Math.min(heatAllowed, machine.heatWanted(heatStep));
+            }
+
+            @Override
+            public void receive(long joules) {
+                if (joules > 0) {
+                    machine.heat(joules, heatStep, dice);
+                    heatAllowed -= joules;
+                    heated = true;
+                }
+            }
+
+            @Override
+            public int celsius() {
+                return Math.max(HeatLoad.AIR, machine.heatNeeded());
+            }
+
+            @Override
+            public long offer() {
+                return machine.heatOwed();
+            }
+
+            @Override
+            public void take(long joules) {
+                machine.takeHeat(joules);
+            }
+
+            @Override
+            public int offerCelsius() {
+                return machine.heatCelsius();
+            }
+        };
+
+        /** Gives off the heat of the jobs of a machine that runs on other power. */
+        private final Device giving = new Device() {
+            @Override
+            public long offer() {
+                return machine.heatOwed();
+            }
+
+            @Override
+            public void take(long joules) {
+                machine.takeHeat(joules);
+            }
+
+            @Override
+            public int offerCelsius() {
+                return machine.heatCelsius();
+            }
+        };
+
+        @Override
+        public int neededCelsius() {
+            return cold;
         }
 
         @Override
         public boolean step(Step step) {
+            if (entry != null) {
+                // What was given off a step ago has had its chance.
+                heatLost |= machine.loseHeat() > 0;
+                cold = 0;
+            }
             if (entry != null) {
                 machine.resize(capacity());
             }
@@ -1375,6 +1461,7 @@ public final class PlacedBlocks<S> {
                 going = allowed.last();
             }
             long joules = entry == null ? 0 : step.joules(going.part(watts()));
+            heatStep = joules;
             if (joules == 0 && going.thousandths() > 0) {
                 return false;
             }
@@ -1423,8 +1510,25 @@ public final class PlacedBlocks<S> {
             } else if (waits.isEmpty()) {
                 waits = held;
             }
+            if (heats() && state == MachineState.NO_POWER) {
+                int needed = machine.heatNeeded();
+                Integer beside = celsiusBeside(pos);
+                if (heated) {
+                    state = MachineState.WORKING;
+                } else if (beside == null && waits.isEmpty()) {
+                    waits = "technicalcore.boiler.noHeat";
+                } else if (needed > 0 && beside <= needed && waits.isEmpty()) {
+                    cold = needed;
+                    waits = "technicalcore.machine.tooCold";
+                }
+            }
+            heated = false;
+            heatAllowed = heats() ? machine.heatWanted(heatStep) : 0;
             if (started > 0) {
                 answer = null;
+            }
+            if (state == MachineState.FINISHED) {
+                heatLost = false;
             }
             // A job that is done but cannot be delivered has been rolled, so it is saved at once.
             return started > 0 || slots.delivered > 0 || waiting() > waiting || unfinished() < unfinished;
@@ -1502,7 +1606,8 @@ public final class PlacedBlocks<S> {
             }
             List<Integer> chances =
                     recipe.results().stream().map(RecipeType.Result::chance).toList();
-            return new Recipe<>(taken.get(), results, recipe.joules(), chances, rank, recipe.used(), made(recipe));
+            return new Recipe<>(
+                    taken.get(), results, recipe.joules(), chances, rank, recipe.used(), made(recipe), recipe.heat());
         }
 
         /**
@@ -1698,8 +1803,15 @@ public final class PlacedBlocks<S> {
             if (energyIn.isEmpty()) {
                 return "technicalcore.machine.tooMuchEnergy";
             }
-            if (!Machine.covers(
-                    energyIn.getAsLong(), electric(entry.power()) ? price(recipe.joules()) : 0, made(recipe))) {
+            RecipeHeat heat = recipe.heat();
+            if (heat.needs() > 0 && !heats()) {
+                return "technicalcore.machine.needsHeat";
+            }
+            // Without a temperature of its own the job takes heat of any, so it may give none back hotter.
+            if (heats() && heat.needs() == 0 && heat.givenCelsius() > HeatLoad.AIR) {
+                return "technicalcore.machine.heatTooHot";
+            }
+            if (!machine.covers(energyIn.getAsLong(), price(recipe.joules()), made(recipe), heat)) {
                 lists.warnOnce(
                         AddonLists.RECIPES,
                         id,
@@ -1894,7 +2006,10 @@ public final class PlacedBlocks<S> {
                             false,
                             chances(data),
                             losesContents(data),
-                            lines(data))
+                            lines(data),
+                            data.jobs().stream()
+                                    .mapToLong(job -> job.heat().gives())
+                                    .sum())
                     .withReason(reason(data));
         }
 
@@ -1916,7 +2031,11 @@ public final class PlacedBlocks<S> {
             if (misfit) {
                 return "technicalcore.machine.shapeChanged";
             }
-            return data.jobs().isEmpty() && !blocked.isEmpty() ? blocked : waits;
+            if (data.jobs().isEmpty() && !blocked.isEmpty()) {
+                return blocked;
+            }
+            // Asked here: the pipes take the heat after the step of the machine.
+            return waits.isEmpty() && (heatLost || machine.heatOwed() > 0) ? "technicalcore.machine.heatLost" : waits;
         }
 
         private Map<String, Integer> chances(MachineData<S> data) {
@@ -3611,7 +3730,7 @@ public final class PlacedBlocks<S> {
                 machineFormat,
                 saved,
                 new MachineData<>(1, List.of(), List.of(), 0, List.of()));
-        Optional<MachineType> entry = lists.machines().find(type).filter(found -> stored(found.power()));
+        Optional<MachineType> entry = lists.machines().find(type).filter(found -> carried(found.power()));
         boolean missing = missing(pos, type, entry);
         Body<S> body = new Off<>(BlockKind.MACHINE, type, saved, why(entry), null);
         if (data.isPresent()) {
@@ -3630,14 +3749,19 @@ public final class PlacedBlocks<S> {
                     off
                             ? Machine.withoutType(inside)
                             : new Machine<>(entry.get().tier(inside.tier()).capacity(), inside));
-            if (!off && !electric(entry.get().power())) {
-                machine.machine.powerPaysNoContents();
+            if (!off) {
+                String power = entry.get().power();
+                // Heat and the power of an addon pay for no contents, and an addon's does not turn into heat.
+                machine.machine.pays(electric(power), electric(power) || PowerKind.HEAT.equals(power));
             }
             machine.misfit = misfit;
             body = machine;
         }
         Block<S> block = new Block<>(BlockKind.MACHINE, type, host, body, accessOf(data), closedOf(data), saved);
         block.grid = entry.map(found -> gridOf(found.power())).orElse(grid);
+        if (body.second() != null) {
+            block.second = heat;
+        }
         return block;
     }
 

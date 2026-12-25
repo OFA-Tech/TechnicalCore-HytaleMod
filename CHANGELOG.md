@@ -4,6 +4,8 @@
 
 ### Added
 
+- Recipes can ask for a temperature and give heat off, and an addon's machine can run on the heat of a pipe beside it.
+  Saves of machines holding heat are new, so an older version refuses them. Not tested in the game yet.
 - Other mods can add kinds of power of their own, converters between them, machines that run on them and blocks that
   use power. The example addon adds mana, a crystal and a press. Not tested in the game yet.
 - Fixed: stored power never turns into another kind when an addon changes what its block uses. The block stays off and

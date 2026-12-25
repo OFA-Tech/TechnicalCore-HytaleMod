@@ -101,6 +101,11 @@ $C.@PageOverlay {
         Anchor: (Height: 22);
       }
 
+      Label #HeatGiven {
+        Style: (...$C.@DefaultLabelStyle, FontSize: 13, Wrap: true);
+        Anchor: (Height: 22);
+      }
+
       Label #Info {
         Style: (...$C.@DefaultLabelStyle, FontSize: 13, TextColor: #ff8080, Wrap: true);
         Anchor: (Height: 22, Bottom: 4);

@@ -24,6 +24,11 @@ public interface Device {
         return HeatLoad.AIR;
     }
 
+    /** @return for heat: the temperature of what it gives, if that is not the one it takes above */
+    default int offerCelsius() {
+        return celsius();
+    }
+
     /** @return its state for this step, or null if it is no battery */
     default LineLoad.Battery battery(Step step) {
         return null;

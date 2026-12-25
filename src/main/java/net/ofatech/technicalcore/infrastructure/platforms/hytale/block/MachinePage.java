@@ -306,6 +306,12 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
         commands.set("#JobBar.Visible", now.jobJoules() > 0);
         commands.set("#JobBar.Value", share(now.paidJoules(), now.jobJoules()));
         drawChances(commands, now);
+        commands.set("#HeatGiven.Visible", now.heatGiven() > 0);
+        if (now.heatGiven() > 0) {
+            commands.set(
+                    "#HeatGiven.TextSpans",
+                    Message.translation("technicalcore.ui.heatGiven").param("joules", now.heatGiven()));
+        }
         drawTurning(commands, now);
         drawContents(commands, now);
         if (heatPipe(now)) {

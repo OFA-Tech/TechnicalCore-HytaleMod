@@ -29,7 +29,8 @@ import net.ofatech.technicalcore.domain.save.SavedData;
 /**
  * Adds mana, a kind of power of its own: a crystal that makes it at night, a line that carries it and a press that runs
  * on it and on water. The press works only at night and every tenth job gives one more, with an iron bar put in as an
- * upgrade every ninth. Each block is in the asset files with the same type.
+ * upgrade every ninth. A kiln that runs on the heat of a pipe beside it shows recipes with heat. Each block is in the
+ * asset files with the same type.
  */
 public final class ExampleAddon extends JavaPlugin {
 
@@ -37,6 +38,7 @@ public final class ExampleAddon extends JavaPlugin {
     private static final String MANA = "technicalcoreexample:mana";
     private static final String CARE = "technicalcoreexample:care";
     private static final String PRESS = "TechnicalCoreExample_Press";
+    private static final String KILN = "TechnicalCoreExample_Kiln";
     private static final String DAY = "technicalcoreexample.day";
 
     private final List<Subscription> added = new ArrayList<>();
@@ -63,6 +65,19 @@ public final class ExampleAddon extends JavaPlugin {
                         List.of(new RecipeType.Result("Ingredient_Stick", 4, 1_000)),
                         List.of(new ContentAmount(ContentKind.LIQUIDS, "controlcore:water", 100)),
                         List.of())));
+        added.add(api.machines()
+                .add(MOD, "technicalcoreexample:kiln", 0, () -> MachineType.of(
+                                KILN, List.of(MachineType.Tier.of(1_000, 100, Map.of())), 1)
+                        .power(PowerKind.HEAT)));
+        // It takes heat from a pipe hotter than 200 degrees and gives part of it back at 100.
+        added.add(api.recipes()
+                .add(MOD, "technicalcoreexample:charcoal", 0, () -> RecipeType.of(
+                                KILN,
+                                1_000,
+                                List.of(new RecipeType.Ingredient("Wood_Trunk", 1)),
+                                List.of(new RecipeType.Result("Ingredient_Charcoal", 2, 1_000)))
+                        .needsHeat(200)
+                        .givesHeat(200, 100)));
         // A value of our own. Only our rule reads it.
         added.add(api.upgrades()
                 .add(MOD, CARE, 0, () -> UpgradeType.of("Ingredient_Bar_Iron").change(CARE, 1)));

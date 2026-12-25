@@ -137,13 +137,13 @@ public final class MachineType {
     }
 
     /**
-     * @param kind electricity or a kind that an addon added. The power of an addon kind pays for items only: what
+     * @param kind electricity, heat or a kind that an addon added. Heat and the power of an addon kind pay for items: what
      *     such a machine pours into its tanks holds no more energy than what it took from them.
      */
     public MachineType power(String kind) {
         Guard.notBlank(kind, "kind");
-        if (PowerKind.HEAT.equals(kind) || PowerKind.ROTATION.equals(kind)) {
-            throw new DomainException("Machines use electricity or the kinds of addons, not " + kind);
+        if (PowerKind.ROTATION.equals(kind)) {
+            throw new DomainException("Machines use electricity, heat or the kinds of addons, not " + kind);
         }
         return new MachineType(bench, tiers, upgradeSlots, tanks, rule, kind);
     }

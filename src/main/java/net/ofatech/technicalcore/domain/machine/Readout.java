@@ -31,6 +31,7 @@ import net.ofatech.technicalcore.domain.pipe.PipeFace;
  * @param losesContents whether breaking it loses liquids or gases it can hold
  * @param chances of the results that are not certain in the running jobs, in thousandths by item id
  * @param tanks of a machine, inputs first, empty for every other block
+ * @param heatGiven the most joules of heat the running jobs give off
  */
 public record Readout(
         BlockKind kind,
@@ -58,7 +59,8 @@ public record Readout(
         boolean facesChange,
         Map<String, Integer> chances,
         boolean losesContents,
-        List<TankLine> tanks) {
+        List<TankLine> tanks,
+        long heatGiven) {
 
     /** Which way a converter works. */
     public enum Mode {
@@ -135,7 +137,7 @@ public record Readout(
             long watts) {
         return new Readout(
                 kind, type, access, closed, state, energy, capacity, watts, 0, 0, 0, Map.of(), List.of(), 0, null, null,
-                Map.of(), null, "", null, null, null, false, Map.of(), false, List.of());
+                Map.of(), null, "", null, null, null, false, Map.of(), false, List.of(), 0);
     }
 
     public Readout withState(State other) {
@@ -169,7 +171,8 @@ public record Readout(
                 facesChange,
                 chances,
                 losesContents,
-                tanks);
+                tanks,
+                heatGiven);
     }
 
     /**
@@ -203,7 +206,8 @@ public record Readout(
                 facesChange,
                 chances,
                 losesContents,
-                tanks);
+                tanks,
+                heatGiven);
     }
 
     /** A warm pipe is never full, so it has no capacity to show. */
@@ -234,7 +238,8 @@ public record Readout(
                 facesChange,
                 chances,
                 losesContents,
-                tanks);
+                tanks,
+                heatGiven);
     }
 
     public Readout withMode(Mode other) {
@@ -280,7 +285,8 @@ public record Readout(
                 facesChange,
                 chances,
                 losesContents,
-                tanks);
+                tanks,
+                heatGiven);
     }
 
     public Readout withFacesChange(boolean can) {
@@ -310,7 +316,39 @@ public record Readout(
                 can,
                 chances,
                 losesContents,
-                tanks);
+                tanks,
+                heatGiven);
+    }
+
+    public Readout withHeatGiven(long joules) {
+        return new Readout(
+                kind,
+                type,
+                access,
+                closed,
+                state,
+                energy,
+                capacity,
+                watts,
+                paidJoules,
+                jobJoules,
+                tier,
+                nextPrice,
+                upgrades,
+                upgradeSlots,
+                mode,
+                turning,
+                pipe,
+                contents,
+                reason,
+                celsius,
+                topCelsius,
+                made,
+                facesChange,
+                chances,
+                losesContents,
+                tanks,
+                joules);
     }
 
     public Readout withChances(Map<String, Integer> odds) {
@@ -340,7 +378,8 @@ public record Readout(
                 facesChange,
                 odds,
                 losesContents,
-                tanks);
+                tanks,
+                heatGiven);
     }
 
     public boolean showsEnergyBar() {
@@ -383,6 +422,7 @@ public record Readout(
                 facesChange,
                 chances,
                 losesContents,
-                tanks);
+                tanks,
+                heatGiven);
     }
 }

@@ -43,7 +43,7 @@ class ExampleAddonTest {
     void everyBlockOfItNamesATypeTheCodeAdds() throws IOException {
         String code = Files.readString(MAIN.resolve("java/net/ofatech/technicalcore/example/ExampleAddon.java"));
         try (Stream<Path> files = Files.list(MAIN.resolve("resources/Server/Item/Items"))) {
-            assertThat(files.toList()).hasSize(3).allSatisfy(file -> {
+            assertThat(files.toList()).hasSize(4).allSatisfy(file -> {
                 BsonDocument type = BsonDocument.parse(Files.readString(file))
                         .getDocument("BlockType")
                         .getDocument("BlockEntity")

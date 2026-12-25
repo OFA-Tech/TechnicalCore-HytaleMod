@@ -340,8 +340,7 @@ class PowerKindTest {
     }
 
     @Test
-    void noMachineRunsOnHeatOrRotation() {
-        assertThatThrownBy(() -> press().power(PowerKind.HEAT)).isInstanceOf(DomainException.class);
+    void noMachineRunsOnRotation() {
         assertThatThrownBy(() -> press().power(PowerKind.ROTATION)).isInstanceOf(DomainException.class);
     }
 

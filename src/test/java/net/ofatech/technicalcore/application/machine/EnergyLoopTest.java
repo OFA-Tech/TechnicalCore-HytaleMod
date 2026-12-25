@@ -15,6 +15,7 @@ import net.ofatech.technicalcore.application.addon.AddonLists;
 import net.ofatech.technicalcore.application.event.DomainEventBus;
 import net.ofatech.technicalcore.application.machine.PlacedBlocksTest.Host;
 import net.ofatech.technicalcore.application.machine.PlacedBlocksTest.TextItems;
+import net.ofatech.technicalcore.domain.energy.CableData;
 import net.ofatech.technicalcore.domain.energy.PowerKind;
 import net.ofatech.technicalcore.domain.event.JobFinished;
 import net.ofatech.technicalcore.domain.event.JobStarted;
@@ -26,6 +27,7 @@ import net.ofatech.technicalcore.domain.liquid.TankData;
 import net.ofatech.technicalcore.domain.liquid.TankType;
 import net.ofatech.technicalcore.domain.machine.Access;
 import net.ofatech.technicalcore.domain.machine.BlockKind;
+import net.ofatech.technicalcore.domain.machine.LineType;
 import net.ofatech.technicalcore.domain.machine.MachineBlock;
 import net.ofatech.technicalcore.domain.machine.MachineType;
 import net.ofatech.technicalcore.domain.machine.RecipeType;
@@ -50,8 +52,9 @@ import org.junit.jupiter.api.Test;
  * Random play with liquid recipes in a loop of machines, pipes and a tank. Energy is the worth of what lies in tanks,
  * the buffers and the power paid into running jobs. The test notes by itself what each running job took, so it never
  * believes the leftover a job has saved: that one must agree with its note. The sum in sight must never be above what
- * there was, with what running jobs had taken, when the round began. In every other round trip the machines run on a
- * kind of power of an addon, which pays for no contents: then the contents alone must never grow.
+ * there was, with what running jobs had taken, when the round began. In every third play the machines run on a kind of
+ * power of an addon, and in every third on the heat of a line beside them. Neither pays for contents: then the contents
+ * alone must never grow. A heat line lies beside the machines in every play, so their recipes give heat into it.
  */
 class EnergyLoopTest {
 
@@ -61,12 +64,15 @@ class EnergyLoopTest {
     private static final List<String> UPGRADES = List.of("cheap", "dear", "many", "big", "lucky", "fast");
     private static final int MACHINES = 3;
     private static final int TANK = 3;
+    /** Where the hosts of the heat line are, after the tank and its four pipes. */
+    private static final int HEAT_LINE = 8;
 
     private Random random;
     private PlacedBlocks<String> blocks;
     private final Map<Integer, Host> hosts = new HashMap<>();
     private long[] values;
-    private boolean mana;
+    /** 0 electricity, 1 the power of an addon, 2 heat. */
+    private int mode;
     /** The test's own account of the jobs of each machine, in the order they are saved. */
     private final Map<Integer, List<Account>> accounts = new HashMap<>();
 
@@ -83,13 +89,15 @@ class EnergyLoopTest {
     private int interrupted;
     private int added;
     private int cheated;
+    private int heatGiven;
+    private final int[] finishedIn = new int[3];
     private final List<RecordingLog> logs = new ArrayList<>();
 
     @Test
     void energyNeverGrows() {
         for (long seed = 0; seed < 60; seed++) {
             random = new Random(seed);
-            mana = seed % 2 == 1;
+            mode = (int) (seed % 3);
             hosts.clear();
             accounts.clear();
             for (int round = 0; round < 15; round++) {
@@ -108,6 +116,9 @@ class EnergyLoopTest {
         assertThat(cheated).isGreaterThan(100);
         assertThat(added).isGreaterThan(cheated * 2);
         assertThat(compared).isGreaterThan(1_000);
+        assertThat(heatGiven).isGreaterThan(100);
+        // Each power kind has to do its work, or its plays show nothing.
+        assertThat(java.util.Arrays.stream(finishedIn).min().orElseThrow()).isGreaterThan(100);
     }
 
     private void play(long seed, int round) {
@@ -116,7 +127,10 @@ class EnergyLoopTest {
             Host old = hosts.get(x);
             SavedData data = old == null ? machine() : old.saved;
             Map<String, Object> filled = new HashMap<>(data.values());
-            filled.put("Energy", 1_000L);
+            // A machine on heat has no buffer: its energy lies in the line.
+            filled.put("Energy", mode == 2 ? 0L : 1_000L);
+            // Or a save with jobs that names no kind holds electricity, and the machine stays off.
+            filled.put("Power", power());
             List<Object> tanks = new ArrayList<>();
             tanks.add(tank(true, x, 40L * random.nextInt(1, 6)));
             ((List<?>) filled.getOrDefault("Tanks", List.of()))
@@ -125,6 +139,10 @@ class EnergyLoopTest {
                             .forEach(tanks::add);
             filled.put("Tanks", tanks);
             host(x).saved = new SavedData(data.version(), filled);
+        }
+        for (int x = 0; x < MACHINES; x++) {
+            // 6 joules are a degree of the whole line, so it starts at 220 degrees.
+            host(HEAT_LINE + x).saved = CableData.FORMAT.write(new CableData(400, Set.of(), 2));
         }
         restart();
         long most = energy() + taken();
@@ -139,7 +157,7 @@ class EnergyLoopTest {
             assertThat(now)
                     .as("seed %s round %s op %s: %s", seed, round, op, done)
                     .isLessThanOrEqualTo(most);
-            if (mana) {
+            if (mode != 0) {
                 assertThat(contents())
                         .as("contents, seed %s round %s op %s: %s", seed, round, op, done)
                         .isLessThanOrEqualTo(contents);
@@ -205,6 +223,10 @@ class EnergyLoopTest {
         }
     }
 
+    private String power() {
+        return List.of(PowerKind.ELECTRICITY, "test:mana", PowerKind.HEAT).get(mode);
+    }
+
     private void newValues() {
         values = new long[CONTENTS.size()];
         for (int i = 0; i < values.length; i++) {
@@ -223,7 +245,11 @@ class EnergyLoopTest {
         AddonLists lists = new AddonLists(new FakeClashes(), log);
         DomainEventBus bus = new DomainEventBus(log);
         bus.subscribe(JobStarted.class, event -> startedNow.add(event.at().pos()));
-        bus.subscribe(JobFinished.class, event -> finished++);
+        bus.subscribe(JobFinished.class, event -> {
+            finished++;
+            finishedIn[mode]++;
+        });
+        lists.lines().add("test", "test:heatpipe", 0, () -> LineType.of(PowerKind.HEAT, 2, 10_000));
         lists.powerKinds().add("test", "test:mana", 0, () -> PowerKind.of("Mana", "J"));
         lists.machines()
                 .add(
@@ -234,7 +260,7 @@ class EnergyLoopTest {
                                 .tanks(List.of(
                                         new MachineType.TankSlot(true, LIQUIDS, 400),
                                         new MachineType.TankSlot(false, LIQUIDS, 200)))
-                                .power(mana ? "test:mana" : PowerKind.ELECTRICITY)
+                                .power(power())
                                 .rule(rule()));
         lists.tanks().add("test", "test:tank", 0, () -> TankType.of(LIQUIDS, 1_000));
         for (int i = 0; i < CONTENTS.size(); i++) {
@@ -254,22 +280,30 @@ class EnergyLoopTest {
             int out = (i + 1) % MACHINES;
             long takes = 40;
             long gives = random.nextInt(1, 7) * 10L;
+            int needs = mode == 2 ? 50 * random.nextInt(0, 4) : 0;
+            // On heat a job may give off no hotter than it needs.
+            int hot = mode == 2 ? needs : 100 * random.nextInt(1, 4);
+            long heat = hot > 20 && random.nextBoolean() ? random.nextInt(1, 200) : 0;
             // Half of them pay exactly what is missing, the rest anything, so some give more than they take.
             long joules = random.nextBoolean()
-                    ? Math.max(1, gives * values[out] - takes * values[i])
+                    ? Math.max(1, gives * values[out] - takes * values[i] + heat)
                     : random.nextInt(1, 500);
             lists.recipes()
                     .add(
                             "technicalcore",
                             "technicalcore:r" + i,
                             0,
-                            () -> new RecipeType(
-                                    "Furnace",
-                                    joules,
-                                    List.of(new RecipeType.Ingredient(ITEMS.get(in), 1)),
-                                    List.of(new RecipeType.Result("bar", 1, 500)),
-                                    List.of(new ContentAmount(LIQUIDS, CONTENTS.get(in), takes)),
-                                    List.of(new ContentAmount(LIQUIDS, CONTENTS.get(out), gives))));
+                            () -> heated(
+                                    new RecipeType(
+                                            "Furnace",
+                                            joules,
+                                            List.of(new RecipeType.Ingredient(ITEMS.get(in), 1)),
+                                            List.of(new RecipeType.Result("bar", 1, 500)),
+                                            List.of(new ContentAmount(LIQUIDS, CONTENTS.get(in), takes)),
+                                            List.of(new ContentAmount(LIQUIDS, CONTENTS.get(out), gives))),
+                                    needs,
+                                    heat,
+                                    hot));
         }
         // M0 to M1, M1 to the tank to M2, and M2 back to M0.
         int[][] ways = {{0, 1}, {1, TANK}, {TANK, 2}, {2, 0}};
@@ -279,6 +313,13 @@ class EnergyLoopTest {
         blocks = new PlacedBlocks<>("world", "", lists, new TextItems(), bus, log);
         for (int x = 0; x < MACHINES; x++) {
             load(x);
+            blocks.load(
+                    beside(x),
+                    BlockKind.LINE,
+                    "test:heatpipe",
+                    host(HEAT_LINE + x).saved,
+                    Face.UP,
+                    host(HEAT_LINE + x));
         }
         Host tank = host(TANK);
         if (tank.saved == null) {
@@ -299,6 +340,11 @@ class EnergyLoopTest {
         }
     }
 
+    private static RecipeType heated(RecipeType recipe, int needs, long heat, int hot) {
+        RecipeType asked = needs > 0 ? recipe.needsHeat(needs) : recipe;
+        return heat > 0 ? asked.givesHeat(heat, hot) : asked;
+    }
+
     /** Addon code that makes jobs up and adds to them, often more than it may. */
     private MachineRule rule() {
         return new MachineRule() {
@@ -308,13 +354,15 @@ class EnergyLoopTest {
                     return Next.usual();
                 }
                 int x = view.block().at().pos().x();
-                return Next.job(new RecipeType(
+                RecipeType job = new RecipeType(
                         "Furnace",
                         random.nextInt(1, 1_000),
                         List.of(new RecipeType.Ingredient(ITEMS.get(x), 1)),
                         List.of(),
                         List.of(new ContentAmount(LIQUIDS, CONTENTS.get(x), 40)),
-                        List.of(new ContentAmount(LIQUIDS, CONTENTS.get((x + 1) % 3), 10L * random.nextInt(1, 7)))));
+                        List.of(new ContentAmount(LIQUIDS, CONTENTS.get((x + 1) % 3), 10L * random.nextInt(1, 7))));
+                long heat = random.nextBoolean() ? random.nextInt(1, 500) : 0;
+                return Next.job(heated(job, mode == 2 ? 100 : 0, heat, 100));
             }
 
             @Override
@@ -345,7 +393,7 @@ class EnergyLoopTest {
                 .add("test", "test:" + item, 0, () -> UpgradeType.of(item).change(value, by));
     }
 
-    private static SavedData machine() {
+    private SavedData machine() {
         return new SavedData(
                 3,
                 Map.of(
@@ -364,7 +412,9 @@ class EnergyLoopTest {
                         "Jobs",
                         List.of(),
                         "Tanks",
-                        List.of()));
+                        List.of(),
+                        "Power",
+                        power()));
     }
 
     private Map<String, Object> tank(boolean input, int content, long amount) {
@@ -387,12 +437,23 @@ class EnergyLoopTest {
         for (int x = 0; x < MACHINES; x++) {
             tanks.put(x, saved(hosts.get(x), "Tanks"));
         }
+        long line = heatInLine();
         startedNow.clear();
         blocks.step(50);
         blocks.saveAll();
         for (int x = 0; x < MACHINES; x++) {
             note(x, tanks.get(x));
         }
+        heatGiven += heatInLine() > line ? 1 : 0;
+    }
+
+    private long heatInLine() {
+        long sum = 0;
+        for (int x = 0; x < MACHINES; x++) {
+            Host host = hosts.get(HEAT_LINE + x);
+            sum += host.saved == null ? 0 : number(host.saved.values(), "Energy");
+        }
+        return sum;
     }
 
     private void note(int x, List<?> tanksBefore) {
@@ -421,23 +482,40 @@ class EnergyLoopTest {
             long taken = before.taken();
             now.add(new Account(kind, paid, taken));
             if (!Boolean.TRUE.equals(job.get("Finished"))) {
-                long left = counted(job) + taken - made(job);
+                long left = left(job, taken);
                 assertThat(number(job, "Spare")).as("saved leftover of %s", job).isEqualTo(left);
                 compared++;
             } else {
                 assertThat(made(job) - counted(job)).as("given by %s", job).isLessThanOrEqualTo(taken);
+                if (number(job, "Heat") > 0) {
+                    assertThat(made(job) + number(job, "Heat") - paid(job))
+                            .as("heat given by %s", job)
+                            .isLessThanOrEqualTo(taken);
+                }
             }
         }
         accounts.put(x, now);
     }
 
     private boolean saysLeft(Map<?, ?> job, long taken) {
-        return number(job, "Spare") == counted(job) + taken - made(job);
+        return number(job, "Spare") == left(job, taken);
+    }
+
+    /** What may still be added to a job in contents. */
+    private long left(Map<?, ?> job, long taken) {
+        long contents = counted(job) + taken - made(job);
+        long heat = number(job, "Heat");
+        return heat == 0 ? contents : Math.min(contents, paid(job) + taken - made(job) - heat);
+    }
+
+    /** What of the power a job pays may come out again at all. */
+    private long paid(Map<?, ?> job) {
+        return mode == 1 ? 0 : number(job, "Joules");
     }
 
     /** What of the power a job pays may come out again in contents. */
     private long counted(Map<?, ?> job) {
-        return mana ? 0 : number(job, "Joules");
+        return mode != 0 ? 0 : number(job, "Joules");
     }
 
     private static boolean goesOn(Account account, Object kind, long paid) {
@@ -488,7 +566,8 @@ class EnergyLoopTest {
                 continue;
             }
             Map<String, Object> saved = host.saved.values();
-            sum += number(saved, "Energy") + worth(saved);
+            // "Heat" is what a machine has still to give off.
+            sum += number(saved, "Energy") + number(saved, "Heat") + worth(saved);
             if (saved.get("Tanks") instanceof List<?> tanks) {
                 sum += tanks.stream().mapToLong(tank -> worth((Map<?, ?>) tank)).sum();
             }
@@ -526,6 +605,10 @@ class EnergyLoopTest {
 
     private static BlockPos at(int x) {
         return new BlockPos(x, 0, 0);
+    }
+
+    private static BlockPos beside(int x) {
+        return new BlockPos(x, 0, 1);
     }
 
     private static MachineActions.Purse<String> pocket() {

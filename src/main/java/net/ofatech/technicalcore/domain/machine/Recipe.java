@@ -22,7 +22,19 @@ public record Recipe<S>(
         List<Integer> chances,
         Rank rank,
         List<ContentAmount> used,
-        List<MachineTanks.Output> made) {
+        List<MachineTanks.Output> made,
+        RecipeHeat heat) {
+
+    public Recipe(
+            List<S> ingredients,
+            List<S> results,
+            long joules,
+            List<Integer> chances,
+            Rank rank,
+            List<ContentAmount> used,
+            List<MachineTanks.Output> made) {
+        this(ingredients, results, joules, chances, rank, used, made, RecipeHeat.NONE);
+    }
 
     public Recipe(List<S> ingredients, List<S> results, long joules, List<Integer> chances, Rank rank) {
         this(ingredients, results, joules, chances, rank, List.of(), List.of());
@@ -42,7 +54,7 @@ public record Recipe<S>(
 
     /** @return the same recipe, contents included, at another price and with other chances */
     public Recipe<S> at(long price, List<Integer> odds) {
-        return new Recipe<>(ingredients, results, price, odds, rank, used, made);
+        return new Recipe<>(ingredients, results, price, odds, rank, used, made, heat);
     }
 
     public Recipe(List<S> ingredients, List<S> results, long joules) {
