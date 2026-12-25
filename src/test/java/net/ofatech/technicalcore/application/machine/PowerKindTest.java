@@ -55,8 +55,9 @@ class PowerKindTest {
 
     private final RecordingLog log = new RecordingLog();
     private final AddonLists lists = new AddonLists(new FakeClashes(), log);
+    private long nanos;
     private final PlacedBlocks<String> blocks =
-            new PlacedBlocks<>("world", "", lists, new TextItems(), new DomainEventBus(log), log);
+            new PlacedBlocks<>("world", "", lists, new TextItems(), new DomainEventBus(log), log, () -> nanos);
 
     @Test
     void anAddonKindFlowsThroughItsOwnLines() {
@@ -526,6 +527,59 @@ class PowerKindTest {
         blocks.load(at(0), BlockKind.STORE, "test:jar", null, Face.UP, new Host());
 
         assertThat(blocks.readout(at(0)).orElseThrow().state()).isEqualTo(Readout.State.TYPE_MISSING);
+    }
+
+    @Test
+    void aSlowKindIsPausedAloneBesideAQuickOne() {
+        kind((load, stored, capacity, limit) -> {
+            nanos += 11_000_000;
+            return LineRule.likeElectricity().share(load, stored, capacity, limit);
+        });
+        lists.powerKinds().add("test", AURA, 0, () -> PowerKind.of("Aura", "J").rule(LineRule.likeElectricity()));
+        lists.lines().add("test", "test:ray", 0, () -> LineType.of(AURA, 100, 10_000));
+        build();
+        blocks.load(new BlockPos(9, 0, 0), BlockKind.LINE, "test:ray", null, Face.UP, new Host());
+
+        run(1_000);
+
+        assertThat(blocks.readout(at(1)).orElseThrow().state()).isEqualTo(Readout.State.FAILED);
+        assertThat(blocks.readout(at(9)).orElseThrow().state()).isNotEqualTo(Readout.State.FAILED);
+    }
+
+    @Test
+    void aLineThatKeepsFailingIsLoggedOnceUntilItHasWorkedAgain() {
+        boolean[] broken = {true};
+        kind((load, stored, capacity, limit) -> {
+            if (broken[0]) {
+                throw new IllegalStateException("broken after " + nanos++ + " tries");
+            }
+            return LineRule.likeElectricity().share(load, stored, capacity, limit);
+        });
+        build();
+        run(100);
+
+        for (int i = 0; i < 5; i++) {
+            touch();
+        }
+        assertThat(log.lines)
+                .filteredOn(line -> line.contains("Paused the line"))
+                .hasSize(1);
+
+        broken[0] = false;
+        touch();
+        broken[0] = true;
+        touch();
+        assertThat(log.lines)
+                .filteredOn(line -> line.contains("Paused the line"))
+                .hasSize(2);
+    }
+
+    /** A block placed and broken beside the line, which starts a paused one again. */
+    private void touch() {
+        blocks.load(PRESS, BlockKind.STORE, "test:gem", null, Face.UP, new Host());
+        run(100);
+        blocks.remove(PRESS);
+        run(100);
     }
 
     private Subscription kind(LineRule rule) {

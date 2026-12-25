@@ -2147,7 +2147,8 @@ public final class PlacedBlocks<S> {
     /** Measures how long addon code takes. */
     private final LongSupplier nanos;
 
-    private final RuleCalls calls;
+    /** Paused lines that were logged, by where, until they have worked again. */
+    private final Map<BlockPos, Fault> faults = new HashMap<>();
 
     private final SaveFormat<MachineBlock<MachineData<S>>> machineFormat;
     private final PowerGrid grid = PowerGrid.electricity();
@@ -2204,7 +2205,6 @@ public final class PlacedBlocks<S> {
         this.events = events;
         this.log = log;
         this.nanos = nanos;
-        calls = new RuleCalls(nanos);
         machineFormat = MachineFormats.machine(items::write, items::read);
     }
 
@@ -3194,15 +3194,22 @@ public final class PlacedBlocks<S> {
             }
         }
         for (PowerGrid power : powerGrids()) {
+            EnergyLines lines = power.lines();
             for (Line line : power.step(millis)) {
-                paused(line, power.lines().status(line).pausedBy());
+                paused(line, lines.status(line).pausedBy(), pos -> {
+                    Line now = lines.lineAt(pos);
+                    return now != null && lines.status(now).pausedBy() != null;
+                });
             }
         }
         clock += millis;
         // Long past its wait, so it was not tried again: it is gone, or it works now.
         resting.values().removeIf(rest -> clock - rest.until() > 60_000);
         for (Line line : shafts.step(millis, clock)) {
-            paused(line, shafts.lines().pausedBy(line));
+            paused(line, shafts.lines().pausedBy(line), pos -> {
+                Line now = shafts.lines().lineAt(pos);
+                return now != null && shafts.lines().pausedBy(now) != null;
+            });
         }
         for (Line line : pipes.step(millis, new PipeGrid.Neighbours() {
             @Override
@@ -3220,8 +3227,13 @@ public final class PlacedBlocks<S> {
                 return beside(pos, face, cargo);
             }
         })) {
-            paused(line, pipes.pausedBy(line));
+            paused(line, pipes.pausedBy(line), pos -> {
+                Line now = pipes.lineAt(pos);
+                return now != null && pipes.pausedBy(now) != null;
+            });
         }
+        // Checked after the step: a line that was started again and still fails is paused again by now.
+        faults.values().removeIf(fault -> !fault.still().test(fault.at()));
         sinceSave += millis;
         if (sinceSave >= SAVE_MILLIS) {
             saveAll();
@@ -3232,9 +3244,17 @@ public final class PlacedBlocks<S> {
         news.forEach(events::publish);
     }
 
-    private void paused(Line line, Throwable error) {
+    private record Fault(BlockPos at, String cause, Predicate<BlockPos> still) {}
+
+    private void paused(Line line, Throwable error, Predicate<BlockPos> still) {
         BlockPos pos = Collections.min(line.members());
-        log.error("Paused the line at " + pos, error);
+        // Without its numbers, which change from try to try.
+        String cause =
+                error.getClass().getName() + String.valueOf(error.getMessage()).replaceAll("\\d+", "#");
+        Fault before = faults.put(pos, new Fault(pos, cause, still));
+        if (before == null || !before.cause().equals(cause)) {
+            log.error("Paused the line at " + pos, error);
+        }
         happened.add(new LinePaused(address(pos), blocks.get(pos).type, reason(error)));
     }
 
@@ -3477,10 +3497,12 @@ public final class PlacedBlocks<S> {
             return grid;
         }
         // Asked each time, so that a replaced kind shares by its new rule.
-        return kinds.computeIfAbsent(
-                kind,
-                id -> PowerGrid.of((load, stored, capacity, limit) -> calls.ask(
-                        () -> lists.powerKinds().find(id).orElseThrow().rule().share(load, stored, capacity, limit))));
+        return kinds.computeIfAbsent(kind, id -> {
+            // A count of slow calls for each kind, so that one slow kind never pauses another.
+            RuleCalls calls = new RuleCalls(nanos);
+            return PowerGrid.of((load, stored, capacity, limit) -> calls.ask(
+                    () -> lists.powerKinds().find(id).orElseThrow().rule().share(load, stored, capacity, limit)));
+        });
     }
 
     private static <S> Block<S> part(BlockKind kind, String type, Part part, BlockHost<S> host) {
