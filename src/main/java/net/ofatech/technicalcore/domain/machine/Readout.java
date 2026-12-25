@@ -348,36 +348,6 @@ public record Readout(
         return contents != null && ContentKind.LIQUIDS.equals(contents.kind());
     }
 
-    public Readout withTanks(List<TankLine> lines) {
-        return new Readout(
-                kind,
-                type,
-                access,
-                closed,
-                state,
-                energy,
-                capacity,
-                watts,
-                paidJoules,
-                jobJoules,
-                tier,
-                nextPrice,
-                upgrades,
-                upgradeSlots,
-                mode,
-                turning,
-                pipe,
-                contents,
-                reason,
-                celsius,
-                topCelsius,
-                made,
-                facesChange,
-                chances,
-                losesContents,
-                lines);
-    }
-
     public Readout withReason(String why) {
         return with(state, mode, turning, pipe, contents, why);
     }

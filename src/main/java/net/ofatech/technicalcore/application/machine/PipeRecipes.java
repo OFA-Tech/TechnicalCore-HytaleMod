@@ -43,8 +43,7 @@ public final class PipeRecipes {
 
     /**
      * The candidates of each machine type, built once until cleared. The game does not say when its own recipes
-     * change, so they are cleared once per world tick. A list that changes within a tick is not cleared for: the
-     * next tick is soon enough.
+     * change, so they are cleared once per world tick, and at once when an addon list changes.
      */
     public static final class Kept<S> {
         private final Map<List<Object>, List<Candidate<S>>> kept = new HashMap<>();
@@ -52,8 +51,14 @@ public final class PipeRecipes {
         /** Where the next question starts. It outlives a clear, or the last recipes would never get their turn. */
         private final Map<List<Object>, Integer> turns = new HashMap<>();
 
+        private long changes;
+
         /** A machine type whose recipes cannot be listed gets none until cleared, and costs no other pipe. */
         public List<Candidate<S>> get(AddonLists lists, String type, Object tanks, Supplier<List<Candidate<S>>> make) {
+            if (changes != lists.changes()) {
+                changes = lists.changes();
+                clear();
+            }
             return kept.computeIfAbsent(
                     List.of(type, tanks),
                     key -> lists.attempt(

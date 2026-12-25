@@ -134,6 +134,19 @@ class ScreenTextsTest {
         }
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"pt-BR", "es-ES"})
+    void everyLanguageHasTheKeysOfTheEnglishOne(String language) throws IOException {
+        assertThat(keys(language)).containsExactlyInAnyOrderElementsOf(keys("en-US"));
+    }
+
+    private static List<String> keys(String language) throws IOException {
+        return Files.readAllLines(LANGUAGES.resolve(language).resolve("technicalcore.lang")).stream()
+                .filter(line -> line.contains(" = "))
+                .map(line -> line.split(" = ", 2)[0])
+                .toList();
+    }
+
     /** A script once cut a text into single letters, and every key still had one. */
     @ParameterizedTest
     @ValueSource(strings = {"en-US", "pt-BR", "es-ES"})

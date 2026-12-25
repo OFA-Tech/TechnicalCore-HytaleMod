@@ -1792,7 +1792,12 @@ class PlacedBlocksTest {
                         "late",
                         WASHER,
                         0,
-                        () -> furnace(500)
+                        () -> MachineType.of(
+                                        "Furnace",
+                                        List.of(
+                                                MachineType.Tier.of(1_000, 500, Map.of()),
+                                                MachineType.Tier.of(1_000, 500, Map.of("big", 1))),
+                                        1)
                                 .tanks(List.of(
                                         new MachineType.TankSlot(true, LIQUIDS, in),
                                         new MachineType.TankSlot(false, LIQUIDS, out))));
@@ -2240,6 +2245,8 @@ class PlacedBlocksTest {
         var one = new PipeRecipes.Candidate<String>("recipes", "test:one", List::of);
         assertThat(kept.get(lists, WASHER, 100, List::of)).isEmpty();
         assertThat(kept.get(lists, WASHER, 200, () -> List.of(one))).hasSize(1);
+        lists.upgrades().add("test", "test:other", 0, () -> UpgradeType.of("other"));
+        assertThat(kept.get(lists, WASHER, 200, List::of)).isEmpty();
     }
 
     @Test
@@ -2490,6 +2497,27 @@ class PlacedBlocksTest {
         blocks.step(50);
         side.receive("test:water", 10, 10);
         assertThat(host.lookups).isGreaterThan(1);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"upgrade", "tier", "list"})
+    void aChangeOfTheMachineOrTheListsWithinATickIsAnsweredAnew(String change) {
+        lists.upgrades().add("test", "test:big", 0, () -> UpgradeType.of("big").change(UpgradeType.CAPACITY, 100));
+        Host host = plates();
+        host.lookups = 0;
+        refusedToPipes();
+
+        switch (change) {
+            case "upgrade" ->
+                assertThat(blocks.addUpgrade(at(0), "big", pocket()).isSuccess())
+                        .isTrue();
+            case "tier" ->
+                assertThat(blocks.raiseTier(at(0), 1, pocket()).isSuccess()).isTrue();
+            default -> lists.upgrades().add("test", "test:other", 0, () -> UpgradeType.of("other"));
+        }
+        refusedToPipes();
+
+        assertThat(host.lookups).isEqualTo(2);
     }
 
     @Test

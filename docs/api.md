@@ -117,7 +117,9 @@ api.recipes().add("mymod", "mymod:sifting", 0, () -> RecipeType.of(
 - While the results of the best recipe have no room, the next one starts instead, but only if it takes none of the same
   items and none of the same contents. This holds for bench recipes too. When none can start, the screen says the
   output is full. Once something is taken out of the outputs, nothing starts instead for a minute of loaded time, so the
-  room is kept for the best recipe. An output emptied less often than that may never make room for it.
+  room is kept for the best recipe, and the screen says so when that holds another one back. An output emptied less often
+  than that may never make room for it. A recipe that would not fit even into empty output slots gets no room kept, and
+  the screen says so when nothing else can start.
 - Pipes give each item one input slot. A pipe starts a new one only if the recipe could then be made from one full
   stack of each item known there: the offered one, those in the slots and the items the recipe names (an ingredient by
   item, or by material with its linked item). So 40 gold and 40 of any metal at 64 to a stack take gold only once a
@@ -131,7 +133,12 @@ api.recipes().add("mymod", "mymod:sifting", 0, () -> RecipeType.of(
   overlapping ingredients reaches; the log names such a recipe. One question of a
   pipe takes at most 10,000 steps over all recipes; those left out are asked first the next time. A player can still fill such a recipe by hand if it
   fits. Pipes also bring nothing for a recipe with a result that has no item.
-- A pipe asks each such question once a tick and keeps the answer until the next one, also a search that was cut off.
+- A pipe asks each such question once a tick and keeps the answer until the next one, also a search that was cut off. A
+  change of an addon list or of the machine's upgrades or tier is asked about at once.
+- A container or tank of another mod that throws is left out alone and logged; the rest of the line goes on. A tank that
+  throws while it takes counts as having taken all it was offered, so that nothing is doubled, and it is left alone for
+  1, 2, 4 and then 8 seconds. A container that throws halfway through a move keeps nothing back from us: what had already
+  arrived stays where it is.
 - The log names a listed recipe, once for each machine type, only when it can never run through pipes there: it names
   more different items by id than the machine has input slots, or more of one of them than its stack holds.
 - With several recipes, a pipe can start a slot for one whose other ingredient never comes. The machine then waits

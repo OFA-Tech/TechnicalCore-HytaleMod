@@ -275,6 +275,9 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
         if (before == null || !before.readout().upgrades().equals(now.upgrades())) {
             drawUpgrades(commands, events, now);
         }
+        if (before == null || !before.readout().tanks().equals(now.tanks())) {
+            drawTanks(commands, now);
+        }
         commands.set("#Items.Visible", subject.container() != null);
         // A grid is sent only when its items changed, because that may end a drag.
         if (before == null || !before.block().equals(next.block())) {
@@ -305,7 +308,6 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
         drawChances(commands, now);
         drawTurning(commands, now);
         drawContents(commands, now);
-        drawTanks(commands, now);
         if (heatPipe(now)) {
             commands.set("#Power.Visible", false);
         }

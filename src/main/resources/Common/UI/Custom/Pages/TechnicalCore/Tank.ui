@@ -5,7 +5,7 @@ Group {
 
   Label #Text {
     Style: (...$C.@DefaultLabelStyle, FontSize: 14, VerticalAlignment: Center, Wrap: true);
-    Anchor: (Height: 22);
+    Anchor: (Height: 36);
   }
 
   Label #Over {

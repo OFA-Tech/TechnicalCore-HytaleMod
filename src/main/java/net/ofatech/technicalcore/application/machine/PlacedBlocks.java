@@ -1152,12 +1152,12 @@ public final class PlacedBlocks<S> {
         }
     }
 
-    /** Its {@code entry} is null if the addon is gone. */
     private long ticks;
 
     /** See {@code MachineBody.hold}. */
     private static final int HOLD_MILLIS = 60_000;
 
+    /** Its {@code entry} is null if the addon is gone. */
     private final class MachineBody implements Body<S> {
         /** Why a listed recipe with its ingredients does not run while nothing else can, as a text key, or empty. */
         private String blocked = "";
@@ -1172,6 +1172,8 @@ public final class PlacedBlocks<S> {
          * as anything saved changes: tanks, jobs or upgrades.
          */
         private long answeredTick;
+
+        private long answeredChanges;
 
         private MachineData<S> answeredData;
         private BlockHost.Tanks toldPipes;
@@ -1281,9 +1283,10 @@ public final class PlacedBlocks<S> {
         }
 
         private void forget() {
-            if (answeredTick != ticks || answeredData != machine.data()) {
+            if (answeredTick != ticks || answeredData != machine.data() || answeredChanges != lists.changes()) {
                 answeredTick = ticks;
                 answeredData = machine.data();
+                answeredChanges = lists.changes();
                 toldPipes = null;
                 wanted.clear();
             }

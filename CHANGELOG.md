@@ -43,5 +43,7 @@
 - A recipe whose results have no room no longer stops another that takes none of the same items or contents. After
   something is taken out, the room is kept for the best recipe for a minute.
 - Pipes give each item one input slot of a machine, and cut off a search for what to bring that takes too long.
+- A container of another mod that throws is left out alone and no longer pauses the pipe line.
+- A machine keeps no room for a recipe that never fits its output, and its screen says why it waits.
 - A repeating task goes on after any error, and logs a repeated one at most once a minute.
 - ControlCore 0.22.2 or newer is required.
