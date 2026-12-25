@@ -157,11 +157,7 @@ final class HytaleBlockHost implements BlockHost<ItemStack> {
     /** @return whether the block has a use for the item, so a pipe never clogs its input slots */
     private boolean uses(OwnBlock own, ItemStack stack) {
         return switch (own.kind()) {
-            case SOURCE ->
-                lists.sources()
-                        .find(own.type())
-                        .map(type -> type.takes(stack.getItemId(), () -> burnMillis(stack) > 0))
-                        .orElse(false);
+            case SOURCE -> lists.sourceTakes(own.type(), stack.getItemId(), () -> burnMillis(stack) > 0);
             case MACHINE ->
                 lists.machines().find(own.type()).stream()
                         .flatMap(HytaleBlockHost::recipes)

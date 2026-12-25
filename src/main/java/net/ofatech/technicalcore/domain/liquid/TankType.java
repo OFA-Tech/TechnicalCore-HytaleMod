@@ -2,7 +2,9 @@ package net.ofatech.technicalcore.domain.liquid;
 
 import java.util.List;
 import java.util.Objects;
+import net.ofatech.technicalcore.domain.guard.DomainException;
 import net.ofatech.technicalcore.domain.guard.Guard;
+import net.ofatech.technicalcore.domain.pipe.ContentKind;
 
 /** A tank for one content of one kind. */
 public final class TankType {
@@ -13,13 +15,16 @@ public final class TankType {
 
     private TankType(String kind, long amount) {
         Guard.notBlank(kind, "kind");
+        if (ContentKind.ITEMS.equals(kind)) {
+            throw new DomainException("A tank cannot hold items: it holds a liquid, a gas or a kind of your own");
+        }
         Guard.inRange(amount, 1, MOST, "amount");
         this.kind = kind;
         this.amount = amount;
     }
 
     /**
-     * @param millilitres how much it holds; a full block or bucket of water is 1,000,000
+     * @param amount how much it holds, counted as its kind counts; a block or bucket of water is 1,000,000 millilitres
      */
     public static TankType of(String kind, long amount) {
         return new TankType(kind, amount);

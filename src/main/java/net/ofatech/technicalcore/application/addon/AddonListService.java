@@ -17,12 +17,19 @@ public final class AddonListService<T> implements AddonList<T> {
     private final String kind;
     private final Log log;
     private final Runnable changed;
+    private final boolean reserved;
 
     /**
      * @param kind what one entry is called in the log, for example {@code machine}
      * @param changed runs after an entry was added or taken out, on the thread that did it
      */
     public AddonListService(AddonTable<T> table, String kind, Log log, Runnable changed) {
+        this(table, kind, log, changed, false);
+    }
+
+    /** @param reserved whether only TechnicalCore may add ids that start with its name */
+    public AddonListService(AddonTable<T> table, String kind, Log log, Runnable changed, boolean reserved) {
+        this.reserved = reserved;
         this.table = table;
         this.kind = kind;
         this.log = log;
@@ -34,6 +41,9 @@ public final class AddonListService<T> implements AddonList<T> {
         try {
             if (entryId == null || entryId.indexOf(':') <= 0) {
                 throw new DomainException("Its id must look like mymod:crusher");
+            }
+            if (reserved && entryId.startsWith("technicalcore:") && !"technicalcore".equals(modId)) {
+                throw new DomainException("Only TechnicalCore adds ids that start with technicalcore:");
             }
             T made = entry.get();
             if (made == null) {

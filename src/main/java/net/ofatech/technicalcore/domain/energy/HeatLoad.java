@@ -39,6 +39,14 @@ public record HeatLoad(List<Side> users, List<Side> sources) {
         return AIR + stored / perDegree;
     }
 
+    /** @return how full a temperature bar is, from 0 at the air to 1 at the top */
+    public static float share(int celsius, int top) {
+        if (top <= AIR) {
+            return 0;
+        }
+        return Math.max(0, Math.min(1, (float) (celsius - AIR) / (top - AIR)));
+    }
+
     /**
      * Calculates one step without changing anything: users take, the air takes, then sources fill. The user that needs
      * the hottest line and the coldest source come first, because the others can still act after them.

@@ -936,9 +936,13 @@ class PlacedBlocksTest {
 
     @Test
     void aBlockWhoseAddonIsGoneKeepsItsData() {
-        SavedData charged = chargedBattery(5_000);
+        SavedData charged = block("gone:battery", Map.of("Energy", 5_000L));
         load(0, BlockKind.STORE, "gone:battery", charged);
-        load(5, BlockKind.MACHINE, "gone:machine", furnaceWith(700, List.of("speed")));
+        load(
+                5,
+                BlockKind.MACHINE,
+                "gone:machine",
+                block("gone:machine", furnaceWith(700, List.of("speed")).values()));
 
         run(5_000);
 

@@ -5,6 +5,7 @@ import java.util.Map;
 import java.util.Set;
 import net.ofatech.technicalcore.domain.line.Face;
 import net.ofatech.technicalcore.domain.liquid.Contents;
+import net.ofatech.technicalcore.domain.pipe.ContentKind;
 import net.ofatech.technicalcore.domain.pipe.PipeFace;
 
 /**
@@ -253,6 +254,14 @@ public record Readout(
                 celsius,
                 topCelsius,
                 output);
+    }
+
+    public boolean showsEnergyBar() {
+        return contents == null && !(kind == BlockKind.LINE && celsius != null);
+    }
+
+    public boolean showsBuckets() {
+        return contents != null && ContentKind.LIQUIDS.equals(contents.kind());
     }
 
     public Readout withReason(String why) {

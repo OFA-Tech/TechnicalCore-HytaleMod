@@ -29,6 +29,7 @@ import net.ofatech.technicalcore.application.machine.MachineActions;
 import net.ofatech.technicalcore.application.machine.MachineActions.Visitor;
 import net.ofatech.technicalcore.application.machine.SlotMove;
 import net.ofatech.technicalcore.application.machine.SlotMove.Side;
+import net.ofatech.technicalcore.domain.energy.HeatLoad;
 import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.line.Face;
 import net.ofatech.technicalcore.domain.liquid.Contents;
@@ -294,7 +295,7 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
         commands.set("#JobBar.Visible", now.jobJoules() > 0);
         commands.set("#JobBar.Value", share(now.paidJoules(), now.jobJoules()));
         drawTurning(commands, now);
-        drawContents(commands, now.contents());
+        drawContents(commands, now);
         if (heatPipe(now)) {
             commands.set("#Power.Visible", false);
         }
@@ -339,7 +340,7 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
             text = Message.translation("technicalcore.ui.temperatureOf")
                     .param("celsius", celsius.intValue())
                     .param("top", top.intValue());
-            bar = share(celsius, top);
+            bar = HeatLoad.share(celsius, top);
         } else if (top != null) {
             text = Message.translation("technicalcore.ui.noHeatPipe").param("top", top.intValue());
         } else if (celsius != null) {
@@ -351,7 +352,7 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
             bar = share(now.energy(), now.capacity());
         }
         commands.set("#Energy.TextSpans", text);
-        commands.set("#EnergyBar.Visible", !heatPipe(now));
+        commands.set("#EnergyBar.Visible", now.showsEnergyBar());
         commands.set("#EnergyBar.Value", bar);
     }
 
@@ -376,14 +377,16 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
     }
 
     /** A tank shows its liquid in place of energy. */
-    private void drawContents(UICommandBuilder commands, Contents contents) {
+    private void drawContents(UICommandBuilder commands, Readout now) {
+        Contents contents = now.contents();
         boolean tank = contents != null;
-        for (String energy : List.of("#Energy", "#EnergyBar", "#Power")) {
+        for (String energy : List.of("#Energy", "#Power")) {
             commands.set(energy + ".Visible", !tank);
         }
-        for (String liquid : List.of("#Liquid", "#LiquidBar", "#Buckets")) {
+        for (String liquid : List.of("#Liquid", "#LiquidBar")) {
             commands.set(liquid + ".Visible", tank);
         }
+        commands.set("#Buckets.Visible", now.showsBuckets());
         if (tank) {
             Message text = contents.content() == null
                     ? Message.translation("technicalcore.ui.noLiquid")

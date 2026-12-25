@@ -3,6 +3,7 @@ package net.ofatech.technicalcore.application.addon;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.BooleanSupplier;
 import net.ofatech.controlcore.api.ClashesApi;
 import net.ofatech.controlcore.domain.model.text.Text;
 import net.ofatech.technicalcore.api.AddonList;
@@ -51,17 +52,22 @@ public final class AddonLists {
         converters = list("converters", "Converters", "converter");
         pipes = list("pipes", "Pipes", "pipe");
         tanks = list("tanks", "Tanks", "tank");
-        contentKinds = list("contentKinds", "Kinds of contents", "content kind");
+        contentKinds = list("contentKinds", "Kinds of contents", "content kind", true);
         contentEnergies = list("contentEnergies", "Energy in contents", "content energy");
         pipeRules = new PipeRules(log);
     }
 
     private <T> AddonList<T> list(String key, String name, String kind) {
+        return list(key, name, kind, false);
+    }
+
+    private <T> AddonList<T> list(String key, String name, String kind, boolean reserved) {
         return new AddonListService<>(
                 clashes.table("technicalcore:" + key, Text.key("technicalcore.lists." + key, name)),
                 kind,
                 log,
-                changes::incrementAndGet);
+                changes::incrementAndGet,
+                reserved);
     }
 
     /** @return a number that is another one after every change to a list. Safe to read from any thread. */
@@ -122,6 +128,14 @@ public final class AddonLists {
                 content,
                 id -> contentEnergies.find(id).map(ContentEnergy::joules).orElse(null));
         return value == null ? 0 : value;
+    }
+
+    /**
+     * @param stationFuel whether the item is one of the game's fuels
+     * @return whether a pipe may bring the source the item
+     */
+    public boolean sourceTakes(String type, String item, BooleanSupplier stationFuel) {
+        return sources.find(type).map(source -> source.takes(item, stationFuel)).orElse(false);
     }
 
     public PipeRules pipeRules() {

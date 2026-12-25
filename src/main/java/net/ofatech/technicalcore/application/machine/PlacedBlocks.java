@@ -2256,6 +2256,10 @@ public final class PlacedBlocks<S> {
                     + loaded.value().error().description());
             return Optional.empty();
         }
+        if (loaded.value().value() instanceof MachineBlock<?> block && !type.equals(block.type())) {
+            log.warn(type + " at " + pos + " stays off and keeps its data: it was saved by " + block.type());
+            return Optional.empty();
+        }
         return Optional.of(loaded.value().value());
     }
 

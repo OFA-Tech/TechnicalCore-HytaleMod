@@ -80,6 +80,8 @@ public final class MachineFormats {
         Map<String, Object> values = new HashMap<>(saved.values());
         values.put("Owner", access.owner().toString());
         values.put("Private", access.closed());
+        // The players the old owner trusted are not the new owner's.
+        values.remove("Trusted");
         return new SavedData(saved.version(), values);
     }
 
