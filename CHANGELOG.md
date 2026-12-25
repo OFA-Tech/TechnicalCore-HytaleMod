@@ -65,4 +65,4 @@
 - A container of another mod that throws is left out alone and no longer pauses the pipe line.
 - A machine keeps no room for a recipe that never fits its output, and its screen says why it waits.
 - A repeating task goes on after any error, and logs a repeated one at most once a minute.
-- ControlCore 0.22.2 or newer is required.
+- ControlCore 0.25.0 or newer is required.

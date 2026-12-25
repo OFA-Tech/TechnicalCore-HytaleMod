@@ -253,7 +253,8 @@ If 3 fails, cables get one fixed shape at first. If 8 fails, batteries drop empt
 | 6 | Machine screen, admin page, commands, settings, API documentation and one example addon machine | **0.23.0**. The screens and settings alone would work on 0.22.2 |
 
 - Step 3 no longer waits for the tests of step 2. Each guess about Hytale sits behind one small class.
-- The manifest lists only ControlCore. It asks for 0.23.0 from step 4 on.
+- The manifest lists only ControlCore. The table shows what each step needed when it was planned. Materials in recipes
+  came later, so the mod now asks for 0.25.0. Block changes (not built) will need 0.26.0.
 - Shared materials come later. The first blocks use only Hytale's items, fuels and recipes.
 - Each step ends with a strict build and a commit. No step starts before approval.
 

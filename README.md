@@ -9,11 +9,11 @@ play yet.
 
 - Hytale server **0.8.3** (`>=0.8.0 <0.9.0`), Java 25, Gradle 9.8.1 and
   [`com.azuredoom.hytale-tools`](https://github.com/AzureDoom/Hytale-Gradle-Plugin)
-- Needs ControlCore 0.22.2 or newer on the server
+- Needs ControlCore 0.25.0 or newer on the server
 
 ## Building
 
-The build takes ControlCore from a sibling checkout at `../ControlCore-HytaleMod` (tag `v0.22.2` or later).
+The build takes ControlCore from a sibling checkout at `../ControlCore-HytaleMod` (0.25.0 or later; its tag `v0.25.0` does not exist yet).
 
 ```bash
 ./gradlew build -Pstrict         # what CI runs: compile, test, architecture rules, warnings as errors
@@ -61,9 +61,7 @@ src/main/java/net/ofatech/technicalcore/
 1. Set `version` in `gradle.properties` and run `./gradlew updatePluginManifest`.
 2. Rename `## Unreleased` in `CHANGELOG.md` to `## X.Y.Z - <date>`; it becomes the release notes.
 3. First published version only: save one example of every block as a test file. From then on those files must load for ever.
-4. Raise ControlCore to 0.26.0 in all four places: `manifest_dependencies` and `controlcore_version` in
-   `gradle.properties` (then `./gradlew updatePluginManifest` for `manifest.json`), this file and `CHANGELOG.md`.
-   The code already needs it.
+4. Check that the ControlCore version we require is published: CI builds against its tag.
 5. Push the tag `vX.Y.Z`.
 
 `.github/workflows/release.yml` checks that the tag matches the version, builds with `-Pstrict`,
