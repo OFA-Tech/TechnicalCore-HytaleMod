@@ -163,6 +163,8 @@ public final class PipeGrid {
     private int added;
     /** The pulls whose distances are due, the first one first. A change keeps their places. */
     private final Set<Pull> waiting = new LinkedHashSet<>();
+    /** What each pipe is connected to, kept between walks: working it out is most of what a walk costs. */
+    private final Map<BlockPos, List<BlockPos>> beside = new HashMap<>();
     /** Pipes walked for distances in the last step. */
     int walked;
 
@@ -192,6 +194,7 @@ public final class PipeGrid {
             }
         }
         lines.add(pos, joints);
+        forgetAround(pos);
         pipes.put(pos, new Pipe(pulls, pushes));
     }
 
@@ -203,11 +206,19 @@ public final class PipeGrid {
         gone.pulls.forEach(waiting::remove);
         Line line = lines.lineAt(pos);
         lines.remove(pos);
+        forgetAround(pos);
         if (line != null) {
             known.put(line, new Known());
             if (line.members().isEmpty()) {
                 known.remove(line);
             }
+        }
+    }
+
+    private void forgetAround(BlockPos pos) {
+        beside.remove(pos);
+        for (Face face : Face.values()) {
+            beside.remove(pos.next(face));
         }
     }
 
@@ -272,9 +283,9 @@ public final class PipeGrid {
                     // Removed since the walk found it.
                     continue;
                 }
-                for (BlockPos beside : lines.connected(pos)) {
-                    if (walk.distances.putIfAbsent(beside, walk.distances.get(pos) + 1) == null) {
-                        walk.next.add(beside);
+                for (BlockPos next : beside.computeIfAbsent(pos, lines::connected)) {
+                    if (walk.distances.putIfAbsent(next, walk.distances.get(pos) + 1) == null) {
+                        walk.next.add(next);
                     }
                 }
             }
