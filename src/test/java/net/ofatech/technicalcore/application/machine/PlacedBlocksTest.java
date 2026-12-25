@@ -3579,7 +3579,10 @@ class PlacedBlocksTest {
             }
             List<String> left = new ArrayList<>(inputs);
             List<String> picked = ingredients.stream()
-                    .map(ingredient -> ingredient.what().name())
+                    .flatMap(ingredient ->
+                            java.util.Collections.nCopies(
+                                    ingredient.count(), ingredient.what().name())
+                                    .stream())
                     .toList();
             return picked.stream().allMatch(left::remove) ? Optional.of(picked) : Optional.empty();
         }
@@ -3645,7 +3648,8 @@ class PlacedBlocksTest {
             if (addsBeforeFailing-- == 0) {
                 throw new IllegalStateException("broken slots");
             }
-            if (full) {
+            // As the real slots, never more than they have room for.
+            if (!fits(results)) {
                 return false;
             }
             outputs.addAll(results);
