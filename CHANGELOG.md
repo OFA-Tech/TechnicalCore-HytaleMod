@@ -77,4 +77,4 @@
 - A repeating task goes on after any error, and logs a repeated one at most once a minute.
 - A machine with nothing to do does almost no work until something changes for it.
 - ControlCore 0.27.0 or newer and ScienceCore 0.1.0 or newer are required. Shared materials now come from
-  ScienceCore, with ids like `sciencecore:water`.
+  ScienceCore, with ids like `sciencecore:water` and `sciencecore:steam`.

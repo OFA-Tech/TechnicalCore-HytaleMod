@@ -44,7 +44,7 @@ import org.junit.jupiter.api.Timeout;
 @Timeout(30)
 class RenameAndShapeTest {
 
-    private static final String STEAM = "technicalcore:steam";
+    private static final String STEAM = "sciencecore:steam";
     private static final Access OWNED = new Access(new PlayerId(UUID.randomUUID()), true);
 
     private final RecordingLog log = new RecordingLog();

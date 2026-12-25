@@ -230,7 +230,6 @@ items.TechnicalCore_Steam_Engine.name = Steam Engine
 items.TechnicalCore_Steam_Engine.description = Turns a shaft with steam. Slow, with much force. A pipe brings the steam in. It keeps its steam when you pick it up, but loses the energy in its buffer.
 items.TechnicalCore_Turbine.name = Steam Turbine
 items.TechnicalCore_Turbine.description = Turns a shaft with steam. Fast, with little force. A pipe brings the steam in. It keeps its steam when you pick it up, but loses the energy in its buffer. Gears on its shaft let more machines take its full power.
-material.steam = Steam
 boiler.noWater = No water
 boiler.full = The steam is full
 boiler.noEnergy = Its gas has no energy value

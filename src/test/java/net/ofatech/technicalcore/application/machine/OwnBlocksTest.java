@@ -91,15 +91,15 @@ class OwnBlocksTest {
                 .contains(LineType.of(PowerKind.HEAT, 18, 19).loses(20));
         assertThat(lists.converters().find("technicalcore:electric_heater")).contains(ConverterType.heating(21, 600));
         assertThat(lists.converters().find("technicalcore:boiler"))
-                .contains(ConverterType.boiling("sciencecore:water", "technicalcore:steam", 22, 120, 1_000_000, 2_000)
+                .contains(ConverterType.boiling("sciencecore:water", "sciencecore:steam", 22, 120, 1_000_000, 2_000)
                         .kept(864));
         assertThat(lists.converters().find("technicalcore:steam_engine"))
-                .contains(ConverterType.expanding("technicalcore:steam", 1_000, 6_000, 23)
+                .contains(ConverterType.expanding("sciencecore:steam", 1_000, 6_000, 23)
                         .kept(400));
         assertThat(lists.converters().find("technicalcore:turbine"))
-                .contains(ConverterType.expanding("technicalcore:steam", 1_000, 1_200, 24)
+                .contains(ConverterType.expanding("sciencecore:steam", 1_000, 1_200, 24)
                         .kept(500));
-        assertThat(lists.energyValue("technicalcore:steam")).isEqualTo(2_257);
+        assertThat(lists.energyValue("sciencecore:steam")).isEqualTo(2_257);
     }
 
     /** What is in the buffer is lost when the block breaks. */

@@ -41,7 +41,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 class BoilerTest {
 
     private static final String WATER = "sciencecore:water";
-    private static final String STEAM = "technicalcore:steam";
+    private static final String STEAM = "sciencecore:steam";
 
     private final RecordingLog log = new RecordingLog();
     private final AddonLists lists = new AddonLists(new FakeClashes(), log);

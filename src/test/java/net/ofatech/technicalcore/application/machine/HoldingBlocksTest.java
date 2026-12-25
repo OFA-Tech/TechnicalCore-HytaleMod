@@ -41,7 +41,7 @@ import org.junit.jupiter.params.provider.EnumSource;
 class HoldingBlocksTest {
 
     private static final String WATER = "sciencecore:water";
-    private static final String STEAM = "technicalcore:steam";
+    private static final String STEAM = "sciencecore:steam";
 
     /** Energy only, or nothing. The storage crate is Hytale's own container, and a pipe moves within one step. */
     private static final List<String> HOLDS_NOTHING = List.of(

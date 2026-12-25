@@ -47,7 +47,7 @@ public final class OwnBlocks implements FeatureModule {
 
     private static final int STEAM_JOULES_PER_GRAM = 2_257;
     private static final int ENGINE_GRAMS = 1_000;
-    public static final String STEAM = MOD + ":steam";
+    public static final String STEAM = "sciencecore:steam";
     private static final int HEATER_CELSIUS = 600;
 
     private final AddonLists lists;
