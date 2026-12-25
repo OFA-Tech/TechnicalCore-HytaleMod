@@ -113,7 +113,8 @@ public final class Tank implements Container, Sink {
     @Override
     public long move(int slot, long most, Container into) {
         long offered = Math.min(most, data.amount());
-        long millilitres = offered < 1 ? 0 : ((Sink) into).receive(data.content(), offered, data.worth());
+        long millilitres =
+                offered < 1 || !(into instanceof Sink sink) ? 0 : sink.receive(data.content(), offered, data.worth());
         if (millilitres > 0) {
             drain(millilitres);
         }
@@ -121,9 +122,14 @@ public final class Tank implements Container, Sink {
     }
 
     @Override
+    public long wouldTake(String liquid, long most, long worth) {
+        return accepts(liquid) ? Math.max(0, Math.min(most, room())) : 0;
+    }
+
+    @Override
     public long receive(String liquid, long most, long worth) {
-        long millilitres = Math.min(most, room());
-        if (millilitres < 1 || !accepts(liquid)) {
+        long millilitres = wouldTake(liquid, most, worth);
+        if (millilitres < 1) {
             return 0;
         }
         fill(liquid, millilitres, worth);

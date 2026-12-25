@@ -7,4 +7,9 @@ public interface Sink {
      * @return how much of {@code most} it took
      */
     long receive(String content, long most, long worth);
+
+    /** @return how much {@code receive} would take, changing nothing. {@code most} where that is not known. */
+    default long wouldTake(String content, long most, long worth) {
+        return most;
+    }
 }

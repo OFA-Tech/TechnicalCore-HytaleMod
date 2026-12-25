@@ -47,6 +47,7 @@ import net.ofatech.technicalcore.domain.liquid.Bucket;
 import net.ofatech.technicalcore.domain.liquid.ContentAmount;
 import net.ofatech.technicalcore.domain.liquid.Contents;
 import net.ofatech.technicalcore.domain.liquid.MachineTanks;
+import net.ofatech.technicalcore.domain.liquid.Sink;
 import net.ofatech.technicalcore.domain.liquid.Tank;
 import net.ofatech.technicalcore.domain.liquid.TankData;
 import net.ofatech.technicalcore.domain.liquid.TankType;
@@ -1300,7 +1301,8 @@ public final class PlacedBlocks<S> {
                     machine::keep,
                     (content, worth, tank, inputs) -> kept(cargo, content, worth, inputs).stream()
                             .anyMatch(recipe ->
-                                    tank.data().content() != null || fitsBeside(recipe, content, tank, inputs)));
+                                    tank.data().content() != null || fitsBeside(recipe, content, tank, inputs)),
+                    (what, cause) -> log.error(type + " at " + pos + ": " + what, cause));
         }
 
         private List<RecipeType> kept(String kind, String content, long worth, List<Tank> inputs) {
@@ -2004,7 +2006,7 @@ public final class PlacedBlocks<S> {
             return null;
         }
         if (!found.ours()) {
-            return found.container();
+            return found.container() instanceof Sink sink ? new Honest(found.container(), sink) : found.container();
         }
         Block<S> there = blocks.get(found.pos());
         if (there == null || there.body instanceof Off<S> || there.closed.contains(face.opposite())) {
@@ -2016,6 +2018,58 @@ public final class PlacedBlocks<S> {
             return null;
         }
         return there.body.beside(((PipeBody<S>) pipe.body).save.face(face).mode(), cargo, found.container());
+    }
+
+    /** Another mod's tank, counted only between nothing and what it was offered, so it cannot make or lose any. */
+    private final class Honest implements Container, Sink {
+        private final Container of;
+        private final Sink sink;
+
+        private Honest(Container of, Sink sink) {
+            this.of = of;
+            this.sink = sink;
+        }
+
+        @Override
+        public long receive(String content, long most, long worth) {
+            long taken = sink.receive(content, most, worth);
+            if ((taken < 0 || taken > most)
+                    && reported.add("dishonest " + of.getClass().getName())) {
+                log.warn("A tank of another mod, " + of.getClass().getName() + ", said it took " + taken + " of the "
+                        + most + " it was offered");
+            }
+            return Math.clamp(taken, 0, most);
+        }
+
+        @Override
+        public long wouldTake(String content, long most, long worth) {
+            return sink.wouldTake(content, most, worth);
+        }
+
+        @Override
+        public Object identity() {
+            return of.identity();
+        }
+
+        @Override
+        public String cargo() {
+            return of.cargo();
+        }
+
+        @Override
+        public int slots() {
+            return of.slots();
+        }
+
+        @Override
+        public String offered(int slot) {
+            return of.offered(slot);
+        }
+
+        @Override
+        public long move(int slot, long most, Container into) {
+            return of.move(slot, most, into);
+        }
     }
 
     private BlockHost.Tanks forPipes(BlockPos pos) {

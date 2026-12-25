@@ -2274,7 +2274,7 @@ class PlacedBlocksTest {
     }
 
     /** A pipe that pulls from the block at {@code from} and pushes into the one at {@code into}. */
-    private void pipe(int x, int from, int into) {
+    private Host pipe(int x, int from, int into) {
         lists.pipes()
                 .add(
                         "late",
@@ -2293,6 +2293,7 @@ class PlacedBlocksTest {
                                 .with(Face.WEST, PipeFace.of(FaceMode.PUSH, Filter.NONE)))));
         pipe.own.put(Face.EAST, at(from));
         pipe.own.put(Face.WEST, at(into));
+        return pipe;
     }
 
     private long amount(int x) {
@@ -2482,6 +2483,59 @@ class PlacedBlocksTest {
 
         assertThat(side.receive("test:water", 40, 0)).isZero();
         assertThat(side.receive("test:water", 40, 10)).isEqualTo(40);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"-5, 0", "100000, 500"})
+    void aForeignSinkCountsOnlyUpToWhatItWasOffered(long reported, long gone) {
+        addLate();
+        block(2, "test:water", 500);
+        Host host = pipe(1, 2, 0);
+        host.own.remove(Face.WEST);
+        host.beside.put(Face.WEST, new Foreign(reported));
+
+        run(6_000);
+
+        assertThat(amount(2)).isEqualTo(500 - gone);
+        assertThat(log.lines).filteredOn(line -> line.contains("another mod")).hasSize(1);
+    }
+
+    private static final class Foreign implements Container, net.ofatech.technicalcore.domain.liquid.Sink {
+        private final long reported;
+
+        private Foreign(long reported) {
+            this.reported = reported;
+        }
+
+        @Override
+        public long receive(String content, long most, long worth) {
+            return reported;
+        }
+
+        @Override
+        public Object identity() {
+            return this;
+        }
+
+        @Override
+        public String cargo() {
+            return LIQUIDS;
+        }
+
+        @Override
+        public int slots() {
+            return 0;
+        }
+
+        @Override
+        public String offered(int slot) {
+            return null;
+        }
+
+        @Override
+        public long move(int slot, long most, Container into) {
+            return 0;
+        }
     }
 
     private Host water(int x, long amount, long worth) {

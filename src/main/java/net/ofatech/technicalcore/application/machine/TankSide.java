@@ -1,6 +1,7 @@
 package net.ofatech.technicalcore.application.machine;
 
 import java.util.List;
+import java.util.function.BiConsumer;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 import net.ofatech.technicalcore.domain.liquid.MachineTanks;
@@ -20,6 +21,7 @@ final class TankSide implements Container, Sink {
     private final java.util.function.Consumer<MachineTanks> keep;
     private final boolean input;
     private final Takes takes;
+    private final BiConsumer<String, Throwable> lost;
 
     /** Whether a content may go into this tank, which then holds it at {@code worth}, given all the input tanks. */
     @FunctionalInterface
@@ -33,13 +35,15 @@ final class TankSide implements Container, Sink {
             boolean input,
             Supplier<MachineTanks> tanks,
             java.util.function.Consumer<MachineTanks> keep,
-            Takes takes) {
+            Takes takes,
+            BiConsumer<String, Throwable> lost) {
         this.machine = machine;
         this.kind = kind;
         this.input = input;
         this.tanks = tanks;
         this.keep = keep;
         this.takes = takes;
+        this.lost = lost;
     }
 
     private List<Tank> side(MachineTanks all) {
@@ -75,7 +79,8 @@ final class TankSide implements Container, Sink {
         Tank source = side(given).get(slot);
         TankData held = source.data();
         long offered = Math.min(most, held.amount());
-        if (offered < 1) {
+        // Asked first, so a full target costs no writes.
+        if (offered < 1 || !(into instanceof Sink sink) || sink.wouldTake(held.content(), offered, held.worth()) < 1) {
             return 0;
         }
         // The source gives first, so a write that fails leaves nothing in two places.
@@ -83,13 +88,19 @@ final class TankSide implements Container, Sink {
         keep.accept(given);
         long taken = 0;
         try {
-            taken = ((Sink) into).receive(held.content(), offered, held.worth());
+            taken = sink.receive(held.content(), offered, held.worth());
         } finally {
             if (taken < offered) {
                 if (taken > 0) {
                     side(before).get(slot).drain(taken);
                 }
-                keep.accept(before);
+                try {
+                    keep.accept(before);
+                } catch (RuntimeException | Error e) {
+                    // The source already gave it, and the target has only what it took.
+                    lost.accept("lost " + (offered - taken) + " of " + held.content(), e);
+                    throw e;
+                }
             }
         }
         return taken;
@@ -98,8 +109,23 @@ final class TankSide implements Container, Sink {
     @Override
     public long receive(String content, long most, long worth) {
         MachineTanks all = tanks.get();
-        // One tank for each content, so one liquid never fills the tank the next one needs.
-        Tank tank = side(all).stream()
+        Tank tank = chosen(all, content, worth);
+        long moved = tank == null ? 0 : tank.receive(content, most, worth);
+        if (moved > 0) {
+            keep.accept(all);
+        }
+        return moved;
+    }
+
+    @Override
+    public long wouldTake(String content, long most, long worth) {
+        Tank tank = chosen(tanks.get(), content, worth);
+        return tank == null ? 0 : tank.wouldTake(content, most, worth);
+    }
+
+    /** One tank for each content, so one liquid never fills the tank the next one needs. */
+    private Tank chosen(MachineTanks all, String content, long worth) {
+        return side(all).stream()
                 .filter(each -> content.equals(each.data().content()))
                 .findFirst()
                 .map(Stream::of)
@@ -107,10 +133,5 @@ final class TankSide implements Container, Sink {
                 .filter(each -> takes.test(content, each.mixed(worth), each, all.inputs()))
                 .findFirst()
                 .orElse(null);
-        long moved = tank == null ? 0 : tank.receive(content, most, worth);
-        if (moved > 0) {
-            keep.accept(all);
-        }
-        return moved;
     }
 }
