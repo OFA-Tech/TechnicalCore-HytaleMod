@@ -1,0 +1,347 @@
+package net.ofatech.technicalcore.application.machine;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Random;
+import net.ofatech.technicalcore.application.addon.AddonLists;
+import net.ofatech.technicalcore.application.event.DomainEventBus;
+import net.ofatech.technicalcore.application.machine.PlacedBlocksTest.Host;
+import net.ofatech.technicalcore.application.machine.PlacedBlocksTest.TextItems;
+import net.ofatech.technicalcore.domain.event.JobFinished;
+import net.ofatech.technicalcore.domain.line.BlockPos;
+import net.ofatech.technicalcore.domain.line.Face;
+import net.ofatech.technicalcore.domain.liquid.ContentAmount;
+import net.ofatech.technicalcore.domain.liquid.ContentEnergy;
+import net.ofatech.technicalcore.domain.liquid.TankData;
+import net.ofatech.technicalcore.domain.liquid.TankType;
+import net.ofatech.technicalcore.domain.machine.Access;
+import net.ofatech.technicalcore.domain.machine.BlockKind;
+import net.ofatech.technicalcore.domain.machine.MachineBlock;
+import net.ofatech.technicalcore.domain.machine.MachineType;
+import net.ofatech.technicalcore.domain.machine.RecipeType;
+import net.ofatech.technicalcore.domain.machine.UpgradeType;
+import net.ofatech.technicalcore.domain.pipe.ContentKind;
+import net.ofatech.technicalcore.domain.pipe.FaceMode;
+import net.ofatech.technicalcore.domain.pipe.Filter;
+import net.ofatech.technicalcore.domain.pipe.PipeFace;
+import net.ofatech.technicalcore.domain.pipe.PipeSave;
+import net.ofatech.technicalcore.domain.pipe.PipeType;
+import net.ofatech.technicalcore.domain.save.SavedData;
+import net.ofatech.technicalcore.fakes.FakeClashes;
+import net.ofatech.technicalcore.fakes.RecordingLog;
+import org.junit.jupiter.api.Test;
+
+/**
+ * Random play with liquid recipes in a loop of machines, pipes and a tank. Energy is the worth of what lies in tanks,
+ * the buffers and the power paid into running jobs. What a running job took is left out, so the sum can only fall short
+ * of the truth, and must never be above what there was when the round began.
+ */
+class EnergyLoopTest {
+
+    private static final String LIQUIDS = ContentKind.LIQUIDS;
+    private static final List<String> CONTENTS = List.of("test:water", "test:mud", "test:oil");
+    private static final List<String> ITEMS = List.of("dirt", "sand", "clay");
+    private static final List<String> UPGRADES = List.of("cheap", "dear", "many", "big", "lucky", "fast");
+    private static final int MACHINES = 3;
+    private static final int TANK = 3;
+
+    private Random random;
+    private PlacedBlocks<String> blocks;
+    private final Map<Integer, Host> hosts = new HashMap<>();
+    private long[] values;
+    private int finished;
+    // How often the hard cases came up.
+    private int inTheTankBlock;
+    private int upgradedWhileBusy;
+    private int interrupted;
+
+    @Test
+    void energyNeverGrows() {
+        for (long seed = 0; seed < 60; seed++) {
+            random = new Random(seed);
+            hosts.clear();
+            for (int round = 0; round < 15; round++) {
+                play(seed, round);
+            }
+        }
+        // Or the rule was never put to the test.
+        assertThat(finished).isGreaterThan(1_000);
+        assertThat(inTheTankBlock).isGreaterThan(100);
+        assertThat(upgradedWhileBusy).isGreaterThan(100);
+        assertThat(interrupted).isGreaterThan(100);
+    }
+
+    private void play(long seed, int round) {
+        newValues();
+        for (int x = 0; x < MACHINES; x++) {
+            Host old = hosts.get(x);
+            SavedData data = old == null ? machine() : old.saved;
+            Map<String, Object> filled = new HashMap<>(data.values());
+            filled.put("Energy", 1_000L);
+            List<Object> tanks = new ArrayList<>();
+            tanks.add(tank(true, x, 40L * random.nextInt(1, 6)));
+            ((List<?>) filled.getOrDefault("Tanks", List.of()))
+                    .stream()
+                            .filter(each -> !(Boolean) ((Map<?, ?>) each).get("Input"))
+                            .forEach(tanks::add);
+            filled.put("Tanks", tanks);
+            host(x).saved = new SavedData(data.version(), filled);
+        }
+        restart();
+        long most = energy();
+        for (int op = 0; op < 60; op++) {
+            String done = play();
+            blocks.saveAll();
+            if (worth(host(TANK).saved.values()) > 0) {
+                inTheTankBlock++;
+            }
+            long now = energy();
+            assertThat(now)
+                    .as("seed %s round %s op %s: %s", seed, round, op, done)
+                    .isLessThanOrEqualTo(most);
+            // With no job running nothing is out of sight.
+            if (hosts.values().stream().noneMatch(EnergyLoopTest::busy)) {
+                most = now;
+            }
+        }
+    }
+
+    private String play() {
+        int x = random.nextInt(MACHINES);
+        Host host = hosts.get(x);
+        switch (random.nextInt(12)) {
+            case 0 -> {
+                String item = UPGRADES.get(random.nextInt(UPGRADES.size()));
+                boolean working = busy(host);
+                if (blocks.addUpgrade(at(x), item, pocket()).isSuccess() && working) {
+                    upgradedWhileBusy++;
+                }
+                return "upgrade " + item + " into " + x;
+            }
+            case 1 -> {
+                blocks.removeUpgrade(at(x), random.nextInt(4), pocket());
+                return "upgrade out of " + x;
+            }
+            case 2 -> {
+                interrupted += busy(host) ? 1 : 0;
+                blocks.remove(at(x));
+                Host placed = new Host();
+                placed.saved = machine();
+                hosts.put(x, placed);
+                load(x);
+                return "broke " + x;
+            }
+            case 3 -> {
+                interrupted += busy(host) ? 1 : 0;
+                restart();
+                return "reload";
+            }
+            case 4 -> {
+                newValues();
+                restart();
+                return "restart with values " + values[0] + " " + values[1] + " " + values[2];
+            }
+            default -> {
+                for (int i = 0; i < MACHINES; i++) {
+                    Host each = hosts.get(i);
+                    each.outputs.clear();
+                    if (each.inputs.size() < 3) {
+                        each.inputs.add(ITEMS.get(i));
+                    }
+                }
+                int steps = random.nextInt(1, 40);
+                for (int i = 0; i < steps; i++) {
+                    blocks.step(50);
+                }
+                return steps + " steps, " + host.inputs.size() + " items in " + x;
+            }
+        }
+    }
+
+    private void newValues() {
+        values = new long[CONTENTS.size()];
+        for (int i = 0; i < values.length; i++) {
+            // 0 is a content nothing prices.
+            values[i] = random.nextInt(8) == 0 ? 0 : random.nextInt(1, 21);
+        }
+    }
+
+    /** As the server does: everything is saved, and read by lists made anew. */
+    private void restart() {
+        if (blocks != null) {
+            blocks.saveAll();
+        }
+        RecordingLog log = new RecordingLog();
+        AddonLists lists = new AddonLists(new FakeClashes(), log);
+        DomainEventBus bus = new DomainEventBus(log);
+        bus.subscribe(JobFinished.class, event -> finished++);
+        lists.machines()
+                .add(
+                        "test",
+                        "test:washer",
+                        0,
+                        () -> MachineType.of("Furnace", List.of(MachineType.Tier.of(1_000, 500, Map.of())), 4)
+                                .tanks(List.of(
+                                        new MachineType.TankSlot(true, LIQUIDS, 400),
+                                        new MachineType.TankSlot(false, LIQUIDS, 200))));
+        lists.tanks().add("test", "test:tank", 0, () -> TankType.of(LIQUIDS, 1_000));
+        for (int i = 0; i < CONTENTS.size(); i++) {
+            long value = values[i];
+            if (value > 0) {
+                lists.contentEnergies().add("test", CONTENTS.get(i), 0, () -> ContentEnergy.of(value));
+            }
+        }
+        upgrade(lists, "cheap", UpgradeType.ENERGY, -80);
+        upgrade(lists, "dear", UpgradeType.ENERGY, 100);
+        upgrade(lists, "many", UpgradeType.JOBS, 2);
+        upgrade(lists, "big", UpgradeType.CAPACITY, 200);
+        upgrade(lists, "lucky", UpgradeType.CHANCE, 50);
+        upgrade(lists, "fast", UpgradeType.SPEED, 100);
+        for (int i = 0; i < MACHINES; i++) {
+            int out = (i + 1) % MACHINES;
+            long takes = 40;
+            long gives = random.nextInt(1, 7) * 10L;
+            // Half of them pay exactly what is missing, the rest anything, so some give more than they take.
+            long joules = random.nextBoolean()
+                    ? Math.max(1, gives * values[out] - takes * values[i])
+                    : random.nextInt(1, 500);
+            lists.addOwnRecipe(
+                    "technicalcore:r" + i,
+                    0,
+                    new RecipeType(
+                            "Furnace",
+                            joules,
+                            List.of(new RecipeType.Ingredient(ITEMS.get(i), 1)),
+                            List.of(new RecipeType.Result("bar", 1, 500)),
+                            List.of(new ContentAmount(LIQUIDS, CONTENTS.get(i), takes)),
+                            List.of(new ContentAmount(LIQUIDS, CONTENTS.get(out), gives))));
+        }
+        // M0 to M1, M1 to the tank to M2, and M2 back to M0.
+        int[][] ways = {{0, 1}, {1, TANK}, {TANK, 2}, {2, 0}};
+        for (int i = 0; i < ways.length; i++) {
+            lists.pipes().add("test", "test:pipe" + i, 0, () -> PipeType.carrying(LIQUIDS, 200));
+        }
+        blocks = new PlacedBlocks<>("world", "", lists, new TextItems(), bus, log);
+        for (int x = 0; x < MACHINES; x++) {
+            load(x);
+        }
+        Host tank = host(TANK);
+        if (tank.saved == null) {
+            tank.saved = TankData.FORMAT.write(new MachineBlock<>("test:tank", Access.NOBODY, TankData.EMPTY));
+        }
+        blocks.load(at(TANK), BlockKind.TANK, "test:tank", tank.saved, Face.UP, tank);
+        for (int i = 0; i < ways.length; i++) {
+            Host pipe = host(TANK + 1 + i);
+            pipe.own.put(Face.EAST, at(ways[i][0]));
+            pipe.own.put(Face.WEST, at(ways[i][1]));
+            SavedData data = PipeSave.FORMAT.write(new MachineBlock<>(
+                    "test:pipe" + i,
+                    Access.NOBODY,
+                    PipeSave.NEW
+                            .with(Face.EAST, PipeFace.of(FaceMode.PULL, Filter.NONE))
+                            .with(Face.WEST, PipeFace.of(FaceMode.PUSH, Filter.NONE))));
+            blocks.load(at(TANK + 1 + i), BlockKind.PIPE, "test:pipe" + i, data, Face.UP, pipe);
+        }
+    }
+
+    private void load(int x) {
+        Host host = hosts.get(x);
+        blocks.load(at(x), BlockKind.MACHINE, "test:washer", host.saved, Face.UP, host);
+    }
+
+    private Host host(int x) {
+        return hosts.computeIfAbsent(x, any -> new Host());
+    }
+
+    private static void upgrade(AddonLists lists, String item, String value, int by) {
+        lists.upgrades()
+                .add("test", "test:" + item, 0, () -> UpgradeType.of(item).change(value, by));
+    }
+
+    private static SavedData machine() {
+        return new SavedData(
+                3,
+                Map.of(
+                        "Type",
+                        "test:washer",
+                        "Private",
+                        false,
+                        "Tier",
+                        1,
+                        "Upgrades",
+                        List.of(),
+                        "PaidForTier",
+                        List.of(),
+                        "Energy",
+                        0L,
+                        "Jobs",
+                        List.of(),
+                        "Tanks",
+                        List.of()));
+    }
+
+    private Map<String, Object> tank(boolean input, int content, long amount) {
+        Map<String, Object> saved = new HashMap<>(Map.of(
+                "Input", input, "Index", 0, "Kind", LIQUIDS, "Content", CONTENTS.get(content), "Amount", amount));
+        if (values[content] > 0) {
+            saved.put("Worth", values[content]);
+        }
+        return saved;
+    }
+
+    private static boolean busy(Host host) {
+        return host.saved != null && host.saved.values().get("Jobs") instanceof List<?> jobs && !jobs.isEmpty();
+    }
+
+    private long energy() {
+        long sum = 0;
+        for (Host host : hosts.values()) {
+            if (host.saved == null) {
+                continue;
+            }
+            Map<String, Object> saved = host.saved.values();
+            sum += number(saved, "Energy") + worth(saved);
+            if (saved.get("Tanks") instanceof List<?> tanks) {
+                sum += tanks.stream().mapToLong(tank -> worth((Map<?, ?>) tank)).sum();
+            }
+            if (saved.get("Jobs") instanceof List<?> jobs) {
+                sum += jobs.stream()
+                        .mapToLong(job -> number((Map<?, ?>) job, "Paid"))
+                        .sum();
+            }
+        }
+        return sum;
+    }
+
+    private static long worth(Map<?, ?> saved) {
+        return number(saved, "Amount") * number(saved, "Worth");
+    }
+
+    private static long number(Map<?, ?> saved, String key) {
+        return saved.get(key) instanceof Number number ? number.longValue() : 0;
+    }
+
+    private static BlockPos at(int x) {
+        return new BlockPos(x, 0, 0);
+    }
+
+    private static MachineActions.Purse<String> pocket() {
+        return new MachineActions.Purse<>() {
+            @Override
+            public void give(String stack) {}
+
+            @Override
+            public void giveNew(String item) {}
+
+            @Override
+            public Optional<List<String>> take(Map<String, Integer> items) {
+                return Optional.of(List.copyOf(items.keySet()));
+            }
+        };
+    }
+}
