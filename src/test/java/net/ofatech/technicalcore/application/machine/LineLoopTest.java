@@ -2,12 +2,15 @@ package net.ofatech.technicalcore.application.machine;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.AbstractList;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Random;
+import java.util.Set;
 import net.ofatech.technicalcore.application.addon.AddonLists;
 import net.ofatech.technicalcore.application.event.DomainEventBus;
 import net.ofatech.technicalcore.application.machine.PlacedBlocksTest.Host;
@@ -281,7 +284,37 @@ class LineLoopTest {
                     lost -= more;
                 }
             }
-            return new LineFlow(kept, flow.delivered(), taken, changes, lost, false);
+            LineFlow wrong = new LineFlow(kept, flow.delivered(), taken, changes, lost, false);
+            return switch (random.nextInt(4)) {
+                // Impossible numbers, too large to add up or below nothing.
+                case 0 -> new LineFlow(Long.MAX_VALUE - more, flow.delivered(), flow.taken(), changes, lost, false);
+                case 1 -> new LineFlow(-more, flow.delivered(), flow.taken(), changes, -lost - more, false);
+                // Honest to whoever reads first.
+                case 2 ->
+                    new LineFlow(
+                            flow.stored(),
+                            shifty(flow.delivered(), more),
+                            shifty(flow.taken(), -more),
+                            shifty(flow.batteryChanges(), more),
+                            flow.lost(),
+                            false);
+                default -> wrong;
+            };
+        };
+    }
+
+    private static List<Long> shifty(List<Long> honest, long more) {
+        Set<Integer> read = new HashSet<>();
+        return new AbstractList<>() {
+            @Override
+            public Long get(int index) {
+                return Math.max(0, honest.get(index) + (read.add(index) ? 0 : more));
+            }
+
+            @Override
+            public int size() {
+                return honest.size();
+            }
         };
     }
 

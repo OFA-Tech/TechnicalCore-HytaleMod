@@ -31,12 +31,14 @@ public final class Finish {
      * @param items each with a chance of 1,000
      */
     public static Finish add(List<RecipeType.Result> items, List<ContentAmount> contents) {
+        items = List.copyOf(items);
+        contents = List.copyOf(contents);
         if (items.size() > Next.MOST_RESULTS
                 || contents.size() > Next.MOST_RESULTS
                 || items.stream().anyMatch(item -> item.chance() != 1_000)) {
             throw new DomainException("A job adds at most " + Next.MOST_RESULTS + " items and contents, all certain");
         }
-        return new Finish(List.copyOf(items), List.copyOf(contents), "");
+        return new Finish(items, contents, "");
     }
 
     /** Keeps the job. It is asked again after a second. */

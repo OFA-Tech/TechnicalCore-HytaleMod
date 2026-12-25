@@ -2,7 +2,10 @@ package net.ofatech.technicalcore.domain.energy;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.AbstractList;
 import java.util.EnumSet;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.line.Face;
@@ -62,6 +65,46 @@ class PowerGridTest {
         public void change(long joules) {
             energy += joules;
         }
+    }
+
+    @Test
+    void aRuleCannotAnswerOneThingToTheCheckAndAnotherAfterIt() {
+        Fake generator = new Fake(0, 100);
+        Fake machine = new Fake(1_000, 0);
+        PowerGrid shifty = PowerGrid.of((load, stored, capacity, limit) -> {
+            LineFlow flow = load.plan(stored, capacity, limit);
+            return new LineFlow(
+                    flow.stored(),
+                    onceHonest(flow.delivered()),
+                    flow.taken(),
+                    flow.batteryChanges(),
+                    flow.lost(),
+                    false);
+        });
+        shifty.lines().add(new BlockPos(1, 0, 0), CABLE, ALL, 0);
+        shifty.attach(new BlockPos(0, 0, 0), generator, ALL);
+        shifty.attach(new BlockPos(2, 0, 0), machine, ALL);
+
+        shifty.step(50);
+
+        long received = 1_000 - machine.wants;
+        assertThat(received + shifty.lines().total()).isEqualTo(100 - generator.has);
+    }
+
+    /** Each entry is true the first time it is read and 500 more from then on. */
+    private static List<Long> onceHonest(List<Long> honest) {
+        Set<Integer> read = new HashSet<>();
+        return new AbstractList<>() {
+            @Override
+            public Long get(int index) {
+                return honest.get(index) + (read.add(index) ? 0 : 500);
+            }
+
+            @Override
+            public int size() {
+                return honest.size();
+            }
+        };
     }
 
     @Test

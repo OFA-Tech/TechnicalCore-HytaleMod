@@ -64,6 +64,8 @@ public record RecipeType(
         Guard.inRange(joules, 1, Cable.MAX, "joules");
         ingredients = List.copyOf(ingredients);
         results = List.copyOf(results);
+        used = List.copyOf(used);
+        made = List.copyOf(made);
         Guard.inRange(ingredients.size(), 0, MAX_INGREDIENTS, "ingredients");
         Guard.inRange(used.size(), 0, MAX_INGREDIENTS, "used");
         Guard.inRange(made.size(), 0, MAX_INGREDIENTS, "made");

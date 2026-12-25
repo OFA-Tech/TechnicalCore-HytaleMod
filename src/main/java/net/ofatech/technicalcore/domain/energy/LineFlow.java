@@ -13,4 +13,12 @@ import java.util.List;
  * @param atLimit whether machines got less than they wanted because the weakest cable carries no more
  */
 public record LineFlow(
-        long stored, List<Long> delivered, List<Long> taken, List<Long> batteryChanges, long lost, boolean atLimit) {}
+        long stored, List<Long> delivered, List<Long> taken, List<Long> batteryChanges, long lost, boolean atLimit) {
+
+    /** Copied, so that what gets checked is what gets carried out, whatever the rule's lists do later. */
+    public LineFlow {
+        delivered = List.copyOf(delivered);
+        taken = List.copyOf(taken);
+        batteryChanges = List.copyOf(batteryChanges);
+    }
+}
