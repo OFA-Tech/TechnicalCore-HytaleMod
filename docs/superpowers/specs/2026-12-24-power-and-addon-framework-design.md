@@ -505,6 +505,7 @@ Two electric blocks. The **block breaker** breaks the block it faces and keeps t
 - The machine step runs inside a tick system, where ControlCore answers `Blocks.WrongThread`. The step only notes that a machine is ready.
 - After the step, `world.execute` runs one method of one class, `BlockWork`, the only caller of `blockChanges()`. It checks that the machine is still the same block, loaded and on, and then works.
 - The port the domain sees has no Hytale types. The test fake refuses with `Blocks.WrongThread` while a step runs, and has the refusals of the real one.
+- Exception (lead session): `ShaftVisuals` keeps calling `setBlockInteractionState` itself. It only changes the look of our own block and never places, breaks or replaces one, so there is nothing for protection to refuse.
 
 ### Items and crashes
 
