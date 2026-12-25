@@ -17,6 +17,7 @@ import com.hypixel.hytale.server.core.universe.world.storage.ChunkGrid;
 import com.hypixel.hytale.server.core.universe.world.storage.ChunkStore;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
 import net.ofatech.technicalcore.domain.line.BlockPos;
+import net.ofatech.technicalcore.domain.machine.Access;
 import net.ofatech.technicalcore.domain.model.PlayerId;
 import net.ofatech.technicalcore.domain.ports.game.Permissions;
 import net.ofatech.technicalcore.domain.result.Result;
@@ -28,14 +29,17 @@ final class GuardSystems {
 
     private GuardSystems() {}
 
+    static Result<Void> allowed(Access access, PlayerId player, Permissions permissions, String adminPermission) {
+        return access.breakBlock(player, player != null && permissions.has(player, adminPermission));
+    }
+
     /** Asks the rule of the block itself. */
     record Guard(ResourceType<ChunkStore, WorldBlocks> worldBlocks, Permissions permissions, String adminPermission) {
 
         /** @param player who does it, or null if it is no player */
         boolean refuses(Store<EntityStore> store, ChunkGrid grid, Vector3i at, PlayerId player) {
-            boolean admin = player != null && permissions.has(player, adminPermission);
             Result<Void> allowed =
-                    grid(store, grid).blocks().access(position(at)).breakBlock(player, admin);
+                    allowed(grid(store, grid).blocks().access(position(at)), player, permissions, adminPermission);
             if (allowed.isFailure() && player != null) {
                 PlayerRef ref = Universe.get().getPlayer(player.value());
                 if (ref != null) {
