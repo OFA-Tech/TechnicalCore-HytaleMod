@@ -22,9 +22,12 @@ import net.ofatech.technicalcore.domain.model.PlayerInfo;
 import net.ofatech.technicalcore.domain.pipe.PipeUse;
 import net.ofatech.technicalcore.domain.result.ErrorType;
 import net.ofatech.technicalcore.fakes.FakePlatform;
+import net.ofatech.technicalcore.fakes.TestComponents;
 import net.ofatech.technicalcore.fakes.TestModPlatforms;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /** Builds every discovered component against fake ports: the "does it all resolve" test. */
 class ModRuntimeTest {
@@ -186,6 +189,36 @@ class ModRuntimeTest {
 
         assertThat(platform.log.contains("Test:Working is not installed")).isTrue();
         assertThat(platform.log.contains("Started!")).isFalse();
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {TestComponents.Thrower.LINKAGE, TestComponents.Thrower.STACK, TestComponents.Thrower.ASSERTION})
+    void aModuleThatFailsToShutDownCostsNoOtherCleanUp(String failure) {
+        platform.mods.loaded.add(failure);
+        runtime.setup();
+
+        runtime.shutdown();
+
+        assertCleanedUp();
+        assertThat(platform.log.contains("Failed to shut down module Thrower")).isTrue();
+    }
+
+    @Test
+    void theMachinesOwnErrorIsPassedOnAfterTheCleanUp() {
+        platform.mods.loaded.add(TestComponents.Thrower.MEMORY);
+        runtime.setup();
+
+        assertThatThrownBy(runtime::shutdown).isInstanceOf(OutOfMemoryError.class);
+
+        assertCleanedUp();
+    }
+
+    private void assertCleanedUp() {
+        assertThat(platform.log.contains("Quiet shut down")).isTrue();
+        PlayerInfo alice = platform.players.join("Alice");
+        platform.connectedPublisher.publish(new PlayerJoined(alice));
+        assertThat(platform.messenger.textsTo(alice.id())).isEmpty();
     }
 
     @Test

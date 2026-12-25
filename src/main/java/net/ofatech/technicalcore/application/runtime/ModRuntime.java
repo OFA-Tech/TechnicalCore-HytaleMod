@@ -29,6 +29,7 @@ import net.ofatech.technicalcore.domain.ports.platform.CapabilityBinder;
 import net.ofatech.technicalcore.domain.ports.platform.ModPlatform;
 import net.ofatech.technicalcore.domain.ports.platform.Platform;
 import net.ofatech.technicalcore.domain.ports.system.Log;
+import net.ofatech.technicalcore.domain.rule.RuleCalls;
 
 /**
  * Runs the mod: binds the host platform, builds and registers every discovered component, binds
@@ -114,17 +115,31 @@ public final class ModRuntime {
         }
         scheduled.forEach(ScheduledTask::cancel);
         scheduled.clear();
-        shutdownTasks.forEach(task -> guarded("run task " + task.getClass().getSimpleName(), task::run));
+        List<VirtualMachineError> passedOn = new ArrayList<>();
+        shutdownTasks.forEach(
+                task -> cleanUp(passedOn, "run task " + task.getClass().getSimpleName(), task::run));
         shutdownTasks.clear();
-        reversed(modules).forEach(module -> guarded("shut down module " + module.name(), module::shutdown));
+        reversed(modules).forEach(module -> cleanUp(passedOn, "shut down module " + module.name(), module::shutdown));
         modules.clear();
-        reversed(releaseActions).forEach(action -> guarded("release a mod platform", action));
+        reversed(releaseActions).forEach(action -> cleanUp(passedOn, "release a mod platform", action));
         releaseActions.clear();
         capabilities.clear();
         subscriptions.forEach(Subscription::close);
         subscriptions.clear();
         if (bus != null) {
             bus.clear();
+        }
+        if (!passedOn.isEmpty()) {
+            throw passedOn.getFirst();
+        }
+    }
+
+    /** Like {@link #guarded}, but what the machine throws is kept until everything else is cleaned up. */
+    private void cleanUp(List<VirtualMachineError> passedOn, String action, Runnable work) {
+        try {
+            guarded(action, work);
+        } catch (VirtualMachineError e) {
+            passedOn.add(e);
         }
     }
 
@@ -184,7 +199,9 @@ public final class ModRuntime {
     private void guarded(String action, Runnable work) {
         try {
             work.run();
-        } catch (RuntimeException e) {
+        } catch (RuntimeException | Error e) {
+            // Another mod's classes may already be gone: only the machine's own errors end more than this step.
+            RuleCalls.rethrowIfTheMachines(e);
             log.error("Failed to " + action, e);
         }
     }

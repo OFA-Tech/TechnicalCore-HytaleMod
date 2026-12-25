@@ -11,6 +11,8 @@ import net.ofatech.technicalcore.domain.ports.command.CommandContext;
 import net.ofatech.technicalcore.domain.ports.command.CommandSpec;
 import net.ofatech.technicalcore.domain.ports.command.Reply;
 import net.ofatech.technicalcore.domain.ports.game.Messenger;
+import net.ofatech.technicalcore.domain.ports.mods.ModLookup;
+import net.ofatech.technicalcore.domain.ports.system.Log;
 import net.ofatech.technicalcore.domain.result.Error;
 import net.ofatech.technicalcore.domain.result.Result;
 
@@ -54,6 +56,54 @@ public final class TestComponents {
         @Override
         public void handle(PlayerJoined event) {
             messenger.send(event.player().id(), "Joined");
+        }
+    }
+
+    /** Shut down after {@link Thrower}, because modules stop in the reverse order of their names. */
+    @AutoService(FeatureModule.class)
+    public static final class Quiet implements FeatureModule {
+
+        private final Log log;
+
+        public Quiet(Log log) {
+            this.log = log;
+        }
+
+        @Override
+        public void shutdown() {
+            log.info("Quiet shut down");
+        }
+    }
+
+    /** Throws from its shutdown what the fake mod list asks for, and nothing otherwise. */
+    @AutoService(FeatureModule.class)
+    public static final class Thrower implements FeatureModule {
+
+        public static final String LINKAGE = "Test:Shutdown:linkage";
+        public static final String STACK = "Test:Shutdown:stack";
+        public static final String ASSERTION = "Test:Shutdown:assertion";
+        public static final String MEMORY = "Test:Shutdown:memory";
+
+        private final ModLookup mods;
+
+        public Thrower(ModLookup mods) {
+            this.mods = mods;
+        }
+
+        @Override
+        public void shutdown() {
+            if (mods.isLoaded(LINKAGE)) {
+                throw new NoClassDefFoundError("at/example/Gone");
+            }
+            if (mods.isLoaded(STACK)) {
+                throw new StackOverflowError();
+            }
+            if (mods.isLoaded(ASSERTION)) {
+                throw new AssertionError("gone");
+            }
+            if (mods.isLoaded(MEMORY)) {
+                throw new OutOfMemoryError();
+            }
         }
     }
 
