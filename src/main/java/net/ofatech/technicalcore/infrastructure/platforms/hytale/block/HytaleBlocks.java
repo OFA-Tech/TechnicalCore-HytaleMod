@@ -15,6 +15,7 @@ import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Predicate;
+import net.ofatech.controlcore.api.HubPagesApi;
 import net.ofatech.controlcore.api.MaterialsApi;
 import net.ofatech.technicalcore.api.BlocksApi;
 import net.ofatech.technicalcore.application.addon.AddonLists;
@@ -40,12 +41,20 @@ public final class HytaleBlocks {
     private final MaterialsApi materials;
     private final Permissions permissions;
     private final Log log;
+    private final HubPagesApi hubPages;
     private final HytaleItems items = new HytaleItems();
     private final String adminPermission;
     private final Predicate<PlayerId> admins;
     private Overview overview;
 
-    public HytaleBlocks(JavaPlugin plugin, AddonLists lists, MaterialsApi materials, Permissions permissions, Log log) {
+    public HytaleBlocks(
+            JavaPlugin plugin,
+            AddonLists lists,
+            MaterialsApi materials,
+            HubPagesApi hubPages,
+            Permissions permissions,
+            Log log) {
+        this.hubPages = hubPages;
         this.plugin = plugin;
         this.lists = lists;
         this.materials = materials;
@@ -53,6 +62,15 @@ public final class HytaleBlocks {
         this.log = log;
         this.adminPermission = plugin.getBasePermission() + ".admin";
         this.admins = id -> permissions.has(id, adminPermission);
+    }
+
+    private void openLines(PlayerId id) {
+        overview.problems().thenAccept(entries -> {
+            PlayerRef player = Universe.get().getPlayer(id.value());
+            if (player != null) {
+                LinesPage.open(player, overview, entries, admins, log);
+            }
+        });
     }
 
     /** @return what other mods can do with placed blocks; it works once {@link #register} was called */
@@ -72,7 +90,9 @@ public final class HytaleBlocks {
         blocks.registerSystem(new BlockSystems.Ticking(worldBlocks));
 
         overview = new Overview(worldBlocks, log);
-        plugin.getCommandRegistry().registerCommand(new LinesCommand(overview, admins, adminPermission, log));
+        OwnCommands.all(overview, admins, adminPermission, log)
+                .forEach(command -> plugin.getCommandRegistry().registerCommand(command));
+        hubPages.register("technicalcore", 0, AdminPages.lines(admins, id -> openLines(id)));
         OpenCustomUIInteraction.registerBlockEntityCustomPage(
                 plugin,
                 MachinePage.class,

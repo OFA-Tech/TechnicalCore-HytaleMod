@@ -261,3 +261,7 @@ ui.tankInKept = Tanque de entrada: {content}, {amount} {unit}
 ui.tankOutKept = Tanque de salida: {content}, {amount} {unit}
 ui.tankOver = Este tanque es demasiado pequeño para lo que contiene
 ui.unknownContent = Desconocido ({id})
+ui.linesText = Mira qué se ha detenido y reanúdalo.
+ui.openList = Abrir la lista
+ui.previous = Anterior
+ui.next = Siguiente

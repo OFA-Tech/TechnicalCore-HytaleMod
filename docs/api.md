@@ -238,7 +238,7 @@ api.sources().add("mymod", "mymod:panel", 0, () -> SourceType.of(PowerKind.ELECT
   once, so keep nothing in it.
 - If your code throws or answers null, that block stops at once; if it takes more than 10 ms, it stops after five
   such calls in a row. It keeps
-  everything. Admins see it in `/tc-lines` and can resume it. It also gets a new try after a restart and when you add
+  everything. Admins see it in the Mod Hub card "Lines and machines with a problem" (or `/tc-lines`) and can resume it. It also gets a new try after a restart and when you add
   the entry again. The log names each error once, not once for each block.
 - **We cannot stop code that never returns.** An endless loop or a wait freezes the whole world. Never wait for a file,
   a website or another thread in a rule.

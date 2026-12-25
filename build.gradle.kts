@@ -106,6 +106,8 @@ tasks.named<Jar>("sourcesJar") {
 }
 
 tasks.test {
+    // Lets a test build Hytale commands and pages: their loggers refuse the JDK's manager.
+    systemProperty("java.util.logging.manager", "com.hypixel.hytale.logger.backend.HytaleLogManager")
     useJUnitPlatform()
     // ExampleAddonTest reads these, so a change there must run the tests again.
     inputs.dir("exampleaddon/src")

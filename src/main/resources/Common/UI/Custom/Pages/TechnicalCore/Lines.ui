@@ -32,8 +32,20 @@ $C.@PageOverlay {
         FlexWeight: 1;
       }
 
-      $C.@SmallSecondaryTextButton #Refresh {
-        @Text = %technicalcore.ui.refresh;
+      Group {
+        LayoutMode: Left;
+
+        $C.@SmallSecondaryTextButton #Previous {
+          @Text = %technicalcore.ui.previous;
+        }
+
+        $C.@SmallSecondaryTextButton #Refresh {
+          @Text = %technicalcore.ui.refresh;
+        }
+
+        $C.@SmallSecondaryTextButton #Next {
+          @Text = %technicalcore.ui.next;
+        }
       }
     }
   }

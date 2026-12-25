@@ -7,6 +7,9 @@ import com.hypixel.hytale.server.core.plugin.JavaPluginInit;
 import com.hypixel.hytale.server.core.universe.Universe;
 import com.hypixel.hytale.server.core.universe.world.chunk.section.BlockComponentSection;
 import com.hypixel.hytale.server.core.universe.world.storage.ChunkStore;
+import com.hypixel.hytale.server.core.permissions.PermissionsModule;
+import java.util.List;
+import net.ofatech.controlcore.api.ControlCoreApi;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import javax.annotation.Nonnull;
@@ -29,6 +32,11 @@ public final class ProbePlugin extends JavaPlugin {
         getEntityStoreRegistry().registerSystem(new ProbeSystems.DenyPlace());
         getEventRegistry().register((short) (ShutdownEvent.SHUTDOWN_WORLDS - 1), ShutdownEvent.class, event -> markStop());
         getCommandRegistry().registerCommand(new ProbeCommands());
+        var probe = new ProbeScreen(
+                player -> PermissionsModule.get().hasPermission(player.value(), "technicalcore.probe"),
+                () -> List.copyOf(Universe.get().getWorlds().keySet()),
+                (player, line) -> ProbeScreen.asPlayer(player.value(), line));
+        ControlCoreApi.get().hub().pages().register("technicalcoreprobe", 0, probe.page());
     }
 
     /** Check 2: one write in every loaded area right before Hytale stops the worlds. */

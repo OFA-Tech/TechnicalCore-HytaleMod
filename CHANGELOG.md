@@ -4,6 +4,8 @@
 
 ### Added
 
+- Admins reach the list of stopped lines and machines without a command: ControlCore's Mod Hub has a card for it,
+  with **Resume** on each stopped place. Not tested in the game yet.
 - `Readout` lists each job of a machine, for other mods. Our screen still shows one bar for all of them.
 - Each face of a machine can let items, liquids and gases in, out, both ways or not at all, and have its power and
   heat on or off (heat of a heat machine also in or out only). Saves of machines are new, so an older version refuses

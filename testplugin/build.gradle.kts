@@ -19,7 +19,7 @@ hytaleTools {
     modDescription = "Throwaway checks for the TechnicalCore design. Never ship it."
     mainClass = "net.ofatech.technicalcore.probe.ProbePlugin"
     modCredits = "CaioMBA"
-    manifestDependencies = "Hytale:AssetModule=*"
+    manifestDependencies = "Hytale:AssetModule=*,OFATech:ControlCore=>=0.25.0"
     includesPack = true
     patchline = "release"
 }
@@ -28,22 +28,33 @@ repositories {
     mavenCentral()
 }
 
+dependencies {
+    compileOnly("net.ofatech:controlcore:0.25.0")
+    compileOnly("com.google.auto.service:auto-service-annotations:1.1.1")
+    compileOnly("com.google.code.gson:gson:2.14.0")
+    vineImplementation("net.ofatech:controlcore:0.25.0")
+    testImplementation("net.ofatech:controlcore:0.25.0")
+    testImplementation(files(configurations.named("vineServerJar")))
+    testImplementation(platform("org.junit:junit-bom:6.1.3"))
+    testImplementation("org.junit.jupiter:junit-jupiter")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+    testImplementation("org.assertj:assertj-core:3.27.7")
+}
+
+tasks.test {
+    useJUnitPlatform()
+    systemProperty("java.util.logging.manager", "com.hypixel.hytale.logger.backend.HytaleLogManager")
+}
+
 tasks.withType<JavaCompile>().configureEach {
     options.encoding = "UTF-8"
     options.compilerArgs.addAll(listOf("-Xlint:all", "-Xlint:-processing"))
 }
 
-// Check 10 times the real line code, and "around" uses the real adapter. Both are compiled into the probe jar.
+// Check 10 times the real line code, and "around" uses the real adapter. The whole mod's source is compiled in,
+// because the adapter pulls in most of it.
 val lineCode = tasks.register<Sync>("lineCode") {
-    from("../src/main/java") {
-        include("net/ofatech/technicalcore/domain/energy/**")
-        include("net/ofatech/technicalcore/domain/line/**")
-        include("net/ofatech/technicalcore/domain/guard/**")
-        include("net/ofatech/technicalcore/domain/result/**")
-        include("net/ofatech/technicalcore/domain/save/**")
-        include("net/ofatech/technicalcore/domain/machine/Surroundings.java")
-        include("net/ofatech/technicalcore/infrastructure/platforms/hytale/block/HytaleSurroundings.java")
-    }
+    from("../src/main/java")
     into(layout.buildDirectory.dir("line-code"))
 }
 

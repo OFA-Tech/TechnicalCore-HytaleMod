@@ -261,3 +261,7 @@ ui.tankInKept = Input tank: {content}, {amount} {unit}
 ui.tankOutKept = Output tank: {content}, {amount} {unit}
 ui.tankOver = This tank is too small for what it holds
 ui.unknownContent = Unknown ({id})
+ui.linesText = See what stopped and resume it.
+ui.openList = Open the list
+ui.previous = Previous
+ui.next = Next

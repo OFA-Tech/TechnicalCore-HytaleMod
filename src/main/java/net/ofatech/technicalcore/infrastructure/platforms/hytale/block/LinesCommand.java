@@ -1,17 +1,12 @@
 package net.ofatech.technicalcore.infrastructure.platforms.hytale.block;
 
-import com.hypixel.hytale.component.Ref;
-import com.hypixel.hytale.component.Store;
 import com.hypixel.hytale.server.core.Message;
 import com.hypixel.hytale.server.core.command.system.AbstractCommand;
 import com.hypixel.hytale.server.core.command.system.CommandContext;
 import com.hypixel.hytale.server.core.command.system.arguments.system.RequiredArg;
 import com.hypixel.hytale.server.core.command.system.arguments.types.ArgTypes;
-import com.hypixel.hytale.server.core.entity.entities.Player;
 import com.hypixel.hytale.server.core.universe.PlayerRef;
 import com.hypixel.hytale.server.core.universe.Universe;
-import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
-import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Predicate;
@@ -47,28 +42,13 @@ final class LinesCommand extends AbstractCommand {
                     ? Universe.get().getPlayer(context.sender().getUuid())
                     : null;
             if (player != null) {
-                open(player, entries);
+                LinesPage.open(player, overview, entries, admins, log);
                 return;
             }
             if (entries.isEmpty()) {
                 context.sendMessage(Message.translation("technicalcore.ui.noProblems"));
             }
             entries.forEach(entry -> context.sendMessage(line(entry)));
-        });
-    }
-
-    private void open(PlayerRef player, List<Overview.Entry> entries) {
-        Ref<EntityStore> ref = player.getReference();
-        if (ref == null || !ref.isValid()) {
-            return;
-        }
-        Store<EntityStore> store = ref.getStore();
-        store.getExternalData().getWorld().execute(() -> {
-            Player entity = ref.isValid() ? store.getComponent(ref, Player.getComponentType()) : null;
-            if (entity != null) {
-                entity.getPageManager()
-                        .openCustomPage(ref, store, new LinesPage(player, overview, entries, admins, log));
-            }
         });
     }
 

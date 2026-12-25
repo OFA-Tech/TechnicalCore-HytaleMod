@@ -8,6 +8,11 @@ Throwaway plugin for the ten checks in section 10 of `docs/superpowers/specs/202
 
 Ask the lead first. Only one Hytale server can run on this PC.
 
+No check needs a `/tcprobe` command typed: each one is a button. Press **Ctrl+F**, open **Mod Hub** and pick the card
+**TechnicalCore probe**. Type a position in **Place** as `X Y Z` and press Save; type `energy burn` in **Write** and
+press Save. The answer to a button is in the chat. The commands stay for the console. ControlCore is needed, and the
+build takes it from its checkout beside this one.
+
 ```
 .\gradlew.bat -p testplugin build
 .\gradlew.bat -p testplugin runServer
@@ -17,12 +22,12 @@ Before the first check, look in the server log for errors that name `TCProbe` or
 
 The server needs its own login before a player can join: it keeps it in `testplugin/run/auth.enc`, which does not exist yet. Run `/auth login device` in the server console once and finish it in a browser. Later starts reuse it while it stays valid. The console-only checks need no player login.
 
-Use a new test world. A player needs operator rights. Console commands are the same without the `/`.
+Use a new test world. A player needs operator rights.
 
 - `X Y Z` is a free spot far from spawn and from every player, for example `1000 100 1000`.
 - Do not use `/chunk unload`: it skips the unload event and does not wait for saving.
-- `/block set` does not join shapes. Checks 3 and 4 need blocks placed by hand.
-- `/tcprobe read` loads the area it reads.
+- Place the probe blocks by hand, from the creative inventory: a block set by command does not join shapes.
+- **Read block** loads the area it reads.
 
 ## Who is needed
 
@@ -45,11 +50,11 @@ An empty server keeps ticking its world and unloads areas (seen on 2026-12-24).
 
 ### 1. Block data survives unloading and a restart
 
-1. `/tcprobe unloadmode true`
-2. `/block set X Y Z TCProbe_Battery`
-3. Wait until the chat says the block has been set, then `/tcprobe write X Y Z 1234 5678`
-4. Stay away for two minutes, then `/tcprobe read X Y Z`.
-5. `/stop`, start again, `/tcprobe read X Y Z`.
+1. **Cancel unload: on**
+2. Place a `TCProbe_Battery` and note its position.
+3. **Place** = that position, **Write** = `1234 5678`, **Write block**.
+4. Go far away for two minutes, then **Read block**.
+5. Stop the server from its window, start again, **Read block**.
 
 Expected: `energy=1234 burnMillis=5678` both times. `unloadMark` of 1 or more in step 4 proves the area really tried to unload. If it is 0, step 4 proved nothing: wait longer.
 
@@ -57,21 +62,21 @@ Expected: `energy=1234 burnMillis=5678` both times. `unloadMark` of 1 or more in
 
 Unloading, continuing from check 1:
 
-1. Note `unloadMark` after a read, wait two minutes, read again.
-2. `/tcprobe unloadmode false`, read, wait two minutes, read again.
+1. Note `unloadMark` after **Read block**, stay away two minutes, read again.
+2. **Cancel unload: off**, **Read block**, stay away two minutes, read again.
 
 Expected: with `true` the number is 1 higher after each unload. With `false` it stays the same, because Hytale removes the area right after the event. That would mean our code must cancel one unload to save.
 
-Stopping: note `stopMark`, `/stop`, start, read.
+Stopping: note `stopMark`, stop the server from its window, start, **Read block**.
 
 Expected: `stopMark` is exactly 1 higher.
 
 ### 3. A cable keeps its share when its shape changes
 
-1. Hold `TCProbe_Cable` (`/give TCProbe_Cable --quantity=20`) and place one upright cable.
-2. `/tcprobe write` 700 0 at its position.
+1. Take `TCProbe_Cable` from the creative inventory and place one upright cable.
+2. **Write block** with `700 0` at its position.
 3. Place a `TCProbe_Machine` on top of it and another one against its side, at the same height as the cable.
-4. The cable turns into a corner. `/tcprobe read` its position.
+4. The cable turns into a corner. **Read block** at its position.
 5. Repeat where the cable's X is a multiple of 32 and the machine at its side is at X - 1, so they are in two areas.
 
 Expected: `energy=700` every time. 0 means the share was lost, 1400 means it was counted twice. If the cable does not change shape, this check has no answer: repeat it with cables in place of the machines.
@@ -84,7 +89,7 @@ Expected: the cable bends toward the machine, although the machine has its own r
 
 ### 5. Item slots in a custom screen
 
-1. `/tcprobe screen`
+1. **Open screen**
 2. Drag the battery from slot 1 to slot 2.
 3. If your inventory is visible, drag an item from it onto a slot.
 
@@ -92,7 +97,7 @@ Expected: unknown, this is a real question. Write down whether the battery is sh
 
 ### 6. The output slot refuses items
 
-1. `/tcprobe slots`. Slot 2 starts with a battery and is output only.
+1. **Open slots**. Slot 2 starts with a battery and is output only.
 2. Take the battery out.
 3. Try to put any item into slot 2: by dragging, by shift-click with slot 1 already full, and by dragging a stack across both slots.
 
@@ -100,7 +105,7 @@ Expected: taking out works, and slot 2 never accepts anything. Items left in thi
 
 ### 7. A cancelled placement is seen
 
-`/tcprobe placeevent`. No block is placed.
+**Place event**. No block is placed.
 
 Expected:
 
@@ -113,12 +118,12 @@ If the second line says `true`, something else on the server refuses it and the 
 
 ### 8. Battery and generator items keep their data
 
-1. `/tcprobe items` gives a battery with 5,000 J and a generator with 42 seconds of burn time.
-2. Hold each one and run `/tcprobe held`. Note the text.
-3. Put both in a chest, take them out, `/tcprobe held` again.
-4. Drop both, pick them up, `/tcprobe held` again.
-5. Put one in a chest and keep the other, `/stop`, start, `/tcprobe held` again.
-6. Place both and `/tcprobe read` them.
+1. **Give test items** gives a battery with 5,000 J and a generator with 42 seconds of burn time.
+2. Hold each one and press **Show held item**. Note the text.
+3. Put both in a chest, take them out, **Show held item** again.
+4. Drop both, pick them up, **Show held item** again.
+5. Put one in a chest and keep the other, restart the server, **Show held item** again.
+6. Place both and use **Read block** on them.
 
 Expected: the text never changes. The placed battery reads `energy=5000`, the placed generator reads `burnMillis=42000`.
 
@@ -126,7 +131,7 @@ Not covered: breaking a charged block. In the 0.8.3 source breaking does not cop
 
 ### 9. Same recipes as Hytale's furnace
 
-1. `/tcprobe recipes` lists what our machine would make: input, output, seconds.
+1. **List recipes** lists what our machine would make: input, output, seconds.
 2. In a Hytale furnace, smelt three recipes from the list, one of them with more than one input or output if there is one.
 3. Look for anything the furnace accepts that is missing from the list.
 
@@ -136,9 +141,9 @@ Expected: same outputs and amounts. The furnace may be faster than the listed ti
 
 Do this last: it changes the energy of every probe block that is loaded.
 
-1. `/tcprobe cost true`, wait for three log lines, `/tcprobe cost false`. This is the line code alone.
-2. `/tcprobe fill X Y Z` in an empty area. It overwrites the bottom of that 32x32x32 area.
-3. `/tcprobe cost true` right away, before the area stops ticking, wait for three log lines, `/tcprobe cost false`.
+1. **Measure: on**, wait for three log lines, **Measure: off**. This is the line code alone.
+2. **Fill area** (press twice) with a position in an empty area. It overwrites the bottom of that 32x32x32 area.
+3. **Measure: on** right away, before the area stops ticking, wait for three log lines, **Measure: off**.
 
 Each line shows the average and worst time per tick in microseconds over 200 ticks, and the number of probe blocks written once per 20 ticks.
 

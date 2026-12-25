@@ -78,7 +78,13 @@ public final class HytalePlatform implements Platform {
                         OwnBlocks.MOD,
                         0,
                         Material.compound(OwnBlocks.STEAM, Text.key("technicalcore.material.steam", "Steam")));
-        blocks = new HytaleBlocks(plugin, lists, ControlCoreApi.get().materials(), permissions, log);
+        blocks = new HytaleBlocks(
+                plugin,
+                lists,
+                ControlCoreApi.get().materials(),
+                ControlCoreApi.get().hub().pages(),
+                permissions,
+                log);
         binder.bind(BlocksApi.class, blocks.api());
     }
 

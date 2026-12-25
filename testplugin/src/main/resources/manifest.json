@@ -11,7 +11,8 @@
     "DisabledByDefault": false,
     "IncludesAssetPack": true,
     "Dependencies": {
-        "Hytale:AssetModule": "*"
+        "Hytale:AssetModule": "*",
+        "OFATech:ControlCore": ">=0.25.0"
     },
     "ServerVersion": ">=0.8.0 <0.9.0",
     "Main": "net.ofatech.technicalcore.probe.ProbePlugin",
