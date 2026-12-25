@@ -48,7 +48,8 @@ public record Readout(
         Contents contents,
         String reason,
         Integer celsius,
-        Integer topCelsius) {
+        Integer topCelsius,
+        Contents made) {
 
     /** Which way a converter works. */
     public enum Mode {
@@ -122,7 +123,7 @@ public record Readout(
             long watts) {
         return new Readout(
                 kind, type, access, closed, state, energy, capacity, watts, 0, 0, 0, Map.of(), List.of(), 0, null, null,
-                Map.of(), null, "", null, null);
+                Map.of(), null, "", null, null, null);
     }
 
     public Readout withState(State other) {
@@ -151,7 +152,8 @@ public record Readout(
                 contents,
                 reason,
                 celsius,
-                topCelsius);
+                topCelsius,
+                made);
     }
 
     /**
@@ -180,7 +182,8 @@ public record Readout(
                 contents,
                 reason,
                 degrees,
-                top);
+                top,
+                made);
     }
 
     /** A warm pipe is never full, so it has no capacity to show. */
@@ -206,7 +209,8 @@ public record Readout(
                 contents,
                 reason,
                 degrees,
-                topCelsius);
+                topCelsius,
+                made);
     }
 
     public Readout withMode(Mode other) {
@@ -223,6 +227,32 @@ public record Readout(
 
     public Readout withContents(Contents inside) {
         return with(state, mode, turning, pipe, inside, reason);
+    }
+
+    public Readout withMade(Contents output) {
+        return new Readout(
+                kind,
+                type,
+                access,
+                closed,
+                state,
+                energy,
+                capacity,
+                watts,
+                paidJoules,
+                jobJoules,
+                tier,
+                nextPrice,
+                upgrades,
+                upgradeSlots,
+                mode,
+                turning,
+                pipe,
+                contents,
+                reason,
+                celsius,
+                topCelsius,
+                output);
     }
 
     public Readout withReason(String why) {
@@ -252,6 +282,7 @@ public record Readout(
                 inside,
                 why,
                 celsius,
-                topCelsius);
+                topCelsius,
+                made);
     }
 }

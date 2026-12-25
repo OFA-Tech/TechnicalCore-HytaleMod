@@ -3,6 +3,7 @@ package net.ofatech.technicalcore.domain.machine;
 import java.util.Optional;
 import net.ofatech.technicalcore.domain.liquid.TankData;
 import net.ofatech.technicalcore.domain.model.PlayerId;
+import net.ofatech.technicalcore.domain.rotation.ConverterSave;
 import net.ofatech.technicalcore.domain.save.Loaded;
 import net.ofatech.technicalcore.domain.save.SaveFormat;
 import net.ofatech.technicalcore.domain.save.SavedData;
@@ -32,6 +33,11 @@ public final class MachineItems {
         return data.equals(TankData.EMPTY)
                 ? Optional.empty()
                 : Optional.of(TankData.FORMAT.write(new MachineBlock<>(type, Access.NOBODY, data)));
+    }
+
+    /** @return the item of a converter that holds a liquid, a gas or heat */
+    public static Optional<SavedData> converter(String type, ConverterSave save) {
+        return Optional.of(ConverterSave.FORMAT.write(new MachineBlock<>(type, Access.NOBODY, save)));
     }
 
     /** Reads an item that is being placed. The player who places it becomes the owner. */

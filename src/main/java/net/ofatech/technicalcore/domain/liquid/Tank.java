@@ -9,9 +9,16 @@ public final class Tank implements Container {
 
     private final String kind;
     private final long capacity;
+    private final String only;
     private TankData data;
 
     public Tank(String kind, long capacity, TankData data) {
+        this(kind, capacity, data, null);
+    }
+
+    /** @param only the only content it takes, or null for any */
+    public Tank(String kind, long capacity, TankData data, String only) {
+        this.only = only;
         this.kind = kind;
         this.capacity = capacity;
         this.data = data;
@@ -27,19 +34,25 @@ public final class Tank implements Container {
 
     /** @return whether this liquid may go in, if there is room */
     public boolean accepts(String liquid) {
-        return data.content() == null || data.content().equals(liquid);
+        return (only == null || only.equals(liquid))
+                && (data.content() == null || data.content().equals(liquid));
     }
 
     public void fill(String liquid, long millilitres) {
         fill(liquid, millilitres, 0);
     }
 
-    private void fill(String liquid, long millilitres, long worth) {
+    public void fill(String liquid, long millilitres, long worth) {
         Guard.inRange(millilitres, 1, room(), "millilitres");
         if (!accepts(liquid)) {
             throw new DomainException("A tank with " + data.content() + " cannot take " + liquid);
         }
         data = new TankData(liquid, data.amount() + millilitres, Math.max(data.worth(), worth));
+    }
+
+    /** Prices the content for this server run before its energy is used. */
+    public void price(long now) {
+        data = data.priced(now);
     }
 
     public void drain(long millilitres) {

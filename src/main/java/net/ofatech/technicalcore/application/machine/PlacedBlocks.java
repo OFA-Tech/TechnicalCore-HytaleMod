@@ -185,6 +185,21 @@ public final class PlacedBlocks<S> {
         /** Makes the part here an engine or a load, if it is one. */
         default void drive(ShaftGrid shafts, BlockPos pos) {}
 
+        /** @return what a pipe set this way sees in it */
+        default Container beside(FaceMode mode, Container found) {
+            return found;
+        }
+
+        /** @return the tank buckets fill and empty, or null */
+        default Tank bucketTank() {
+            return null;
+        }
+
+        /** @return the temperature a heat line beside it must pass, or 0 if it takes no heat */
+        default int neededCelsius() {
+            return 0;
+        }
+
         /** @return whether items moved between the slots and the block, which must be saved together */
         default boolean step(Step step) {
             return false;
@@ -630,6 +645,265 @@ public final class PlacedBlocks<S> {
         }
     }
 
+    private Contents contents(String kind, Tank tank, long capacity) {
+        Optional<ContentKind> shown = lists.contentKinds().find(kind);
+        TankData data = tank.data();
+        return new Contents(
+                kind,
+                data.content(),
+                data.amount(),
+                capacity,
+                shown.map(ContentKind::unit).orElse(""),
+                shown.map(ContentKind::perUnit).orElse(1L));
+    }
+
+    /** Takes heat from its line and turns its liquid into gas, one unit into one unit. */
+    private final class BoilerBody implements Body<S> {
+        private final String type;
+        private final ConverterType entry;
+        private final AskedShare share;
+        private final Tank liquid;
+        private final Tank gas;
+        private long heated;
+        /** Joules it may still take in this step, and the thousandths of one left over. */
+        private long allowed;
+
+        private long allowedRest;
+
+        private final Device heating = new Device() {
+            @Override
+            public long demand() {
+                long units = Math.min(liquid.data().amount(), gas.room());
+                long wanted = Math.max(0, units * cost() - heated);
+                return Math.min(allowed, wanted);
+            }
+
+            @Override
+            public void receive(long joules) {
+                heated += joules;
+                allowed -= joules;
+            }
+
+            @Override
+            public int celsius() {
+                return entry.celsius();
+            }
+        };
+
+        private BoilerBody(String type, ConverterType entry, ConverterSave saved, AskedShare share) {
+            this.type = type;
+            this.entry = entry;
+            this.share = share;
+            liquid = new Tank(ContentKind.LIQUIDS, entry.liquidAmount(), saved.liquid(), entry.liquid());
+            gas = new Tank(
+                    ContentKind.GASES,
+                    entry.gasAmount(),
+                    saved.gas().priced(lists.energyValue(saved.gas().content())),
+                    entry.gas());
+            heated = saved.joules();
+        }
+
+        /** @return the heat one unit of gas costs, or 0 if nothing says what it carries */
+        private long cost() {
+            return Math.ceilDiv(lists.energyValue(entry.gas()) * 1_000, entry.kept());
+        }
+
+        @Override
+        public boolean step(Step step) {
+            allowed = 0;
+            long watts = entry.watts();
+            if (share != null) {
+                share.step(step.millis());
+                watts = share.last().part(watts);
+            }
+            long thousandths = watts * step.millis() + allowedRest;
+            allowed = thousandths / 1_000;
+            allowedRest = thousandths % 1_000;
+            long cost = cost();
+            long worth = lists.energyValue(entry.gas());
+            gas.price(worth);
+            if (cost == 0 || !gas.accepts(entry.gas())) {
+                return false;
+            }
+            long units = Math.min(Math.min(heated / cost, liquid.data().amount()), gas.room());
+            if (units > 0) {
+                liquid.drain(units);
+                gas.fill(entry.gas(), units, worth);
+                heated -= units * cost;
+            }
+            return false;
+        }
+
+        @Override
+        public Readout readout(Access access, Set<Face> closed) {
+            Readout now = Readout.simple(
+                            BlockKind.CONVERTER, type, access, closed, Readout.State.READY, heated, 0, entry.watts())
+                    .withContents(contents(ContentKind.LIQUIDS, liquid, entry.liquidAmount()))
+                    .withMade(contents(ContentKind.GASES, gas, entry.gasAmount()));
+            String why = liquid.data().amount() == 0
+                    ? "technicalcore.boiler.noWater"
+                    : gas.room() == 0
+                            ? "technicalcore.boiler.full"
+                            : share != null && share.last().thousandths() == 0
+                                    ? share.last().reason()
+                                    : null;
+            return why == null ? now : now.withState(Readout.State.NOT_NOW).withReason(why);
+        }
+
+        @Override
+        public int neededCelsius() {
+            return entry.celsius();
+        }
+
+        @Override
+        public Device device() {
+            return heating;
+        }
+
+        @Override
+        public Container beside(FaceMode mode, Container found) {
+            return mode == FaceMode.PULL ? gas : liquid;
+        }
+
+        @Override
+        public Tank bucketTank() {
+            return liquid;
+        }
+
+        private ConverterSave saved() {
+            return new ConverterSave(false, new ConverterData(0, 0), liquid.data(), gas.data(), heated);
+        }
+
+        @Override
+        public SavedData data(Access access, Set<Face> closed) {
+            return ConverterSave.FORMAT.write(new MachineBlock<>(type, access, closed, saved()));
+        }
+
+        @Override
+        public Removed<S> breakUp(BlockPos pos) {
+            return new Removed<>(List.of(), empty() ? Optional.empty() : MachineItems.converter(type, saved()), 0);
+        }
+
+        @Override
+        public boolean empty() {
+            return saved().equals(ConverterSave.NEW);
+        }
+    }
+
+    /** Turns a shaft with the energy of its gas. */
+    private final class SteamEngineBody implements Body<S> {
+        private final String type;
+        private final ConverterType entry;
+        private final Face facing;
+        private final AskedShare share;
+        private final Converter converter;
+        private final Tank gas;
+        /** Energy of gas already used up that the buffer had no room for yet. */
+        private long opened;
+
+        private SteamEngineBody(String type, ConverterType entry, Face facing, ConverterSave saved, AskedShare share) {
+            this.type = type;
+            this.entry = entry;
+            this.facing = facing;
+            this.share = share;
+            converter = new Converter(entry.capacity(), entry.force(), entry.kept(), saved.data());
+            gas = new Tank(
+                    ContentKind.GASES,
+                    entry.gasAmount(),
+                    saved.gas().priced(lists.energyValue(saved.gas().content())),
+                    entry.gas());
+            opened = saved.joules();
+        }
+
+        @Override
+        public boolean step(Step step) {
+            converter.limit(0, step.millis());
+            long watts = Math.ceilDiv(entry.watts() * 1_000, entry.kept());
+            if (share != null) {
+                share.step(step.millis());
+                watts = share.last().part(watts);
+            }
+            converter.limit(watts, step.millis());
+            long wanted = converter.input().demand();
+            long worth = lists.energyValue(entry.gas());
+            gas.price(worth);
+            if (opened < wanted && worth > 0 && entry.gas().equals(gas.data().content())) {
+                long units = Math.min(
+                        Math.ceilDiv(wanted - opened, worth), gas.data().amount());
+                gas.drain(units);
+                opened += units * worth;
+            }
+            long given = Math.min(wanted, opened);
+            converter.input().receive(given);
+            opened -= given;
+            return false;
+        }
+
+        @Override
+        public Readout readout(Access access, Set<Face> closed) {
+            Readout now = Readout.simple(
+                            BlockKind.CONVERTER,
+                            type,
+                            access,
+                            closed,
+                            converter.output().force() == 0 ? Readout.State.NO_POWER : Readout.State.READY,
+                            converter.data().energy(),
+                            entry.capacity(),
+                            entry.watts())
+                    .withContents(contents(ContentKind.GASES, gas, entry.gasAmount()));
+            if (share != null && share.last().thousandths() == 0) {
+                return now.withState(Readout.State.NOT_NOW)
+                        .withReason(share.last().reason());
+            }
+            return gas.data().amount() == 0 && opened == 0 && converter.output().force() == 0
+                    ? now.withState(Readout.State.NOT_NOW).withReason("technicalcore.engine.noSteam")
+                    : now;
+        }
+
+        @Override
+        public Part part() {
+            return Part.end(facing);
+        }
+
+        @Override
+        public void drive(ShaftGrid shafts, BlockPos pos) {
+            shafts.addMotor(pos, entry.engine(facing), converter.output());
+        }
+
+        @Override
+        public Container beside(FaceMode mode, Container found) {
+            return mode == FaceMode.PULL ? found : gas;
+        }
+
+        private ConverterSave saved() {
+            return new ConverterSave(false, converter.data(), TankData.EMPTY, gas.data(), opened);
+        }
+
+        @Override
+        public SavedData data(Access access, Set<Face> closed) {
+            return ConverterSave.FORMAT.write(new MachineBlock<>(type, access, closed, saved()));
+        }
+
+        @Override
+        public Removed<S> breakUp(BlockPos pos) {
+            boolean holds = gas.data().amount() > 0 || opened > 0;
+            return new Removed<>(
+                    List.of(),
+                    holds
+                            ? MachineItems.converter(
+                                    type,
+                                    new ConverterSave(
+                                            false, new ConverterData(0, 0), TankData.EMPTY, gas.data(), opened))
+                            : Optional.empty(),
+                    converter.data().energy());
+        }
+
+        @Override
+        public boolean empty() {
+            return saved().equals(ConverterSave.NEW);
+        }
+    }
+
     /** Takes electricity from its cables and warms its heat pipes. */
     private static final class HeaterBody<S> implements Body<S> {
         private final String type;
@@ -753,7 +1027,13 @@ public final class PlacedBlocks<S> {
             this.tank = tank;
         }
 
-        private Tank tank() {
+        @Override
+        public Container beside(FaceMode mode, Container found) {
+            return tank;
+        }
+
+        @Override
+        public Tank bucketTank() {
             return tank;
         }
 
@@ -856,6 +1136,7 @@ public final class PlacedBlocks<S> {
                     Map.of(),
                     null,
                     "",
+                    null,
                     null,
                     null);
         }
@@ -1140,7 +1421,7 @@ public final class PlacedBlocks<S> {
         if (!allowed) {
             return null;
         }
-        return there.body instanceof TankBody tank ? tank.tank() : found.container();
+        return there.body.beside(((PipeBody<S>) pipe.body).save.face(face).mode(), found.container());
     }
 
     private boolean allows(Block<S> pipe, BlockHost.Neighbour found, FaceMode mode) {
@@ -1249,6 +1530,9 @@ public final class PlacedBlocks<S> {
         if (top > 0) {
             readout = readout.withHeat(celsiusBeside(pos), top);
         }
+        if (block.body.neededCelsius() > 0) {
+            readout = boiling(pos, block, readout);
+        }
         Line line = block.body.part() == null ? null : shafts.lines().lineAt(pos);
         // A line has no speed between a change and the next step.
         LineSpeed speed = line == null ? null : shafts.lines().speed(line);
@@ -1257,6 +1541,17 @@ public final class PlacedBlocks<S> {
         }
         Turning turning = new Turning(shafts.lines().speedOf(pos), speed.force(), speed.load(), speed.at());
         return Optional.of(readout.withTurning(turningState(pos, readout.state(), stateOf(line, speed)), turning));
+    }
+
+    private Readout boiling(BlockPos pos, Block<S> block, Readout readout) {
+        Integer celsius = celsiusBeside(pos);
+        if (celsius != null) {
+            readout = readout.withCelsius(celsius);
+        }
+        boolean cold = celsius == null || celsius <= block.body.neededCelsius();
+        return cold && readout.state() == Readout.State.READY
+                ? readout.withState(Readout.State.NOT_NOW).withReason("technicalcore.boiler.tooCold")
+                : readout;
     }
 
     /** @return the temperature of the hottest heat line connected here, or null if there is none */
@@ -1507,10 +1802,11 @@ public final class PlacedBlocks<S> {
         if (block == null || block.body instanceof Off<S>) {
             return MachineActions.off();
         }
-        if (!(block.body instanceof TankBody body)) {
+        Tank tank = block.body.bucketTank();
+        if (tank == null) {
             return Result.failure(Error.conflict("Machine.NoTank", "This block is not a tank"));
         }
-        Result<Void> result = action.apply(body.tank());
+        Result<Void> result = action.apply(tank);
         if (result.isSuccess()) {
             save(pos, block);
         }
@@ -1849,8 +2145,7 @@ public final class PlacedBlocks<S> {
     }
 
     private Block<S> converter(BlockPos pos, String type, SavedData saved, Face facing, BlockHost<S> host) {
-        Optional<MachineBlock<ConverterSave>> data =
-                read(pos, type, ConverterSave.FORMAT, saved, new ConverterSave(false, new ConverterData(0, 0)));
+        Optional<MachineBlock<ConverterSave>> data = read(pos, type, ConverterSave.FORMAT, saved, ConverterSave.NEW);
         Optional<ConverterType> entry = lists.converters().find(type);
         Body<S> body = missing(pos, type, entry) || data.isEmpty()
                 ? new Off<>(
@@ -1858,9 +2153,11 @@ public final class PlacedBlocks<S> {
                         type,
                         saved,
                         why(entry),
-                        blank(ConverterSave.FORMAT, type, new ConverterSave(false, new ConverterData(0, 0))))
+                        blank(ConverterSave.FORMAT, type, ConverterSave.NEW))
                 : converterBody(pos, type, entry.get(), facing, data.get().data(), host);
-        return new Block<>(BlockKind.CONVERTER, type, host, body, accessOf(data), closedOf(data), saved);
+        Block<S> block = new Block<>(BlockKind.CONVERTER, type, host, body, accessOf(data), closedOf(data), saved);
+        block.grid = body.neededCelsius() > 0 ? heat : grid;
+        return block;
     }
 
     private Body<S> converterBody(
@@ -1868,6 +2165,11 @@ public final class PlacedBlocks<S> {
         AskedShare share = entry.rule()
                 .map(rule -> new AskedShare(rule::share, () -> view(pos, host), CONVERTER_MILLIS, nanos))
                 .orElse(null);
+        if (entry.gas() != null) {
+            return entry.celsius() > 0
+                    ? new BoilerBody(type, entry, saved, share)
+                    : new SteamEngineBody(type, entry, facing, saved, share);
+        }
         return entry.celsius() > 0
                 ? new HeaterBody<>(type, entry, saved.data(), share)
                 : new ConverterBody<>(type, entry, facing, saved, share);

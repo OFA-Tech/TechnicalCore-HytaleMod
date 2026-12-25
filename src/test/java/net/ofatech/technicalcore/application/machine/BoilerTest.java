@@ -1,0 +1,187 @@
+package net.ofatech.technicalcore.application.machine;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import net.ofatech.technicalcore.application.addon.AddonLists;
+import net.ofatech.technicalcore.application.event.DomainEventBus;
+import net.ofatech.technicalcore.application.machine.PlacedBlocksTest.TextItems;
+import net.ofatech.technicalcore.domain.energy.CableData;
+import net.ofatech.technicalcore.domain.energy.PowerKind;
+import net.ofatech.technicalcore.domain.line.BlockPos;
+import net.ofatech.technicalcore.domain.line.Face;
+import net.ofatech.technicalcore.domain.liquid.ContentEnergy;
+import net.ofatech.technicalcore.domain.liquid.TankData;
+import net.ofatech.technicalcore.domain.machine.Access;
+import net.ofatech.technicalcore.domain.machine.BlockKind;
+import net.ofatech.technicalcore.domain.machine.LineType;
+import net.ofatech.technicalcore.domain.machine.MachineBlock;
+import net.ofatech.technicalcore.domain.machine.Readout;
+import net.ofatech.technicalcore.domain.rotation.ConverterData;
+import net.ofatech.technicalcore.domain.rotation.ConverterSave;
+import net.ofatech.technicalcore.domain.rotation.ConverterType;
+import net.ofatech.technicalcore.domain.save.SavedData;
+import net.ofatech.technicalcore.fakes.FakeClashes;
+import net.ofatech.technicalcore.fakes.RecordingLog;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
+
+@Timeout(30)
+class BoilerTest {
+
+    private static final String WATER = "controlcore:water";
+    private static final String STEAM = "technicalcore:steam";
+
+    private final RecordingLog log = new RecordingLog();
+    private final AddonLists lists = new AddonLists(new FakeClashes(), log);
+    private final PlacedBlocks<String> blocks =
+            new PlacedBlocks<>("world", "", lists, new TextItems(), new DomainEventBus(log), log);
+
+    BoilerTest() {
+        lists.lines().add("test", "test:heatpipe", 0, () -> LineType.of(PowerKind.HEAT, 1_000, 10_000));
+        lists.contentEnergies().add("test", STEAM, 0, () -> ContentEnergy.of(2_257));
+        lists.converters()
+                .add(
+                        "test",
+                        "test:boiler",
+                        0,
+                        () -> ConverterType.boiling(WATER, STEAM, 3_000, 120, 1_000_000, 2_000)
+                                .kept(864));
+        lists.converters()
+                .add(
+                        "test",
+                        "test:engine",
+                        0,
+                        () -> ConverterType.expanding(STEAM, 1_000, 6_000, 10).kept(400));
+    }
+
+    @Test
+    void aBoilerTurnsOneMillilitreIntoOneGramAndPaysForItInHeat() {
+        hotPipe(500_000);
+        boiler(water(1_000), TankData.EMPTY, 0);
+
+        run(20_000);
+
+        long pipe = readout(1).energy();
+        ConverterSave save = saved(0);
+        long grams = save.gas().amount();
+        assertThat(grams).isPositive();
+        assertThat(save.liquid().amount() + grams).isEqualTo(1_000);
+        assertThat(save.gas().worth()).isEqualTo(2_257);
+        assertThat(pipe + save.joules() + grams * 2_613).isEqualTo(500_000);
+    }
+
+    @Test
+    void aBoilerSaysWhyItWaits() {
+        hotPipe(80_000);
+        boiler(water(1_000), TankData.EMPTY, 0);
+        run(1_000);
+        assertThat(readout(0).reason()).isEqualTo("technicalcore.boiler.tooCold");
+        assertThat(readout(0).celsius()).isEqualTo(100);
+
+        blocks.unload(at(0));
+        boiler(TankData.EMPTY, TankData.EMPTY, 0);
+        assertThat(readout(0).reason()).isEqualTo("technicalcore.boiler.noWater");
+
+        blocks.unload(at(0));
+        boiler(water(1), steam(2_000), 0);
+        assertThat(readout(0).reason()).isEqualTo("technicalcore.boiler.full");
+    }
+
+    @Test
+    void savingAndLoadingInTheMiddleLosesAndDoublesNothing() {
+        hotPipe(900_000);
+        boiler(water(1_000), TankData.EMPTY, 0);
+        for (int i = 0; i < 40; i++) {
+            run(150);
+            SavedData data = blocks.unload(at(0));
+            load(0, BlockKind.CONVERTER, "test:boiler", data);
+        }
+
+        ConverterSave save = saved(0);
+        assertThat(save.liquid().amount() + save.gas().amount()).isEqualTo(1_000);
+        assertThat(readout(1).energy() + save.joules() + save.gas().amount() * 2_613)
+                .isEqualTo(900_000);
+    }
+
+    @Test
+    void aBrokenBoilerKeepsWhatItHoldsInItsItem() {
+        hotPipe(900_000);
+        boiler(water(1_000), TankData.EMPTY, 0);
+        run(5_000);
+        ConverterSave before =
+                ConverterSave.FORMAT.read(blocks.unload(at(0))).value().value().data();
+        load(0, BlockKind.CONVERTER, "test:boiler", data("test:boiler", before));
+
+        SavedData item = blocks.remove(at(0)).orElseThrow().item().orElseThrow();
+
+        assertThat(ConverterSave.FORMAT.read(item).value().value().data()).isEqualTo(before);
+    }
+
+    @Test
+    void anEngineUsesSteamGramByGramAndKeepsTheRest() {
+        load(0, BlockKind.CONVERTER, "test:engine", data("test:engine", engine(steam(100))));
+
+        run(10_000);
+
+        ConverterSave save = saved(0);
+        long used = 100 - save.gas().amount();
+        assertThat(used).isPositive();
+        assertThat(save.data().energy() * 1_000 + save.data().thousandths())
+                .isEqualTo((used * 2_257 - save.joules()) * 400);
+    }
+
+    private static ConverterSave engine(TankData steam) {
+        return new ConverterSave(false, new ConverterData(0, 0), TankData.EMPTY, steam, 0);
+    }
+
+    private void hotPipe(long joules) {
+        load(
+                1,
+                BlockKind.LINE,
+                "test:heatpipe",
+                CableData.FORMAT.write(new CableData(joules, java.util.Set.of(), 1_000)));
+    }
+
+    private void boiler(TankData water, TankData steam, long joules) {
+        load(
+                0,
+                BlockKind.CONVERTER,
+                "test:boiler",
+                data("test:boiler", new ConverterSave(false, new ConverterData(0, 0), water, steam, joules)));
+    }
+
+    private static SavedData data(String type, ConverterSave save) {
+        return ConverterSave.FORMAT.write(new MachineBlock<>(type, Access.NOBODY, save));
+    }
+
+    private static TankData water(long millilitres) {
+        return new TankData(WATER, millilitres);
+    }
+
+    private static TankData steam(long grams) {
+        return new TankData(STEAM, grams, 2_257);
+    }
+
+    private ConverterSave saved(int x) {
+        SavedData data = blocks.unload(at(x));
+        return ConverterSave.FORMAT.read(data).value().value().data();
+    }
+
+    private Readout readout(int x) {
+        return blocks.readout(at(x)).orElseThrow();
+    }
+
+    private static BlockPos at(int x) {
+        return new BlockPos(x, 0, 0);
+    }
+
+    private void load(int x, BlockKind kind, String type, SavedData saved) {
+        blocks.load(at(x), kind, type, saved, Face.UP, new PlacedBlocksTest.Host());
+    }
+
+    private void run(int millis) {
+        for (int i = 0; i < millis; i += 50) {
+            blocks.step(50);
+        }
+    }
+}
