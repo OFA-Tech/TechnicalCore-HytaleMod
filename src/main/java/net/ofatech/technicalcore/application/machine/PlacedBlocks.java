@@ -212,12 +212,23 @@ public final class PlacedBlocks<S> {
             String type,
             SavedData untouched,
             Readout.State why,
-            BiFunction<Access, Set<Face>, SavedData> blank)
+            BiFunction<Access, Set<Face>, SavedData> blank,
+            String reason)
             implements Body<S> {
+
+        private Off(
+                BlockKind kind,
+                String type,
+                SavedData untouched,
+                Readout.State why,
+                BiFunction<Access, Set<Face>, SavedData> blank) {
+            this(kind, type, untouched, why, blank, null);
+        }
 
         @Override
         public Readout readout(Access access, Set<Face> closed) {
-            return Readout.simple(kind, type, access, closed, why, 0, 0, 0);
+            Readout off = Readout.simple(kind, type, access, closed, why, 0, 0, 0);
+            return reason == null ? off : off.withReason(reason);
         }
 
         @Override
@@ -712,7 +723,16 @@ public final class PlacedBlocks<S> {
         }
 
         private boolean canMake() {
-            return cost() > 0 && gas.accepts(entry.gas());
+            return cost() > 0 && rightContents() && !lostValue();
+        }
+
+        private boolean rightContents() {
+            return liquid.accepts(entry.liquid()) && gas.accepts(entry.gas());
+        }
+
+        /** Gas without a value spoils what is mixed into it, so no heat is paid into it. */
+        private boolean lostValue() {
+            return gas.data().amount() > 0 && gas.data().worth() == 0;
         }
 
         @Override
@@ -749,13 +769,20 @@ public final class PlacedBlocks<S> {
                     .withMade(contents(ContentKind.GASES, gas, entry.gasAmount()));
             String why = liquid.data().amount() == 0
                     ? "technicalcore.boiler.noWater"
-                    : !canMake()
-                            ? "technicalcore.boiler.cannot"
-                            : gas.room() == 0
-                                    ? "technicalcore.boiler.full"
-                                    : share != null && share.last().thousandths() == 0
-                                            ? share.last().reason()
-                                            : null;
+                    : !rightContents()
+                            ? "technicalcore.boiler.wrongContent"
+                            : cost() == 0
+                                    ? "technicalcore.boiler.cannot"
+                                    : lostValue()
+                                            ? "technicalcore.boiler.noValue"
+                                            : gas.room() == 0
+                                                    ? "technicalcore.boiler.full"
+                                                    : share != null
+                                                                    && share.last()
+                                                                                    .thousandths()
+                                                                            == 0
+                                                            ? share.last().reason()
+                                                            : null;
             return why == null ? now : now.withState(Readout.State.NOT_NOW).withReason(why);
         }
 
@@ -839,8 +866,10 @@ public final class PlacedBlocks<S> {
             if (opened < wanted && worth > 0 && entry.gas().equals(gas.data().content())) {
                 long units = Math.min(
                         Math.ceilDiv(wanted - opened, worth), gas.data().amount());
+                // What it was stored with, read before the drain empties the tank.
+                long held = gas.data().worth();
                 gas.drain(units);
-                opened += units * worth;
+                opened += units * held;
             }
             long given = Math.min(wanted, opened);
             converter.input().receive(given);
@@ -863,6 +892,9 @@ public final class PlacedBlocks<S> {
             if (share != null && share.last().thousandths() == 0) {
                 return now.withState(Readout.State.NOT_NOW)
                         .withReason(share.last().reason());
+            }
+            if (!gas.accepts(entry.gas())) {
+                return now.withState(Readout.State.NOT_NOW).withReason("technicalcore.engine.wrongContent");
             }
             return gas.data().amount() == 0 && opened == 0 && converter.output().force() == 0
                     ? now.withState(Readout.State.NOT_NOW).withReason("technicalcore.engine.noSteam")
@@ -1777,7 +1809,13 @@ public final class PlacedBlocks<S> {
             if (tank.room() < Bucket.MILLILITRES) {
                 return Result.failure(Error.conflict("Machine.TankFull", "There is no room for a bucket"));
             }
+            boolean carriesEnergy = false;
             for (Bucket bucket : buckets) {
+                // A bucket keeps no value, so it would invent one or lose one.
+                if (tank.accepts(bucket.liquid()) && lists.energyValue(bucket.liquid()) > 0) {
+                    carriesEnergy = true;
+                    continue;
+                }
                 if (tank.cargo().equals(ContentKind.LIQUIDS)
                         && tank.accepts(bucket.liquid())
                         && purse.take(Map.of(bucket.full(), 1)).isPresent()) {
@@ -1786,8 +1824,10 @@ public final class PlacedBlocks<S> {
                     return Result.success();
                 }
             }
-            return Result.failure(
-                    Error.conflict("Machine.NoFullBucket", "You carry no full bucket that fits this tank"));
+            return carriesEnergy
+                    ? energyBucket()
+                    : Result.failure(
+                            Error.conflict("Machine.NoFullBucket", "You carry no full bucket that fits this tank"));
         });
     }
 
@@ -1795,6 +1835,9 @@ public final class PlacedBlocks<S> {
         return withTank(pos, tank -> {
             if (tank.data().amount() < Bucket.MILLILITRES) {
                 return Result.failure(Error.conflict("Machine.TankLow", "There is not enough for a bucket"));
+            }
+            if (tank.data().worth() > 0 || lists.energyValue(tank.data().content()) > 0) {
+                return energyBucket();
             }
             for (Bucket bucket : buckets) {
                 if (tank.cargo().equals(ContentKind.LIQUIDS)
@@ -1807,6 +1850,10 @@ public final class PlacedBlocks<S> {
             }
             return Result.failure(Error.conflict("Machine.NoEmptyBucket", "You carry no empty bucket for this liquid"));
         });
+    }
+
+    private static Result<Void> energyBucket() {
+        return Result.failure(Error.conflict("Machine.EnergyBucket", "A bucket cannot hold a liquid with energy"));
     }
 
     private Result<Void> withTank(BlockPos pos, Function<Tank, Result<Void>> action) {
@@ -2063,7 +2110,7 @@ public final class PlacedBlocks<S> {
         Optional<LineType> entry = lists.lines().find(type).filter(line -> carried(line.kind()));
         Optional<CableData> data = saved == null
                 ? Optional.of(new CableData(0, Set.of()))
-                : understand(pos, type, CableData.FORMAT, saved);
+                : understand(pos, BlockKind.LINE, type, CableData.FORMAT, saved);
         Body<S> body = new Off<>(BlockKind.LINE, type, saved, why(entry), null);
         PowerGrid power = entry.map(line -> gridOf(line.kind())).orElse(grid);
         if (!missing(pos, type, entry) && data.isPresent()) {
@@ -2080,7 +2127,7 @@ public final class PlacedBlocks<S> {
     }
 
     private Block<S> battery(BlockPos pos, String type, SavedData saved, BlockHost<S> host) {
-        Optional<MachineBlock<Long>> data = read(pos, type, MachineFormats.BATTERY, saved, 0L);
+        Optional<MachineBlock<Long>> data = read(pos, BlockKind.STORE, type, MachineFormats.BATTERY, saved, 0L);
         Optional<StoreType> entry = lists.stores().find(type).filter(store -> electric(store.kind()));
         Body<S> body = missing(pos, type, entry) || data.isEmpty()
                 ? new Off<>(BlockKind.STORE, type, saved, why(entry), blank(MachineFormats.BATTERY, type, 0L))
@@ -2091,7 +2138,7 @@ public final class PlacedBlocks<S> {
 
     private Block<S> source(BlockPos pos, String type, SavedData saved, Face facing, BlockHost<S> host) {
         Optional<MachineBlock<GeneratorData>> data =
-                read(pos, type, MachineFormats.GENERATOR, saved, new GeneratorData(0, 0, 0));
+                read(pos, BlockKind.SOURCE, type, MachineFormats.GENERATOR, saved, new GeneratorData(0, 0, 0));
         Optional<SourceType> entry = lists.sources()
                 .find(type)
                 .filter(source -> carried(source.kind()) || PowerKind.ROTATION.equals(source.kind()));
@@ -2157,19 +2204,37 @@ public final class PlacedBlocks<S> {
     }
 
     private Block<S> converter(BlockPos pos, String type, SavedData saved, Face facing, BlockHost<S> host) {
-        Optional<MachineBlock<ConverterSave>> data = read(pos, type, ConverterSave.FORMAT, saved, ConverterSave.NEW);
+        Optional<MachineBlock<ConverterSave>> data =
+                read(pos, BlockKind.CONVERTER, type, ConverterSave.FORMAT, saved, ConverterSave.NEW);
         Optional<ConverterType> entry = lists.converters().find(type);
-        Body<S> body = missing(pos, type, entry) || data.isEmpty()
-                ? new Off<>(
-                        BlockKind.CONVERTER,
-                        type,
-                        saved,
-                        why(entry),
-                        blank(ConverterSave.FORMAT, type, ConverterSave.NEW))
-                : converterBody(pos, type, entry.get(), facing, data.get().data(), host);
+        Body<S> body;
+        if (missing(pos, type, entry) || data.isEmpty()) {
+            body = new Off<>(
+                    BlockKind.CONVERTER, type, saved, why(entry), blank(ConverterSave.FORMAT, type, ConverterSave.NEW));
+        } else if (!fits(entry.get(), data.get().data())) {
+            log.warn(type + " at " + pos + " stays off and keeps its data: its entry can no longer hold what is in it");
+            body = new Off<>(
+                    BlockKind.CONVERTER,
+                    type,
+                    saved,
+                    Readout.State.UNREADABLE,
+                    blank(ConverterSave.FORMAT, type, ConverterSave.NEW),
+                    "technicalcore.converter.shapeChanged");
+        } else {
+            body = converterBody(pos, type, entry.get(), facing, data.get().data(), host);
+        }
         Block<S> block = new Block<>(BlockKind.CONVERTER, type, host, body, accessOf(data), closedOf(data), saved);
         block.grid = body.neededCelsius() > 0 ? heat : grid;
         return block;
+    }
+
+    /** Only a boiler keeps a liquid, and only a boiler or an engine a gas and energy, so another shape would erase them. */
+    private static boolean fits(ConverterType entry, ConverterSave save) {
+        boolean boiler = entry.gas() != null && entry.celsius() > 0;
+        if (!boiler && !save.liquid().equals(TankData.EMPTY)) {
+            return false;
+        }
+        return entry.gas() != null || save.gas().equals(TankData.EMPTY) && save.joules() == 0;
     }
 
     private Body<S> converterBody(
@@ -2188,7 +2253,7 @@ public final class PlacedBlocks<S> {
     }
 
     private Block<S> pipe(BlockPos pos, String type, SavedData saved, BlockHost<S> host) {
-        Optional<MachineBlock<PipeSave>> data = read(pos, type, PipeSave.FORMAT, saved, PipeSave.NEW);
+        Optional<MachineBlock<PipeSave>> data = read(pos, BlockKind.PIPE, type, PipeSave.FORMAT, saved, PipeSave.NEW);
         Optional<PipeType> entry = lists.pipes().find(type);
         Body<S> body = missing(pos, type, entry) || data.isEmpty()
                 ? new Off<>(BlockKind.PIPE, type, saved, why(entry), blank(PipeSave.FORMAT, type, PipeSave.NEW))
@@ -2197,7 +2262,7 @@ public final class PlacedBlocks<S> {
     }
 
     private Block<S> tank(BlockPos pos, String type, SavedData saved, BlockHost<S> host) {
-        Optional<MachineBlock<TankData>> data = read(pos, type, TankData.FORMAT, saved, TankData.EMPTY);
+        Optional<MachineBlock<TankData>> data = read(pos, BlockKind.TANK, type, TankData.FORMAT, saved, TankData.EMPTY);
         Optional<TankType> entry = lists.tanks().find(type);
         Body<S> body = missing(pos, type, entry) || data.isEmpty()
                 ? new Off<>(BlockKind.TANK, type, saved, why(entry), blank(TankData.FORMAT, type, TankData.EMPTY))
@@ -2216,8 +2281,13 @@ public final class PlacedBlocks<S> {
 
     /** A machine without its addon still gives back what is inside it, so it is not simply off. */
     private Block<S> machine(BlockPos pos, String type, SavedData saved, BlockHost<S> host) {
-        Optional<MachineBlock<MachineData<S>>> data =
-                read(pos, type, machineFormat, saved, new MachineData<>(1, List.of(), List.of(), 0, null));
+        Optional<MachineBlock<MachineData<S>>> data = read(
+                pos,
+                BlockKind.MACHINE,
+                type,
+                machineFormat,
+                saved,
+                new MachineData<>(1, List.of(), List.of(), 0, null));
         Optional<MachineType> entry = lists.machines().find(type);
         boolean missing = missing(pos, type, entry);
         Body<S> body = new Off<>(BlockKind.MACHINE, type, saved, why(entry), null);
@@ -2255,20 +2325,24 @@ public final class PlacedBlocks<S> {
     }
 
     private <D> Optional<MachineBlock<D>> read(
-            BlockPos pos, String type, SaveFormat<MachineBlock<D>> format, SavedData saved, D fresh) {
+            BlockPos pos, BlockKind kind, String type, SaveFormat<MachineBlock<D>> format, SavedData saved, D fresh) {
         return saved == null
                 ? Optional.of(new MachineBlock<>(type, Access.NOBODY, fresh))
-                : understand(pos, type, format, saved);
+                : understand(pos, kind, type, format, saved);
     }
 
-    private <T> Optional<T> understand(BlockPos pos, String type, SaveFormat<T> format, SavedData saved) {
+    private <T> Optional<T> understand(
+            BlockPos pos, BlockKind kind, String type, SaveFormat<T> format, SavedData saved) {
         Loaded<T> loaded = format.read(saved);
         if (loaded.value().isFailure()) {
             log.warn(type + " at " + pos + " stays off and keeps its data: "
                     + loaded.value().error().description());
             return Optional.empty();
         }
-        if (loaded.value().value() instanceof MachineBlock<?> block && !type.equals(block.type())) {
+        // A type nothing adds any more was renamed: the data is taken over, and written as this type next time.
+        if (loaded.value().value() instanceof MachineBlock<?> block
+                && !type.equals(block.type())
+                && entryOf(kind, block.type()) != null) {
             log.warn(type + " at " + pos + " stays off and keeps its data: it was saved by " + block.type());
             return Optional.empty();
         }

@@ -38,6 +38,9 @@ public final class AddonLists {
     private final AddonList<ContentKind> contentKinds;
     private final AddonList<ContentEnergy> contentEnergies;
     private final Map<String, Long> energyValues = new ConcurrentHashMap<>();
+    /** Contents nothing priced, by the count of list changes at which that was seen. */
+    private final Map<String, Long> unpriced = new ConcurrentHashMap<>();
+
     private final PipeRules pipeRules;
 
     public AddonLists(ClashesApi clashes, Log log) {
@@ -124,10 +127,22 @@ public final class AddonLists {
         if (content == null) {
             return 0;
         }
-        Long value = energyValues.computeIfAbsent(
+        Long value = energyValues.get(content);
+        if (value != null) {
+            return value;
+        }
+        long now = changes.get();
+        if (Long.valueOf(now).equals(unpriced.get(content))) {
+            return 0;
+        }
+        value = energyValues.computeIfAbsent(
                 content,
                 id -> contentEnergies.find(id).map(ContentEnergy::joules).orElse(null));
-        return value == null ? 0 : value;
+        if (value == null) {
+            unpriced.put(content, now);
+            return 0;
+        }
+        return value;
     }
 
     /**

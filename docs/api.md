@@ -117,7 +117,13 @@ A boiler and a steam engine are converters too:
 - `ConverterType.boiling(water, steam, watts, celsius, waterAmount, steamAmount)` takes heat from a heat pipe hotter
   than `celsius`, and makes one gram of steam from each millilitre of water. It takes no heat without water, without
   room for steam, or for a gas that has no energy value. `kept` says how much of the steam's energy the heat pays for.
-- `ConverterType.expanding(steam, steamAmount, force, topSpeed)` turns a shaft with the energy of its gas.
+- `ConverterType.expanding(steam, steamAmount, force, topSpeed)` turns a shaft with the energy of its gas. It keeps
+  900 thousandths unless `kept` says otherwise. A boiler keeps all of the heat unless `kept` says otherwise. Ours keep
+  864 (boiler), 400 (steam engine) and 500 (turbine).
+- Both take only their own content. A boiler with another liquid or gas inside, or an engine with another gas, does
+  nothing and says so.
+- If your entry stays under its id but can no longer hold what a placed block has inside, such as a boiler that becomes
+  a plain converter, the block is off and keeps everything until an entry that fits is back.
 
 ## A source that burns your own things
 
@@ -195,6 +201,18 @@ content id. Every block of ours uses that one value on both sides.
   after the next restart.
 - A tank saves the value its content was stored with. After a restart with a higher value the amount shrinks, so the
   energy does not grow. With a lower value the amount stays. Without an entry the content keeps its old value.
+- Content that was stored without a value carries no energy and never gets any, also when a mod that prices it is loaded
+  later. Mixed with priced content, the whole tank loses its value. An engine uses such a gas up and gets nothing; a
+  boiler holding it waits until it is emptied.
+- A bucket keeps no value, so it cannot fill from, or empty, a liquid that carries energy.
+- What pipes move is saved every 5 seconds, one area apart from another. A crash can lose or double what moved since
+  then, the same limit as for energy.
+
+## Renaming your entries
+
+A placed block or item saved under a type that no entry has any more is taken over by the block it is in, with its
+owner and access, if the data fits it. While the old type still has an entry, data of another type stays unreadable and
+only admins may use the block.
 
 ## Reading and changing placed blocks
 

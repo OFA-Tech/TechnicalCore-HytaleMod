@@ -95,6 +95,7 @@ class ContentReviewTest {
     @Test
     void savedDataOfAnotherTypeIsUnreadable() {
         lists.tanks().add("test", "test:tank", 0, () -> TankType.of(ContentKind.LIQUIDS, 10_000));
+        lists.tanks().add("test", "test:silo", 0, () -> TankType.of(ContentKind.LIQUIDS, 10_000));
 
         load(BlockKind.TANK, "test:tank", tank("test:silo", new TankData("test:flour", 5_000)));
 

@@ -8,6 +8,7 @@ import net.ofatech.technicalcore.application.event.DomainEventBus;
 import net.ofatech.technicalcore.application.machine.PlacedBlocksTest.TextItems;
 import net.ofatech.technicalcore.domain.energy.CableData;
 import net.ofatech.technicalcore.domain.energy.PowerKind;
+import net.ofatech.technicalcore.domain.event.Subscription;
 import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.line.Face;
 import net.ofatech.technicalcore.domain.liquid.ContentEnergy;
@@ -167,7 +168,83 @@ class BoilerTest {
         boiler(water(1_000), new TankData("test:other", 5), 0);
         run(2_000);
         assertThat(readout(1).energy()).isEqualTo(900_000);
-        assertThat(readout(0).reason()).isEqualTo("technicalcore.boiler.cannot");
+        assertThat(readout(0).reason()).isEqualTo("technicalcore.boiler.wrongContent");
+    }
+
+    @Test
+    void aBoilerNeverBoilsAnotherLiquid() {
+        hotPipe(900_000);
+        boiler(new TankData("test:oil", 1_000), TankData.EMPTY, 0);
+        run(2_000);
+
+        assertThat(readout(1).energy()).isEqualTo(900_000);
+        assertThat(readout(0).reason()).isEqualTo("technicalcore.boiler.wrongContent");
+        ConverterSave save = saved(0);
+        assertThat(save.liquid()).isEqualTo(new TankData("test:oil", 1_000));
+        assertThat(save.gas()).isEqualTo(TankData.EMPTY);
+    }
+
+    @Test
+    void anEngineNeverRunsOnAnotherGas() {
+        TankData other = new TankData("test:other", 100, 2_257);
+        load(0, BlockKind.CONVERTER, "test:engine", data("test:engine", engine(other)));
+        run(2_000);
+
+        assertThat(readout(0).reason()).isEqualTo("technicalcore.engine.wrongContent");
+        ConverterSave save = saved(0);
+        assertThat(save.gas().amount()).isEqualTo(100);
+        assertThat(save.data().energy()).isZero();
+    }
+
+    @Test
+    void steamWithoutAValueGivesAnEngineNothing() {
+        load(0, BlockKind.CONVERTER, "test:engine", data("test:engine", engine(new TankData(STEAM, 100))));
+        run(10_000);
+
+        ConverterSave save = saved(0);
+        assertThat(save.data().energy()).isZero();
+        assertThat(save.joules()).isZero();
+        assertThat(save.gas().amount())
+                .as("used up, so that it does not stay for ever")
+                .isLessThan(100);
+    }
+
+    @Test
+    void aBoilerPaysNoHeatIntoSteamThatLostItsValue() {
+        hotPipe(900_000);
+        boiler(water(1_000), new TankData(STEAM, 5), 0);
+        run(2_000);
+
+        assertThat(readout(1).energy()).isEqualTo(900_000);
+        assertThat(readout(0).reason()).isEqualTo("technicalcore.boiler.noValue");
+    }
+
+    @Test
+    void aBoilerWhoseEntryBecomesAPlainConverterKeepsItsContents() {
+        boiler(water(1_000), steam(5), 7);
+        Subscription plain = lists.converters().add("test", "test:boiler", 1, () -> ConverterType.of(1_000, 6_000, 60));
+        run(100);
+
+        assertThat(readout(0).state()).isEqualTo(Readout.State.UNREADABLE);
+        assertThat(readout(0).reason()).isEqualTo("technicalcore.converter.shapeChanged");
+        plain.close();
+        run(100);
+        ConverterSave save = saved(0);
+        assertThat(save.liquid()).isEqualTo(water(1_000));
+        assertThat(save.gas()).isEqualTo(steam(5));
+        assertThat(save.joules()).isEqualTo(7);
+    }
+
+    @Test
+    void aBoilerWhoseEntryBecomesAnEngineKeepsItsWater() {
+        boiler(water(1_000), TankData.EMPTY, 0);
+        lists.converters().add("test", "test:boiler", 1, () -> ConverterType.expanding(STEAM, 1_000, 6_000, 10));
+        run(100);
+
+        assertThat(readout(0).reason()).isEqualTo("technicalcore.converter.shapeChanged");
+        SavedData kept = blocks.remove(at(0)).orElseThrow().item().orElseThrow();
+        assertThat(ConverterSave.FORMAT.read(kept).value().value().data().liquid())
+                .isEqualTo(water(1_000));
     }
 
     @Test

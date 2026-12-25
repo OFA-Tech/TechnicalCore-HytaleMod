@@ -32,6 +32,7 @@ import net.ofatech.technicalcore.domain.pipe.ContentKind;
 import net.ofatech.technicalcore.domain.pipe.FaceMode;
 import net.ofatech.technicalcore.domain.pipe.Filter;
 import net.ofatech.technicalcore.domain.pipe.PipeFace;
+import net.ofatech.technicalcore.domain.pipe.PipeSave;
 import net.ofatech.technicalcore.domain.pipe.PipeType;
 import net.ofatech.technicalcore.domain.result.Result;
 import net.ofatech.technicalcore.domain.save.SavedData;
@@ -216,6 +217,79 @@ class TankBlocksTest {
 
         assertThat(TankData.FORMAT.read(blocks.unload(at(2))).value().value().data())
                 .isEqualTo(new TankData(STEAM, 1_000, 2_000));
+    }
+
+    @Test
+    void steamWithoutAValueNeverGetsOne() {
+        steamAt(2_000);
+        steamTank();
+        load(0, "test:gas", steam(1_000, 0));
+        run(50);
+
+        assertThat(TankData.FORMAT.read(blocks.unload(at(0))).value().value().data())
+                .isEqualTo(new TankData(STEAM, 1_000, 0));
+    }
+
+    @Test
+    void mixingInSteamWithoutAValueNeverRaisesTheTotal() {
+        steamAt(2_000);
+        steamTank();
+        lists.pipes().add("test", "test:gaspipe", 0, () -> PipeType.carrying(ContentKind.GASES, 500_000));
+        load(0, "test:gas", steam(1_000, 0));
+        load(2, "test:gas", steam(1_000, 2_000));
+        Host pipe = new Host();
+        blocks.load(at(1), BlockKind.PIPE, "test:gaspipe", null, null, pipe);
+        pipe.own.put(Face.WEST, at(0));
+        pipe.own.put(Face.EAST, at(2));
+        blocks.setPipeFace(at(1), Face.WEST, PipeFace.of(FaceMode.PULL, Filter.NONE));
+        blocks.setPipeFace(at(1), Face.EAST, PipeFace.of(FaceMode.PUSH, Filter.NONE));
+        run(5_000);
+
+        TankData mixed =
+                TankData.FORMAT.read(blocks.unload(at(2))).value().value().data();
+        assertThat(mixed.amount()).isEqualTo(2_000);
+        assertThat(mixed.worth()).isZero();
+    }
+
+    @Test
+    void aBucketNeverTouchesALiquidThatCarriesEnergy() {
+        lists.contentEnergies().add("test", WATER, 0, () -> ContentEnergy.of(5));
+        load(0, water(5_000_000));
+        load(2, null);
+        pocket.items.addAll(List.of("bucket_water", "bucket"));
+
+        assertThat(refusal(blocks.emptyBucket(at(2), BUCKETS, pocket))).isEqualTo("Machine.EnergyBucket");
+        assertThat(refusal(blocks.fillBucket(at(0), BUCKETS, pocket))).isEqualTo("Machine.EnergyBucket");
+        assertThat(pocket.items).containsExactly("bucket_water", "bucket");
+        assertThat(millilitres(0)).isEqualTo(5_000_000);
+        assertThat(millilitres(2)).isZero();
+    }
+
+    @Test
+    void aTankWhoseTypeWasRenamedIsTakenOverWithItsOwner() {
+        SavedData old =
+                TankData.FORMAT.write(new MachineBlock<>("test:old", new Access(OWNER, true), new TankData(WATER, 5)));
+        load(0, old);
+
+        assertThat(blocks.readout(at(0)).orElseThrow().state()).isNotEqualTo(Readout.State.UNREADABLE);
+        MachineBlock<TankData> now =
+                TankData.FORMAT.read(blocks.unload(at(0))).value().value();
+        assertThat(now.type()).isEqualTo("test:tank");
+        assertThat(now.access()).isEqualTo(new Access(OWNER, true));
+        assertThat(now.data().amount()).isEqualTo(5);
+    }
+
+    @Test
+    void aPipeWhoseTypeWasRenamedIsTakenOverToo() {
+        SavedData old =
+                PipeSave.FORMAT.write(new MachineBlock<>("test:oldpipe", new Access(OWNER, true), PipeSave.NEW));
+        blocks.load(at(1), BlockKind.PIPE, "test:pipe", old, null, new Host());
+
+        assertThat(blocks.readout(at(1)).orElseThrow().state()).isNotEqualTo(Readout.State.UNREADABLE);
+        MachineBlock<PipeSave> now =
+                PipeSave.FORMAT.read(blocks.unload(at(1))).value().value();
+        assertThat(now.type()).isEqualTo("test:pipe");
+        assertThat(now.access()).isEqualTo(new Access(OWNER, true));
     }
 
     private static final String STEAM = "test:steam";

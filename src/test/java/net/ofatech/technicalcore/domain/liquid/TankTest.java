@@ -143,7 +143,7 @@ class TankTest {
 
         Tank unpriced = tank(new TankData(OIL, 100));
         tank(new TankData(OIL, 100, 2_000)).move(0, 100, unpriced);
-        assertThat(unpriced.data()).isEqualTo(new TankData(OIL, 200, 2_000));
+        assertThat(unpriced.data()).isEqualTo(new TankData(OIL, 200, 0));
     }
 
     private static Tank tank(TankData data) {

@@ -47,8 +47,8 @@ public final class Tank implements Container {
         if (!accepts(liquid)) {
             throw new DomainException("A tank with " + data.content() + " cannot take " + liquid);
         }
-        // The lower of two values, so that no restart finds more energy than went in. 0 is not priced yet.
-        long mixed = data.worth() == 0 || worth == 0 ? Math.max(data.worth(), worth) : Math.min(data.worth(), worth);
+        // The lower of two values, so that mixing never adds energy. 0 carries none, and never gets any.
+        long mixed = data.amount() == 0 ? worth : Math.min(data.worth(), worth);
         data = new TankData(liquid, data.amount() + millilitres, mixed);
     }
 

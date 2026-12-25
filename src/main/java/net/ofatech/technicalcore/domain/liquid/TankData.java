@@ -53,10 +53,10 @@ public record TankData(String content, long amount, long worth) {
      * @return the same content with that value, and so little of it that it holds no more energy than before
      */
     public TankData priced(long now) {
-        if (content == null || now == 0 || now == worth) {
+        if (content == null || worth == 0 || now == 0 || now == worth) {
             return this;
         }
-        long kept = worth == 0 || now < worth ? amount : Math.multiplyExact(amount, worth) / now;
+        long kept = now < worth ? amount : Math.multiplyExact(amount, worth) / now;
         return kept == 0 ? EMPTY : new TankData(content, kept, now);
     }
 

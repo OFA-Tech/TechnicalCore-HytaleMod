@@ -16,7 +16,8 @@
 - Heat, not tested in the game yet: a heat pipe, a firebox that burns fuel, a lava collector and
   an electric heater. The boiler takes heat out of a pipe. Use a heat pipe to see its
   temperature; the heat blocks show it too, and the highest they reach.
-- Steam, not tested in the game yet: a boiler, a steam engine and a steam turbine. Their models are placeholders.
+- Steam, not tested in the game yet: a boiler that turns water into steam with heat, and a steam engine and a steam
+  turbine that turn a shaft with it. Steam carries its energy through pipes and tanks. Their models are placeholders.
 - Pipes for items, not tested in the game yet: each side of a pipe joins other pipes, pulls, pushes or is closed, with
   a filter of up to 9 items. They work with Hytale's chests and our machines. Admins can stop pipes from taking items
   out of chests, and protection mods can refuse every move.
