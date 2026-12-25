@@ -7,6 +7,7 @@ import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.sli
 
 import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.JavaClass;
+import com.tngtech.archunit.core.domain.JavaMethodCall;
 import com.tngtech.archunit.core.domain.JavaModifier;
 import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.junit.AnalyzeClasses;
@@ -35,6 +36,7 @@ class ArchitectureTest {
     private static final String MAIN = ROOT + ".Main";
     private static final String CC_DOMAIN = "net.ofatech.controlcore.domain..";
     private static final String CC_API = "net.ofatech.controlcore.api..";
+    private static final String BLOCKS = PLATFORMS.replace("..", "") + ".hytale.block";
     private static final String AUTO_SERVICE = "com.google.auto.service.AutoService";
 
     private static final List<Class<?>> COMPONENT_TYPES =
@@ -150,6 +152,37 @@ class ArchitectureTest {
             .areStatic()
             .should()
             .beFinal();
+
+    /** Changing a block goes through ControlCore, so that claims and other mods are asked. */
+    @ArchTest
+    static final ArchRule onlyOneClassChangesBlocksThroughControlCore = noClasses()
+            .that()
+            .doNotHaveFullyQualifiedName(BLOCKS + ".HytaleBlockChanger")
+            .should()
+            .callMethodWhere(DescribedPredicate.describe(
+                    "a ControlCore block change",
+                    call -> call.getTargetOwner().getName().equals("net.ofatech.controlcore.api.BlockChangesApi")));
+
+    /** Hytale's own ways to write a block. ShaftVisuals only changes how our own shafts look. */
+    @ArchTest
+    static final ArchRule nothingWritesBlocksInHytale = noClasses()
+            .should()
+            .callMethodWhere(
+                    DescribedPredicate.describe("a Hytale method that writes a block", ArchitectureTest::writesABlock));
+
+    private static boolean writesABlock(JavaMethodCall call) {
+        String owner = call.getTargetOwner().getName();
+        String name = call.getName();
+        if (!owner.startsWith("com.hypixel.")) {
+            return false;
+        }
+        if (call.getOriginOwner().getSimpleName().equals("ShaftVisuals")
+                && (name.equals("setBlockInteractionState") || name.equals("setBlockAnimationSpeed"))) {
+            return false;
+        }
+        return name.matches("(set|break|place|remove|damage|replace|perform)\\w*Block\\w*")
+                || owner.endsWith(".BlockSection") && name.equals("set");
+    }
 
     private static DescribedPredicate<JavaClass> areConcreteComponents() {
         return DescribedPredicate.describe(
