@@ -32,6 +32,8 @@ public final class MachineFormats {
             });
 
     public static final SaveFormat<MachineBlock<GeneratorData>> GENERATOR = format(
+            // Version 2 may hold a memory, which an older jar would drop.
+            List.of(UnaryOperator.identity()),
             (data, values) -> {
                 values.put("BurnMillis", data.burnMillis());
                 values.put("Energy", data.energy());
@@ -194,7 +196,7 @@ public final class MachineFormats {
         return format(List.of(), writer, reader);
     }
 
-    private static <D> SaveFormat<MachineBlock<D>> format(
+    public static <D> SaveFormat<MachineBlock<D>> format(
             List<UnaryOperator<Map<String, Object>>> upgrades,
             BiConsumer<D, Map<String, Object>> writer,
             Function<Map<String, Object>, D> reader) {

@@ -213,10 +213,11 @@ api.sources().add("mymod", "mymod:panel", 0, () -> SourceType.of(PowerKind.ELECT
 
 - `Share.of` takes thousandths, 0 to 1,000. `Share.none` takes the key of a text in your language files, and the
   block's screen shows that text.
-- `view` holds the position, the owner (null if nobody knows) and what is around the block. Use it only during the call.
+- `view` holds the position, the owner (null if nobody knows) and what is around the block. Use it only during the call: `around()` throws afterwards and from another thread.
 - We ask at most once every 5 seconds, on the thread of the block's world. Several worlds may call the same object at
   once, so keep nothing in it.
-- If your code throws, answers null, or takes more than 10 ms five times in a row, that block stops and keeps
+- If your code throws or answers null, that block stops at once; if it takes more than 10 ms, it stops after five
+  such calls in a row. It keeps
   everything. Admins see it in `/tc-lines` and can resume it. It also gets a new try after a restart and when you add
   the entry again. The log names each error once, not once for each block.
 - **We cannot stop code that never returns.** An endless loop or a wait freezes the whole world. Never wait for a file,
@@ -298,7 +299,9 @@ api.machines().add("mymod", "mymod:kiln", 0, () -> MachineType.of("Furnace", tie
 `view.block().memory().read()` and `.write(new SavedData(version, values))`, with maps, lists, texts, numbers and
 booleans. Its size is at most 4096: each key and text counts its length, and each value 8 more; writing more stops the
 block. It is saved with the block, kept while your mod is missing, and gone when the block is broken. A write is dropped
-if the call throws or `finish` adds more than it may. A job you make up that is then refused still keeps it.
+if the call throws or `finish` adds more than it may. A job you make up that is then refused still keeps it. A rule
+that writes a changing value on every call makes the block be saved every time, so write only when something counts.
+A job you make up whose results would not fit even into empty outputs is not started.
 
 ## A source that burns your own things
 

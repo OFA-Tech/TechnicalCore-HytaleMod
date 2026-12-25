@@ -1338,7 +1338,11 @@ public final class PlacedBlocks<S> {
             if (answer == null || untilNext <= 0 || !now.equals(answeredFor)) {
                 BlockView view = view(pos, host);
                 answer = null;
-                answer = calls.ask(() -> rule.next(machineView(view)));
+                try {
+                    answer = calls.ask(() -> rule.next(machineView(view)));
+                } finally {
+                    CallSurroundings.end(view);
+                }
                 remember(pos, view);
                 answeredFor = now;
                 untilNext = CONVERTER_MILLIS;
@@ -1352,9 +1356,14 @@ public final class PlacedBlocks<S> {
                 return null;
             }
             Recipe<S> found = offer(type, job, new Recipe.Rank(0, 0, type));
-            if (found != null) {
-                blocked = "";
+            if (found == null) {
+                return null;
             }
+            if (!host.slots().couldFit(found.results())) {
+                blocked = "technicalcore.machine.tooBig";
+                return null;
+            }
+            blocked = "";
             return found;
         }
 
@@ -1396,7 +1405,12 @@ public final class PlacedBlocks<S> {
             BlockView view = view(pos, host);
             JobView done = new JobView(
                     counted(job.ingredients()), counted(job.results()), job.used(), contents(job.made()), job.joules());
-            Finish given = calls.ask(() -> rule.finish(machineView(view), done));
+            Finish given;
+            try {
+                given = calls.ask(() -> rule.finish(machineView(view), done));
+            } finally {
+                CallSurroundings.end(view);
+            }
             if (!given.reason().isEmpty()) {
                 remember(pos, view);
                 held = given.reason();
@@ -1832,27 +1846,21 @@ public final class PlacedBlocks<S> {
          * even into empty outputs gets no room kept.
          */
         private Recipe<S> recipe() {
-            Recipe<S> best = choose(any -> true);
-            if (best == null || room(best)) {
-                return best;
-            }
-            Predicate<Recipe<S>> allowed = any -> true;
-            if (!host.slots().couldFit(best.results())) {
-                Predicate<Recipe<S>> fitting =
-                        apart(best).and(each -> host.slots().couldFit(each.results()));
-                Recipe<S> next = choose(fitting);
-                if (next == null) {
+            // One that never fits is not waited for, so it holds nothing back.
+            Predicate<Recipe<S>> fitting = each -> host.slots().couldFit(each.results());
+            Recipe<S> best = choose(fitting);
+            if (best == null) {
+                Recipe<S> never = choose(any -> true);
+                if (never != null) {
                     crowded = "technicalcore.machine.tooBig";
                     blocked = "";
-                    return best;
                 }
-                allowed = fitting;
-                best = next;
-                if (room(best)) {
-                    return best;
-                }
+                return never;
             }
-            Recipe<S> other = choose(allowed.and(apart(best)).and(this::room));
+            if (room(best)) {
+                return best;
+            }
+            Recipe<S> other = choose(fitting.and(apart(best)).and(this::room));
             blocked = "";
             if (other != null && hold > 0) {
                 crowded = "technicalcore.machine.roomKept";
@@ -2312,9 +2320,7 @@ public final class PlacedBlocks<S> {
                 resting.remove(at);
             } catch (RuntimeException | LinkageError | StackOverflowError | AssertionError e) {
                 // It may hold it already, so giving it back could double it. It is left alone for longer each time.
-                Rest before = resting.get(at);
-                int wait = before == null ? 1_000 : Math.min(2 * before.waited(), 8_000);
-                resting.put(at, new Rest(clock + wait, wait));
+                rest(at);
                 log.warn("A tank of another mod, " + of.getClass().getName() + ", threw while taking " + most + " of "
                         + content + ", which counts as gone: " + e);
                 return most;
@@ -2358,13 +2364,39 @@ public final class PlacedBlocks<S> {
         }
     }
 
+    /** Leaves another mod's container alone, for longer each time it throws again. */
+    private void rest(BlockPos at) {
+        Rest before = resting.get(at);
+        // One try may see it throw more than once.
+        if (before != null && clock < before.until()) {
+            return;
+        }
+        int wait = before == null ? 1_000 : Math.min(2 * before.waited(), 8_000);
+        resting.put(at, new Rest(clock + wait, wait));
+    }
+
+    /** By the highest frame that is either theirs or ours. Code of neither, like the game's, counts for them. */
+    static boolean threwIn(Class<?> theirs, Throwable error) {
+        for (StackTraceElement frame : error.getStackTrace()) {
+            String at = frame.getClassName();
+            if (at.equals(theirs.getName()) || at.startsWith(theirs.getName() + "$")) {
+                return true;
+            }
+            if (at.startsWith("net.ofatech.technicalcore.")) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     /** Whether what is there is another mod's, which then only drops out. Said once for each kind of error. */
     private boolean foreignFailed(BlockPos pipe, Face face, Throwable error) {
         Block<S> block = blocks.get(pipe);
         BlockHost.Neighbour found = block == null ? null : block.host.beside(face, this::forPipes);
-        if (found == null || found.ours()) {
+        if (found == null || found.ours() || !threwIn(found.container().getClass(), error)) {
             return false;
         }
+        rest(found.pos());
         String kind = found.container().getClass().getName();
         if (reported.add("threw " + kind + error.getClass().getName())) {
             log.error("A container of another mod, " + kind + ", beside the pipe at " + pipe + " threw", error);
@@ -2961,6 +2993,8 @@ public final class PlacedBlocks<S> {
             }
         }
         clock += millis;
+        // Long past its wait, so it was not tried again: it is gone, or it works now.
+        resting.values().removeIf(rest -> clock - rest.until() > 60_000);
         for (Line line : shafts.step(millis, clock)) {
             paused(line, shafts.lines().pausedBy(line));
         }
@@ -3185,7 +3219,7 @@ public final class PlacedBlocks<S> {
         return new BlockView(
                 address(pos),
                 access(pos).owner(),
-                host.around(),
+                new CallSurroundings(host.around()),
                 host.items(),
                 tier,
                 Map.copyOf(upgrades),

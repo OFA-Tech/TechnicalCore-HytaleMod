@@ -4,6 +4,9 @@ package net.ofatech.technicalcore.domain.rule;
  * The own code of a machine. It runs on the thread of the block's world, and several worlds can call the same object at
  * once, so it keeps nothing outside {@link Memory}. If it throws, answers null or is slow five times in a row, its
  * block stops and keeps everything.
+ *
+ * <p>A call that throws or answers null stops the block at once. Only slowness is counted: more than 10 ms five
+ * times in a row.
  */
 @FunctionalInterface
 public interface MachineRule {

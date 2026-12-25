@@ -23,6 +23,8 @@ public record ConverterSave(
     public static final ConverterSave NEW = new ConverterSave(false, new ConverterData(0, 0));
 
     public static final SaveFormat<MachineBlock<ConverterSave>> FORMAT = MachineFormats.format(
+            // Version 2 may hold a memory, which an older jar would drop.
+            java.util.List.of(java.util.function.UnaryOperator.identity()),
             (save, values) -> {
                 values.put("ToShaft", save.toShaft);
                 values.put("Energy", save.data.energy());

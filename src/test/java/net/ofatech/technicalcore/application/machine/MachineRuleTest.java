@@ -1,12 +1,14 @@
 package net.ofatech.technicalcore.application.machine;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiFunction;
 import java.util.function.Function;
 import net.ofatech.technicalcore.application.addon.AddonLists;
@@ -21,6 +23,7 @@ import net.ofatech.technicalcore.domain.machine.MachineType;
 import net.ofatech.technicalcore.domain.machine.Readout;
 import net.ofatech.technicalcore.domain.machine.RecipeType;
 import net.ofatech.technicalcore.domain.machine.SourceType;
+import net.ofatech.technicalcore.domain.machine.Surroundings;
 import net.ofatech.technicalcore.domain.machine.UpgradeType;
 import net.ofatech.technicalcore.domain.rotation.ConverterType;
 import net.ofatech.technicalcore.domain.rule.BlockView;
@@ -463,6 +466,159 @@ class MachineRuleTest {
 
         assertThat(blocks.remove(at(0)).orElseThrow().drops()).containsExactly("dirt");
         assertThat(finishes).isZero();
+    }
+
+    @Test
+    void aMadeUpJobWhoseResultsCanNeverFitIsNotStarted() {
+        next = view -> Next.job(RecipeType.of(
+                "Press",
+                500,
+                List.of(new RecipeType.Ingredient("dirt", 1)),
+                List.of(new RecipeType.Result("bar", 1, 1_000), new RecipeType.Result("slag", 1, 1_000))));
+        PlacedBlocksTest.Host host = press(PRESS, "dirt");
+        host.room = 1;
+
+        run(2_000);
+
+        assertThat(host.inputs).containsExactly("dirt");
+        assertThat(readout().reason()).isEqualTo("technicalcore.machine.tooBig");
+    }
+
+    @Test
+    void whatIsAroundCannotBeAskedAfterTheCall() {
+        AtomicReference<Surroundings> kept = new AtomicReference<>();
+        next = view -> {
+            kept.set(view.block().around());
+            kept.get().height();
+            return Next.none("test.night");
+        };
+        press(PRESS, "dirt").around = still();
+
+        run(500);
+
+        assertThatThrownBy(() -> kept.get().height()).isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void twoBlocksWithTheSameRuleDoNotShareAMemory() {
+        finish = (view, job) -> {
+            count(view);
+            return Finish.giveResults();
+        };
+        PlacedBlocksTest.Host first = press(PRESS, "dirt");
+        run(2_000);
+        PlacedBlocksTest.Host second = place(1, PRESS);
+        second.inputs.add("dirt");
+        run(2_000);
+
+        assertThat(counted(first)).isEqualTo(1);
+        assertThat(counted(second)).isEqualTo(1);
+    }
+
+    @Test
+    void aFinishThatThrewIsAskedAgainAfterARestart() {
+        finish = (view, job) -> {
+            throw new IllegalStateException("broken");
+        };
+        PlacedBlocksTest.Host host = press(PRESS, "dirt");
+        run(2_000);
+        assertThat(readout().state()).isEqualTo(Readout.State.FAILED);
+
+        finish = (view, job) -> Finish.giveResults();
+        reload(host, PRESS);
+        run(2_000);
+
+        assertThat(host.outputs).containsExactly("bar");
+    }
+
+    @Test
+    void anOldSaveWithARunningJobStillFinishes() {
+        PlacedBlocksTest.Host host = new PlacedBlocksTest.Host();
+        Map<String, Object> job =
+                Map.of("Ingredients", List.of("dirt"), "Results", List.of("bar"), "Joules", 500L, "Paid", 100L);
+        SavedData old = new SavedData(
+                1,
+                Map.of(
+                        "Type",
+                        "test:plain",
+                        "Private",
+                        false,
+                        "Tier",
+                        1,
+                        "Upgrades",
+                        List.of(),
+                        "PaidForTier",
+                        List.of(),
+                        "Energy",
+                        10_000L,
+                        "Job",
+                        job));
+        blocks.load(at(0), BlockKind.MACHINE, "test:plain", old, Face.UP, host);
+
+        run(2_000);
+
+        assertThat(host.outputs).containsExactly("bar");
+    }
+
+    @Test
+    void whateverMayCarryAMemoryIsSavedInAFormatOlderVersionsRefuse() {
+        lists.sources()
+                .add(
+                        "test",
+                        "test:wheel",
+                        0,
+                        () -> SourceType.of(PowerKind.ELECTRICITY, 100).rule(view -> {
+                            count(view);
+                            return Share.FULL;
+                        }));
+        lists.converters()
+                .add(
+                        "test",
+                        "test:dynamo",
+                        0,
+                        () -> ConverterType.of(1_000, 1_000, 120).rule(view -> {
+                            count(view);
+                            return Share.FULL;
+                        }));
+        for (Map.Entry<String, BlockKind> block : Map.of(
+                        "test:wheel", BlockKind.SOURCE, "test:dynamo", BlockKind.CONVERTER)
+                .entrySet()) {
+            PlacedBlocksTest.Host host = place(0, block.getValue(), block.getKey());
+            run(1_000);
+            SavedData saved = blocks.unload(at(0));
+            assertThat(saved.version()).as(block.getKey()).isEqualTo(2);
+
+            // What an older version wrote still loads.
+            blocks.load(at(0), block.getValue(), block.getKey(), new SavedData(1, saved.values()), Face.UP, host);
+            run(1_000);
+            assertThat(readout().state()).as(block.getKey()).isNotEqualTo(Readout.State.UNREADABLE);
+            assertThat(counted(host)).as(block.getKey()).isEqualTo(2);
+            blocks.remove(at(0));
+        }
+    }
+
+    private static Surroundings still() {
+        return new Surroundings() {
+            @Override
+            public int daylight() {
+                return 0;
+            }
+
+            @Override
+            public boolean openSky() {
+                return false;
+            }
+
+            @Override
+            public int height() {
+                return 7;
+            }
+
+            @Override
+            public Optional<Liquid> liquid(Face face) {
+                return Optional.empty();
+            }
+        };
     }
 
     private static void count(MachineView view) {

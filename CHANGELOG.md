@@ -4,6 +4,9 @@
 
 ### Added
 
+- Fixed: an older version refuses a block whose addon keeps a memory, instead of dropping it; a recipe that can never
+  fit the outputs no longer holds back another one; a job made up by an addon that can never fit is not started;
+  another mod's container that keeps throwing is tried less often; an addon cannot use what is around a block later.
 - Other mods can give a machine code of its own (`MachineRule`): it makes up jobs, holds them, adds to their results
   and remembers things per block. Sources and converters remember too. Not tested in the game yet.
 - A block whose saved data cannot be read can be used and broken by admins only.

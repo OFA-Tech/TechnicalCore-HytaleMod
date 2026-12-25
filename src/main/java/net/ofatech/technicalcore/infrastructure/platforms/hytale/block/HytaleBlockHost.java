@@ -233,7 +233,11 @@ final class HytaleBlockHost implements BlockHost<ItemStack> {
         if (own.kind() == BlockKind.MACHINE) {
             var recipes = machine == null
                     ? List.<PipeRecipes.Candidate<ItemStack>>of()
-                    : pipeRecipes.get(lists, own.type(), tanks, () -> candidates(machine, tanks));
+                    : pipeRecipes.get(
+                            lists,
+                            own.type(),
+                            tanks,
+                            () -> candidates(machine, tanks, new ItemSlots<>(items, null, 0, size - inputs)::couldFit));
             return PipeSlots.machine(
                     items,
                     box,
@@ -253,20 +257,21 @@ final class HytaleBlockHost implements BlockHost<ItemStack> {
     }
 
     /** The bench recipes and the listed ones, the same way. */
-    private List<PipeRecipes.Candidate<ItemStack>> candidates(MachineType type, BlockHost.Tanks tanks) {
+    private List<PipeRecipes.Candidate<ItemStack>> candidates(
+            MachineType type, BlockHost.Tanks tanks, Predicate<List<ItemStack>> couldFit) {
         return Stream.concat(
                         recipes(type)
                                 .map(recipe ->
                                         new PipeRecipes.Candidate<ItemStack>(AddonLists.BENCH, recipe.getId(), () -> {
-                                            if (CraftingManager.getOutputItemStacks(recipe)
-                                                    .isEmpty()) {
+                                            var results = CraftingManager.getOutputItemStacks(recipe);
+                                            if (results.isEmpty() || !couldFit.test(results)) {
                                                 return null;
                                             }
                                             return Stream.of(recipe.getInput())
                                                     .map(HytaleBlockHost::pipeNeed)
                                                     .toList();
                                         })),
-                        ListedRecipes.candidates(lists, type, this::matches, this, tanks).stream())
+                        ListedRecipes.candidates(lists, type, this::matches, this, tanks, couldFit).stream())
                 .toList();
     }
 

@@ -39,7 +39,12 @@ final class AskedShare implements GivenShare {
             // Forgotten first, so a rule that fails gives nothing and is asked at once after a resume.
             share = UNKNOWN;
             untilNext = 0;
-            share = calls.ask(() -> rule.apply(view.get()));
+            BlockView now = view.get();
+            try {
+                share = calls.ask(() -> rule.apply(now));
+            } finally {
+                CallSurroundings.end(now);
+            }
             untilNext = millisBetweenCalls;
         }
     }

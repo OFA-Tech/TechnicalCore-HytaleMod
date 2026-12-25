@@ -69,6 +69,8 @@ public final class ExampleAddon extends JavaPlugin {
         public Finish finish(MachineView view, JobView job) {
             Memory memory = view.block().memory();
             long done = memory.read()
+                            // Written by a newer version of this addon, or not by it: start over.
+                            .filter(data -> data.version() == 1)
                             .map(data -> ((Number) data.values().get("Done")).longValue())
                             .orElse(0L)
                     + 1;

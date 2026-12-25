@@ -6,6 +6,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.BiPredicate;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import net.ofatech.technicalcore.application.addon.AddonLists;
@@ -97,14 +98,16 @@ public final class ListedRecipes {
             MachineType machine,
             BiPredicate<ItemMatch, S> matches,
             BlockHost<S> host,
-            BlockHost.Tanks tanks) {
+            BlockHost.Tanks tanks,
+            Predicate<List<S>> couldFit) {
         return lists.runnableRecipes().entrySet().stream()
                 .filter(listed -> listed.getValue().bench().equals(machine.bench())
                         && !tanks.refused().contains(listed.getKey())
                         && hasTanksFor(machine, listed.getValue(), tanks.percent()))
                 .map(listed -> new PipeRecipes.Candidate<S>(AddonLists.RECIPES, listed.getKey(), () -> {
                     RecipeType type = listed.getValue();
-                    return results(type, host) == null
+                    List<S> results = results(type, host);
+                    return results == null || !couldFit.test(results)
                             ? null
                             : type.ingredients().stream()
                                     .map(ingredient -> need(ingredient, matches, host))

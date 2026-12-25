@@ -3,6 +3,7 @@ package net.ofatech.technicalcore.application.machine;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.EnumMap;
 import java.util.HashMap;
@@ -827,7 +828,7 @@ class PlacedBlocksTest {
     @Test
     void placingAGeneratorWithFuelLeftKeepsTheBurnTimeAndThePlacer() {
         SavedData item = new SavedData(
-                1, Map.of("Type", GENERATOR, "Private", false, "BurnMillis", 700L, "Energy", 0L, "Millijoules", 0L));
+                2, Map.of("Type", GENERATOR, "Private", false, "BurnMillis", 700L, "Energy", 0L, "Millijoules", 0L));
         load(0, BlockKind.SOURCE, GENERATOR, null);
         blocks.own(at(0), PLAYER);
 
@@ -977,8 +978,14 @@ class PlacedBlocksTest {
         List<Late> saved = List.of(
                 new Late(BlockKind.LINE, "late:cable", cable(300)),
                 new Late(BlockKind.STORE, "late:battery", block("late:battery", Map.of("Energy", 5_000L))),
-                new Late(BlockKind.SOURCE, "late:generator", block("late:generator", burning)),
-                new Late(BlockKind.SOURCE, "late:engine", block("late:engine", burning)),
+                new Late(
+                        BlockKind.SOURCE,
+                        "late:generator",
+                        new SavedData(2, block("late:generator", burning).values())),
+                new Late(
+                        BlockKind.SOURCE,
+                        "late:engine",
+                        new SavedData(2, block("late:engine", burning).values())),
                 new Late(
                         BlockKind.CONVERTER,
                         "late:converter",
@@ -1929,7 +1936,12 @@ class PlacedBlocksTest {
         assertThat(log.lines).filteredOn(line -> line.contains("late:sneak")).hasSize(1);
         MachineType washer = lists.machines().find(WASHER).orElseThrow();
         assertThat(ListedRecipes.candidates(
-                        lists, washer, (what, stack) -> true, host, new BlockHost.Tanks(100, Set.of())))
+                        lists,
+                        washer,
+                        (what, stack) -> true,
+                        host,
+                        new BlockHost.Tanks(100, Set.of()),
+                        results -> true))
                 .isEmpty();
     }
 
@@ -1951,7 +1963,8 @@ class PlacedBlocksTest {
                         washer,
                         (what, stack) -> true,
                         new Host(),
-                        new BlockHost.Tanks(100, Set.of("technicalcore:wet"))))
+                        new BlockHost.Tanks(100, Set.of("technicalcore:wet")),
+                        results -> true))
                 .extracting(PipeRecipes.Candidate::id)
                 .containsExactly("technicalcore:dry");
     }
@@ -2124,7 +2137,12 @@ class PlacedBlocksTest {
         assertThat(host.outputs).containsExactly("bar");
         MachineType furnace = lists.machines().find(FURNACE).orElseThrow();
         assertThat(ListedRecipes.candidates(
-                        lists, furnace, (what, stack) -> true, host, new BlockHost.Tanks(100, Set.of())))
+                        lists,
+                        furnace,
+                        (what, stack) -> true,
+                        host,
+                        new BlockHost.Tanks(100, Set.of()),
+                        results -> true))
                 .isEmpty();
     }
 
@@ -2236,10 +2254,20 @@ class PlacedBlocksTest {
         Host host = new Host();
 
         assertThat(ListedRecipes.candidates(
-                        lists, washer, (what, stack) -> true, host, new BlockHost.Tanks(100, Set.of())))
+                        lists,
+                        washer,
+                        (what, stack) -> true,
+                        host,
+                        new BlockHost.Tanks(100, Set.of()),
+                        results -> true))
                 .isEmpty();
         assertThat(ListedRecipes.candidates(
-                        lists, washer, (what, stack) -> true, host, new BlockHost.Tanks(200, Set.of())))
+                        lists,
+                        washer,
+                        (what, stack) -> true,
+                        host,
+                        new BlockHost.Tanks(200, Set.of()),
+                        results -> true))
                 .hasSize(1);
         var kept = new PipeRecipes.Kept<String>();
         var one = new PipeRecipes.Candidate<String>("recipes", "test:one", List::of);
@@ -2307,12 +2335,16 @@ class PlacedBlocksTest {
 
     /** A pipe that pulls from the block at {@code from} and pushes into the one at {@code into}. */
     private Host pipe(int x, int from, int into) {
+        return pipe(x, from, into, 1_000);
+    }
+
+    private Host pipe(int x, int from, int into, int perSecond) {
         lists.pipes()
                 .add(
                         "late",
                         "late:pipe" + x,
                         0,
-                        () -> PipeType.carrying(LIQUIDS, 1_000).and(GASES, 1_000));
+                        () -> PipeType.carrying(LIQUIDS, perSecond).and(GASES, perSecond));
         Host pipe = load(
                 x,
                 BlockKind.PIPE,
@@ -2648,6 +2680,86 @@ class PlacedBlocksTest {
         assertThat(machine.saved).isNull();
         assertThat(foreign.calls).isBetween(1, 8);
         assertThat(log.lines).filteredOn(line -> line.contains("another mod")).hasSize(1);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"wouldTake", "cargo", "identity"})
+    void aForeignTargetThatKeepsThrowingRestsAlsoWhenThePipeHasAnotherOne(String method) {
+        addLate();
+        lists.tanks().add("late", "late:big", 0, () -> TankType.of(LIQUIDS, 100_000));
+        Host machine = washer(300, 100, List.of(tank(false, "test:mud", 1_000)));
+        load(3, BlockKind.TANK, "late:tank", null);
+        Host host = pipe(1, 0, 2, 10);
+        host.own.remove(Face.WEST);
+        Foreign foreign = new Foreign(0);
+        foreign.breaks = method;
+        host.beside.put(Face.WEST, foreign);
+        host.own.put(Face.NORTH, at(3));
+        blocks.setPipeFace(at(1), Face.NORTH, PipeFace.of(FaceMode.PUSH, Filter.NONE));
+
+        run(30_000);
+
+        assertThat(blocks.problems()).isEmpty();
+        assertThat(amount(3)).isPositive();
+        // Waiting 1, 2, 4 and then 8 seconds.
+        assertThat(foreign.calls).isBetween(1, 8);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"slots", "offered", "move"})
+    void aForeignSourceThatKeepsThrowingRests(String method) {
+        addLate();
+        block(2, null, 0);
+        Host host = pipe(1, 0, 2);
+        host.own.remove(Face.EAST);
+        Foreign foreign = new Foreign(0);
+        foreign.breaks = method;
+        host.beside.put(Face.EAST, foreign);
+
+        run(30_000);
+
+        assertThat(blocks.problems()).isEmpty();
+        assertThat(foreign.calls).isBetween(1, 8);
+    }
+
+    @Test
+    void theWaitOfATankThatIsGoneIsForgotten() {
+        addLate();
+        block(2, "test:water", 100_000);
+        Host host = pipe(1, 2, 0);
+        host.own.remove(Face.WEST);
+        Foreign foreign = new Foreign(0);
+        foreign.breaks = "receive";
+        host.beside.put(Face.WEST, foreign);
+        run(30_000);
+        host.beside.remove(Face.WEST);
+        run(120_000);
+
+        Foreign next = new Foreign(0);
+        next.breaks = "receive";
+        host.beside.put(Face.WEST, next);
+        run(5_000);
+
+        assertThat(next.calls).isGreaterThanOrEqualTo(2);
+    }
+
+    @Test
+    void aFaultOfOurOwnIsNotLaidOnTheNeighbour() {
+        String theirs = Foreign.class.getName();
+        String ours = "net.ofatech.technicalcore.Somewhere";
+        assertThat(PlacedBlocks.threwIn(Foreign.class, thrownIn(theirs, ours))).isTrue();
+        // Code of neither, which theirs called, is still theirs.
+        assertThat(PlacedBlocks.threwIn(Foreign.class, thrownIn("java.util.List", theirs + "$1")))
+                .isTrue();
+        assertThat(PlacedBlocks.threwIn(Foreign.class, thrownIn(ours, theirs))).isFalse();
+    }
+
+    private static Throwable thrownIn(String... classes) {
+        Throwable error = new IllegalStateException();
+        error.setStackTrace(Arrays.stream(classes)
+                .map(each -> new StackTraceElement(each, "method", null, 1))
+                .toArray(StackTraceElement[]::new));
+        return error;
     }
 
     private static final class Foreign implements Container, net.ofatech.technicalcore.domain.liquid.Sink {
@@ -3107,12 +3219,14 @@ class PlacedBlocksTest {
         addPressing("test:big", "ore", 2, 2);
         addPressing("test:small", "dirt", 1, 1);
         Host host = load(0, BlockKind.MACHINE, FURNACE, furnaceWith(1_000, List.of()));
-        host.room = 1;
+        // Something lies there: two do not fit now, but would once it is taken.
+        host.room = 2;
+        host.outputs.add("old");
         host.inputs.addAll(List.of("ore", "ore", "dirt"));
 
         run(10_000);
 
-        assertThat(host.outputs).containsExactly("bar");
+        assertThat(host.outputs).containsExactly("old", "bar");
         assertThat(host.inputs).containsExactly("ore", "ore");
     }
 
@@ -3139,7 +3253,7 @@ class PlacedBlocksTest {
                         () -> new RecipeType(
                                 "Furnace",
                                 500,
-                                Collections.nCopies(2, new RecipeType.Ingredient("ore", 1)),
+                                Collections.nCopies(2, new RecipeType.Ingredient("stone", 1)),
                                 List.of(
                                         new RecipeType.Result(first, 1, 1_000),
                                         new RecipeType.Result(second, 1, 1_000)),
@@ -3148,7 +3262,7 @@ class PlacedBlocksTest {
         addPressing("test:small", "dirt", 1, 1);
         Host host = load(0, BlockKind.MACHINE, FURNACE, furnaceWith(2_000, List.of()));
         host.realOutputs(1);
-        host.inputs.addAll(List.of("ore", "ore"));
+        host.inputs.addAll(List.of("stone", "stone"));
         host.inputs.addAll(Collections.nCopies(3, "dirt"));
 
         for (int i = 0; i < 3; i++) {
@@ -3156,7 +3270,7 @@ class PlacedBlocksTest {
             host.stored[0] = null;
         }
 
-        assertThat(host.inputs).containsExactly("ore", "ore");
+        assertThat(host.inputs).containsExactly("stone", "stone");
         run(2_000);
         assertThat(blocks.readout(at(0)).orElseThrow().reason()).isEqualTo("technicalcore.machine.tooBig");
     }
@@ -3253,7 +3367,9 @@ class PlacedBlocksTest {
         addPressing("test:big", "dirt", 2, 2);
         addPressing("test:small", "dirt", 1, 1);
         Host host = load(0, BlockKind.MACHINE, FURNACE, furnaceWith(1_000, List.of()));
-        host.room = 1;
+        // Something lies there: two do not fit now, but would once it is taken.
+        host.room = 2;
+        host.outputs.add("old");
         host.inputs.addAll(List.of("dirt", "dirt"));
 
         run(10_000);
@@ -3281,7 +3397,9 @@ class PlacedBlocksTest {
                                     List.of()));
         }
         Host host = load(0, BlockKind.MACHINE, WASHER, washer(List.of(), List.of(tank(true, "test:water", 100))));
-        host.room = 1;
+        // Something lies there: two do not fit now, but would once it is taken.
+        host.room = 2;
+        host.outputs.add("old");
         host.inputs.addAll(List.of("ore", "ore", "dirt"));
 
         run(10_000);
@@ -3293,7 +3411,9 @@ class PlacedBlocksTest {
     void aBenchRecipeWithNoRoomLetsAListedOneStartAndTheOtherWayRound() {
         addPressing("test:big", "dirt", 2, 2);
         Host host = load(0, BlockKind.MACHINE, FURNACE, furnaceWith(1_000, List.of()));
-        host.room = 1;
+        // Something lies there: two do not fit now, but would once it is taken.
+        host.room = 2;
+        host.outputs.add("old");
         host.inputs.addAll(List.of("dirt", "dirt", "ore"));
 
         run(10_000);
@@ -3303,7 +3423,9 @@ class PlacedBlocksTest {
         addPressing("test:small", "sand", 1, 1);
         Host other = load(1, BlockKind.MACHINE, FURNACE, furnaceWith(1_000, List.of()));
         other.contents = new Recipe<>(List.of("iron"), List.of("bar", "bar"), 500, List.of(), other.benchRank);
-        other.room = 1;
+        // Something lies there: two do not fit now, but would once it is taken.
+        other.room = 2;
+        other.outputs.add("old");
         other.inputs.addAll(List.of("iron", "sand"));
 
         run(10_000);
@@ -3378,7 +3500,12 @@ class PlacedBlocksTest {
         pipe.own.put(Face.EAST, at(0));
         blocks.mayTouch(at(1), Face.EAST, FaceMode.PULL);
         boolean brought = !ListedRecipes.candidates(
-                        lists, lists.machines().find(WASHER).orElseThrow(), (what, stack) -> true, host, pipe.tanks)
+                        lists,
+                        lists.machines().find(WASHER).orElseThrow(),
+                        (what, stack) -> true,
+                        host,
+                        pipe.tanks,
+                        results -> true)
                 .isEmpty();
         host.inputs.add("dirt");
 

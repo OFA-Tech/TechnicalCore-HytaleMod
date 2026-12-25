@@ -187,7 +187,7 @@ class SourceRuleTest {
     void aMillKeepsWhatItSavedAsAFuelEngine() {
         mill(this::sun);
         SavedData saved = new SavedData(
-                1, Map.of("Type", MILL, "Private", false, "BurnMillis", 700L, "Energy", 30L, "Millijoules", 0L));
+                2, Map.of("Type", MILL, "Private", false, "BurnMillis", 700L, "Energy", 30L, "Millijoules", 0L));
         load(0, MILL, saved);
         run(1_000);
 
