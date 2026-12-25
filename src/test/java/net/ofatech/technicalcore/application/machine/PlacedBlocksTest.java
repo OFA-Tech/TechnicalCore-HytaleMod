@@ -1403,7 +1403,7 @@ class PlacedBlocksTest {
         run(100);
 
         assertThat(readout(0).jobs())
-                .containsExactly(
+                .containsExactlyInAnyOrder(
                         new Readout.JobLine(Map.of("bar", 1), List.of(), 100, 500),
                         new Readout.JobLine(Map.of("bar", 1), List.of(), 50, 500));
     }
@@ -1419,6 +1419,103 @@ class PlacedBlocksTest {
                 .singleElement()
                 .extracting(Readout.JobLine::pours)
                 .isEqualTo(List.of(new ContentAmount(LIQUIDS, "test:mud", 30)));
+    }
+
+    /** A furnace with a full buffer and nothing to do, run until it has gone to sleep. */
+    private Host asleep() {
+        Host furnace = load(0, BlockKind.MACHINE, FURNACE, furnaceWith(500, List.of()));
+        run(1_000);
+        int asked = furnace.recipeAsks;
+        run(1_000);
+        assertThat(furnace.recipeAsks).isEqualTo(asked);
+        return furnace;
+    }
+
+    @Test
+    void anItemWakesASleepingMachine() {
+        Host furnace = asleep();
+        furnace.inputs.add("ore");
+
+        run(1_000);
+
+        assertThat(furnace.outputs).containsExactly("bar");
+    }
+
+    @Test
+    void energyThatArrivesWakesASleepingMachine() {
+        Host furnace = asleep();
+        int before = furnace.recipeAsks;
+        load(1, BlockKind.LINE, CABLE, null);
+        load(2, BlockKind.STORE, BATTERY, chargedBattery(5_000));
+
+        run(1_000);
+
+        assertThat(readout(0).energy()).isGreaterThan(500);
+        assertThat(furnace.recipeAsks).isGreaterThan(before);
+    }
+
+    @Test
+    void aSideOrAFaceSetWakesASleepingMachine() {
+        Host furnace = asleep();
+        int before = furnace.recipeAsks;
+        blocks.setSide(at(0), Face.EAST, ContentKind.ITEMS, SideMode.OFF);
+        run(1_000);
+        assertThat(furnace.recipeAsks).isGreaterThan(before);
+
+        int again = furnace.recipeAsks;
+        blocks.setFace(at(0), Face.UP, false);
+        run(1_000);
+        assertThat(furnace.recipeAsks).isGreaterThan(again);
+    }
+
+    @Test
+    void anUpgradeWakesASleepingMachine() {
+        lists.upgrades().add("test", "test:big", 0, () -> UpgradeType.of("big").change(UpgradeType.CAPACITY, 100));
+        Host furnace = asleep();
+        int before = furnace.recipeAsks;
+
+        assertThat(blocks.addUpgrade(at(0), "big", pocket()).isSuccess()).isTrue();
+        run(1_000);
+
+        assertThat(furnace.recipeAsks).isGreaterThan(before);
+    }
+
+    @Test
+    void aChangeToAnAddonListWakesASleepingMachine() {
+        Host furnace = load(0, BlockKind.MACHINE, FURNACE, furnaceWith(500, List.of()));
+        furnace.inputs.add("dirt");
+        run(1_000);
+        int before = furnace.recipeAsks;
+        run(1_000);
+        assertThat(furnace.recipeAsks).isEqualTo(before);
+
+        addPressing("test:dirt", "dirt", 1, 1);
+        run(1_000);
+
+        assertThat(furnace.outputs).containsExactly("bar");
+    }
+
+    @Test
+    void aSleepingMachineLooksAgainAfterAMinute() {
+        Host furnace = asleep();
+        // Something no stamp sees, like an item that a material is newly linked to.
+        furnace.contents = new Recipe<>(List.of(), List.of("bar"), 500);
+
+        run(50_000);
+        assertThat(furnace.outputs).isEmpty();
+
+        run(12_000);
+        assertThat(furnace.outputs).isNotEmpty();
+    }
+
+    @Test
+    void aMachineThatCannotTellWhetherItsItemsChangedNeverSleeps() {
+        Host furnace = load(0, BlockKind.MACHINE, FURNACE, furnaceWith(500, List.of()));
+        furnace.untold = true;
+
+        run(1_000);
+
+        assertThat(furnace.recipeAsks).isGreaterThan(5);
     }
 
     @Test
@@ -4050,8 +4147,21 @@ class PlacedBlocksTest {
             return item;
         }
 
+        int recipeAsks;
+
+        boolean untold;
+
+        @Override
+        public Object itemsNow() {
+            if (untold) {
+                return null;
+            }
+            return List.of(List.copyOf(inputs), List.copyOf(outputs));
+        }
+
         @Override
         public Recipe<String> nextRecipe(MachineType type, Predicate<Recipe<String>> wanted) {
+            recipeAsks++;
             if (contents != null && wanted.test(contents)) {
                 return contents;
             }

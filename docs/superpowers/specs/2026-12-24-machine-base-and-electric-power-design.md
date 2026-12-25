@@ -92,6 +92,8 @@ The time left is saved with the job, so a restart continues where it was. Machin
 
 An idle machine leaves the work list. It wakes when its items change, its line has power again, a setting changes or it is loaded. Hytale reports item changes through `ItemContainer.registerChangeEvent`.
 
+Built without that event: a sleeping machine compares its slots, its data and the addon lists at each step and runs nothing else. It looks again after a minute, for what gives no sign. A machine with an addon rule never sleeps.
+
 ### Upgrade in place
 
 The tier is a number in the machine's data and the look is a block state. The block is never swapped, so settings, contents and the job stay. The full price is taken or nothing is.

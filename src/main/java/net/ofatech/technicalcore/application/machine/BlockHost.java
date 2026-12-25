@@ -65,6 +65,15 @@ public interface BlockHost<S> {
      */
     long useFuel();
 
+    /**
+     * Only asked of a machine, to let an idle one sleep.
+     *
+     * @return what is in its slots, equal to an earlier answer only while nothing changed, or null if it cannot tell
+     */
+    default Object itemsNow() {
+        return null;
+    }
+
     /** @return ids of what is in its input slots */
     default Set<String> items() {
         return Set.of();

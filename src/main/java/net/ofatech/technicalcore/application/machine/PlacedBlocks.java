@@ -1434,8 +1434,41 @@ public final class PlacedBlocks<S> {
             return cold;
         }
 
+        /** What an idle machine saw when it last found nothing to do. While all of it holds, it does nothing. */
+        private record Sleep(Object data, long changes, Object items, long until) {}
+
+        private Sleep sleep;
+
+        private boolean asleep() {
+            return sleep != null
+                    && clock < sleep.until()
+                    && sleep.data() == machine.data()
+                    && sleep.changes() == lists.changes()
+                    && sleep.items().equals(host.itemsNow());
+        }
+
+        /** A rule may answer otherwise at any time, so its machine never sleeps. */
+        private Sleep fallAsleep(MachineRule rule) {
+            if (rule != null
+                    || entry == null
+                    || misfit
+                    || state != MachineState.IDLE
+                    || !machine.data().jobs().isEmpty()
+                    || machine.heatOwed() > 0
+                    || hold > 0
+                    || !blocked.isEmpty()
+                    || !waits.isEmpty()) {
+                return null;
+            }
+            Object items = host.itemsNow();
+            return items == null ? null : new Sleep(machine.data(), lists.changes(), items, clock + SLEEP_MILLIS);
+        }
+
         @Override
         public boolean step(Step step) {
+            if (asleep()) {
+                return false;
+            }
             if (entry != null) {
                 // What was given off a step ago has had its chance.
                 heatLost |= machine.loseHeat() > 0;
@@ -1532,6 +1565,7 @@ public final class PlacedBlocks<S> {
             if (state == MachineState.FINISHED) {
                 heatLost = false;
             }
+            sleep = fallAsleep(rule);
             // A job that is done but cannot be delivered has been rolled, so it is saved at once.
             return started > 0 || slots.delivered > 0 || waiting() > waiting || unfinished() < unfinished;
         }
@@ -2303,6 +2337,9 @@ public final class PlacedBlocks<S> {
     private static final int SOURCE_MILLIS = 5_000;
 
     private static final int CONVERTER_MILLIS = 1_000;
+
+    /** A sleeping machine looks again after this, for what changes without a sign, such as a material's items. */
+    private static final int SLEEP_MILLIS = 60_000;
 
     /** Measures how long addon code takes. */
     private final LongSupplier nanos;

@@ -13,6 +13,7 @@ import com.hypixel.hytale.server.core.inventory.container.ItemContainer;
 import com.hypixel.hytale.server.core.modules.block.BlockModule;
 import com.hypixel.hytale.server.core.modules.block.components.ItemContainerBlock;
 import com.hypixel.hytale.server.core.universe.world.storage.ChunkStore;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
@@ -152,6 +153,20 @@ final class HytaleBlockHost implements BlockHost<ItemStack> {
                 types == null
                         ? List.of()
                         : Stream.of(types).map(type -> type.id).toList());
+    }
+
+    @Override
+    public Object itemsNow() {
+        var block = ref.getStore().getComponent(ref, ItemContainerBlock.getComponentType());
+        if (block == null) {
+            return null;
+        }
+        ItemContainer container = block.getItemContainer();
+        List<ItemStack> now = new ArrayList<>(container.getCapacity());
+        for (short slot = 0; slot < container.getCapacity(); slot++) {
+            now.add(container.getItemStack(slot));
+        }
+        return now;
     }
 
     @Override

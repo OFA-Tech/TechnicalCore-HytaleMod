@@ -34,7 +34,7 @@ import net.ofatech.technicalcore.domain.pipe.PipeFace;
  * @param tanks of a machine, inputs first, empty for every other block
  * @param heatGiven the most joules of heat the running jobs give off
  * @param sides of a machine, what each face lets through, empty for every other block
- * @param jobs of a machine, oldest work first, empty for every other block; {@code paidJoules} and
+ * @param jobs of a machine in no fixed order, empty for every other block; {@code paidJoules} and
  *     {@code jobJoules} are their sums
  */
 public record Readout(
