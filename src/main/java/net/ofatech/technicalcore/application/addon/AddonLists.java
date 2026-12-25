@@ -33,6 +33,8 @@ import net.ofatech.technicalcore.domain.rule.RuleCalls;
 public final class AddonLists {
 
     /** The names of the lists, and of the game's own things, in warnings. */
+    public static final String MACHINES = "machines";
+
     public static final String RECIPES = "recipes";
 
     public static final String FUELS = "fuels";
@@ -68,7 +70,7 @@ public final class AddonLists {
     public AddonLists(ClashesApi clashes, Log log) {
         this.clashes = clashes;
         this.log = log;
-        machines = list("machines", "Machines", "machine");
+        machines = list(MACHINES, "Machines", "machine");
         sources = list("sources", "Sources of power", "source");
         stores = list("stores", "Stores of power", "store");
         lines = list("lines", "Lines for power", "line");

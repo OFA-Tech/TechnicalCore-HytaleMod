@@ -481,6 +481,26 @@ class RecipeListTest {
     }
 
     @Test
+    void aReplacedMachineWhoseRecipesStillCannotBeListedIsLoggedAgain() {
+        var kept = new PipeRecipes.Kept<String>();
+        Supplier<List<PipeRecipes.Candidate<String>>> make = () -> {
+            throw new IllegalStateException("broken bench");
+        };
+        Supplier<MachineType> mill =
+                () -> MachineType.of("Mill", List.of(MachineType.Tier.of(100_000, 500, Map.of())), 1);
+        Subscription first = lists.machines().add("test", "test:mill", 0, mill::get);
+        kept.get(lists, "test:mill", make);
+
+        first.close();
+        lists.machines().add("test", "test:mill", 0, mill::get);
+        kept.clear();
+        kept.get(lists, "test:mill", make);
+
+        assertThat(log.lines.stream().filter(line -> line.contains("broken bench")))
+                .hasSize(2);
+    }
+
+    @Test
     void theSameQuestionIsAnsweredOnceUntilCleared() {
         var kept = new PipeRecipes.Kept<String>();
         AtomicInteger asked = new AtomicInteger();

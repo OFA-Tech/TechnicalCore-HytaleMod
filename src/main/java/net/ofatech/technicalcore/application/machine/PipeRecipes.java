@@ -42,7 +42,8 @@ public final class PipeRecipes {
 
     /**
      * The candidates of each machine type, built once until cleared. The game does not say when its own recipes
-     * change, so they are cleared once per world tick.
+     * change, so they are cleared once per world tick. A list that changes within a tick is not cleared for: the
+     * next tick is soon enough.
      */
     public static final class Kept<S> {
         private final Map<String, List<Candidate<S>>> kept = new HashMap<>();
@@ -53,7 +54,7 @@ public final class PipeRecipes {
             return kept.computeIfAbsent(
                     type,
                     key -> lists.attempt(
-                                    "machine",
+                                    AddonLists.MACHINES,
                                     type,
                                     () -> make.get().stream().map(Kept::once).toList())
                             .orElse(List.of()));
@@ -71,11 +72,12 @@ public final class PipeRecipes {
                 List<S> present,
                 int inputs,
                 ItemStacks<S> items) {
+            // Whole stacks of one, because a recipe may tell apart two stacks of one item by their data.
             List<Object> question = List.of(
                     type,
                     inputs,
-                    items.id(offered),
-                    present.stream().map(items::id).toList());
+                    items.withCount(offered, 1),
+                    present.stream().map(stack -> items.withCount(stack, 1)).toList());
             return answers.computeIfAbsent(
                     question, key -> PipeRecipes.starts(lists, type, recipes, offered, present, inputs, items));
         }
@@ -212,25 +214,19 @@ public final class PipeRecipes {
             full.add(filled);
         }
         List<ItemSlots.Need<S>> covered = new ArrayList<>();
-        boolean aboveAStack = false;
         int unknown = 0;
+        List<Object> kinds = List.copyOf(counts.keySet());
         for (int k = 0; k < total.length; k++) {
-            int largest = 0;
-            for (int i = 0; i < known.size(); i++) {
-                if (takes[k][i]) {
-                    largest = Math.max(largest, items.maxCount(known.get(i)));
-                }
-            }
-            if (largest == 0) {
-                unknown++;
-            } else {
-                boolean[] row = takes[k];
+            Need<S> wanted = needs.get(first.get(kinds.get(k)));
+            boolean[] row = takes[k];
+            if (full.stream().anyMatch(stack -> row[column.get(stack)])) {
                 covered.add(new ItemSlots.Need<>(stack -> row[column.get(stack)], total[k]));
-                aboveAStack |= total[k] > largest;
+            } else if (wanted.sample() != null) {
+                // The one slot its item gets holds that id with other data, which does not serve it.
+                return false;
+            } else {
+                unknown++;
             }
-        }
-        if (aboveAStack) {
-            return false;
         }
 
         // Also useful: an ingredient more gets a stack of its own, for a player's stack that is not full.
@@ -248,17 +244,13 @@ public final class PipeRecipes {
     }
 
     /**
-     * Whether what only one item serves already rules the recipe out, whatever lies there or is offered. Nothing is
-     * said while an ingredient has no known item.
+     * Whether what only one item serves already rules the recipe out, whatever lies there or is offered.
      */
     private static <S> boolean neverFits(List<Need<S>> needs, int inputs, ItemStacks<S> items) {
-        if (needs.stream().anyMatch(need -> need.sample() == null)) {
-            return false;
-        }
         Map<String, Integer> totals = new HashMap<>();
         Map<String, Integer> limits = new HashMap<>();
         for (Need<S> need : needs) {
-            if (need.exact()) {
+            if (need.exact() && need.sample() != null) {
                 totals.merge(items.id(need.sample()), need.count(), Integer::sum);
                 limits.put(items.id(need.sample()), items.maxCount(need.sample()));
             }

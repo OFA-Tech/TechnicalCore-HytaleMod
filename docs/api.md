@@ -118,9 +118,9 @@ api.recipes().add("mymod", "mymod:sifting", 0, () -> RecipeType.of(
   second metal is known, and two bars that serve the same ingredient never block each other. An ingredient that no
   known item serves (some tags and resource types) is given a slot of its own. A stack that already lies there is
   always filled up. Bench recipes and listed ones follow the same rule.
-- Pipes bring nothing while no such choice of items exists, or while one ingredient asks for more than a stack of any
-  item known for it holds (the same ingredient listed twice is added up). A player can still fill such a recipe by hand
-  if it fits. Pipes also bring nothing for a recipe with a result that has no item.
+- One ingredient may be made up from several items in several slots, such as 80 of any metal from 64 gold and 64
+  iron. Pipes bring nothing while no such choice of items exists. A player can still fill such a recipe by hand if it
+  fits. Pipes also bring nothing for a recipe with a result that has no item.
 - The log names a listed recipe, once for each machine type, only when it can never run through pipes there: it names
   more different items by id than the machine has input slots, or more of one of them than its stack holds.
 - With several recipes, a pipe can start a slot for one whose other ingredient never comes. The machine then waits
