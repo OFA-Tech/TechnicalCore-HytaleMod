@@ -24,6 +24,7 @@ import java.util.Map;
 import java.util.OptionalInt;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
+import net.ofatech.technicalcore.api.TechnicalCoreApi;
 import net.ofatech.technicalcore.application.machine.MachineActions;
 import net.ofatech.technicalcore.application.machine.MachineActions.Visitor;
 import net.ofatech.technicalcore.domain.line.BlockPos;
@@ -32,6 +33,7 @@ import net.ofatech.technicalcore.domain.liquid.Bucket;
 import net.ofatech.technicalcore.domain.liquid.Contents;
 import net.ofatech.technicalcore.domain.machine.Readout;
 import net.ofatech.technicalcore.domain.model.PlayerId;
+import net.ofatech.technicalcore.domain.pipe.ContentKind;
 import net.ofatech.technicalcore.domain.pipe.FaceMode;
 import net.ofatech.technicalcore.domain.pipe.Filter;
 import net.ofatech.technicalcore.domain.pipe.PipeFace;
@@ -61,8 +63,6 @@ final class PipePage extends InteractiveCustomUIPage<PipePage.Event> implements 
     private Face chosenFace;
 
     private String chosen;
-    /** The item its choices come from; a tag chosen on an earlier opening has none. */
-    private String source;
     /** What the amount field was last given, so a refresh leaves what the player types. */
     private String typed;
 
@@ -180,7 +180,6 @@ final class PipePage extends InteractiveCustomUIPage<PipePage.Event> implements 
         }
         chosenFace = face;
         chosen = ids.get(event.slot);
-        source = chosen.startsWith("#") || chosen.contains(":") ? null : chosen;
         typed = null;
     }
 
@@ -193,7 +192,11 @@ final class PipePage extends InteractiveCustomUIPage<PipePage.Event> implements 
         return null;
     }
 
-    private List<String> choices() {
+    private static List<String> choices(Filter filter, String entry) {
+        // A content has no tags; a tag entry offers those of the item it was chosen from.
+        String source = filter.kind(entry).isPresent() || entry.contains(":")
+                ? null
+                : entry.startsWith("#") ? filter.source(entry).orElse(null) : entry;
         if (source == null) {
             return List.of();
         }
@@ -208,10 +211,9 @@ final class PipePage extends InteractiveCustomUIPage<PipePage.Event> implements 
                         : Stream.of(types).map(type -> type.id).toList());
     }
 
-    // shortcut: a liquid or gas id counts 1,000 to the shown unit, as ours do; an add-on kind with another
-    // unit needs the pipe to say which kind an entry is.
-    private static long perUnit(String entry) {
-        return entry.contains(":") ? 1_000 : 1;
+    private static long perUnit(Filter filter, String entry) {
+        return FilterEdit.perUnit(
+                filter, entry, id -> TechnicalCoreApi.get().contentKinds().find(id));
     }
 
     private Result<PipeFace> changed(PipeFace seen, Event event, Ref<EntityStore> ref, Store<EntityStore> store) {
@@ -224,10 +226,11 @@ final class PipePage extends InteractiveCustomUIPage<PipePage.Event> implements 
                 Spread[] all = Spread.values();
                 yield Result.success(seen.withSpread(all[(seen.spread().ordinal() + 1) % all.length]));
             }
-            case "EntryKind" -> Result.success(seen.withFilter(FilterEdit.next(filter, chosen, choices())));
+            case "EntryKind" ->
+                Result.success(seen.withFilter(FilterEdit.next(filter, chosen, choices(filter, chosen))));
             case "EntryRemove" -> Result.success(seen.withFilter(filter.without(chosen)));
             case "SetAmount" -> {
-                OptionalInt amount = FilterEdit.amount(event.amount, perUnit(chosen));
+                OptionalInt amount = FilterEdit.amount(event.amount, perUnit(filter, chosen));
                 yield amount.isPresent()
                         ? Result.success(seen.withFilter(filter.withAmount(chosen, amount.getAsInt())))
                         : Result.failure(Error.conflict("Machine.NotAnAmount", "This is not an amount"));
@@ -248,7 +251,9 @@ final class PipePage extends InteractiveCustomUIPage<PipePage.Event> implements 
                 String id = Buckets.liquidIn(held.getItemId());
                 Filter more = filter.with(id);
                 yield more.ids().contains(id)
-                        ? Result.success(seen.withFilter(more))
+                        ? Result.success(seen.withFilter(
+                                // A full bucket stands for its liquid.
+                                id.equals(held.getItemId()) ? more : more.withKind(id, ContentKind.LIQUIDS)))
                         : Result.failure(Error.conflict("Machine.FilterFull", "This filter is full"));
             }
             default -> Result.success(seen);
@@ -318,7 +323,7 @@ final class PipePage extends InteractiveCustomUIPage<PipePage.Event> implements 
                 Message.translation("technicalcore.ui.entry")
                         .param("face", Message.translation("technicalcore.ui.face." + chosenFace))
                         .param("entry", chosen));
-        commands.set("#EntryKind.Visible", choices().size() > 1);
+        commands.set("#EntryKind.Visible", choices(setting.filter(), chosen).size() > 1);
         commands.set("#AmountLine.Visible", counts);
         commands.set(
                 "#AmountHelp.TextSpans",
@@ -326,7 +331,7 @@ final class PipePage extends InteractiveCustomUIPage<PipePage.Event> implements 
                         setting.mode() == FaceMode.PUSH
                                 ? "technicalcore.ui.amountPush"
                                 : "technicalcore.ui.amountPull"));
-        String amount = Contents.shown(setting.filter().amount(chosen), perUnit(chosen));
+        String amount = Contents.shown(setting.filter().amount(chosen), perUnit(setting.filter(), chosen));
         if (!amount.equals(typed)) {
             typed = amount;
             commands.set("#Amount.Value", amount);
@@ -368,7 +373,10 @@ final class PipePage extends InteractiveCustomUIPage<PipePage.Event> implements 
                             slot.setActivatable(true);
                             int amount = filter.amount(id);
                             if (id.startsWith("#") || amount > 0) {
-                                slot.setName(amount > 0 ? id + " (" + Contents.shown(amount, perUnit(id)) + ")" : id);
+                                slot.setName(
+                                        amount > 0
+                                                ? id + " (" + Contents.shown(amount, perUnit(filter, id)) + ")"
+                                                : id);
                             }
                             return slot;
                         })

@@ -4,7 +4,10 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.function.Function;
+import net.ofatech.technicalcore.domain.pipe.ContentKind;
 import net.ofatech.technicalcore.domain.pipe.Filter;
 
 /** What the pipe screen does to one filter entry. */
@@ -30,7 +33,9 @@ final class FilterEdit {
         for (int step = 1; step < choices.size(); step++) {
             String choice = choices.get((choices.indexOf(entry) + step) % choices.size());
             if (!filter.ids().contains(choice)) {
-                return replaced(filter, entry, choice);
+                Filter turned = replaced(filter, entry, choice);
+                // The first choice is the item itself; a tag remembers it.
+                return choice.startsWith("#") ? turned.withSource(choice, choices.getFirst()) : turned;
             }
         }
         return filter;
@@ -42,9 +47,27 @@ final class FilterEdit {
         Filter result = Filter.of(
                 only.ids().stream().map(id -> id.equals(entry) ? choice : id).toList(), false);
         for (String id : only.ids()) {
-            result = result.withAmount(id.equals(entry) ? choice : id, only.amount(id));
+            String turned = id.equals(entry) ? choice : id;
+            result = result.withAmount(turned, only.amount(id));
+            if (!id.equals(entry)) {
+                result = only.source(id).map(source(result, turned)).orElse(result);
+                result = only.kind(id).map(kind(result, turned)).orElse(result);
+            }
         }
         return result.withAllBut(filter.allBut());
+    }
+
+    private static Function<String, Filter> source(Filter filter, String entry) {
+        return item -> filter.withSource(entry, item);
+    }
+
+    private static Function<String, Filter> kind(Filter filter, String entry) {
+        return kind -> filter.withKind(entry, kind);
+    }
+
+    /** @return how many counted units make one shown unit of the entry's amount */
+    static long perUnit(Filter filter, String entry, Function<String, Optional<ContentKind>> kinds) {
+        return filter.kind(entry).flatMap(kinds).map(ContentKind::perUnit).orElse(1L);
     }
 
     /**

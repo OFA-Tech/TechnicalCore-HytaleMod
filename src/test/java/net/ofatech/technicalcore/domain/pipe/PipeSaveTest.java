@@ -33,7 +33,10 @@ class PipeSaveTest {
 
     @Test
     void keepsPrioritiesSpreadsAmountsAndEntriesOfModsThatAreGone() {
-        Filter filter = Filter.of(List.of("gone:ore", "#Gone=Tag"), false).withAmount("#Gone=Tag", 7);
+        Filter filter = Filter.of(List.of("gone:ore", "#Gone=Tag"), false)
+                .withAmount("#Gone=Tag", 7)
+                .withSource("#Gone=Tag", "gone:item")
+                .withKind("gone:ore", "gone:kind");
         var pipe = new MachineBlock<>(
                 "test:pipe",
                 PRIVATE,

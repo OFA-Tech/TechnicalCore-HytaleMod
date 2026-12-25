@@ -61,6 +61,24 @@ class PipeFaceTest {
     }
 
     @Test
+    void theItemATagCameFromAndTheKindOfAContentBelongToTheirEntry() {
+        Filter filter = Filter.of(List.of("#Type=Ore", "mod:acid"), false)
+                .withSource("#Type=Ore", "Ore_Iron")
+                .withKind("mod:acid", "mod:acids");
+
+        assertThat(filter.source("#Type=Ore")).contains("Ore_Iron");
+        assertThat(filter.kind("mod:acid")).contains("mod:acids");
+        assertThat(filter.kind("#Type=Ore")).isEmpty();
+        assertThat(filter.withSource("bar", "Bar")).isEqualTo(filter);
+        assertThat(filter.withKind("bar", "k")).isEqualTo(filter);
+        assertThat(filter.withAllBut(true).with("coal").without("coal").withAllBut(false))
+                .isEqualTo(filter);
+        assertThat(filter.without("#Type=Ore").with("#Type=Ore").source("#Type=Ore"))
+                .isEmpty();
+        assertThat(filter).isNotEqualTo(Filter.of(filter.ids(), false));
+    }
+
+    @Test
     void aFilterTakesEachIdOnceAndStopsWhenFull() {
         Filter one = Filter.NONE.with("ore");
         assertThat(one.ids()).containsExactly("ore");

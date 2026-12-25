@@ -5,6 +5,8 @@ import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.function.Function;
 import net.ofatech.technicalcore.domain.line.Face;
 import net.ofatech.technicalcore.domain.machine.MachineBlock;
 import net.ofatech.technicalcore.domain.machine.MachineFormats;
@@ -20,7 +22,7 @@ public record PipeSave(Map<Face, PipeFace> faces) {
     public static final PipeSave NEW = new PipeSave(Map.of());
 
     public static final SaveFormat<MachineBlock<PipeSave>> FORMAT = MachineFormats.format(
-            // Version 2 has priorities, spreads and amounts, which an older jar would drop.
+            // Version 2 has priorities, spreads, amounts and what entries came from, which an older jar would drop.
             List.of(PipeSave::fromVersion1),
             (pipe, values) -> {
                 Map<String, Object> faces = new HashMap<>();
@@ -31,6 +33,8 @@ public record PipeSave(Map<Face, PipeFace> faces) {
                                 "Ids", setting.filter().ids(),
                                 "AllBut", setting.filter().allBut(),
                                 "Amounts", amounts(setting.filter()),
+                                "Sources", notes(setting.filter(), setting.filter()::source),
+                                "Kinds", notes(setting.filter(), setting.filter()::kind),
                                 "Priority", setting.priority(),
                                 "Spread", setting.spread().name())));
                 values.put("Faces", faces);
@@ -65,6 +69,14 @@ public record PipeSave(Map<Face, PipeFace> faces) {
         Filter filter = Filter.of(ids, false);
         for (int i = 0; i < ids.size(); i++) {
             filter = filter.withAmount(ids.get(i), ((Number) amounts.get(i)).intValue());
+            String source = (String) ((List<?>) setting.get("Sources")).get(i);
+            if (!source.isEmpty()) {
+                filter = filter.withSource(ids.get(i), source);
+            }
+            String kind = (String) ((List<?>) setting.get("Kinds")).get(i);
+            if (!kind.isEmpty()) {
+                filter = filter.withKind(ids.get(i), kind);
+            }
         }
         return PipeFace.of(FaceMode.valueOf((String) setting.get("Mode")), filter.withAllBut((Boolean)
                         setting.get("AllBut")))
@@ -78,12 +90,19 @@ public record PipeSave(Map<Face, PipeFace> faces) {
         return only.ids().stream().map(only::amount).toList();
     }
 
+    /** One text for each id, empty for none. */
+    private static List<String> notes(Filter filter, Function<String, Optional<String>> note) {
+        return filter.ids().stream().map(id -> note.apply(id).orElse("")).toList();
+    }
+
     private static Map<String, Object> fromVersion1(Map<String, Object> old) {
         Map<String, Object> faces = new HashMap<>();
         ((Map<?, ?>) old.get("Faces")).forEach((face, setting) -> {
             Map<String, Object> more = new HashMap<>();
             ((Map<?, ?>) setting).forEach((key, value) -> more.put((String) key, value));
             more.put("Amounts", Collections.nCopies(((List<?>) more.get("Ids")).size(), 0));
+            more.put("Sources", Collections.nCopies(((List<?>) more.get("Ids")).size(), ""));
+            more.put("Kinds", Collections.nCopies(((List<?>) more.get("Ids")).size(), ""));
             more.put("Priority", 0);
             more.put("Spread", Spread.ROUND_ROBIN.name());
             faces.put((String) face, more);

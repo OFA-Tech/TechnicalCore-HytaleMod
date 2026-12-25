@@ -556,6 +556,9 @@ api.blocks().setFace(player.id(), at, Face.UP, false).thenAccept(done -> done.on
   an entry an amount in counted units (pieces, millilitres, grams): a pushing face fills up to it, a pulling face leaves
   it behind. `PipeFace.withPriority` (-9 to 9, higher first) is for a pushing face and `withSpread` for a pulling one.
   Priority is a preference: a full or refusing target lets the next one have the items.
+- `Filter.withKind` names the content kind of a liquid or gas entry; its amount is then shown in that kind's unit, and
+  without it as counted. `Filter.withSource` keeps the item a tag entry was chosen from, so the screen can offer that
+  item's other tags.
 - A filter knows a full bucket by its liquid. `sciencecore:water` lets through water between tanks and full water
   buckets between chests; the item id of the full bucket matches nothing.
 - `emptyBucket` and `fillBucket` move one whole bucket, 1,000,000 millilitres, between the player and a tank, or nothing.

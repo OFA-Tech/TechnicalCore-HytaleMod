@@ -5,6 +5,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.function.Predicate;
 import net.ofatech.technicalcore.domain.guard.Guard;
 import net.ofatech.technicalcore.domain.machine.ItemMatch;
@@ -19,14 +20,23 @@ public final class Filter {
 
     public static final int MAX_AMOUNT = 1_000_000_000;
 
-    public static final Filter NONE = new Filter(List.of(), false, Map.of());
+    public static final Filter NONE = new Filter(List.of(), false, Map.of(), Map.of(), Map.of());
 
     private final List<String> ids;
     private final boolean allBut;
     /** Only the entries that have one. */
     private final Map<String, Integer> amounts;
+    /** For a tag entry, the item it was chosen from, so a screen can offer that item's other tags. */
+    private final Map<String, String> sources;
+    /** For a content entry, its content kind, which gives the unit its amount is shown in. */
+    private final Map<String, String> kinds;
 
-    private Filter(List<String> ids, boolean allBut, Map<String, Integer> amounts) {
+    private Filter(
+            List<String> ids,
+            boolean allBut,
+            Map<String, Integer> amounts,
+            Map<String, String> sources,
+            Map<String, String> kinds) {
         ids = List.copyOf(ids);
         Guard.inRange(ids.size(), 0, MAX_IDS, "number of ids");
         ids.forEach(id -> Guard.notBlank(id, "id"));
@@ -37,13 +47,22 @@ public final class Filter {
         this.ids = ids;
         this.allBut = allBut;
         this.amounts = Map.copyOf(kept);
+        this.sources = keptFor(ids, sources);
+        this.kinds = keptFor(ids, kinds);
+    }
+
+    private static Map<String, String> keptFor(List<String> ids, Map<String, String> notes) {
+        Map<String, String> kept = new HashMap<>(notes);
+        kept.keySet().retainAll(ids);
+        kept.values().forEach(note -> Guard.notBlank(note, "note"));
+        return Map.copyOf(kept);
     }
 
     /**
      * @param allBut whether everything but the ids passes, instead of only the ids
      */
     public static Filter of(List<String> ids, boolean allBut) {
-        return new Filter(ids, allBut, Map.of());
+        return new Filter(ids, allBut, Map.of(), Map.of(), Map.of());
     }
 
     public List<String> ids() {
@@ -82,12 +101,36 @@ public final class Filter {
         Guard.inRange(amount, 0, MAX_AMOUNT, "amount");
         Map<String, Integer> more = new HashMap<>(amounts);
         more.put(entry, amount);
-        return new Filter(ids, allBut, more);
+        return new Filter(ids, allBut, more, sources, kinds);
+    }
+
+    /** @return the item a tag entry was chosen from, if known */
+    public Optional<String> source(String entry) {
+        return Optional.ofNullable(sources.get(entry));
+    }
+
+    /** @return this filter remembering the item an entry it has was chosen from */
+    public Filter withSource(String entry, String item) {
+        Map<String, String> more = new HashMap<>(sources);
+        more.put(entry, item);
+        return new Filter(ids, allBut, amounts, more, kinds);
+    }
+
+    /** @return the content kind of an entry, if known */
+    public Optional<String> kind(String entry) {
+        return Optional.ofNullable(kinds.get(entry));
+    }
+
+    /** @return this filter knowing the content kind of an entry it has */
+    public Filter withKind(String entry, String kind) {
+        Map<String, String> more = new HashMap<>(kinds);
+        more.put(entry, kind);
+        return new Filter(ids, allBut, amounts, sources, more);
     }
 
     /** @return the same entries and amounts, with the switch set */
     public Filter withAllBut(boolean other) {
-        return new Filter(ids, other, amounts);
+        return new Filter(ids, other, amounts, sources, kinds);
     }
 
     /** @return a filter that also has this id, or this one if it has it already or is full */
@@ -97,11 +140,11 @@ public final class Filter {
         }
         List<String> more = new ArrayList<>(ids);
         more.add(id);
-        return new Filter(more, allBut, amounts);
+        return new Filter(more, allBut, amounts, sources, kinds);
     }
 
     public Filter without(String id) {
-        return new Filter(ids.stream().filter(other -> !other.equals(id)).toList(), allBut, amounts);
+        return new Filter(ids.stream().filter(other -> !other.equals(id)).toList(), allBut, amounts, sources, kinds);
     }
 
     /** @return whether it asks for certain ids, so its face comes before the others */
@@ -114,16 +157,18 @@ public final class Filter {
         return other instanceof Filter type
                 && type.ids.equals(ids)
                 && type.allBut == allBut
-                && type.amounts.equals(amounts);
+                && type.amounts.equals(amounts)
+                && type.sources.equals(sources)
+                && type.kinds.equals(kinds);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(ids, allBut, amounts);
+        return Objects.hash(ids, allBut, amounts, sources, kinds);
     }
 
     @Override
     public String toString() {
-        return "Filter" + List.of(ids, allBut, amounts);
+        return "Filter" + List.of(ids, allBut, amounts, sources, kinds);
     }
 }
