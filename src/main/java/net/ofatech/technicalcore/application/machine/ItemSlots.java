@@ -1,6 +1,7 @@
 package net.ofatech.technicalcore.application.machine;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -78,6 +79,11 @@ public final class ItemSlots<S> implements Slots<S> {
     @Override
     public boolean fits(List<S> results) {
         return put(copy(inputs, outputs), results);
+    }
+
+    @Override
+    public boolean couldFit(List<S> results) {
+        return put(new ArrayList<>(Collections.nCopies(outputs, null)), results);
     }
 
     @Override

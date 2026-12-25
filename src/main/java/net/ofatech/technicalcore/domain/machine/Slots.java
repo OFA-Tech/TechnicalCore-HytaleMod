@@ -14,6 +14,11 @@ public interface Slots<S> {
 
     boolean fits(List<S> results);
 
+    /** @return whether the results would fit into empty output slots */
+    default boolean couldFit(List<S> results) {
+        return true;
+    }
+
     /** @return whether the results were put into the output slots */
     boolean add(List<S> results);
 

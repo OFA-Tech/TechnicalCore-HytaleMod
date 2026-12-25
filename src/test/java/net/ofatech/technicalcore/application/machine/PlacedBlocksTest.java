@@ -3076,6 +3076,61 @@ class PlacedBlocksTest {
         return host;
     }
 
+    @ParameterizedTest
+    @CsvSource({"bar, bar", "bar, plate"})
+    void aRecipeThatNeverFitsKeepsNoRoomForItself(String first, String second) {
+        lists.recipes()
+                .add(
+                        "test",
+                        "test:huge",
+                        0,
+                        () -> new RecipeType(
+                                "Furnace",
+                                500,
+                                Collections.nCopies(2, new RecipeType.Ingredient("ore", 1)),
+                                List.of(
+                                        new RecipeType.Result(first, 1, 1_000),
+                                        new RecipeType.Result(second, 1, 1_000)),
+                                List.of(),
+                                List.of()));
+        addPressing("test:small", "dirt", 1, 1);
+        Host host = load(0, BlockKind.MACHINE, FURNACE, furnaceWith(2_000, List.of()));
+        host.realOutputs(1);
+        host.inputs.addAll(List.of("ore", "ore"));
+        host.inputs.addAll(Collections.nCopies(3, "dirt"));
+
+        for (int i = 0; i < 3; i++) {
+            run(2_000);
+            host.stored[0] = null;
+        }
+
+        assertThat(host.inputs).containsExactly("ore", "ore");
+        run(2_000);
+        assertThat(blocks.readout(at(0)).orElseThrow().reason()).isEqualTo("technicalcore.machine.tooBig");
+    }
+
+    @Test
+    void roomKeptForTheBestRecipeIsSaidOnTheScreen() {
+        addPressing("test:big", "ore", 2, 2);
+        addPressing("test:small", "dirt", 1, 1);
+        Host host = load(0, BlockKind.MACHINE, FURNACE, furnaceWith(1_000, List.of()));
+        host.realOutputs(2);
+        host.stored[0] = "old";
+        host.stored[1] = "old";
+        host.inputs.addAll(List.of("ore", "ore", "dirt"));
+        run(2_000);
+        assertThat(blocks.readout(at(0)).orElseThrow().reason()).isEmpty();
+
+        host.stored[0] = null;
+        run(2_000);
+
+        assertThat(host.inputs).containsExactly("ore", "ore", "dirt");
+        assertThat(blocks.readout(at(0)).orElseThrow().reason()).isEqualTo("technicalcore.machine.roomKept");
+        host.stored[1] = null;
+        run(2_000);
+        assertThat(blocks.readout(at(0)).orElseThrow().reason()).isEmpty();
+    }
+
     @Test
     void theBestRecipeStartsInTheEndWhileTheOutputKeepsBeingEmptiedOneByOne() {
         Host host = waiting(2);
@@ -3092,15 +3147,18 @@ class PlacedBlocksTest {
 
     @Test
     void aRecipeThatNeverGetsRoomDoesNotStopTheOthersForGood() {
+        // It fits an empty output, but the others never leave that much.
         Host host = waiting(3);
+        host.room = 3;
+        host.outputs.add("old");
         run(1_000);
         host.outputs.removeFirst();
 
         run(50_000);
-        assertThat(host.outputs).containsExactly("old");
+        assertThat(host.outputs).containsExactly("old", "old");
 
         run(20_000);
-        assertThat(host.outputs).containsExactly("old", "bar");
+        assertThat(host.outputs).containsExactly("old", "old", "bar");
     }
 
     @Test
@@ -3636,6 +3694,10 @@ class PlacedBlocksTest {
         boolean failing;
         boolean full;
         int room = 1_000;
+        /** Output slots as the game has them, one item each, instead of {@code outputs}. */
+        ItemSlots<String> real;
+
+        String[] stored;
         int addsBeforeFailing = -1;
         boolean unsavable;
         Surroundings around;
@@ -3766,18 +3828,48 @@ class PlacedBlocksTest {
 
         @Override
         public long stored() {
-            return outputs.size();
+            return real != null ? real.stored() : outputs.size();
+        }
+
+        void realOutputs(int slots) {
+            stored = new String[slots];
+            real = new ItemSlots<>(
+                    new TextItems(),
+                    new ItemSlots.Store<>() {
+                        @Override
+                        public String get(int slot) {
+                            return stored[slot];
+                        }
+
+                        @Override
+                        public void set(int slot, String stack) {
+                            stored[slot] = stack;
+                        }
+                    },
+                    0,
+                    slots);
         }
 
         @Override
         public boolean fits(List<String> results) {
+            if (real != null) {
+                return real.fits(results);
+            }
             return !full && outputs.size() + results.size() <= room;
+        }
+
+        @Override
+        public boolean couldFit(List<String> results) {
+            return real != null ? real.couldFit(results) : results.size() <= room;
         }
 
         @Override
         public boolean add(List<String> results) {
             if (addsBeforeFailing-- == 0) {
                 throw new IllegalStateException("broken slots");
+            }
+            if (real != null) {
+                return real.add(results);
             }
             // As the real slots, never more than they have room for.
             if (!fits(results)) {

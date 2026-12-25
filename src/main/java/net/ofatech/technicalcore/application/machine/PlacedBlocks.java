@@ -1161,6 +1161,8 @@ public final class PlacedBlocks<S> {
     private final class MachineBody implements Body<S> {
         /** Why a listed recipe with its ingredients does not run while nothing else can, as a text key, or empty. */
         private String blocked = "";
+        /** Why the best recipe has no room, if waiting does not look like a full output. */
+        private String crowded = "";
 
         /** Why a job waits for a tank, as a text key, or empty. */
         private String waits = "";
@@ -1222,6 +1224,7 @@ public final class PlacedBlocks<S> {
             int most = Math.clamp(
                     entry.tier(machine.data().tier()).jobs() + change(UpgradeType.JOBS), 1, MachineType.Tier.MAX_JOBS);
             int before = machine.data().jobs().size();
+            crowded = "";
             Recipe<S> next = before < most ? priced(recipe()) : null;
             Counting slots = new Counting(host.slots());
             long waiting = waiting();
@@ -1241,6 +1244,9 @@ public final class PlacedBlocks<S> {
                 stored = stored();
             }
             waits = waits(tanks, next);
+            if (waits.isEmpty() && state == MachineState.OUTPUT_FULL) {
+                waits = crowded;
+            }
             // A job that is done but cannot be delivered has been rolled, so it is saved at once.
             return started > 0 || slots.delivered > 0 || waiting() > waiting;
         }
@@ -1597,23 +1603,47 @@ public final class PlacedBlocks<S> {
         /**
          * The best recipe. While its results have no room, another may start instead, but only one that takes nothing
          * of what it would take, so a full output never turns an input into something else. Once something is taken out,
-         * the room is kept for the best one, so a smaller recipe cannot use it up bit by bit.
+         * the room is kept for the best one, so a smaller recipe cannot use it up bit by bit. One that would not fit
+         * even into empty outputs gets no room kept.
          */
         private Recipe<S> recipe() {
             Recipe<S> best = choose(any -> true);
-            if (best == null || room(best) || hold > 0) {
+            if (best == null || room(best)) {
                 return best;
             }
-            Set<String> taken = best.ingredients().stream().map(items::id).collect(Collectors.toSet());
-            Set<List<String>> used = best.used().stream()
+            Predicate<Recipe<S>> allowed = any -> true;
+            if (!host.slots().couldFit(best.results())) {
+                Predicate<Recipe<S>> fitting =
+                        apart(best).and(each -> host.slots().couldFit(each.results()));
+                Recipe<S> next = choose(fitting);
+                if (next == null) {
+                    crowded = "technicalcore.machine.tooBig";
+                    blocked = "";
+                    return best;
+                }
+                allowed = fitting;
+                best = next;
+                if (room(best)) {
+                    return best;
+                }
+            }
+            Recipe<S> other = choose(allowed.and(apart(best)).and(this::room));
+            blocked = "";
+            if (other != null && hold > 0) {
+                crowded = "technicalcore.machine.roomKept";
+                return best;
+            }
+            return other == null ? best : other;
+        }
+
+        /** Recipes that take nothing of what this one takes. */
+        private Predicate<Recipe<S>> apart(Recipe<S> from) {
+            Set<String> taken = from.ingredients().stream().map(items::id).collect(Collectors.toSet());
+            Set<List<String>> used = from.used().stream()
                     .map(each -> List.of(each.kind(), each.content()))
                     .collect(Collectors.toSet());
-            Recipe<S> other =
-                    choose(each -> each.ingredients().stream().noneMatch(stack -> taken.contains(items.id(stack)))
-                            && each.used().stream().noneMatch(one -> used.contains(List.of(one.kind(), one.content())))
-                            && room(each));
-            blocked = "";
-            return other == null ? best : other;
+            return each -> each.ingredients().stream().noneMatch(stack -> taken.contains(items.id(stack)))
+                    && each.used().stream().noneMatch(one -> used.contains(List.of(one.kind(), one.content())));
         }
 
         private boolean room(Recipe<S> recipe) {
