@@ -356,6 +356,8 @@ Nothing is published, so breaking it is allowed now. The version stays 1.0.0.
 | | New: `powerKinds()`, `contentKinds()`, `carriers()`, `recipes()`, `users()` |
 | `Readout` with one energy value | One value for each kind, a list of jobs and tanks, and a reason as text |
 
+`carriers()` is not built: a pipe's rate for each content kind (`PipeType`) covers it. The lead session left it out.
+
 **Three rules so that it can grow without breaking addons:**
 
 1. Every entry is made by a builder, never by a constructor. A new field then has a default.
