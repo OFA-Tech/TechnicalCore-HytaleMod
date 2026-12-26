@@ -1,7 +1,7 @@
 # CurseForge page
 
 - **Name:** Technical Core
-- **Summary (max 256):** A framework for technology mods: shared energy, rotating power, machines and transport. In early development.
+- **Summary (max 256):** Technology mod and framework: electric, turning, heat and steam power, pipes and machines that other mods can add to. In development.
 - **Categories:** Library (main), Gameplay
 - **License:** MIT
 - **Source:** https://github.com/OFA-Tech/TechnicalCore-HytaleMod
@@ -9,28 +9,37 @@
 
 ## Description
 
-**TechnicalCore** is a framework for technology mods: shared engines and systems, so machines from different mods can work together.
+**TechnicalCore** brings power, pipes and machines to Hytale, and is built so that machines from different mods can
+work together.
 
-> **In development. Nothing is released, and no feature has been tried in the game.** There is no download yet.
+> **In development. Nothing is released and there is no download yet. Nothing below has been tried in the game:** it is
+> built and checked by automated tests only. Many blocks still have placeholder models.
 
-## Built, waiting for testing in game
+## What is built
 
-- **Power:** electric (generator, solar panel, cable, battery, electric furnace), turning (shafts, gears, engines,
-  windmill, water wheel, hand crank, converter), and heat and steam (firebox, lava collector, boiler, engine, turbine).
-- **Transport:** pipes for items, liquids and gases, with filters by item, tag and amount, priorities and ways of
-  sharing, and a liquid tank.
-- **Machines:** sides, upgrades, private machines, a block breaker and a block placer.
-- **Control:** a switch that starts and stops machines in reach.
-- **Radiation medicine:** a drink against radiation sickness.
-- **For mod authors:** add machines, fuels, recipes, pipes, tanks, signal blocks and kinds of power of your own, and
+- **Electric power:** generator, solar panel, cable, battery, electric furnace and electric heater.
+- **Turning power:** shafts, gears, a gearbox, engine, windmill, water wheel, hand crank, and a converter to and from
+  electric power.
+- **Heat and steam:** firebox, lava collector, heat pipe, boiler, steam engine and turbine.
+- **Pipes:** they move items, liquids and gases, with filters by item, tag and amount, priorities and ways of sharing.
+  A tank holds one liquid, and a storage crate holds items.
+- **Machines:** choose what each side lets in and out, add upgrades, keep a machine private. A block breaker and a
+  block placer work on land their owner has claimed. The chance upgrade cannot be crafted yet.
+- **Switch:** starts and stops machines within reach.
+- **Radiation medicine:** a drink that eases the radiation sickness ScienceCore gives.
+- **For admins:** a Mod Hub card lists stopped power lines and machines.
+- **For mod authors:** add your own machines, fuels, recipes, pipes, tanks, signal blocks and kinds of power, and
   machines that need a shape of blocks around them.
 
-## Planned, not built
+## Not built
 
 - Storage networks and automatic crafting.
 - A moving-block engine that other mods can use to build vehicles.
 
-It needs [ControlCore](https://www.curseforge.com/hytale/mods/control-core) and ScienceCore.
+## What it needs
+
+A server with [ControlCore](https://www.curseforge.com/hytale/mods/control-core) 0.27.0 or newer and ScienceCore 0.2.0
+or newer. TechnicalCore does not load without them.
 
 ## Links
 
