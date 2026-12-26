@@ -27,7 +27,10 @@ import net.ofatech.technicalcore.domain.pipe.PipeFace;
 import net.ofatech.technicalcore.domain.ports.system.Log;
 import net.ofatech.technicalcore.domain.result.Error;
 import net.ofatech.technicalcore.domain.result.Result;
+import net.ofatech.technicalcore.domain.signal.Run;
 import net.ofatech.technicalcore.domain.signal.Signal;
+import net.ofatech.technicalcore.domain.signal.SignalSetting;
+import net.ofatech.technicalcore.domain.signal.SwitchChoice;
 import net.ofatech.technicalcore.domain.structure.Check;
 import net.ofatech.technicalcore.domain.structure.Shape;
 
@@ -38,8 +41,8 @@ record BlockCalls(Supplier<Overview> worlds, HytaleItems items, Predicate<Player
     private static final AtomicBoolean CLAIMS_FAILED = new AtomicBoolean();
 
     /** One change by a player who is there. */
-    private interface Change {
-        Result<Void> make(MachineActions<ItemStack> actions, Visitor visitor, HytalePurse purse);
+    private interface Change<T> {
+        Result<T> make(MachineActions<ItemStack> actions, Visitor visitor, HytalePurse purse);
     }
 
     @Override
@@ -81,6 +84,49 @@ record BlockCalls(Supplier<Overview> worlds, HytaleItems items, Predicate<Player
     @Override
     public CompletableFuture<Result<Void>> setPrivate(PlayerId player, BlockAddress at, boolean closed) {
         return change(player, at, (actions, visitor, purse) -> actions.setPrivate(visitor, closed));
+    }
+
+    @Override
+    public CompletableFuture<Result<SignalSetting>> signalSetting(BlockAddress at) {
+        return own(at, MachineActions::signalSetting);
+    }
+
+    @Override
+    public CompletableFuture<Result<List<SwitchChoice>>> switches(PlayerId player, BlockAddress at) {
+        return change(player, at, (actions, visitor, purse) -> actions.switches(visitor));
+    }
+
+    @Override
+    public CompletableFuture<Result<List<SwitchChoice>>> switches(BlockAddress at) {
+        return own(at, MachineActions::ownSwitches);
+    }
+
+    @Override
+    public CompletableFuture<Result<Void>> setRun(PlayerId player, BlockAddress at, Run run) {
+        return change(player, at, (actions, visitor, purse) -> actions.setRun(visitor, run));
+    }
+
+    @Override
+    public CompletableFuture<Result<Void>> setRun(BlockAddress at, Run run) {
+        return own(at, actions -> actions.ownSetRun(run));
+    }
+
+    @Override
+    public CompletableFuture<Result<Void>> setSwitch(PlayerId player, BlockAddress at, BlockPos switchAt) {
+        return change(
+                player,
+                at,
+                (actions, visitor, purse) ->
+                        switchAt == null ? actions.unlink(visitor) : actions.link(visitor, switchAt));
+    }
+
+    @Override
+    public CompletableFuture<Result<Void>> setSwitch(BlockAddress at, BlockPos switchAt) {
+        return own(at, actions -> switchAt == null ? actions.ownUnlink() : actions.ownLink(switchAt));
+    }
+
+    private <T> CompletableFuture<Result<T>> own(BlockAddress at, Function<MachineActions<ItemStack>, Result<T>> call) {
+        return ask(at, world -> blocks -> call.apply(new MachineActions<>(blocks, at.pos())));
     }
 
     @Override
@@ -131,7 +177,7 @@ record BlockCalls(Supplier<Overview> worlds, HytaleItems items, Predicate<Player
         return change(player, at, (actions, visitor, purse) -> actions.raiseTier(visitor, from, purse));
     }
 
-    private CompletableFuture<Result<Void>> change(PlayerId id, BlockAddress at, Change change) {
+    private <T> CompletableFuture<Result<T>> change(PlayerId id, BlockAddress at, Change<T> change) {
         return ask(at, world -> blocks -> {
             PlayerRef player = Universe.get().getPlayer(id.value());
             Ref<EntityStore> ref = player == null ? null : player.getReference();

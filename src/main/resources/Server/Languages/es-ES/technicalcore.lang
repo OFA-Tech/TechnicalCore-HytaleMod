@@ -316,6 +316,7 @@ structure.unknown = Esperando: parte de la estructura no está cargada
 signal.never = Apagada: esta máquina está configurada para no funcionar nunca
 signal.waits = Esperando: la señal no es la que la hace funcionar
 signal.unknown = Esperando: no se puede leer el interruptor
+signal.none = Esperando: no hay ningún interruptor elegido
 structure.block = {place}
 structure.taken = {place} (parte de otra estructura)
 structure.forbidden = {place} (no puedes construir ahí)

@@ -30,7 +30,9 @@ import net.ofatech.technicalcore.domain.rule.Share;
 import net.ofatech.technicalcore.domain.save.SavedData;
 import net.ofatech.technicalcore.domain.signal.Run;
 import net.ofatech.technicalcore.domain.signal.Signal;
+import net.ofatech.technicalcore.domain.signal.SignalSetting;
 import net.ofatech.technicalcore.domain.signal.SignalType;
+import net.ofatech.technicalcore.domain.signal.SwitchChoice;
 import net.ofatech.technicalcore.domain.signal.Wiring;
 import net.ofatech.technicalcore.domain.structure.Ground;
 import net.ofatech.technicalcore.domain.structure.Site;
@@ -141,13 +143,13 @@ class SignalMachineTest {
     @EnumSource(
             value = Run.class,
             names = {"WITH_SIGNAL", "WITHOUT_SIGNAL"})
-    void withNoSwitchChosenNothingStarts(Run setting) {
+    void withNoSwitchChosenNothingStartsAndThePageSaysSo(Run setting) {
         press(OWNER);
         blocks.setRun(MACHINE, setting);
 
         run(5_000);
 
-        assertThat(readout().reason()).isEqualTo("technicalcore.signal.unknown");
+        assertThat(readout().reason()).isEqualTo("technicalcore.signal.none");
         assertThat(readout().energy()).isZero();
     }
 
@@ -296,7 +298,7 @@ class SignalMachineTest {
         assertThat(blocks.unlink(MACHINE)).isTrue();
         run(5_000);
 
-        assertThat(readout().reason()).isEqualTo("technicalcore.signal.unknown");
+        assertThat(readout().reason()).isEqualTo("technicalcore.signal.none");
     }
 
     @Test
@@ -401,8 +403,64 @@ class SignalMachineTest {
 
         assertThat(actions.unlink(owner).isSuccess()).isTrue();
         run(100);
-        assertThat(readout().reason()).isEqualTo("technicalcore.signal.unknown");
+        assertThat(readout().reason()).isEqualTo("technicalcore.signal.none");
         assertThat(actions.link(owner, new BlockPos(0, 0, -30)).error().code()).isEqualTo("Machine.NotASwitch");
+    }
+
+    @Test
+    void aModActingForItselfSetsReadsAndListsWithoutAPlayer() {
+        press(OWNER);
+        var actions = new MachineActions<>(blocks, MACHINE);
+        assertThat(actions.signalSetting().value()).isEqualTo(new SignalSetting(Run.ALWAYS, null));
+        assertThat(actions.ownSwitches().value()).extracting(SwitchChoice::at).containsExactly(SWITCH);
+
+        assertThat(actions.ownSetRun(Run.WITH_SIGNAL).isSuccess()).isTrue();
+        assertThat(actions.ownLink(SWITCH).isSuccess()).isTrue();
+        assertThat(actions.signalSetting().value()).isEqualTo(new SignalSetting(Run.WITH_SIGNAL, SWITCH));
+
+        // Away from the middle of the world, where a place and its distance from the machine differ.
+        BlockPos other = new BlockPos(0, 0, 2);
+        blocks.load(other, BlockKind.MACHINE, "test:press", null, Face.EAST, host);
+        blocks.own(other, OWNER);
+        var second = new MachineActions<>(blocks, other);
+        assertThat(second.ownLink(SWITCH).isSuccess()).isTrue();
+        assertThat(second.signalSetting().value().switchAt()).isEqualTo(SWITCH);
+
+        assertThat(actions.ownUnlink().isSuccess()).isTrue();
+        assertThat(actions.signalSetting().value()).isEqualTo(new SignalSetting(Run.WITH_SIGNAL, null));
+    }
+
+    @Test
+    void aModIsStillHeldToReachASignalBlockAndTheOwnersRight() {
+        press(OWNER);
+        var actions = new MachineActions<>(blocks, MACHINE);
+        BlockPos far = new BlockPos(0, 0, -30);
+        blocks.load(far, BlockKind.SIGNAL, "test:switch", null, Face.NORTH, host);
+        world.on.put(far, Signal.ON);
+
+        assertThat(actions.ownLink(far).error().code()).as("reach").isEqualTo("Machine.NotASwitch");
+        assertThat(actions.ownLink(new BlockPos(1, 0, 0)).error().code())
+                .as("not a signal block")
+                .isEqualTo("Machine.NotASwitch");
+
+        closedBlockAtTheSwitch(OTHER);
+        assertThat(actions.ownLink(SWITCH).error().code()).as("private").isEqualTo("Machine.NotASwitch");
+        assertThat(actions.ownSwitches().value()).isEmpty();
+
+        blocks.setPrivate(SWITCH, false);
+        world.forbidden.add(OWNER);
+        assertThat(actions.ownLink(SWITCH).error().code()).as("claim").isEqualTo("Machine.NotASwitch");
+    }
+
+    @Test
+    void aModGetsAClearAnswerWithoutAMachineOrAnOwner() {
+        var actions = new MachineActions<>(blocks, MACHINE);
+        assertThat(actions.signalSetting().error().code()).isEqualTo("Machine.Gone");
+        assertThat(actions.ownLink(SWITCH).error().code()).isEqualTo("Machine.Gone");
+
+        press(null);
+        assertThat(actions.ownLink(SWITCH).error().code()).isEqualTo("Machine.NoOwner");
+        assertThat(actions.ownSwitches().error().code()).isEqualTo("Machine.NoOwner");
     }
 
     private void closedBlockAtTheSwitch(PlayerId owner) {
@@ -459,9 +517,7 @@ class SignalMachineTest {
         press(OWNER);
 
         assertThat(actions().switches(visitor(OWNER)).value())
-                .containsExactly(
-                        new PlacedBlocks.SwitchChoice(near, "test:switch"),
-                        new PlacedBlocks.SwitchChoice(SWITCH, "test:switch"));
+                .containsExactly(new SwitchChoice(near, "test:switch"), new SwitchChoice(SWITCH, "test:switch"));
     }
 
     @Test

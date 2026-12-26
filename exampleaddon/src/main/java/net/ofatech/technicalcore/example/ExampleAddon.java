@@ -6,17 +6,23 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import javax.annotation.Nonnull;
+import net.ofatech.technicalcore.api.BlocksApi;
 import net.ofatech.technicalcore.api.TechnicalCoreApi;
 import net.ofatech.technicalcore.domain.energy.PowerKind;
 import net.ofatech.technicalcore.domain.event.Subscription;
 import net.ofatech.technicalcore.domain.liquid.ContentAmount;
 import net.ofatech.technicalcore.domain.pipe.ContentKind;
+import net.ofatech.technicalcore.domain.machine.BlockAddress;
 import net.ofatech.technicalcore.domain.machine.LineType;
 import net.ofatech.technicalcore.domain.machine.MachineType;
 import net.ofatech.technicalcore.domain.machine.RecipeType;
 import net.ofatech.technicalcore.domain.machine.SourceType;
 import net.ofatech.technicalcore.domain.machine.UpgradeType;
+import net.ofatech.technicalcore.domain.model.PlayerId;
+import net.ofatech.technicalcore.domain.result.Error;
+import net.ofatech.technicalcore.domain.result.Result;
 import net.ofatech.technicalcore.domain.rule.BlockView;
 import net.ofatech.technicalcore.domain.rule.Finish;
 import net.ofatech.technicalcore.domain.rule.JobView;
@@ -26,6 +32,7 @@ import net.ofatech.technicalcore.domain.rule.Memory;
 import net.ofatech.technicalcore.domain.rule.Next;
 import net.ofatech.technicalcore.domain.rule.Share;
 import net.ofatech.technicalcore.domain.save.SavedData;
+import net.ofatech.technicalcore.domain.signal.Run;
 import net.ofatech.technicalcore.domain.structure.Offset;
 import net.ofatech.technicalcore.domain.structure.Part;
 import net.ofatech.technicalcore.domain.structure.Pattern;
@@ -87,6 +94,24 @@ public final class ExampleAddon extends JavaPlugin {
         // A value of our own. Only our rule reads it.
         added.add(api.upgrades()
                 .add(MOD, CARE, 0, () -> UpgradeType.of("Ingredient_Bar_Iron").change(CARE, 1)));
+    }
+
+    /**
+     * What a screen of your own would do for a player: puts a machine on the nearest switch they may use, so that it
+     * runs only while that switch is on. Never wait for the answer on a world's thread.
+     */
+    public static CompletableFuture<Result<Void>> followNearestSwitch(PlayerId player, BlockAddress machine) {
+        BlocksApi blocks = TechnicalCoreApi.get().blocks();
+        return blocks.switches(player, machine).thenCompose(found -> {
+            if (!found.isSuccess() || found.value().isEmpty()) {
+                return CompletableFuture.completedFuture(Result.failure(
+                        found.isSuccess() ? Error.notFound("Example.NoSwitch", "No switch in reach") : found.error()));
+            }
+            return blocks.setSwitch(player, machine, found.value().getFirst().at())
+                    .thenCompose(done -> done.isSuccess()
+                            ? blocks.setRun(player, machine, Run.WITH_SIGNAL)
+                            : CompletableFuture.completedFuture(done));
+        });
     }
 
     /** A stone floor of three by three under it and a brick at each side: the kiln works only with all of them. */

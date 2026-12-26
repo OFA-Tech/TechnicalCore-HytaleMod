@@ -1,13 +1,18 @@
 package net.ofatech.technicalcore.api;
 
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.line.Face;
 import net.ofatech.technicalcore.domain.machine.BlockAddress;
 import net.ofatech.technicalcore.domain.machine.Readout;
 import net.ofatech.technicalcore.domain.model.PlayerId;
 import net.ofatech.technicalcore.domain.pipe.PipeFace;
 import net.ofatech.technicalcore.domain.result.Result;
+import net.ofatech.technicalcore.domain.signal.Run;
 import net.ofatech.technicalcore.domain.signal.Signal;
+import net.ofatech.technicalcore.domain.signal.SignalSetting;
+import net.ofatech.technicalcore.domain.signal.SwitchChoice;
 import net.ofatech.technicalcore.domain.structure.Check;
 import net.ofatech.technicalcore.domain.structure.Shape;
 
@@ -47,6 +52,30 @@ public interface BlocksApi {
      * for players. A place with no signal block of ours answers {@link Signal#UNKNOWN}.
      */
     CompletableFuture<Result<Signal>> signal(BlockAddress at);
+
+    /** When a machine runs and by which switch. Like {@link #read}, it checks nothing about who asks. */
+    CompletableFuture<Result<SignalSetting>> signalSetting(BlockAddress at);
+
+    /** The switches the player could choose for this machine, nearest first, as the machine's screen lists them. */
+    CompletableFuture<Result<List<SwitchChoice>>> switches(PlayerId player, BlockAddress at);
+
+    /** The switches your mod could set: those the machine's owner may use. */
+    CompletableFuture<Result<List<SwitchChoice>>> switches(BlockAddress at);
+
+    CompletableFuture<Result<Void>> setRun(PlayerId player, BlockAddress at, Run run);
+
+    /** Sets when a machine runs, for your mod itself. No right to change the machine is asked. */
+    CompletableFuture<Result<Void>> setRun(BlockAddress at, Run run);
+
+    /** @param switchAt one of {@link #switches(PlayerId, BlockAddress)}, or null for no switch */
+    CompletableFuture<Result<Void>> setSwitch(PlayerId player, BlockAddress at, BlockPos switchAt);
+
+    /**
+     * Sets the switch for your mod itself. It must still be a signal block in reach that the machine's owner may use.
+     *
+     * @param switchAt the place of the switch, or null for no switch
+     */
+    CompletableFuture<Result<Void>> setSwitch(BlockAddress at, BlockPos switchAt);
 
     /** Switches a converter. */
     CompletableFuture<Result<Void>> setMode(PlayerId player, BlockAddress at, Readout.Mode mode);

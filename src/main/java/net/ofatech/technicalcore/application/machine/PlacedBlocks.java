@@ -127,6 +127,7 @@ import net.ofatech.technicalcore.domain.save.SavedData;
 import net.ofatech.technicalcore.domain.signal.Run;
 import net.ofatech.technicalcore.domain.signal.Signal;
 import net.ofatech.technicalcore.domain.signal.SignalType;
+import net.ofatech.technicalcore.domain.signal.SwitchChoice;
 import net.ofatech.technicalcore.domain.signal.Wiring;
 import net.ofatech.technicalcore.domain.structure.Check;
 import net.ofatech.technicalcore.domain.structure.Ground;
@@ -1385,7 +1386,9 @@ public final class PlacedBlocks<S> {
             }
             Signal signal = signal();
             if (signal == Signal.UNKNOWN) {
-                return "technicalcore.signal.unknown";
+                return machine.data().wiring().source() == null
+                        ? "technicalcore.signal.none"
+                        : "technicalcore.signal.unknown";
             }
             return (signal == Signal.ON) == (run == Run.WITH_SIGNAL) ? "" : "technicalcore.signal.waits";
         }
@@ -3661,9 +3664,6 @@ public final class PlacedBlocks<S> {
                 && ground.use(owner, source) == Site.Land.ALLOWED
                 && ground.use(by, source) == Site.Land.ALLOWED;
     }
-
-    /** A switch a player may choose. */
-    public record SwitchChoice(BlockPos at, String type) {}
 
     /** @return the switches that {@link #link} would take from this player now, nearest first */
     List<SwitchChoice> switches(BlockPos pos, PlayerId by) {

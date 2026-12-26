@@ -5,7 +5,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
-import net.ofatech.technicalcore.application.machine.PlacedBlocks.SwitchChoice;
 import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.line.Face;
 import net.ofatech.technicalcore.domain.liquid.Bucket;
@@ -19,6 +18,8 @@ import net.ofatech.technicalcore.domain.pipe.PipeFace;
 import net.ofatech.technicalcore.domain.result.Error;
 import net.ofatech.technicalcore.domain.result.Result;
 import net.ofatech.technicalcore.domain.signal.Run;
+import net.ofatech.technicalcore.domain.signal.SignalSetting;
+import net.ofatech.technicalcore.domain.signal.SwitchChoice;
 import net.ofatech.technicalcore.domain.signal.Wiring;
 
 /**
@@ -113,6 +114,52 @@ public final class MachineActions<S> {
                 .flatMap(ok -> blocks.access(pos).owner() == null
                         ? Result.failure(Error.conflict("Machine.NoOwner", "This machine has no owner"))
                         : Result.success(blocks.switches(pos, visitor.player())));
+    }
+
+    /**
+     * The {@code own} calls are for a mod acting for itself: no player and no right to change the machine is asked. A
+     * switch must still be a signal block in reach that the machine's owner may use.
+     */
+    public Result<Void> ownSetRun(Run run) {
+        return blocks.setRun(pos, run) ? Result.success() : off();
+    }
+
+    public Result<Void> ownLink(BlockPos source) {
+        return ownedMachine()
+                .flatMap(owner -> blocks.link(pos, source, owner)
+                        ? Result.success()
+                        : Result.failure(Error.conflict("Machine.NotASwitch", "No switch there that you may use")));
+    }
+
+    public Result<Void> ownUnlink() {
+        return blocks.unlink(pos) ? Result.success() : off();
+    }
+
+    public Result<List<SwitchChoice>> ownSwitches() {
+        return ownedMachine().map(owner -> blocks.switches(pos, owner));
+    }
+
+    /** Reads for a mod: it checks nothing about who asks. */
+    public Result<SignalSetting> signalSetting() {
+        return blocks.wiring(pos)
+                .map(wiring -> {
+                    BlockPos offset = wiring.source();
+                    BlockPos at = offset == null
+                            ? null
+                            : new BlockPos(pos.x() + offset.x(), pos.y() + offset.y(), pos.z() + offset.z());
+                    return Result.success(new SignalSetting(wiring.run(), at));
+                })
+                .orElseGet(() -> Result.failure(Error.notFound("Machine.Gone", "This machine is no longer there")));
+    }
+
+    private Result<PlayerId> ownedMachine() {
+        if (blocks.wiring(pos).isEmpty()) {
+            return Result.failure(Error.notFound("Machine.Gone", "This machine is no longer there"));
+        }
+        PlayerId owner = blocks.access(pos).owner();
+        return owner == null
+                ? Result.failure(Error.conflict("Machine.NoOwner", "This machine has no owner"))
+                : Result.success(owner);
     }
 
     public Result<Void> setMode(Visitor visitor, Readout.Mode mode) {

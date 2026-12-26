@@ -547,6 +547,21 @@ Otherwise it stays unreadable. While the old type still has an entry of the same
 unreadable too, and only admins may use the block, its owner included. So when you rename a type, take the old id
 out: if a mod adds the old and the new id together, renamed blocks stay off. A block that takes over data without a place for fuel already burning loses that fuel.
 
+A machine's run setting and switch can be read and set, as on its screen:
+
+```java
+api.blocks().switches(player.id(), at).thenAccept(found -> found.onSuccess(list -> offer(list)));
+api.blocks().setSwitch(player.id(), at, chosen.at());   // null for no switch
+api.blocks().setRun(player.id(), at, Run.WITH_SIGNAL);
+api.blocks().signalSetting(at);                         // the setting and where the switch stands
+```
+
+- With a player, the checks are those of the screen: the player may change the machine and may use the switch.
+- Without one (`setRun(at, run)`, `setSwitch(at, place)`, `switches(at)`) your mod acts for itself: no right to change
+  the machine is asked, so ask yourself whether you should. The switch must still be a signal block within
+  `signal-reach` that the machine's owner may use. A machine without an owner gets no switch.
+- `signalSetting` checks nothing about who asks, like `read`.
+
 ## Reading and changing placed blocks
 
 ```java

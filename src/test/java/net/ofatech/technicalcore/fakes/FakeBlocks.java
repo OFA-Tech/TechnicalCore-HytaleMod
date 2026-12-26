@@ -1,7 +1,9 @@
 package net.ofatech.technicalcore.fakes;
 
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import net.ofatech.technicalcore.api.BlocksApi;
+import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.line.Face;
 import net.ofatech.technicalcore.domain.machine.BlockAddress;
 import net.ofatech.technicalcore.domain.machine.Readout;
@@ -9,7 +11,10 @@ import net.ofatech.technicalcore.domain.model.PlayerId;
 import net.ofatech.technicalcore.domain.pipe.PipeFace;
 import net.ofatech.technicalcore.domain.result.Error;
 import net.ofatech.technicalcore.domain.result.Result;
+import net.ofatech.technicalcore.domain.signal.Run;
 import net.ofatech.technicalcore.domain.signal.Signal;
+import net.ofatech.technicalcore.domain.signal.SignalSetting;
+import net.ofatech.technicalcore.domain.signal.SwitchChoice;
 import net.ofatech.technicalcore.domain.structure.Check;
 import net.ofatech.technicalcore.domain.structure.Shape;
 
@@ -78,6 +83,41 @@ public final class FakeBlocks implements BlocksApi {
 
     @Override
     public CompletableFuture<Result<Void>> raiseTier(PlayerId player, BlockAddress at, int from) {
+        return gone();
+    }
+
+    @Override
+    public CompletableFuture<Result<SignalSetting>> signalSetting(BlockAddress at) {
+        return gone();
+    }
+
+    @Override
+    public CompletableFuture<Result<List<SwitchChoice>>> switches(PlayerId player, BlockAddress at) {
+        return gone();
+    }
+
+    @Override
+    public CompletableFuture<Result<List<SwitchChoice>>> switches(BlockAddress at) {
+        return gone();
+    }
+
+    @Override
+    public CompletableFuture<Result<Void>> setRun(PlayerId player, BlockAddress at, Run run) {
+        return gone();
+    }
+
+    @Override
+    public CompletableFuture<Result<Void>> setRun(BlockAddress at, Run run) {
+        return gone();
+    }
+
+    @Override
+    public CompletableFuture<Result<Void>> setSwitch(PlayerId player, BlockAddress at, BlockPos switchAt) {
+        return gone();
+    }
+
+    @Override
+    public CompletableFuture<Result<Void>> setSwitch(BlockAddress at, BlockPos switchAt) {
         return gone();
     }
 
