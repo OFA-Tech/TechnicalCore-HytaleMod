@@ -13,7 +13,7 @@
     "Material": "Solid",
     "DrawType": "Model",
     "Opacity": "Transparent",
-    "CustomModel": "Blocks/TechnicalCore/Engine.blockymodel",
+    "CustomModel": "Blocks/TechnicalCore/Windmill.blockymodel",
     "CustomModelTexture": [
       {
         "Texture": "BlockTextures/Wood_Softwood_Planks_Side.png",

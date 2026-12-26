@@ -13,7 +13,7 @@
 work together.
 
 > **In development. Nothing is released and there is no download yet. Nothing below has been tried in the game:** it is
-> built and checked by automated tests only. Many blocks still have placeholder models.
+> built and checked by automated tests only. Its blocks use simple models made of Hytale's textures.
 
 ## What is built
 

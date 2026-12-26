@@ -13,7 +13,7 @@
     "Material": "Solid",
     "DrawType": "Model",
     "Opacity": "Transparent",
-    "CustomModel": "Blocks/TechnicalCore/Gear_Large.blockymodel",
+    "CustomModel": "Blocks/TechnicalCore/Water_Wheel.blockymodel",
     "CustomModelTexture": [
       {
         "Texture": "BlockTextures/Wood_Hardwood_Planks.png",

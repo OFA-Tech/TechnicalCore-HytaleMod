@@ -11,7 +11,15 @@
   "PlayerAnimationsId": "Block",
   "BlockType": {
     "Material": "Solid",
-    "DrawType": "Cube",
+    "DrawType": "Model",
+    "Opacity": "Transparent",
+    "CustomModel": "Blocks/TechnicalCore/Tank.blockymodel",
+    "CustomModelTexture": [
+      {
+        "Texture": "BlockTextures/Metal_Zinc_Smooth.png",
+        "Weight": 1
+      }
+    ],
     "HitboxType": "Full",
     "InteractionHint": "server.interactionHints.openDoor",
     "Interactions": {
@@ -26,12 +34,6 @@
         ]
       }
     },
-    "Textures": [
-      {
-        "All": "BlockTextures/Metal_Iron.png",
-        "Weight": 1
-      }
-    ],
     "Gathering": {
       "Breaking": {
         "GatherType": "Rocks",

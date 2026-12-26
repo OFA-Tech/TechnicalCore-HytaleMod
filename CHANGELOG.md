@@ -4,8 +4,8 @@
 
 ### Added
 
-- The heat and steam blocks have their own models: firebox, lava collector, electric heater, boiler, steam engine and
-  turbine, and the heat pipe is copper so it differs from the cable. Not seen in the game yet.
+- Every block that looked like a plain cube or shared another block's shape has its own model, made of Hytale's
+  textures, and the heat pipe is copper so it differs from the cable. Not seen in the game yet.
 - Radiation medicine, made at the alchemy bench and drunk like a potion: one drink makes the radiation sickness one step
   milder. With nothing to treat it is kept. It shares the wait of Hytale's health potions.
 - A switch: use it to turn it on or off, crouch and use it for its page. A private switch is its owner's alone. A machine's page

@@ -11,14 +11,16 @@
   "PlayerAnimationsId": "Block",
   "BlockType": {
     "Material": "Solid",
-    "DrawType": "Cube",
-    "HitboxType": "Full",
-    "Textures": [
+    "DrawType": "Model",
+    "Opacity": "Transparent",
+    "CustomModel": "Blocks/TechnicalCore/Gearbox.blockymodel",
+    "CustomModelTexture": [
       {
-        "All": "BlockTextures/Metal_Iron_Decorative.png",
+        "Texture": "BlockTextures/Metal_Iron_Decorative.png",
         "Weight": 1
       }
     ],
+    "HitboxType": "Full",
     "InteractionHint": "server.interactionHints.openDoor",
     "Interactions": {
       "Use": {

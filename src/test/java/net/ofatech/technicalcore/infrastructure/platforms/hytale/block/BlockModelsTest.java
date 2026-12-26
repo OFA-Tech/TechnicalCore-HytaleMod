@@ -64,6 +64,25 @@ class BlockModelsTest {
                         .isTrue());
     }
 
+    @Test
+    void noTwoBlocksOfOursLookTheSame() throws IOException {
+        var looks = new TreeMap<String, String>();
+        try (Stream<Path> files = Files.list(ITEMS)) {
+            for (Path file : files.toList()) {
+                var type = BsonDocument.parse(Files.readString(file)).get("BlockType");
+                if (type != null) {
+                    var block = type.asDocument();
+                    looks.put(
+                            file.getFileName().toString(),
+                            block.get("CustomModel") + " " + block.get("CustomModelTexture") + " "
+                                    + block.get("Textures"));
+                }
+            }
+        }
+
+        assertThat(looks.values()).isNotEmpty().doesNotHaveDuplicates();
+    }
+
     private static void collect(BsonValue value, List<String> named) {
         if (value == null) {
             return;

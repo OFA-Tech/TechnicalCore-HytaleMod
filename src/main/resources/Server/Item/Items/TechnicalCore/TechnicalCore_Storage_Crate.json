@@ -11,14 +11,16 @@
   "PlayerAnimationsId": "Block",
   "BlockType": {
     "Material": "Solid",
-    "DrawType": "Cube",
-    "HitboxType": "Full",
-    "Textures": [
+    "DrawType": "Model",
+    "Opacity": "Transparent",
+    "CustomModel": "Blocks/TechnicalCore/Storage_Crate.blockymodel",
+    "CustomModelTexture": [
       {
-        "All": "BlockTextures/Metal_Iron.png",
+        "Texture": "BlockTextures/Furniture_Village_Crate.png",
         "Weight": 1
       }
     ],
+    "HitboxType": "Full",
     "Gathering": {
       "Breaking": {
         "GatherType": "Rocks"

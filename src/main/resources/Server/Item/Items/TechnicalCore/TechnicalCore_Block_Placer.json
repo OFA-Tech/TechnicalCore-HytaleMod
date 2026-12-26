@@ -11,7 +11,15 @@
   "PlayerAnimationsId": "Block",
   "BlockType": {
     "Material": "Solid",
-    "DrawType": "Cube",
+    "DrawType": "Model",
+    "Opacity": "Transparent",
+    "CustomModel": "Blocks/TechnicalCore/Block_Placer.blockymodel",
+    "CustomModelTexture": [
+      {
+        "Texture": "BlockTextures/Metal_Bronze.png",
+        "Weight": 1
+      }
+    ],
     "VariantRotation": "DoublePipe",
     "HitboxType": "Full",
     "InteractionHint": "server.interactionHints.openDoor",
@@ -27,14 +35,6 @@
         ]
       }
     },
-    "Textures": [
-      {
-        "Up": "BlockTextures/Metal_Bronze.png",
-        "Down": "BlockTextures/Metal_Iron.png",
-        "Sides": "BlockTextures/Metal_Iron.png",
-        "Weight": 1
-      }
-    ],
     "Gathering": {
       "Breaking": {
         "GatherType": "Rocks",

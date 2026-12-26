@@ -13,7 +13,7 @@
     "Material": "Solid",
     "DrawType": "Model",
     "Opacity": "Transparent",
-    "CustomModel": "Blocks/TechnicalCore/Gear_Small.blockymodel",
+    "CustomModel": "Blocks/TechnicalCore/Hand_Crank.blockymodel",
     "CustomModelTexture": [
       {
         "Texture": "BlockTextures/Wood_Lightwood_Planks.png",
