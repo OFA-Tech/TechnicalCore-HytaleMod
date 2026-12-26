@@ -345,7 +345,9 @@ public final class PipeGrid {
         // There may be a new target, so a long wait ends, but the pulls stay apart.
         for (Pull pull : state.pulls) {
             pull.wait = MILLIS_PER_TRY;
-            pull.nextTry = clock + Math.max(0, pull.nextTry - clock) % MILLIS_PER_TRY;
+            if (pull.nextTry > clock) {
+                pull.nextTry = clock + (pull.nextTry - clock) % MILLIS_PER_TRY;
+            }
             pull.slotsDone = 0;
             pull.current = false;
             // A walk under way goes on: starting again, a line that changes often would never be done.
@@ -510,19 +512,25 @@ public final class PipeGrid {
         }
     }
 
+    /** On the pull's own beat: a long step makes all pulls due at once, and they must not stay together. */
+    private long after(long due, int wait) {
+        long next = due + wait;
+        return next > clock ? next : clock + Math.floorMod(next - clock - 1, MILLIS_PER_TRY) + 1;
+    }
+
     private void plan(Pull pull, boolean moved, int slots) {
         if (moved) {
             // The next try starts at another slot, so one that is always full does not hold up the rest.
             pull.nextSlot();
             pull.slotsDone = 0;
             pull.wait = MILLIS_PER_TRY;
-            pull.nextTry = clock + MILLIS_PER_TRY;
+            pull.nextTry = after(pull.nextTry, MILLIS_PER_TRY);
         } else if (pull.slotsDone >= slots) {
             pull.slotsDone = 0;
-            pull.nextTry = clock + pull.wait;
+            pull.nextTry = after(pull.nextTry, pull.wait);
             pull.wait = Math.min(2 * pull.wait, LONGEST_WAIT);
         } else {
-            pull.nextTry = clock + MILLIS_PER_TRY;
+            pull.nextTry = after(pull.nextTry, MILLIS_PER_TRY);
         }
     }
 }

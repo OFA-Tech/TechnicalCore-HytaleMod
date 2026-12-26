@@ -293,6 +293,33 @@ class PipeGridTest {
     }
 
     @Test
+    void pullsStayApartAfterALongStep() {
+        for (int x = 0; x < 40; x++) {
+            grid.add(at(x), RATE, Access.NOBODY, Map.of(Face.UP, pull()));
+        }
+        seconds(20);
+
+        grid.step(10_000, this::find);
+        assertThat(mostTriesInAStep(20)).isLessThanOrEqualTo(4);
+
+        // The same when the line changes in the long step.
+        grid.add(at(40), RATE, Access.NOBODY, Map.of());
+        grid.step(10_000, this::find);
+        assertThat(mostTriesInAStep(20)).isLessThanOrEqualTo(4);
+    }
+
+    /** Each try of a pull asks for its source once per content kind. */
+    private int mostTriesInAStep(int seconds) {
+        int most = 0;
+        for (int i = 0; i < seconds * 20; i++) {
+            finds = 0;
+            grid.step(50, this::find);
+            most = Math.max(most, finds);
+        }
+        return most;
+    }
+
+    @Test
     void aChangedSettingOrLineEndsALongWait() {
         Chest from = chest(at(0), 100).with(0, "iron", 100);
         grid.add(at(1), RATE, Access.NOBODY, Map.of(Face.WEST, pull()));
