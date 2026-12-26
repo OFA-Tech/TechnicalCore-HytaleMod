@@ -94,6 +94,8 @@ The five steps under "Who can remove a private machine" below come first: a stra
 | 63 | `UseBlockEvent.Pre` is raised for the switch and cancelling it stops the flip and the page | A second player uses a private switch, standing and crouching, also as admin | Guard the use another way |
 | 64 | The switch list takes the place of the items, scrolls when long, and its texts fit in all three languages | Put a dozen switches around a machine, open **Switch** on its page, in each language | Give the list its own page, or show fewer |
 | 65 | North in the list is the compass's north (towards -z), and a machine stops and starts within a second of a flip | Link a switch due north, compare with the compass, then flip it while a job runs | Fix the direction words, or wake the machine from the flip |
+| 67 | A `PlaceBlockEvent` aimed at a private block's place is refused by our system, the message shows once, and the refused player does not become the owner of anything there | As a stranger, try to place a block into or over a private machine (and, if the game allows it, onto a large block's side cell). Then as the owner, check the machine is still private and still yours | Refuse it another way, and check who placing recorded |
+| 68 | `UseQuestion` reaches protection mods: the event it builds is accepted by `Store.invoke`, a large block is asked about at its main cell, and it refuses when the player has no interaction manager or the block cannot be read | With a protection mod: set a pipe side to pull from a large chest from each of its cells, as a stranger (refused) and as the claim's owner (accepted) | Correct `UseQuestion`, or drop the event and use only the API guards |
 
 ### 5. Needs another mod or an addon
 
