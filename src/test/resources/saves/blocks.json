@@ -4,19 +4,19 @@
       "Energy": 900,
       "Jobs": [
         {
+          "Chances": [
+            100,
+            25
+          ],
+          "Paid": 400,
+          "Joules": 1000,
           "Ingredients": [
             "ore"
           ],
           "Results": [
             "bar",
             "slag"
-          ],
-          "Chances": [
-            100,
-            25
-          ],
-          "Paid": 400,
-          "Joules": 1000
+          ]
         }
       ],
       "Owner": "00000000-0000-0001-0000-000000000002",
@@ -115,19 +115,19 @@
       "Energy": 900,
       "Jobs": [
         {
+          "Chances": [
+            100,
+            25
+          ],
+          "Paid": 400,
+          "Joules": 1000,
           "Ingredients": [
             "ore"
           ],
           "Results": [
             "bar",
             "slag"
-          ],
-          "Chances": [
-            100,
-            25
-          ],
-          "Paid": 400,
-          "Joules": 1000
+          ]
         }
       ],
       "Owner": "00000000-0000-0001-0000-000000000002",
@@ -161,19 +161,19 @@
       "Energy": 900,
       "Jobs": [
         {
+          "Chances": [
+            100,
+            25
+          ],
+          "Paid": 400,
+          "Joules": 1000,
           "Ingredients": [
             "ore"
           ],
           "Results": [
             "bar",
             "slag"
-          ],
-          "Chances": [
-            100,
-            25
-          ],
-          "Paid": 400,
-          "Joules": 1000
+          ]
         }
       ],
       "Owner": "00000000-0000-0001-0000-000000000002",
@@ -361,6 +361,48 @@
       "Owner": "00000000-0000-0001-0000-000000000002",
       "Private": true,
       "Type": "technicalcore:pipe"
+    },
+    "version": 2
+  },
+  "technicalcore:reinforced_battery": {
+    "values": {
+      "Energy": 1234,
+      "Owner": "00000000-0000-0001-0000-000000000002",
+      "Private": true,
+      "Type": "technicalcore:reinforced_battery"
+    },
+    "version": 3
+  },
+  "technicalcore:reinforced_cable": {
+    "values": {
+      "Closed": [
+        "UP"
+      ],
+      "Energy": 12
+    },
+    "version": 2
+  },
+  "technicalcore:reinforced_generator": {
+    "values": {
+      "BurnMillis": 700,
+      "Energy": 320,
+      "Fuel": "test:fuel",
+      "FuelAmount": 250,
+      "Millijoules": 5,
+      "Owner": "00000000-0000-0001-0000-000000000002",
+      "Private": true,
+      "Type": "technicalcore:reinforced_generator"
+    },
+    "version": 5
+  },
+  "technicalcore:reinforced_heat_pipe": {
+    "values": {
+      "Closed": [
+        "UP"
+      ],
+      "Energy": 12,
+      "PerDegree": 200,
+      "Power": "technicalcore:heat"
     },
     "version": 2
   },

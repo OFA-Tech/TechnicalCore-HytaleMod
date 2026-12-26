@@ -106,6 +106,7 @@ The five steps under "Who can remove a private machine" below come first: a stra
 | 85 | The crusher grinds cobblestone to gravel and gravel to sand, and the alloy smelter makes 2 bronze bars from a copper and an iron bar, each with its own look and icon | Craft both, power them, fill them by hand and by pipe | Write down a job that does not start, a wrong result, a page without its name, or a block that looks like another |
 | 86 | A machine you break and place again keeps its sides, run setting and switch, and nothing is doubled | Set a side, a run setting and a switch, run a job, break it, pick up all drops, place it where the switch is in reach | Write down a lost setting, a second copy of an item or upgrade, or a switch that does not follow |
 | 87 | A kept switch is dropped with a message where it may not be used, and machines set up differently do not stack | Place such a machine too far away, as another player who may not use the switch, and after breaking the switch; then pick up two with different settings | Write down a link that stays, a missing or raw message, or two setups in one stack |
+| 88 | The second tier can be told apart and connects | Craft the reinforced cable, battery, generator and heat pipe at the Workbench and place each beside its first tier, with one mixed cable line | Write down two that look alike, a cable that does not join, or a missing recipe or name |
 
 ### 5. Needs another mod or an addon
 

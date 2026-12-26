@@ -42,6 +42,8 @@ public final class OwnBlocks implements FeatureModule {
     /** How long one press turns the hand crank. */
     private static final int CRANK_MILLIS = 2_000;
 
+    private static final int SECOND_TIER = 4;
+
     private static final int FIREBOX_CELSIUS = 600;
     private static final int LAVA_CELSIUS = 700;
     private static final int BOILER_CELSIUS = 120;
@@ -150,6 +152,40 @@ public final class OwnBlocks implements FeatureModule {
                 .add(MOD, MOD + ":cable", 0, () -> LineType.of(PowerKind.ELECTRICITY, cableJoules, cableWatts)));
         added.add(lists.stores()
                 .add(MOD, MOD + ":battery", 0, () -> StoreType.of(PowerKind.ELECTRICITY, batteryJoules, batteryWatts)));
+        // The second tier carries or makes four times as much; a fuel still gives the same energy.
+        added.add(lists.sources()
+                .add(
+                        MOD,
+                        MOD + ":reinforced_generator",
+                        0,
+                        () -> SourceType.of(PowerKind.ELECTRICITY, generatorWatts)
+                                .fuelTank(fuelLitres * 1_000L)
+                                .faster(SECOND_TIER)));
+        added.add(lists.lines()
+                .add(
+                        MOD,
+                        MOD + ":reinforced_cable",
+                        0,
+                        () -> LineType.of(
+                                PowerKind.ELECTRICITY,
+                                (long) cableJoules * SECOND_TIER,
+                                (long) cableWatts * SECOND_TIER)));
+        added.add(lists.stores()
+                .add(
+                        MOD,
+                        MOD + ":reinforced_battery",
+                        0,
+                        () -> StoreType.of(
+                                PowerKind.ELECTRICITY,
+                                (long) batteryJoules * SECOND_TIER,
+                                (long) batteryWatts * SECOND_TIER)));
+        added.add(lists.lines()
+                .add(
+                        MOD,
+                        MOD + ":reinforced_heat_pipe",
+                        0,
+                        () -> LineType.of(PowerKind.HEAT, heatPipeJoules, (long) heatPipeWatts * SECOND_TIER)
+                                .loses(heatPipeLoss)));
         added.add(lists.machines().add(MOD, MOD + ":electric_furnace", 0, () -> machine("Furnace", furnaceWatts)));
         added.add(lists.machines().add(MOD, MOD + ":crusher", 0, () -> machine("TechnicalCore_Crusher", crusherWatts)));
         added.add(lists.machines()

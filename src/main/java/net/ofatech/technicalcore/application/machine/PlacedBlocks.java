@@ -4767,11 +4767,12 @@ public final class PlacedBlocks<S> {
             GeneratorData inside = data.get().data();
             Generator fire = new Generator(
                     known.capacity(),
-                    known.watts(),
+                    known.watts() / known.speed(),
                     inside,
                     known.celsius(),
                     known.fuelTank(),
                     liquid -> lists.heatingValue(liquid) > 0);
+            fire.burnFaster(known.speed());
             GivenShare share = known.pressMillis() > 0
                     ? new Crank(known.pressMillis())
                     : known.rule()

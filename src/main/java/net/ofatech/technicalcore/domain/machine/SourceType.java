@@ -33,7 +33,8 @@ public final class SourceType {
             int celsius,
             boolean burns,
             Set<String> fuelItems,
-            long fuelTank) {}
+            long fuelTank,
+            int speed) {}
 
     private final Values values;
 
@@ -46,6 +47,9 @@ public final class SourceType {
         }
         if (values.fuelTank > 0 && (values.rule != null || values.pressMillis > 0)) {
             throw new DomainException("Only a source that burns Hytale's fuel has a fuel tank");
+        }
+        if (values.speed > 1 && (values.rule != null || values.pressMillis > 0 || values.force > 0)) {
+            throw new DomainException("Only a source that burns Hytale's fuel and turns no shaft can be faster");
         }
         this.values = values;
     }
@@ -61,7 +65,7 @@ public final class SourceType {
         if (PowerKind.HEAT.equals(kind)) {
             throw new DomainException("A source of heat needs a temperature");
         }
-        return new SourceType(new Values(kind, Math.max(1_000, watts), watts, 0, 0, 0, null, 0, false, Set.of(), 0));
+        return new SourceType(new Values(kind, Math.max(1_000, watts), watts, 0, 0, 0, null, 0, false, Set.of(), 0, 1));
     }
 
     /**
@@ -70,8 +74,8 @@ public final class SourceType {
      */
     public static SourceType heating(long watts, int celsius) {
         Guard.inRange(celsius, HeatLoad.AIR + 1, 100_000, "celsius");
-        return new SourceType(
-                new Values(PowerKind.HEAT, Math.max(1_000, watts), watts, 0, 0, 0, null, celsius, false, Set.of(), 0));
+        return new SourceType(new Values(
+                PowerKind.HEAT, Math.max(1_000, watts), watts, 0, 0, 0, null, celsius, false, Set.of(), 0, 1));
     }
 
     /**
@@ -82,7 +86,7 @@ public final class SourceType {
         long watts = FuelEngine.watts(new Engine(1, force, topSpeed));
         long capacity = Math.min(Engine.MAX_FORCE, Math.max(1_000, watts));
         return new SourceType(
-                new Values(PowerKind.ROTATION, capacity, watts, force, topSpeed, 0, null, 0, false, Set.of(), 0));
+                new Values(PowerKind.ROTATION, capacity, watts, force, topSpeed, 0, null, 0, false, Set.of(), 0, 1));
     }
 
     /**
@@ -105,7 +109,8 @@ public final class SourceType {
                 0,
                 false,
                 Set.of(),
-                0));
+                0,
+                1));
     }
 
     /**
@@ -124,7 +129,8 @@ public final class SourceType {
                 values.celsius,
                 values.burns,
                 values.fuelItems,
-                values.fuelTank));
+                values.fuelTank,
+                values.speed));
     }
 
     /**
@@ -144,12 +150,39 @@ public final class SourceType {
                 values.celsius,
                 values.burns,
                 values.fuelItems,
-                millilitres));
+                millilitres,
+                values.speed));
     }
 
     /** @return millilitres its fuel tank holds, 0 if it has none */
     public long fuelTank() {
         return values.fuelTank;
+    }
+
+    /**
+     * Burns its fuel this many times as fast and gives that many times the power, so a fuel still gives the same
+     * energy. Its buffer grows with it. Only for a source without a rule that turns no shaft.
+     */
+    public SourceType faster(int times) {
+        Guard.inRange(times, 2, 1_000, "times");
+        return new SourceType(new Values(
+                values.kind,
+                values.capacity * times,
+                values.watts * times,
+                values.force,
+                values.topSpeed,
+                values.pressMillis,
+                values.rule,
+                values.celsius,
+                values.burns,
+                values.fuelItems,
+                values.fuelTank,
+                values.speed * times));
+    }
+
+    /** @return how many times as fast it burns, 1 for a plain source */
+    public int speed() {
+        return values.speed;
     }
 
     /** @param rule decides how much it gives. It burns no fuel then, and one that turns a shaft has no buffer. */
@@ -181,7 +214,8 @@ public final class SourceType {
                 values.celsius,
                 burns,
                 Set.of(),
-                values.fuelTank));
+                values.fuelTank,
+                values.speed));
     }
 
     /**
@@ -207,7 +241,8 @@ public final class SourceType {
                 values.celsius,
                 values.burns,
                 Set.copyOf(List.of(items)),
-                values.fuelTank));
+                values.fuelTank,
+                values.speed));
     }
 
     /**

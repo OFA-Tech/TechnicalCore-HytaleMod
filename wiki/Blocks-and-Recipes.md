@@ -25,6 +25,10 @@ All are crafted at the Workbench. *Not yet tested in game.*
 | Lava Collector | 4 Copper Bar, 6 Iron Bar | 1 |
 | Pipe | 1 Iron Bar | 4 |
 | Radiation Medicine | 1 Empty Potion Bottle, 6 Essence of Life, 2 Iron Bar | 1 |
+| Reinforced Battery | 4 Bronze Bar, 6 Copper Bar, 4 Iron Bar | 1 |
+| Reinforced Cable | 1 Bronze Bar, 1 Copper Bar | 4 |
+| Reinforced Generator | 4 Bronze Bar, 8 Copper Bar, 4 Iron Bar | 1 |
+| Reinforced Heat Pipe | 1 Bronze Bar, 2 Copper Bar | 4 |
 | Shaft | 1 Iron Bar | 4 |
 | Solar Panel | 6 Copper Bar, 4 Iron Bar | 1 |
 | Steam Engine | 6 Copper Bar, 8 Iron Bar | 1 |

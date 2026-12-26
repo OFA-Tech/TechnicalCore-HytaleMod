@@ -58,6 +58,13 @@ public final class Generator implements Device {
         this.data = data;
     }
 
+    private int speed = 1;
+
+    /** Burns its fuel this many times as fast as the watts it was made with. */
+    public void burnFaster(int times) {
+        this.speed = times;
+    }
+
     /** @return joules its buffer holds */
     public long capacity() {
         return capacity;
@@ -98,7 +105,7 @@ public final class Generator implements Device {
         if (broken) {
             return;
         }
-        long left = millis;
+        long left = millis * speed;
         while (left > 0 && data.energy() < capacity) {
             long burn = data.burnMillis();
             if (burn == 0) {

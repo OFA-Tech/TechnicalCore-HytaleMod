@@ -4,6 +4,8 @@
 
 ### Added
 
+- Second tier, four times as strong: reinforced cable (a line runs at its weakest cable), battery, generator
+  (burns four times as fast, so a fuel gives the same energy) and heat pipe.
 - A crusher, which grinds cobblestone into gravel and gravel into sand, and an alloy smelter, which makes 2 bronze
   bars from a copper bar and an iron bar. Both run on electricity and take upgrades. Not tested in the game yet.
 - A machine you break keeps its closed sides, side settings, run setting and switch in its item. Placed again,

@@ -479,6 +479,9 @@ your own source the tank our engine, generator and firebox have: pipes fill it a
 before the fuel slot. Only a source without a `rule` or `burner` that is not turned by hand can have one. The
 tank and what is in it show in `Readout.tanks()`.
 
+`SourceType.faster(times)` makes a source that burns Hytale's fuel, and turns no shaft, burn it that many times as fast
+for that many times the power. Its buffer grows with it and a fuel still gives the same energy.
+
 ## Heat lines
 
 A heat pipe is a line: `LineType.of(PowerKind.HEAT, joulesPerDegree, watts).loses(milliwatts)`, where `loses` is what one

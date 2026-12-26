@@ -66,6 +66,10 @@ class BlockFilesTest {
                         "TechnicalCore_Lava_Collector",
                         "TechnicalCore_Pipe",
                         "TechnicalCore_Radiation_Medicine",
+                        "TechnicalCore_Reinforced_Battery",
+                        "TechnicalCore_Reinforced_Cable",
+                        "TechnicalCore_Reinforced_Generator",
+                        "TechnicalCore_Reinforced_Heat_Pipe",
                         "TechnicalCore_Shaft",
                         "TechnicalCore_Solar_Panel",
                         "TechnicalCore_Steam_Engine",
@@ -133,7 +137,7 @@ class BlockFilesTest {
     void everyBlockOfOursExceptTheCableOpensOurPage() {
         own().forEach((id, block) -> {
             BsonDocument interactions = blockType(id).getDocument("Interactions", new BsonDocument());
-            if (id.equals("TechnicalCore_Cable")) {
+            if (id.equals("TechnicalCore_Cable") || id.equals("TechnicalCore_Reinforced_Cable")) {
                 assertThat(interactions).as(id).isEmpty();
                 return;
             }

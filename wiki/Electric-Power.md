@@ -6,9 +6,12 @@
 | Block | What it does |
 |---|---|
 | Generator | Burns fuel. Gives 1,000 W |
+| Reinforced Generator | Burns fuel four times as fast. Gives 4,000 W, so a fuel gives the same energy |
 | Solar panel | Gives up to 200 W in daylight, with free sky above |
 | Cable | Carries up to 10,000 W |
+| Reinforced Cable | Carries up to 40,000 W. A line runs at its weakest cable |
 | Battery | Stores 1,000,000 J. Takes or gives 2,000 W. Keeps its charge as an item |
+| Reinforced Battery | Stores 4,000,000 J. Takes or gives 8,000 W. Keeps its charge as an item |
 | Electric furnace | Makes what Hytale's furnace makes. Uses 500 W, or 1,000 W at tier 2 |
 | Speed upgrade | 50 % faster, and uses more power |
 | Energy upgrade | 20 % less energy for each job |

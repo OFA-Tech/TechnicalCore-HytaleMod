@@ -232,9 +232,9 @@ class OwnBlocksTest {
             new OwnBlocks(fresh, settings.api).setup(null);
 
             assertThat(log.lines).as("highest: " + highest).isEmpty();
-            assertThat(fresh.sources().all()).hasSize(8);
-            assertThat(fresh.lines().all()).hasSize(2);
-            assertThat(fresh.stores().all()).hasSize(1);
+            assertThat(fresh.sources().all()).hasSize(9);
+            assertThat(fresh.lines().all()).hasSize(4);
+            assertThat(fresh.stores().all()).hasSize(2);
             assertThat(fresh.machines().all()).hasSize(3);
             assertThat(fresh.diggers().all()).hasSize(2);
             assertThat(fresh.converters().all()).hasSize(5);

@@ -34,17 +34,18 @@ class WikiTest {
     private static final Pattern PAGE_LINK = Pattern.compile("[]][(]([A-Za-z0-9-]+)(#[^)]*)?[)]");
 
     /** Hytale's items that our recipes ask for. */
-    private static final Map<String, String> INGREDIENTS = Map.of(
-            "Ingredient_Bar_Copper", "Copper Bar",
-            "Ingredient_Bar_Iron", "Iron Bar",
-            "Potion_Empty", "Empty Potion Bottle",
-            "Ingredient_Life_Essence", "Essence of Life",
-            "Ingredient_Stick", "Stick",
-            "Ingredient_Bolt_Linen", "Linen Bolt",
-            "Tool_Pickaxe_Iron", "Iron Pickaxe",
-            "Bench_Furnace", "Furnace",
-            "Wood_Trunk", "Wood Trunk",
-            "Rock_Stone_Cobble", "Cobblestone");
+    private static final Map<String, String> INGREDIENTS = Map.ofEntries(
+            Map.entry("Ingredient_Bar_Copper", "Copper Bar"),
+            Map.entry("Ingredient_Bar_Iron", "Iron Bar"),
+            Map.entry("Potion_Empty", "Empty Potion Bottle"),
+            Map.entry("Ingredient_Life_Essence", "Essence of Life"),
+            Map.entry("Ingredient_Stick", "Stick"),
+            Map.entry("Ingredient_Bolt_Linen", "Linen Bolt"),
+            Map.entry("Tool_Pickaxe_Iron", "Iron Pickaxe"),
+            Map.entry("Bench_Furnace", "Furnace"),
+            Map.entry("Wood_Trunk", "Wood Trunk"),
+            Map.entry("Rock_Stone_Cobble", "Cobblestone"),
+            Map.entry("Ingredient_Bar_Bronze", "Bronze Bar"));
 
     private static List<Path> pages() throws IOException {
         try (Stream<Path> all = Files.list(WIKI)) {
