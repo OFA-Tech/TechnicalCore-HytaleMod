@@ -8,6 +8,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import net.ofatech.technicalcore.application.addon.AddonLists;
 import net.ofatech.technicalcore.application.event.DomainEventBus;
 import net.ofatech.technicalcore.domain.energy.PowerKind;
@@ -22,6 +23,8 @@ import net.ofatech.technicalcore.domain.machine.SourceType;
 import net.ofatech.technicalcore.domain.model.PlayerId;
 import net.ofatech.technicalcore.domain.rule.Share;
 import net.ofatech.technicalcore.domain.save.SavedData;
+import net.ofatech.technicalcore.domain.signal.Run;
+import net.ofatech.technicalcore.domain.signal.Signal;
 import net.ofatech.technicalcore.domain.structure.Check;
 import net.ofatech.technicalcore.domain.structure.Ground;
 import net.ofatech.technicalcore.domain.structure.Offset;
@@ -123,6 +126,29 @@ class StructureMachineTest {
     }
 
     @Test
+    void aMachineStoppedByASignalChecksItsStructureBeforeItStartsAgain() {
+        world.blocks.put(CASING, "casing");
+        Host host = press(MAIN, Face.EAST);
+        blocks.own(MAIN, PlayerId.of(new UUID(1, 2)));
+        assertThat(blocks.link(MAIN, new BlockPos(0, 0, -3), PlayerId.of(new UUID(1, 2))))
+                .isTrue();
+        blocks.setRun(MAIN, Run.WITH_SIGNAL);
+        world.signal = Signal.OFF;
+        world.switchChanges++;
+        run(3_000);
+        long paid = readout(MAIN).paidJoules();
+
+        // No count near the structure shows that the casing is gone.
+        world.blocks.remove(CASING);
+        world.signal = Signal.ON;
+        world.switchChanges++;
+        run(100);
+
+        assertThat(readout(MAIN).paidJoules()).isEqualTo(paid);
+        assertThat(host.outputs).isEmpty();
+    }
+
+    @Test
     void nothingIsPaidFromTheStepInWhichAPartIsGone() {
         world.blocks.put(CASING, "casing");
         press(MAIN, Face.EAST);
@@ -189,7 +215,7 @@ class StructureMachineTest {
         assertThat(readout(OTHER).reason()).isEqualTo("technicalcore.structure.incomplete");
 
         SavedData older = blocks.unload(MAIN);
-        assertThat(older.version()).isEqualTo(8);
+        assertThat(older.version()).isEqualTo(9);
         assertThat(older.values()).containsKey("Completed");
         run(1_100);
         // Nobody knows the claim of a block that is not loaded.
@@ -367,12 +393,19 @@ class StructureMachineTest {
         private final Set<BlockPos> unread = new HashSet<>();
         private final Set<BlockPos> unclaimable = new HashSet<>();
         private long changes;
+        private long switchChanges;
         private long claimChanges;
         private int reads;
+        private Signal signal = Signal.ON;
 
         @Override
         public long changes(BlockPos at) {
-            return changes;
+            return at.z() == -3 ? switchChanges : changes;
+        }
+
+        @Override
+        public Signal signal(BlockPos at) {
+            return signal;
         }
 
         @Override

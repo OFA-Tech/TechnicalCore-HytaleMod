@@ -15,6 +15,7 @@ import net.ofatech.technicalcore.domain.energy.Device;
 import net.ofatech.technicalcore.domain.guard.DomainException;
 import net.ofatech.technicalcore.domain.line.Face;
 import net.ofatech.technicalcore.domain.liquid.MachineTanks;
+import net.ofatech.technicalcore.domain.signal.Wiring;
 
 /**
  * The job rules every machine follows. Items are always in the slots or inside the job, never in both; contents are in
@@ -84,10 +85,25 @@ public final class Machine<S> implements Device {
                 data.tanks(),
                 data.heat(),
                 data.heatCelsius(),
-                sides);
+                sides,
+                data.wiring());
     }
 
     private boolean paused;
+
+    public void wire(Wiring wiring) {
+        data = new MachineData<>(
+                data.tier(),
+                data.upgrades(),
+                data.paidForTier(),
+                data.energy(),
+                data.jobs(),
+                data.tanks(),
+                data.heat(),
+                data.heatCelsius(),
+                data.sides(),
+                wiring);
+    }
 
     /** A paused machine takes no power. */
     public void pause(boolean pause) {
@@ -393,7 +409,8 @@ public final class Machine<S> implements Device {
                 data.tanks(),
                 heat,
                 heat == 0 ? 0 : celsius,
-                data.sides());
+                data.sides(),
+                data.wiring());
     }
 
     private void give(RecipeHeat given) {
@@ -484,7 +501,8 @@ public final class Machine<S> implements Device {
                 data.tanks(),
                 data.heat(),
                 data.heatCelsius(),
-                data.sides());
+                data.sides(),
+                data.wiring());
         capacity = newCapacity;
     }
 
@@ -509,7 +527,8 @@ public final class Machine<S> implements Device {
                 data.tanks(),
                 data.heat(),
                 data.heatCelsius(),
-                data.sides());
+                data.sides(),
+                data.wiring());
     }
 
     private void change(long energy, List<Job<S>> jobs) {
@@ -522,7 +541,8 @@ public final class Machine<S> implements Device {
                 data.tanks(),
                 data.heat(),
                 data.heatCelsius(),
-                data.sides());
+                data.sides(),
+                data.wiring());
     }
 
     /** What a pipe moved in or out of the tanks. */
@@ -542,6 +562,7 @@ public final class Machine<S> implements Device {
                 tanks.none() ? data.tanks() : tanks.stored(),
                 data.heat(),
                 data.heatCelsius(),
-                data.sides());
+                data.sides(),
+                data.wiring());
     }
 }

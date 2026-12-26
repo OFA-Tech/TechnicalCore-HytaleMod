@@ -1,0 +1,439 @@
+package net.ofatech.technicalcore.application.machine;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonParser;
+import com.google.gson.ToNumberPolicy;
+import com.google.gson.reflect.TypeToken;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import net.ofatech.technicalcore.application.addon.AddonLists;
+import net.ofatech.technicalcore.application.event.DomainEventBus;
+import net.ofatech.technicalcore.domain.energy.PowerKind;
+import net.ofatech.technicalcore.domain.line.BlockPos;
+import net.ofatech.technicalcore.domain.line.Face;
+import net.ofatech.technicalcore.domain.machine.BlockKind;
+import net.ofatech.technicalcore.domain.machine.LineType;
+import net.ofatech.technicalcore.domain.machine.MachineType;
+import net.ofatech.technicalcore.domain.machine.Readout;
+import net.ofatech.technicalcore.domain.machine.RecipeType;
+import net.ofatech.technicalcore.domain.machine.SourceType;
+import net.ofatech.technicalcore.domain.model.PlayerId;
+import net.ofatech.technicalcore.domain.rule.Share;
+import net.ofatech.technicalcore.domain.save.SavedData;
+import net.ofatech.technicalcore.domain.signal.Run;
+import net.ofatech.technicalcore.domain.signal.Signal;
+import net.ofatech.technicalcore.domain.structure.Ground;
+import net.ofatech.technicalcore.domain.structure.Site;
+import net.ofatech.technicalcore.fakes.FakeClashes;
+import net.ofatech.technicalcore.fakes.FakeSettings;
+import net.ofatech.technicalcore.fakes.RecordingLog;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+
+/** A machine that runs by the signal of a switch three blocks north of it. It faces east. */
+class SignalMachineTest {
+
+    private static final BlockPos MACHINE = new BlockPos(0, 0, 0);
+    private static final BlockPos SWITCH = new BlockPos(0, 0, -3);
+    private static final PlayerId OWNER = PlayerId.of(new UUID(1, 2));
+    private static final PlayerId OTHER = PlayerId.of(new UUID(3, 4));
+
+    private final RecordingLog log = new RecordingLog();
+    private final AddonLists lists = new AddonLists(new FakeClashes(), log);
+    private final World world = new World();
+    private final Host host = new Host();
+    private PlacedBlocks<String> blocks = grid();
+
+    SignalMachineTest() {
+        lists.sources()
+                .add(
+                        "test",
+                        "test:source",
+                        0,
+                        () -> SourceType.of(PowerKind.ELECTRICITY, 1_000).rule(view -> Share.FULL));
+        lists.lines().add("test", "test:cable", 0, () -> LineType.of(PowerKind.ELECTRICITY, 1_000, 10_000));
+        lists.machines()
+                .add(
+                        "test",
+                        "test:press",
+                        0,
+                        () -> MachineType.of("Kiln", List.of(MachineType.Tier.of(10_000, 500, Map.of())), 0));
+        lists.recipes()
+                .add(
+                        "test",
+                        "test:bake",
+                        0,
+                        () -> RecipeType.of(
+                                "Kiln",
+                                1_000,
+                                List.of(new RecipeType.Ingredient("dirt", 1)),
+                                List.of(new RecipeType.Result("bar", 1, 1_000))));
+        power();
+        world.on.put(SWITCH, Signal.OFF);
+    }
+
+    @Test
+    void aMachineRunsAlwaysUnlessAPlayerSaysOtherwiseAndAsksNothing() {
+        press(OWNER);
+
+        run(5_000);
+
+        assertThat(host.outputs).containsExactly("bar");
+        assertThat(world.reads).isZero();
+        assertThat(world.asks).isZero();
+    }
+
+    @Test
+    void aMachineSetToNeverKeepsItsJobAndEnergy() {
+        press(OWNER);
+        run(1_000);
+        long paid = readout().paidJoules();
+        assertThat(paid).isPositive();
+
+        assertThat(blocks.setRun(MACHINE, Run.NEVER)).isTrue();
+        run(50);
+        long energy = readout().energy();
+        run(20_000);
+
+        assertThat(readout().reason()).isEqualTo("technicalcore.signal.never");
+        assertThat(readout().paidJoules()).isEqualTo(paid);
+        assertThat(readout().energy()).isEqualTo(energy);
+        assertThat(host.outputs).isEmpty();
+    }
+
+    @ParameterizedTest
+    @EnumSource(
+            value = Run.class,
+            names = {"WITH_SIGNAL", "WITHOUT_SIGNAL"})
+    void itRunsOnlyWhileTheSwitchSaysWhatItsSettingWants(Run setting) {
+        Signal wanted = setting == Run.WITH_SIGNAL ? Signal.ON : Signal.OFF;
+        world.on.put(SWITCH, wanted == Signal.ON ? Signal.OFF : Signal.ON);
+        press(OWNER);
+        assertThat(link(SWITCH)).isTrue();
+        blocks.setRun(MACHINE, setting);
+
+        run(5_000);
+
+        assertThat(readout().reason()).isEqualTo("technicalcore.signal.waits");
+        assertThat(readout().energy()).isZero();
+        assertThat(host.inputs).containsExactly("dirt");
+
+        flip(wanted);
+        run(5_000);
+
+        assertThat(host.outputs).containsExactly("bar");
+    }
+
+    @ParameterizedTest
+    @EnumSource(
+            value = Run.class,
+            names = {"WITH_SIGNAL", "WITHOUT_SIGNAL"})
+    void withNoSwitchChosenNothingStarts(Run setting) {
+        press(OWNER);
+        blocks.setRun(MACHINE, setting);
+
+        run(5_000);
+
+        assertThat(readout().reason()).isEqualTo("technicalcore.signal.unknown");
+        assertThat(readout().energy()).isZero();
+    }
+
+    @ParameterizedTest
+    @EnumSource(
+            value = Run.class,
+            names = {"WITH_SIGNAL", "WITHOUT_SIGNAL"})
+    void aSwitchThatIsGoneOrNotLoadedStopsItAndTheLinkIsKept(Run setting) {
+        linked(setting);
+        run(1_000);
+
+        world.on.remove(SWITCH);
+        world.changes++;
+        run(20_000);
+
+        assertThat(readout().reason()).isEqualTo("technicalcore.signal.unknown");
+        assertThat(host.outputs).isEmpty();
+
+        flip(setting == Run.WITH_SIGNAL ? Signal.ON : Signal.OFF);
+        run(5_000);
+
+        assertThat(host.outputs).containsExactly("bar");
+    }
+
+    @Test
+    void aSwitchFurtherThanTheReachStopsItUntilTheReachIsBack() {
+        linked(Run.WITH_SIGNAL);
+        blocks.signalReach = () -> 2;
+
+        run(5_000);
+
+        assertThat(readout().reason()).isEqualTo("technicalcore.signal.unknown");
+        assertThat(host.outputs).isEmpty();
+
+        blocks.signalReach = () -> 3;
+        run(5_000);
+
+        assertThat(host.outputs).containsExactly("bar");
+    }
+
+    @Test
+    void aRightThatIsTakenAwayStopsItAtOnceWhenClaimsSaySo() {
+        linked(Run.WITH_SIGNAL);
+        run(1_000);
+
+        world.forbidden.add(OWNER);
+        world.claimChanges++;
+        run(100);
+
+        assertThat(readout().reason()).isEqualTo("technicalcore.signal.unknown");
+    }
+
+    @Test
+    void aRightTakenAwayWithoutNoticeIsUsedForTenSecondsAtMost() {
+        linked(Run.WITH_SIGNAL);
+        run(1_000);
+
+        world.forbidden.add(OWNER);
+        run(10_050);
+
+        assertThat(readout().reason()).isEqualTo("technicalcore.signal.unknown");
+    }
+
+    @Test
+    void claimsThatCannotBeReadStopItInTheSameStep() {
+        linked(Run.WITH_SIGNAL);
+        run(1_000);
+
+        world.unreadable = true;
+        run(50);
+
+        assertThat(readout().reason()).isEqualTo("technicalcore.signal.unknown");
+    }
+
+    @Test
+    void aFlipNoCountShowsIsSeenWithinTenSeconds() {
+        linked(Run.WITH_SIGNAL);
+        flip(Signal.OFF);
+        run(1_000);
+
+        world.on.put(SWITCH, Signal.ON);
+        run(15_000);
+
+        assertThat(host.outputs).containsExactly("bar");
+    }
+
+    @Test
+    void theClaimAndTheSwitchAreNotAskedAtEveryStep() {
+        linked(Run.WITH_SIGNAL);
+        flip(Signal.OFF);
+        run(50);
+        int reads = world.reads;
+        int asks = world.asks;
+
+        run(60_000);
+
+        assertThat(world.asks - asks).isBetween(5, 7);
+        assertThat(world.reads - reads).isBetween(5, 7);
+    }
+
+    @Test
+    void aMachineWithoutAnOwnerCannotBeGivenASwitch() {
+        press(null);
+
+        assertThat(link(SWITCH)).isFalse();
+    }
+
+    @Test
+    void aLinkOfAMachineThatLostItsOwnerAnswersNothing() {
+        linked(Run.WITH_SIGNAL);
+        SavedData saved = blocks.unload(MACHINE);
+        Map<String, Object> values = new java.util.HashMap<>(saved.values());
+        values.remove("Owner");
+
+        load(new SavedData(saved.version(), values));
+        run(5_000);
+
+        assertThat(readout().reason()).isEqualTo("technicalcore.signal.unknown");
+    }
+
+    @Test
+    void onlyASwitchInReachThatTheOwnerAndThePlayerMayUseCanBeChosen() {
+        press(OWNER);
+
+        assertThat(blocks.link(MACHINE, new BlockPos(0, 0, -4), OWNER))
+                .as("no switch there")
+                .isFalse();
+        assertThat(blocks.link(MACHINE, MACHINE, OWNER)).as("itself").isFalse();
+        blocks.signalReach = () -> 2;
+        assertThat(blocks.link(MACHINE, SWITCH, OWNER)).as("too far").isFalse();
+        blocks.signalReach = () -> 16;
+        world.forbidden.add(OTHER);
+        assertThat(blocks.link(MACHINE, SWITCH, OTHER)).as("the player may not").isFalse();
+        world.forbidden.add(OWNER);
+        world.forbidden.remove(OTHER);
+        assertThat(blocks.link(MACHINE, SWITCH, OTHER)).as("the owner may not").isFalse();
+        world.forbidden.clear();
+        world.unreadable = true;
+        assertThat(blocks.link(MACHINE, SWITCH, OWNER)).as("claims unreadable").isFalse();
+    }
+
+    @Test
+    void aChosenSwitchCanBeForgotten() {
+        linked(Run.WITH_SIGNAL);
+
+        assertThat(blocks.unlink(MACHINE)).isTrue();
+        run(5_000);
+
+        assertThat(readout().reason()).isEqualTo("technicalcore.signal.unknown");
+    }
+
+    @Test
+    void theSettingAndTheSwitchAreSaved() {
+        linked(Run.WITHOUT_SIGNAL);
+        SavedData saved = blocks.unload(MACHINE);
+
+        load(saved);
+        flip(Signal.ON);
+        run(5_000);
+
+        assertThat(readout().reason()).isEqualTo("technicalcore.signal.waits");
+        flip(Signal.OFF);
+        run(5_000);
+        assertThat(host.outputs).containsExactly("bar");
+    }
+
+    @Test
+    void aMachineSavedBeforeThereWereSignalsRunsAlways() throws IOException {
+        var example = JsonParser.parseString(
+                        Files.readString(Path.of("src/test/resources/saves/machine-before-signals.json")))
+                .getAsJsonObject();
+        Gson gson = new GsonBuilder()
+                .setObjectToNumberStrategy(ToNumberPolicy.LONG_OR_DOUBLE)
+                .create();
+        Map<String, Object> values =
+                gson.fromJson(example.get("values"), new TypeToken<Map<String, Object>>() {}.getType());
+        AddonLists ours = new AddonLists(new FakeClashes(), log);
+        new OwnBlocks(ours, new FakeSettings().api).setup(null);
+        PlacedBlocks<String> old =
+                new PlacedBlocks<>("world", "", ours, new PlacedBlocksTest.TextItems(), new DomainEventBus(log), log);
+
+        old.load(
+                MACHINE,
+                BlockKind.MACHINE,
+                (String) values.get("Type"),
+                new SavedData(example.get("version").getAsInt(), values),
+                Face.EAST,
+                host);
+        old.step(50);
+
+        assertThat(old.readout(MACHINE).orElseThrow().reason()).doesNotStartWith("technicalcore.signal");
+        SavedData again = old.unload(MACHINE);
+        assertThat(again.values()).doesNotContainKeys("Run", "Signal");
+    }
+
+    private PlacedBlocks<String> grid() {
+        return new PlacedBlocks<>("world", "", lists, new PlacedBlocksTest.TextItems(), new DomainEventBus(log), log);
+    }
+
+    private void power() {
+        BlockPos cable = new BlockPos(1, 0, 0);
+        blocks.load(
+                new BlockPos(2, 0, 0), BlockKind.SOURCE, "test:source", null, Face.EAST, new PlacedBlocksTest.Host());
+        blocks.load(cable, BlockKind.LINE, "test:cable", null, Face.EAST, new PlacedBlocksTest.Host());
+    }
+
+    private void press(PlayerId owner) {
+        host.inputs.add("dirt");
+        blocks.load(MACHINE, BlockKind.MACHINE, "test:press", null, Face.EAST, host);
+        if (owner != null) {
+            blocks.own(MACHINE, owner);
+        }
+    }
+
+    private void load(SavedData saved) {
+        blocks.load(MACHINE, BlockKind.MACHINE, "test:press", saved, Face.EAST, host);
+    }
+
+    private void linked(Run setting) {
+        flip(setting == Run.WITHOUT_SIGNAL ? Signal.OFF : Signal.ON);
+        press(OWNER);
+        assertThat(link(SWITCH)).isTrue();
+        blocks.setRun(MACHINE, setting);
+    }
+
+    private boolean link(BlockPos source) {
+        return blocks.link(MACHINE, source, OWNER);
+    }
+
+    private void flip(Signal signal) {
+        world.on.put(SWITCH, signal);
+        world.changes++;
+    }
+
+    private Readout readout() {
+        return blocks.readout(MACHINE).orElseThrow();
+    }
+
+    private void run(int millis) {
+        for (int i = 0; i < millis / 50; i++) {
+            blocks.step(50);
+        }
+    }
+
+    private final class Host extends PlacedBlocksTest.Host {
+        @Override
+        public Ground ground() {
+            return world;
+        }
+    }
+
+    private static final class World implements Ground {
+        private final Map<BlockPos, Signal> on = new java.util.HashMap<>();
+        private final Set<PlayerId> forbidden = new java.util.HashSet<>();
+        private boolean unreadable;
+        private long changes;
+        private long claimChanges;
+        private int reads;
+        private int asks;
+
+        @Override
+        public Site.Cell cell(BlockPos at) {
+            return null;
+        }
+
+        @Override
+        public long changes(BlockPos at) {
+            return changes;
+        }
+
+        @Override
+        public long claimChanges() {
+            return claimChanges;
+        }
+
+        @Override
+        public Site.Land land(PlayerId owner, BlockPos at) {
+            asks++;
+            return forbidden.contains(owner) ? Site.Land.FORBIDDEN : Site.Land.ALLOWED;
+        }
+
+        @Override
+        public boolean claimsReadable() {
+            return !unreadable;
+        }
+
+        @Override
+        public Signal signal(BlockPos at) {
+            reads++;
+            return on.getOrDefault(at, Signal.UNKNOWN);
+        }
+    }
+}

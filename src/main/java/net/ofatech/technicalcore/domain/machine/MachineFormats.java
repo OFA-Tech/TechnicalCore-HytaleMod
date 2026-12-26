@@ -10,6 +10,7 @@ import java.util.function.Function;
 import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 import net.ofatech.technicalcore.domain.guard.DomainException;
+import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.line.Face;
 import net.ofatech.technicalcore.domain.liquid.ContentAmount;
 import net.ofatech.technicalcore.domain.liquid.MachineTanks;
@@ -17,6 +18,8 @@ import net.ofatech.technicalcore.domain.liquid.TankData;
 import net.ofatech.technicalcore.domain.model.PlayerId;
 import net.ofatech.technicalcore.domain.save.SaveFormat;
 import net.ofatech.technicalcore.domain.save.SavedData;
+import net.ofatech.technicalcore.domain.signal.Run;
+import net.ofatech.technicalcore.domain.signal.Wiring;
 
 /** How machines, generators and batteries are saved. */
 public final class MachineFormats {
@@ -55,8 +58,9 @@ public final class MachineFormats {
                 // Version 2 may hold contents in a job, version 3 in tanks, version 4 a memory and finished jobs. An
                 // older jar would drop them, so it reads them as too new. Version 5 names the kind of power, version 6
                 // may
-                // hold heat, version 7 sides, version 8 the time a structure was completed.
+                // hold heat, version 7 sides, version 8 the time a structure was completed, version 9 when it runs.
                 List.of(
+                        UnaryOperator.identity(),
                         UnaryOperator.identity(),
                         UnaryOperator.identity(),
                         UnaryOperator.identity(),
@@ -86,6 +90,13 @@ public final class MachineFormats {
                     if (!data.sides().isEmpty()) {
                         values.put("Sides", sides(data.sides()));
                     }
+                    if (data.wiring().run() != Run.ALWAYS) {
+                        values.put("Run", data.wiring().run().name());
+                    }
+                    BlockPos source = data.wiring().source();
+                    if (source != null) {
+                        values.put("Signal", Map.of("X", source.x(), "Y", source.y(), "Z", source.z()));
+                    }
                 },
                 values -> new MachineData<>(
                         Math.toIntExact(number(values, "Tier")),
@@ -96,7 +107,21 @@ public final class MachineFormats {
                         contents(values, "Tanks", MachineFormats::tank),
                         values.get("Heat") == null ? 0 : number(values, "Heat"),
                         values.get("HeatAt") == null ? 0 : Math.toIntExact(number(values, "HeatAt")),
-                        readSides((Map<?, ?>) values.get("Sides"))));
+                        readSides((Map<?, ?>) values.get("Sides")),
+                        readWiring(values)));
+    }
+
+    private static Wiring readWiring(Map<String, Object> values) {
+        Object run = values.get("Run");
+        Map<?, ?> source = (Map<?, ?>) values.get("Signal");
+        return new Wiring(
+                run == null ? Run.ALWAYS : Run.valueOf((String) run),
+                source == null
+                        ? null
+                        : new BlockPos(
+                                Math.toIntExact(number(source, "X")),
+                                Math.toIntExact(number(source, "Y")),
+                                Math.toIntExact(number(source, "Z"))));
     }
 
     private static Map<String, Object> sides(Map<String, Map<Face, SideMode>> sides) {

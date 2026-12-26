@@ -50,6 +50,19 @@ final class HytaleGround implements Ground {
     }
 
     @Override
+    public boolean claimsReadable() {
+        try {
+            return ControlCoreApi.get().claims().problem().isEmpty();
+        } catch (RuntimeException | LinkageError e) {
+            // Not reset on success here: a claim question that works resets it.
+            if (failed.compareAndSet(false, true)) {
+                log.warn("The claims cannot be asked, so what needs them waits: " + e);
+            }
+            return false;
+        }
+    }
+
+    @Override
     public Site.Land land(PlayerId owner, BlockPos at) {
         if (!grid.isMainChunkGrid()) {
             return Site.Land.UNKNOWN;
@@ -68,7 +81,7 @@ final class HytaleGround implements Ground {
             return land;
         } catch (RuntimeException | LinkageError e) {
             if (failed.compareAndSet(false, true)) {
-                log.warn("The claim at " + at + " cannot be asked, so the structure there waits: " + e);
+                log.warn("The claim at " + at + " cannot be asked, so what needs it there waits: " + e);
             }
             return Site.Land.UNKNOWN;
         }

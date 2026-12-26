@@ -5,6 +5,7 @@ import java.util.Map;
 import net.ofatech.technicalcore.domain.guard.DomainException;
 import net.ofatech.technicalcore.domain.line.Face;
 import net.ofatech.technicalcore.domain.liquid.MachineTanks;
+import net.ofatech.technicalcore.domain.signal.Wiring;
 
 /**
  * What a machine saves.
@@ -16,6 +17,7 @@ import net.ofatech.technicalcore.domain.liquid.MachineTanks;
  * @param heat joules that delivered jobs give off and no line has taken yet
  * @param heatCelsius how hot that heat is
  * @param sides by channel id, the faces set by name; any other face is off if it is closed and both ways if not
+ * @param wiring when it runs, and the switch it listens to
  */
 public record MachineData<S>(
         int tier,
@@ -26,7 +28,8 @@ public record MachineData<S>(
         List<MachineTanks.Stored> tanks,
         long heat,
         int heatCelsius,
-        Map<String, Map<Face, SideMode>> sides) {
+        Map<String, Map<Face, SideMode>> sides,
+        Wiring wiring) {
 
     public MachineData(
             int tier,
@@ -37,7 +40,7 @@ public record MachineData<S>(
             List<MachineTanks.Stored> tanks,
             long heat,
             int heatCelsius) {
-        this(tier, upgrades, paidForTier, energy, jobs, tanks, heat, heatCelsius, Map.of());
+        this(tier, upgrades, paidForTier, energy, jobs, tanks, heat, heatCelsius, Map.of(), Wiring.ALWAYS);
     }
 
     public MachineData(

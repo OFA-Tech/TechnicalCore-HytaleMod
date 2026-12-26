@@ -46,6 +46,8 @@ import net.ofatech.technicalcore.domain.pipe.Spread;
 import net.ofatech.technicalcore.domain.rotation.ConverterData;
 import net.ofatech.technicalcore.domain.rotation.ConverterSave;
 import net.ofatech.technicalcore.domain.save.SavedData;
+import net.ofatech.technicalcore.domain.signal.Run;
+import net.ofatech.technicalcore.domain.signal.Wiring;
 import net.ofatech.technicalcore.fakes.FakeClashes;
 import net.ofatech.technicalcore.fakes.FakeSettings;
 import net.ofatech.technicalcore.fakes.RecordingLog;
@@ -175,7 +177,8 @@ class ExampleSavesTest {
                 List.of(),
                 0,
                 0,
-                Map.of("items", Map.of(Face.UP, SideMode.IN, Face.DOWN, SideMode.OUT)));
+                Map.of("items", Map.of(Face.UP, SideMode.IN, Face.DOWN, SideMode.OUT)),
+                new Wiring(Run.WITH_SIGNAL, new BlockPos(0, 1, -3)));
     }
 
     /** Loads one block into a world of its own and saves it again. */

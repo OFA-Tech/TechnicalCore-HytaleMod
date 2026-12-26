@@ -1,0 +1,40 @@
+{
+  "values": {
+    "Energy": 900,
+    "Jobs": [
+      {
+        "Joules": 1000,
+        "Paid": 400,
+        "Chances": [
+          100,
+          25
+        ],
+        "Results": [
+          "bar",
+          "slag"
+        ],
+        "Ingredients": [
+          "ore"
+        ]
+      }
+    ],
+    "Owner": "00000000-0000-0001-0000-000000000002",
+    "PaidForTier": [
+      "plate"
+    ],
+    "Private": true,
+    "Sides": {
+      "items": {
+        "DOWN": "OUT",
+        "UP": "IN"
+      }
+    },
+    "Tier": 1,
+    "Type": "technicalcore:electric_furnace",
+    "Upgrades": [
+      "TechnicalCore_Upgrade_Speed",
+      "TechnicalCore_Upgrade_Energy"
+    ]
+  },
+  "version": 8
+}

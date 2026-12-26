@@ -124,6 +124,8 @@ import net.ofatech.technicalcore.domain.rule.SourceRule;
 import net.ofatech.technicalcore.domain.save.Loaded;
 import net.ofatech.technicalcore.domain.save.SaveFormat;
 import net.ofatech.technicalcore.domain.save.SavedData;
+import net.ofatech.technicalcore.domain.signal.Run;
+import net.ofatech.technicalcore.domain.signal.Signal;
 import net.ofatech.technicalcore.domain.structure.Check;
 import net.ofatech.technicalcore.domain.structure.Ground;
 import net.ofatech.technicalcore.domain.structure.Holdings;
@@ -1348,6 +1350,77 @@ public final class PlacedBlocks<S> {
         private int cold;
 
         private Readout.Missing missing;
+        /** Why its run setting keeps it still, as a text key, or empty. */
+        private String stopped = "";
+
+        /** The kept answers about its switch, asked again at these times or when the game says something changed. */
+        private Site.Land heardLand;
+
+        private Signal heard;
+        private long landAt;
+        private long heardAt;
+        private long heardClaims;
+        private long heardChanges;
+
+        private void wire(BlockPos pos, Block<S> block, BlockPos source) {
+            machine.wire(machine.data().wiring().from(source));
+            forgetSignal();
+            save(pos, block);
+        }
+
+        private void forgetSignal() {
+            heard = null;
+            heardLand = null;
+        }
+
+        private String stoppedNow() {
+            Run run = machine.data().wiring().run();
+            if (run == Run.ALWAYS) {
+                return "";
+            }
+            if (run == Run.NEVER) {
+                return "technicalcore.signal.never";
+            }
+            Signal signal = signal();
+            if (signal == Signal.UNKNOWN) {
+                return "technicalcore.signal.unknown";
+            }
+            return (signal == Signal.ON) == (run == Run.WITH_SIGNAL) ? "" : "technicalcore.signal.waits";
+        }
+
+        private Signal signal() {
+            BlockPos offset = machine.data().wiring().source();
+            Ground ground = host.ground();
+            PlayerId owner = blocks.get(pos).access.owner();
+            if (offset == null || ground == null || owner == null || !ground.claimsReadable()) {
+                forgetSignal();
+                return Signal.UNKNOWN;
+            }
+            BlockPos source = new BlockPos(pos.x() + offset.x(), pos.y() + offset.y(), pos.z() + offset.z());
+            if (!inReach(pos, source)) {
+                forgetSignal();
+                return Signal.UNKNOWN;
+            }
+            long claims = ground.claimChanges();
+            if (heardLand == null || claims != heardClaims || clock >= landAt) {
+                // The first wait is shorter by a different amount for each block, so they do not all ask together.
+                landAt = clock + (heardLand == null ? 1 + Math.floorMod(pos.hashCode(), CHECK_MILLIS) : CHECK_MILLIS);
+                heardClaims = claims;
+                heardLand = ground.land(owner, source);
+            }
+            if (heardLand != Site.Land.ALLOWED) {
+                heard = null;
+                return Signal.UNKNOWN;
+            }
+            long changed = ground.changes(source);
+            if (heard == null || changed != heardChanges || clock >= heardAt) {
+                heardAt = clock + (heard == null ? 1 + Math.floorMod(pos.hashCode(), CHECK_MILLIS) : CHECK_MILLIS);
+                heardChanges = changed;
+                heard = ground.signal(source);
+            }
+            return heard;
+        }
+
         /** When this structure was completed, saved; 0 while it is not. */
         private long since;
         /** Null until looked at. */
@@ -1527,7 +1600,6 @@ public final class PlacedBlocks<S> {
             if (structure != check.state()) {
                 structure = check.state();
                 sleep = null;
-                machine.pause(structure != Check.State.COMPLETE);
             }
             return since != before;
         }
@@ -1544,8 +1616,12 @@ public final class PlacedBlocks<S> {
             return sum;
         }
 
-        private boolean paused() {
+        private boolean unbuilt() {
             return structure != null && structure != Check.State.COMPLETE;
+        }
+
+        private boolean paused() {
+            return unbuilt() || !stopped.isEmpty();
         }
 
         @Override
@@ -1556,12 +1632,22 @@ public final class PlacedBlocks<S> {
                 sleep = null;
                 lookAt = clock;
             }
+            String stoppedBefore = stopped;
+            stopped = stoppedNow();
+            if (!stoppedBefore.isEmpty() && stopped.isEmpty()) {
+                // It may start work now, so no older answer about its structure will do.
+                sleep = null;
+                lookAt = clock;
+            }
             boolean completed = look(sleeping || paused());
+            machine.pause(paused());
             if (paused()) {
                 state = MachineState.IDLE;
-                waits = structure == Check.State.CANNOT_TELL
-                        ? "technicalcore.structure.unknown"
-                        : "technicalcore.structure.incomplete";
+                waits = !unbuilt()
+                        ? stopped
+                        : structure == Check.State.CANNOT_TELL
+                                ? "technicalcore.structure.unknown"
+                                : "technicalcore.structure.incomplete";
                 heatAllowed = 0;
                 return completed;
             }
@@ -2503,6 +2589,9 @@ public final class PlacedBlocks<S> {
 
     private final String world;
     private final String gridId;
+    /** How many blocks a link to a switch reaches along each axis. It becomes a setting with the switch block. */
+    IntSupplier signalReach = () -> 16;
+
     /** Gives 0 to 999 for a chance result. Tests replace it. */
     IntSupplier dice = () -> ThreadLocalRandom.current().nextInt(1_000);
 
@@ -3510,6 +3599,60 @@ public final class PlacedBlocks<S> {
         machine.machine.setSide(channel, face, mode);
         facesChanged(pos, block);
         return true;
+    }
+
+    /** @return whether there is a working machine here */
+    public boolean setRun(BlockPos pos, Run run) {
+        Block<S> block = blocks.get(pos);
+        if (block == null || !(block.body instanceof MachineBody machine)) {
+            return false;
+        }
+        machine.machine.wire(machine.machine.data().wiring().with(run));
+        save(pos, block);
+        return true;
+    }
+
+    /**
+     * Makes the machine listen to a switch.
+     *
+     * @param by the player who chose it, who must be allowed to use it just as the machine's owner must
+     * @return whether it listens now
+     */
+    public boolean link(BlockPos pos, BlockPos source, PlayerId by) {
+        Block<S> block = blocks.get(pos);
+        if (block == null || !(block.body instanceof MachineBody machine) || by == null) {
+            return false;
+        }
+        Ground ground = machine.host.ground();
+        PlayerId owner = block.access.owner();
+        if (ground == null
+                || owner == null
+                || !ground.claimsReadable()
+                || !inReach(pos, source)
+                || ground.signal(source) == Signal.UNKNOWN
+                || ground.land(owner, source) != Site.Land.ALLOWED
+                || ground.land(by, source) != Site.Land.ALLOWED) {
+            return false;
+        }
+        machine.wire(pos, block, new BlockPos(source.x() - pos.x(), source.y() - pos.y(), source.z() - pos.z()));
+        return true;
+    }
+
+    /** @return whether there is a machine here, which now listens to no switch */
+    public boolean unlink(BlockPos pos) {
+        Block<S> block = blocks.get(pos);
+        if (block == null || !(block.body instanceof MachineBody machine)) {
+            return false;
+        }
+        machine.wire(pos, block, null);
+        return true;
+    }
+
+    private boolean inReach(BlockPos from, BlockPos to) {
+        int reach = signalReach.getAsInt();
+        return Math.abs(to.x() - from.x()) <= reach
+                && Math.abs(to.y() - from.y()) <= reach
+                && Math.abs(to.z() - from.z()) <= reach;
     }
 
     private void facesChanged(BlockPos pos, Block<S> block) {

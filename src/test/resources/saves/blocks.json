@@ -69,18 +69,18 @@
       "Energy": 900,
       "Jobs": [
         {
-          "Joules": 1000,
-          "Paid": 400,
-          "Chances": [
-            100,
-            25
-          ],
           "Results": [
             "bar",
             "slag"
           ],
           "Ingredients": [
             "ore"
+          ],
+          "Joules": 1000,
+          "Paid": 400,
+          "Chances": [
+            100,
+            25
           ]
         }
       ],
@@ -89,11 +89,17 @@
         "plate"
       ],
       "Private": true,
+      "Run": "WITH_SIGNAL",
       "Sides": {
         "items": {
           "DOWN": "OUT",
           "UP": "IN"
         }
+      },
+      "Signal": {
+        "X": 0,
+        "Y": 1,
+        "Z": -3
       },
       "Tier": 1,
       "Type": "technicalcore:electric_furnace",
@@ -102,7 +108,7 @@
         "TechnicalCore_Upgrade_Energy"
       ]
     },
-    "version": 8
+    "version": 9
   },
   "technicalcore:electric_heater": {
     "values": {
