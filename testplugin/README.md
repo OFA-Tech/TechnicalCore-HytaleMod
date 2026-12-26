@@ -46,63 +46,43 @@ Use a new test world. A player needs operator rights.
 
 An empty server keeps ticking its world and unloads areas (seen on 2026-12-24).
 
-## One sitting: tests T8, T6 and T1
+## One sitting: liquid, text and ship tests
 
-One account, one new world that may be destroyed, in this order. It needs one server start and one restart.
+Do these in order, top to bottom. You need one account and one world that may be destroyed, and you restart the server
+once. Nothing here has been run yet, so a step that fails is a result: write down what happened and go on.
 
-1. Do **T8** (the look line and the label), away from blocks 0 to 31 (x and z).
-2. Do **T6** (water), also away from blocks 0 to 31.
-3. Switch the look line **on** again and leave it on.
-4. Do **T1** (the ship), steps 1 to 5. After rejoining in step 5 the look line must be gone.
-5. Do T1 step 6. After the restart there is no label and no ship, and no water where you removed it.
+`C>` means type it in the server window, without `/`. `G>` means type it in the game chat. The commands below assume the
+world is called `default`, which is the name a new server gives it.
 
-## Look line and label (TC-202, test T8)
+| # | Do | You should see | Write down |
+|---|---|---|---|
+| 1 | If the folder `testplugin\run\universe` exists, rename it to `universe-old` | | |
+| 2 | In the repo folder: `.\gradlew.bat -p testplugin runServer` | The server starts | Every error line that names `TCProbe` or `TechnicalCoreProbe` |
+| 3 | `C> auth login device`, then finish it in the browser | The login is accepted | |
+| 4 | Join the server from the game (address `localhost`). Then `C> op add <your name>` | You are in a new world and are an operator | |
+| 5 | Walk to the area where x and z are both between 0 and 31, and look around | | Take screenshots of what stands there. Then go well away from it until step 18 |
+| 6 | `G> /tcprobe look` | A line at the top left names the block under your crosshair and its position | |
+| 7 | Look at five different blocks, near and far, then at the sky | The name matches the block each time; the sky says `nothing within 32 blocks` | Wrong names and flicker |
+| 8 | Look at a block, `G> /tcprobe label` | "TCProbe label" stands over that block | |
+| 9 | Walk away until you cannot read it, then look at it from behind a wall | | The distance, and whether it shows through the wall |
+| 10 | `G> /tcprobe label`, then `G> /tcprobe look` | The label and the line are both gone | Anything that stays |
+| 11 | Stand on flat ground with 5 free blocks ahead. `G> /tcprobe water place throwaway` | Water shows 5 blocks ahead at your feet. If it says the place is not air, turn and try again | What the chat says |
+| 12 | Watch for half a minute | The water flows outwards | How far it goes |
+| 13 | `G> /tcprobe water remove`, watch for half a minute | The source is gone and the flowed water drains. Always do this before the server stops | Any water that stays |
+| 14 | `G> /tcprobe look` (leave it on) | The line is back | |
+| 15 | Stand on flat ground. `G> /tcprobe ship make throwaway` | A 5x5 stone floor with a post and a chest, named "TCProbe ship", 10 blocks ahead. The server window says `Ship grid asked for column 0 0` | Which of floor, post, chest and name you see |
+| 16 | Jump onto the floor and walk. Then stand still and `G> /tcprobe ship move 20` | You walk on it without being pulled back or hurt, and you travel 20 blocks east in 20 seconds | Whether you fall through, get pulled back, or are left behind |
+| 17 | On the floor: open the chest, then place and break a block | All three work | Which do not |
+| 18 | Stand on the floor and leave the game. `C> tcprobe ship move 20 --world=default`. Wait 20 seconds and join again | Probably you are where you left and the ship has moved on. The look line is gone | Where you appear, and whether the line is gone |
+| 19 | `C> tcprobe ship remove --world=default`, then `C> stop`, start the server again (step 2) and join | The ship is removed and the server stops and starts | Error lines |
+| 20 | Go to the area from step 5, then to the places of the label and the water | The area matches your screenshots. No ship, no label, no water | Every difference |
 
-| # | Type | Pass |
-|---|---|---|
-| 1 | `/tcprobe look` | A line at the top left names the block under your crosshair and its position |
-| 2 | Look at five different blocks, near and far, then at the sky | The name always matches, without flicker; the sky says `nothing within 32 blocks` |
-| 3 | Look at a block, `/tcprobe label` | "TCProbe label" stands over that block |
-| 4 | Walk away until you cannot read it, then look from behind a wall | Write down the distance, and whether it shows through the wall |
-| 5 | `/tcprobe label`, then `/tcprobe look` | Both are gone |
+If the window says `No ship in this world` in step 18, or `The ship's entity is gone without a remove command`, write
+that down.
 
-The probe keeps the label's area awake, so a label that disappears far away is how the game draws it.
-
-## Water set by code (TC-200, test T6)
-
-It writes to the world **without asking any claim**, which is why it needs the word `throwaway`.
-
-| # | Type | Pass |
-|---|---|---|
-| 1 | Stand on flat ground with 5 free blocks ahead; `/tcprobe water place throwaway` | Water shows 5 blocks ahead at your feet |
-| 2 | Watch for half a minute | It flows outwards |
-| 3 | `/tcprobe water remove`, watch for half a minute | The source is gone and the flowed water drains. Write down any that stays |
-
-If the place is not air it says so and writes nothing: turn or move. The probe forgets its water at a restart, so remove
-it first.
-
-## The moving-block probe (TC-195, test T1)
-
-Makes a second block grid tied to an entity: a 5x5 stone floor with a post in one corner and a chest in another.
-The design and what each failure would mean are in `plans/designs/moving-blocks-t1.md`. Nothing has been run.
-
-**Use a new world that may be destroyed.** The server marks every part of the grid never to be saved, but that is
-source reading: step 6 is what proves it. Before step 1, note what stands at blocks 0 to 31 (x and z).
-
-`<world>` is the world's name: `default` on a new server. In game, type the commands with a `/` in front; in the
-server console, without.
-
-| # | Type | Pass |
-|---|---|---|
-| 1 | In game: `/tcprobe ship make throwaway` | A floor and the name "TCProbe ship" appear 10 blocks ahead; the log says `Ship grid asked for column 0 0` |
-| 2 | Nothing: jump onto the floor and walk | You stand and walk, no pull-back, no damage |
-| 3 | Stand still on it; in game: `/tcprobe ship move 20` | You travel with it, 20 blocks east in 20 seconds |
-| 4 | Nothing: open the chest, place and break a block on the floor | All three work |
-| 5 | Stand on it, leave the game. In the server console: `tcprobe ship move 20 --world=<world>`. Wait 20 seconds, join again | Write down where you appear (expected: left behind) |
-| 6 | In the console: `tcprobe ship remove --world=<world>`. Stop the server, start it, visit blocks 0 to 31 | No ship, and the world there is as it was |
-
-If the console says `No ship in this world` in step 5, or the log says `The ship's entity is gone without a remove
-command`, write that down: it is a result too, not a failed step.
+The water is written **without asking any claim**, and the probe forgets it at a restart. The label's area is kept awake,
+so a label that vanishes far away is how the game draws it. The ship design and what each failure would mean for the
+ship engine are in `plans/designs/moving-blocks-t1.md`; the tests are T8 (look ray and label), T6 (water) and T1 (ship).
 
 ## Checks
 
