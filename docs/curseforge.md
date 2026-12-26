@@ -17,7 +17,7 @@ work together.
 
 ## What is built
 
-- **Electric power:** generator, solar panel, cable, battery, electric furnace and electric heater.
+- **Electric power:** generator, solar panel, cable, battery, electric furnace, crusher, alloy smelter and electric heater.
 - **Turning power:** shafts, gears, a gearbox, engine, windmill, water wheel, hand crank, and a converter to and from
   electric power.
 - **Heat and steam:** firebox, lava collector, heat pipe, boiler, steam engine and turbine.

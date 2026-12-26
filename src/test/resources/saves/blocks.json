@@ -1,4 +1,50 @@
 {
+  "technicalcore:alloy_smelter": {
+    "values": {
+      "Energy": 900,
+      "Jobs": [
+        {
+          "Ingredients": [
+            "ore"
+          ],
+          "Results": [
+            "bar",
+            "slag"
+          ],
+          "Chances": [
+            100,
+            25
+          ],
+          "Paid": 400,
+          "Joules": 1000
+        }
+      ],
+      "Owner": "00000000-0000-0001-0000-000000000002",
+      "PaidForTier": [
+        "plate"
+      ],
+      "Private": true,
+      "Run": "WITH_SIGNAL",
+      "Sides": {
+        "items": {
+          "DOWN": "OUT",
+          "UP": "IN"
+        }
+      },
+      "Signal": {
+        "X": 0,
+        "Y": 1,
+        "Z": -3
+      },
+      "Tier": 1,
+      "Type": "technicalcore:alloy_smelter",
+      "Upgrades": [
+        "TechnicalCore_Upgrade_Speed",
+        "TechnicalCore_Upgrade_Energy"
+      ]
+    },
+    "version": 10
+  },
   "technicalcore:battery": {
     "values": {
       "Energy": 1234,
@@ -64,24 +110,70 @@
     },
     "version": 4
   },
-  "technicalcore:electric_furnace": {
+  "technicalcore:crusher": {
     "values": {
       "Energy": 900,
       "Jobs": [
         {
-          "Joules": 1000,
-          "Paid": 400,
-          "Chances": [
-            100,
-            25
+          "Ingredients": [
+            "ore"
           ],
           "Results": [
             "bar",
             "slag"
           ],
+          "Chances": [
+            100,
+            25
+          ],
+          "Paid": 400,
+          "Joules": 1000
+        }
+      ],
+      "Owner": "00000000-0000-0001-0000-000000000002",
+      "PaidForTier": [
+        "plate"
+      ],
+      "Private": true,
+      "Run": "WITH_SIGNAL",
+      "Sides": {
+        "items": {
+          "DOWN": "OUT",
+          "UP": "IN"
+        }
+      },
+      "Signal": {
+        "X": 0,
+        "Y": 1,
+        "Z": -3
+      },
+      "Tier": 1,
+      "Type": "technicalcore:crusher",
+      "Upgrades": [
+        "TechnicalCore_Upgrade_Speed",
+        "TechnicalCore_Upgrade_Energy"
+      ]
+    },
+    "version": 10
+  },
+  "technicalcore:electric_furnace": {
+    "values": {
+      "Energy": 900,
+      "Jobs": [
+        {
           "Ingredients": [
             "ore"
-          ]
+          ],
+          "Results": [
+            "bar",
+            "slag"
+          ],
+          "Chances": [
+            100,
+            25
+          ],
+          "Paid": 400,
+          "Joules": 1000
         }
       ],
       "Owner": "00000000-0000-0001-0000-000000000002",

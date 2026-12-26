@@ -2,6 +2,12 @@
 
 *Not yet tested in game.*
 
+## What our machines make
+
+- **Electric furnace:** what Hytale's furnace makes.
+- **Crusher:** cobblestone into gravel, and gravel into sand.
+- **Alloy smelter:** a copper bar and an iron bar into 2 bronze bars.
+
 ## Sides
 
 On a machine's screen, choose what the six face buttons set: items, liquids, gases, electricity or heat. Items,

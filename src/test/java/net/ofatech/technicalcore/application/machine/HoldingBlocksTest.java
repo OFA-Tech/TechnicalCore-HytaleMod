@@ -68,6 +68,8 @@ class HoldingBlocksTest {
 
     enum Holder {
         electric_furnace(BlockKind.MACHINE, 700),
+        crusher(BlockKind.MACHINE, 700),
+        alloy_smelter(BlockKind.MACHINE, 700),
         block_breaker(BlockKind.DIGGER, 1_200),
         block_placer(BlockKind.DIGGER, 1_200),
         generator(BlockKind.SOURCE, 1_500),
@@ -89,6 +91,16 @@ class HoldingBlocksTest {
 
         String type() {
             return "technicalcore:" + name();
+        }
+
+        /** What one job of the machine takes. */
+        List<String> job() {
+            return switch (this) {
+                case electric_furnace -> List.of("ore");
+                case crusher -> List.of("Rock_Stone_Cobble");
+                case alloy_smelter -> List.of("Ingredient_Bar_Copper", "Ingredient_Bar_Iron");
+                default -> List.of();
+            };
         }
     }
 
@@ -124,9 +136,9 @@ class HoldingBlocksTest {
             assertThat(steady.holdings()).as("it did its work").isNotEqualTo(new World(holder).holdings());
         }
         assertThat(restarted.holdings()).isEqualTo(steady.holdings());
-        if (holder == Holder.electric_furnace) {
+        if (!holder.job().isEmpty()) {
             assertThat(restarted.blocks.remove(restarted.subject).orElseThrow().drops())
-                    .filteredOn(item -> !item.equals("ore"))
+                    .filteredOn(item -> !holder.job().contains(item))
                     .containsExactlyInAnyOrder(SPEED, ENERGY);
         }
     }
@@ -159,13 +171,16 @@ class HoldingBlocksTest {
             RecordingLog log = new RecordingLog();
             blocks = new PlacedBlocks<>("world", "", lists, new TextItems(), new DomainEventBus(log), log);
             subject = switch (holder) {
-                case electric_furnace, block_breaker, block_placer -> at(2);
+                case electric_furnace, crusher, alloy_smelter, block_breaker, block_placer -> at(2);
                 default -> at(0);
             };
             switch (holder) {
-                case electric_furnace -> {
+                case electric_furnace, crusher, alloy_smelter -> {
                     powered();
-                    place(2, holder.kind, holder.type(), null).inputs.addAll(List.of("ore", "ore", "ore"));
+                    var inputs = place(2, holder.kind, holder.type(), null).inputs;
+                    for (int i = 0; i < 3; i++) {
+                        inputs.addAll(holder.job());
+                    }
                     // Upgrades are items the machine holds too.
                     List.of(SPEED, ENERGY)
                             .forEach(item -> assertThat(blocks.addUpgrade(subject, item, purse())
@@ -285,9 +300,13 @@ class HoldingBlocksTest {
         void assertNothingLostOrDoubled(SavedData before, PlacedBlocks.Removed<String> removed) {
             PlacedBlocksTest.Host host = host();
             switch (holder) {
-                case electric_furnace -> {
-                    assertThat(removed.drops()).as("a job was running").containsExactlyInAnyOrder("ore", SPEED, ENERGY);
-                    assertThat(host.inputs.size() + host.outputs.size()).isEqualTo(2);
+                case electric_furnace, crusher, alloy_smelter -> {
+                    var held = new ArrayList<>(holder.job());
+                    held.addAll(List.of(SPEED, ENERGY));
+                    assertThat(removed.drops()).as("a job was running").containsExactlyInAnyOrderElementsOf(held);
+                    // Three jobs went in and one is running; a finished job leaves its results.
+                    assertThat(host.inputs.size() + host.outputs.size())
+                            .isEqualTo(2 * holder.job().size());
                 }
                 case block_breaker -> {
                     assertThat(host.outputs.size() + changer.world.size()).isEqualTo(1);

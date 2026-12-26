@@ -39,6 +39,8 @@ class BlockModelsTest {
             "BlockTextures/Wood_Lightwood_Planks.png",
             "BlockTextures/Wood_Softwood_Planks_Side.png",
             "Icons/ItemsGenerated/Bench_Furnace_Simple.png",
+            "Icons/ItemsGenerated/Bench_Furnace.png",
+            "Icons/ItemsGenerated/Bench_Salvage.png",
             "Icons/ItemsGenerated/Deco_Lever.png",
             "Icons/ItemsGenerated/Furniture_Village_Crate.png",
             "Icons/ItemsGenerated/Glass_Test_Blue.png",

@@ -45,12 +45,14 @@ class BlockFilesTest {
     void shipsOurBlocksAndTheUpgrade() {
         assertThat(items.keySet())
                 .containsExactly(
+                        "TechnicalCore_Alloy_Smelter",
                         "TechnicalCore_Battery",
                         "TechnicalCore_Block_Breaker",
                         "TechnicalCore_Block_Placer",
                         "TechnicalCore_Boiler",
                         "TechnicalCore_Cable",
                         "TechnicalCore_Converter",
+                        "TechnicalCore_Crusher",
                         "TechnicalCore_Electric_Furnace",
                         "TechnicalCore_Electric_Heater",
                         "TechnicalCore_Engine",

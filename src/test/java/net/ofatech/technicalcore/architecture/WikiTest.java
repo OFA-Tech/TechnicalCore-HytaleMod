@@ -43,7 +43,8 @@ class WikiTest {
             "Ingredient_Bolt_Linen", "Linen Bolt",
             "Tool_Pickaxe_Iron", "Iron Pickaxe",
             "Bench_Furnace", "Furnace",
-            "Wood_Trunk", "Wood Trunk");
+            "Wood_Trunk", "Wood Trunk",
+            "Rock_Stone_Cobble", "Cobblestone");
 
     private static List<Path> pages() throws IOException {
         try (Stream<Path> all = Files.list(WIKI)) {

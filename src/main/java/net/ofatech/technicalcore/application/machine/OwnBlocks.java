@@ -4,6 +4,7 @@ import com.google.auto.service.AutoService;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 import net.ofatech.controlcore.api.SettingsApi;
 import net.ofatech.controlcore.domain.model.settings.SettingDefinition;
 import net.ofatech.controlcore.domain.model.settings.SettingType;
@@ -18,6 +19,7 @@ import net.ofatech.technicalcore.domain.liquid.TankType;
 import net.ofatech.technicalcore.domain.machine.DiggerType;
 import net.ofatech.technicalcore.domain.machine.LineType;
 import net.ofatech.technicalcore.domain.machine.MachineType;
+import net.ofatech.technicalcore.domain.machine.RecipeType;
 import net.ofatech.technicalcore.domain.machine.SourceType;
 import net.ofatech.technicalcore.domain.machine.StoreType;
 import net.ofatech.technicalcore.domain.machine.UpgradeType;
@@ -127,6 +129,8 @@ public final class OwnBlocks implements FeatureModule {
         int turbineSpeed =
                 number("turbine-speed", 60, LineSpeed.MAX_RPM, "Steam turbine: top speed (turns per minute)");
         lists.signalReach(number("signal-reach", 16, 64, "Signals: how far a machine reaches a switch (blocks)"));
+        int crusherWatts = number("crusher-watts", 500, MOST, "Crusher: power (W)");
+        int alloyWatts = number("alloy-smelter-watts", 500, MOST, "Alloy smelter: power (W)");
         int breakerWatts = number("breaker-watts", 1_000, MOST, "Block breaker: power (W)");
         int placerWatts = number("placer-watts", 500, MOST, "Block placer: power (W)");
         int speedPercent = number("speed-percent", 50, 1_000, "Speed upgrade: extra speed (%)");
@@ -146,7 +150,20 @@ public final class OwnBlocks implements FeatureModule {
                 .add(MOD, MOD + ":cable", 0, () -> LineType.of(PowerKind.ELECTRICITY, cableJoules, cableWatts)));
         added.add(lists.stores()
                 .add(MOD, MOD + ":battery", 0, () -> StoreType.of(PowerKind.ELECTRICITY, batteryJoules, batteryWatts)));
-        added.add(lists.machines().add(MOD, MOD + ":electric_furnace", 0, () -> furnace(furnaceWatts)));
+        added.add(lists.machines().add(MOD, MOD + ":electric_furnace", 0, () -> machine("Furnace", furnaceWatts)));
+        added.add(lists.machines().add(MOD, MOD + ":crusher", 0, () -> machine("TechnicalCore_Crusher", crusherWatts)));
+        added.add(lists.machines()
+                .add(MOD, MOD + ":alloy_smelter", 0, () -> machine("TechnicalCore_Alloy_Smelter", alloyWatts)));
+        added.add(recipe("cobble_to_gravel", "TechnicalCore_Crusher", 2_000, "Soil_Gravel", 1, "Rock_Stone_Cobble"));
+        added.add(recipe("gravel_to_sand", "TechnicalCore_Crusher", 2_000, "Soil_Sand", 1, "Soil_Gravel"));
+        added.add(recipe(
+                "bronze",
+                "TechnicalCore_Alloy_Smelter",
+                5_000,
+                "Ingredient_Bar_Bronze",
+                2,
+                "Ingredient_Bar_Copper",
+                "Ingredient_Bar_Iron"));
         added.add(lists.signals().add(MOD, MOD + ":switch", 0, SignalType::of));
         added.add(lists.diggers()
                 .add(
@@ -294,9 +311,25 @@ public final class OwnBlocks implements FeatureModule {
         return Math.min(Engine.MAX_FORCE, buffer((long) force * topSpeed / 60));
     }
 
-    private static MachineType furnace(long watts) {
+    private Subscription recipe(String id, String bench, long joules, String result, int count, String... ingredients) {
+        return lists.recipes()
+                .add(
+                        MOD,
+                        MOD + ":" + id,
+                        0,
+                        () -> RecipeType.of(
+                                bench,
+                                joules,
+                                Stream.of(ingredients)
+                                        .map(item -> new RecipeType.Ingredient(item, 1))
+                                        .toList(),
+                                List.of(new RecipeType.Result(result, count, 1_000))));
+    }
+
+    /** A machine of ours with a second tier, as the electric furnace has. */
+    private static MachineType machine(String bench, long watts) {
         return MachineType.of(
-                "Furnace",
+                bench,
                 List.of(
                         MachineType.Tier.of(buffer(watts), watts, Map.of()),
                         MachineType.Tier.of(

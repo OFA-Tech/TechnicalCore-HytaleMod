@@ -71,6 +71,56 @@ class OwnBlocksTest {
     }
 
     @Test
+    void theCrusherAndTheAlloySmelterWorkOnTheirOwnRecipesAndTakeUpgrades() {
+        settings.values.put("technicalcore:crusher-watts", 700);
+        settings.values.put("technicalcore:alloy-smelter-watts", 800);
+        new OwnBlocks(lists, settings.api).setup(null);
+
+        for (var own : java.util.Map.of("crusher", 700L, "alloy_smelter", 800L).entrySet()) {
+            var machine = lists.machines().find("technicalcore:" + own.getKey()).orElseThrow();
+            assertThat(machine.tier(1).watts()).isEqualTo(own.getValue());
+            assertThat(machine.upgradeSlots()).isEqualTo(2);
+        }
+        assertThat(recipes())
+                .containsExactlyInAnyOrder(
+                        "TechnicalCore_Crusher 1 Rock_Stone_Cobble -> 1 Soil_Gravel",
+                        "TechnicalCore_Crusher 1 Soil_Gravel -> 1 Soil_Sand",
+                        "TechnicalCore_Alloy_Smelter 1 Ingredient_Bar_Copper + 1 Ingredient_Bar_Iron"
+                                + " -> 2 Ingredient_Bar_Bronze");
+    }
+
+    @Test
+    void noRecipeOfOursGivesMoreMetalBarsThanItTakes() {
+        new OwnBlocks(lists, settings.api).setup(null);
+
+        for (var recipe : lists.recipes().all().values()) {
+            int taken = recipe.ingredients().stream()
+                    .filter(part -> part.what().toString().contains("Ingredient_Bar_"))
+                    .mapToInt(part -> part.count())
+                    .sum();
+            int given = recipe.results().stream()
+                    .filter(result -> result.what().name().startsWith("Ingredient_Bar_"))
+                    .mapToInt(result -> result.count())
+                    .sum();
+            assertThat(given).as(recipe.toString()).isLessThanOrEqualTo(taken);
+        }
+    }
+
+    private java.util.List<String> recipes() {
+        return lists.recipes().all().values().stream()
+                .map(recipe -> recipe.bench() + " "
+                        + recipe.ingredients().stream()
+                                .map(part -> part.count() + " " + part.what().name())
+                                .collect(java.util.stream.Collectors.joining(" + "))
+                        + " -> "
+                        + recipe.results().stream()
+                                .map(result ->
+                                        result.count() + " " + result.what().name())
+                                .collect(java.util.stream.Collectors.joining(" + ")))
+                .toList();
+    }
+
+    @Test
     void adminsChangeTheNumbersOfOurBlocks() {
         settings.values.put("technicalcore:generator-watts", 2_500);
         settings.values.put("technicalcore:cable-joules", 7);
@@ -172,7 +222,7 @@ class OwnBlocksTest {
     @Test
     void everyValueASettingAllowsMakesAWorkingBlock() {
         new OwnBlocks(lists, settings.api).setup(null);
-        assertThat(settings.registered).hasSize(41);
+        assertThat(settings.registered).hasSize(43);
 
         for (boolean highest : new boolean[] {false, true}) {
             settings.registered.forEach((id, definition) -> settings.values.put(id, limit(definition, highest)));
@@ -185,7 +235,7 @@ class OwnBlocksTest {
             assertThat(fresh.sources().all()).hasSize(8);
             assertThat(fresh.lines().all()).hasSize(2);
             assertThat(fresh.stores().all()).hasSize(1);
-            assertThat(fresh.machines().all()).hasSize(1);
+            assertThat(fresh.machines().all()).hasSize(3);
             assertThat(fresh.diggers().all()).hasSize(2);
             assertThat(fresh.converters().all()).hasSize(5);
             assertThat(fresh.pipes().all()).hasSize(1);

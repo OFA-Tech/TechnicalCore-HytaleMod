@@ -103,6 +103,7 @@ The five steps under "Who can remove a private machine" below come first: a stra
 | 82 | A furnace fed by pipes keeps every item through a break and an unload, and stays switched off once it has run dry until a player switches it on | Break it while pipes move items and count them; walk away until the area unloads and come back; let the input run out, then pipe more in | Write down any item lost or doubled, and whether the furnace starts again by itself |
 | 83 | The wrench copies and pastes by the two mouse buttons, and a crouched right click turns the side you look at | Craft it, left click a machine with a run setting and a switch, right click a second one, then crouch and right click each side of a third | Write down a click that breaks or places something, opens the page, turns another side, or a missing or raw text |
 | 84 | The wrench changes nothing on a machine you may not change | Use all three clicks as a second player on a private machine, as a trusted player too, and inside another claim | Write down any click that copies or changes it |
+| 85 | The crusher grinds cobblestone to gravel and gravel to sand, and the alloy smelter makes 2 bronze bars from a copper and an iron bar, each with its own look and icon | Craft both, power them, fill them by hand and by pipe | Write down a job that does not start, a wrong result, a page without its name, or a block that looks like another |
 
 ### 5. Needs another mod or an addon
 
