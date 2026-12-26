@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.IntStream;
+import net.ofatech.technicalcore.domain.liquid.Bucket;
 import net.ofatech.technicalcore.domain.pipe.ContentKind;
 import net.ofatech.technicalcore.domain.pipe.FaceMode;
 import net.ofatech.technicalcore.domain.pipe.Filter;
@@ -180,6 +181,33 @@ class FilterEditTest {
         Filter turned = Filter.of(List.of("Ore_Iron", "#Rock"), false);
 
         assertThat(FilterEdit.following(PUSH.filter(), turned, "Stone")).isEqualTo("#Rock");
+    }
+
+    @Test
+    void aFaceShowsOnlyTheButtonsThatWouldDoSomething() {
+        for (FaceMode mode : FaceMode.values()) {
+            PipeFace filled = PipeFace.of(mode, PUSH.filter());
+            boolean filters = mode == FaceMode.PULL || mode == FaceMode.PUSH;
+            assertThat(FilterEdit.filters(filled)).as("%s", mode).isEqualTo(filters);
+            assertThat(FilterEdit.hasEntries(filled)).as("%s", mode).isEqualTo(filters);
+            assertThat(FilterEdit.hasEntries(PipeFace.of(mode, Filter.NONE))).isFalse();
+        }
+    }
+
+    @Test
+    void aSlotIsNamedWhenItsItemDoesNotSayEnough() {
+        assertThat(FilterEdit.label("Stone", 0, 1)).isNull();
+        assertThat(FilterEdit.label("#Rock", 0, 1)).isEqualTo("#Rock");
+        assertThat(FilterEdit.label("Stone", 5, 1)).isEqualTo("Stone (5)");
+        assertThat(FilterEdit.label("mod:acid", 1_500, 1_000)).isEqualTo("mod:acid (1.5)");
+    }
+
+    @Test
+    void aLiquidIsDrawnAsItsFullBucket() {
+        List<Bucket> buckets = List.of(new Bucket("Bucket", "Bucket_Full", "mod:acid"));
+
+        assertThat(FilterEdit.shownAs("mod:acid", buckets)).isEqualTo("Bucket_Full");
+        assertThat(FilterEdit.shownAs("Stone", buckets)).isEqualTo("Stone");
     }
 
     @Test

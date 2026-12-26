@@ -29,7 +29,6 @@ import net.ofatech.technicalcore.application.machine.MachineActions;
 import net.ofatech.technicalcore.application.machine.MachineActions.Visitor;
 import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.line.Face;
-import net.ofatech.technicalcore.domain.liquid.Bucket;
 import net.ofatech.technicalcore.domain.liquid.Contents;
 import net.ofatech.technicalcore.domain.machine.Readout;
 import net.ofatech.technicalcore.domain.model.PlayerId;
@@ -312,7 +311,7 @@ final class PipePage extends InteractiveCustomUIPage<PipePage.Event> implements 
     private static void drawFace(
             UICommandBuilder commands, UIEventBuilder events, String row, Face face, PipeFace setting) {
         Filter filter = setting.filter();
-        boolean filters = setting.mode() == FaceMode.PULL || setting.mode() == FaceMode.PUSH;
+        boolean filters = FilterEdit.filters(setting);
         commands.set(
                 row + " #Mode.TextSpans",
                 Message.translation(text(setting.mode()))
@@ -321,7 +320,7 @@ final class PipePage extends InteractiveCustomUIPage<PipePage.Event> implements 
         commands.set(row + " #AddHeld.Visible", filters);
         click(events, CustomUIEventBindingType.Activating, row + " #AddHeld", "AddHeld", face);
         // Without items the switch would change nothing.
-        commands.set(row + " #AllBut.Visible", filters && !filter.ids().isEmpty());
+        commands.set(row + " #AllBut.Visible", FilterEdit.hasEntries(setting));
         commands.set(
                 row + " #AllBut.TextSpans",
                 Message.translation(filter.allBut() ? "technicalcore.ui.allBut" : "technicalcore.ui.onlyThese"));
@@ -335,34 +334,23 @@ final class PipePage extends InteractiveCustomUIPage<PipePage.Event> implements 
         commands.set(row + " #Spread.Visible", setting.mode() == FaceMode.PULL);
         commands.set(row + " #Spread.TextSpans", Message.translation(text(setting.spread())));
         click(events, CustomUIEventBindingType.Activating, row + " #Spread", "Spread", face);
-        commands.set(row + " #Filter.Visible", filters && !filter.ids().isEmpty());
+        commands.set(row + " #Filter.Visible", FilterEdit.hasEntries(setting));
         commands.set(
                 row + " #Filter.Slots",
                 filter.ids().stream()
                         .map(id -> {
-                            ItemGridSlot slot = new ItemGridSlot(new ItemStack(shownAs(id), 1));
+                            ItemGridSlot slot =
+                                    new ItemGridSlot(new ItemStack(FilterEdit.shownAs(id, Buckets.all()), 1));
                             slot.setActivatable(true);
-                            int amount = filter.amount(id);
-                            if (id.startsWith("#") || amount > 0) {
-                                slot.setName(
-                                        amount > 0
-                                                ? id + " (" + Contents.shown(amount, perUnit(filter, id)) + ")"
-                                                : id);
+                            String label = FilterEdit.label(id, filter.amount(id), perUnit(filter, id));
+                            if (label != null) {
+                                slot.setName(label);
                             }
                             return slot;
                         })
                         .toArray(ItemGridSlot[]::new));
         click(events, CustomUIEventBindingType.SlotClicking, row + " #Filter", "Select", face);
         click(events, CustomUIEventBindingType.SlotDoubleClicking, row + " #Filter", "Remove", face);
-    }
-
-    /** @return the full bucket of a liquid, or the id itself */
-    private static String shownAs(String id) {
-        return Buckets.all().stream()
-                .filter(bucket -> bucket.liquid().equals(id))
-                .map(Bucket::full)
-                .findFirst()
-                .orElse(id);
     }
 
     private static String text(FaceMode mode) {

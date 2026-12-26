@@ -9,6 +9,8 @@ import java.util.OptionalInt;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
+import net.ofatech.technicalcore.domain.liquid.Bucket;
+import net.ofatech.technicalcore.domain.liquid.Contents;
 import net.ofatech.technicalcore.domain.pipe.ContentKind;
 import net.ofatech.technicalcore.domain.pipe.FaceMode;
 import net.ofatech.technicalcore.domain.pipe.Filter;
@@ -24,9 +26,34 @@ final class FilterEdit {
 
     /** @return whether the entry editor has something to show */
     static boolean entryOpen(PipeFace setting, String entry) {
-        return setting != null
-                && (setting.mode() == FaceMode.PULL || setting.mode() == FaceMode.PUSH)
-                && setting.filter().ids().contains(entry);
+        return setting != null && filters(setting) && setting.filter().ids().contains(entry);
+    }
+
+    /** @return whether the face moves things, so that a filter means something */
+    static boolean filters(PipeFace setting) {
+        return setting.mode() == FaceMode.PULL || setting.mode() == FaceMode.PUSH;
+    }
+
+    /** @return whether there are entries to show, and to switch between "only" and "all but" */
+    static boolean hasEntries(PipeFace setting) {
+        return filters(setting) && !setting.filter().ids().isEmpty();
+    }
+
+    /** @return the name of an entry's slot, or null to leave the item's own */
+    static String label(String id, int amount, long perUnit) {
+        if (amount > 0) {
+            return id + " (" + Contents.shown(amount, perUnit) + ")";
+        }
+        return id.startsWith("#") ? id : null;
+    }
+
+    /** @return the full bucket of a liquid, or the id itself */
+    static String shownAs(String id, List<Bucket> buckets) {
+        return buckets.stream()
+                .filter(bucket -> bucket.liquid().equals(id))
+                .map(Bucket::full)
+                .findFirst()
+                .orElse(id);
     }
 
     /** @return whether the click is for the chosen entry and the face no longer has it */
