@@ -44,6 +44,11 @@ public record Part(Map<Face, Joint> joints, boolean large) {
                 case SOUTH, NORTH -> Z;
             };
         }
+
+        /** @return the face at the positive end of this axis */
+        public Face end() {
+            return end;
+        }
     }
 
     public Part {

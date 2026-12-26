@@ -1514,19 +1514,40 @@ public final class PlacedBlocks<S> {
         private final BlockHost<S> host;
         private final MachineType entry;
         private final Machine<S> machine;
+        private final Face facing;
+        /** Whether a shaft drives this machine directly instead of electricity. */
+        private final boolean rotation;
+
         private MachineState state = MachineState.IDLE;
 
-        private MachineBody(BlockPos pos, String type, BlockHost<S> host, MachineType entry, Machine<S> machine) {
+        private MachineBody(
+                BlockPos pos, String type, BlockHost<S> host, Face facing, MachineType entry, Machine<S> machine) {
             this.pos = pos;
             this.type = type;
             this.host = host;
+            this.facing = facing;
             this.entry = entry;
             this.machine = machine;
+            this.rotation = entry != null && entry.isRotation();
         }
 
         @Override
         public Device device() {
             return entry != null && heats() ? heating : machine;
+        }
+
+        /** A gear-driven machine takes shaft power on both ends of its axis; other machines are not on a shaft at all. */
+        @Override
+        public Part part() {
+            return rotation ? Part.shaft(Part.Axis.of(facing)) : null;
+        }
+
+        /** A gear-driven machine is a load on its shaft line; the force it needs per turn. */
+        @Override
+        public void drive(ShaftGrid shafts, BlockPos pos) {
+            if (rotation) {
+                shafts.addMachine(pos, entry.rotationForce(), machine);
+            }
         }
 
         @Override
@@ -2793,7 +2814,7 @@ public final class PlacedBlocks<S> {
                     case LINE -> cable(pos, type, saved, host);
                     case STORE -> battery(pos, type, saved, host);
                     case SOURCE -> source(pos, type, saved, facing, host);
-                    case MACHINE -> machine(pos, type, saved, host);
+                    case MACHINE -> machine(pos, type, saved, host, facing);
                     case SHAFT -> part(kind, type, Part.shaft(Part.Axis.of(facing)), host);
                     case SMALL_GEAR -> part(kind, type, Part.gear(Part.Axis.of(facing), false), host);
                     case LARGE_GEAR -> part(kind, type, Part.gear(Part.Axis.of(facing), true), host);
@@ -3030,6 +3051,7 @@ public final class PlacedBlocks<S> {
         if (block.body.part() != null) {
             shafts.add(pos, block.body.part());
             block.body.drive(shafts, pos);
+            shafts.lines().setFaces(pos, shaftOpenFaces(block));
         }
         if (block.body instanceof PipeBody<S> pipe) {
             pipes.add(pos, pipe.entry, block.access, pipe.save.faces());
@@ -3888,7 +3910,22 @@ public final class PlacedBlocks<S> {
                     cableFaces(block, PowerKind.HEAT, SideMode::in),
                     cableFaces(block, PowerKind.HEAT, SideMode::out));
         }
+        if (block.body.part() != null) {
+            shafts.lines().setFaces(pos, shaftOpenFaces(block));
+        }
         save(pos, block);
+    }
+
+    /** Which shaft faces of this block are open: every joint face that is not closed. */
+    private Map<Face, Object> shaftOpenFaces(Block<S> block) {
+        Part part = block.body.part();
+        Map<Face, Object> openShaft = new EnumMap<>(Face.class);
+        part.joints().forEach((face, kind) -> {
+            if (!block.closed.contains(face)) {
+                openShaft.put(face, kind);
+            }
+        });
+        return openShaft;
     }
 
     /**
@@ -5251,7 +5288,7 @@ public final class PlacedBlocks<S> {
     }
 
     /** A machine without its addon still gives back what is inside it, so it is not simply off. */
-    private Block<S> machine(BlockPos pos, String type, SavedData saved, BlockHost<S> host) {
+    private Block<S> machine(BlockPos pos, String type, SavedData saved, BlockHost<S> host, Face facing) {
         Optional<MachineBlock<MachineData<S>>> data = read(
                 pos,
                 BlockKind.MACHINE,
@@ -5274,6 +5311,7 @@ public final class PlacedBlocks<S> {
                     pos,
                     type,
                     host,
+                    facing,
                     off ? null : entry.get(),
                     off
                             ? Machine.withoutType(inside)

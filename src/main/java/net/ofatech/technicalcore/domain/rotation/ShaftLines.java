@@ -7,6 +7,7 @@ import java.util.Map;
 import net.ofatech.technicalcore.domain.guard.DomainException;
 import net.ofatech.technicalcore.domain.guard.Guard;
 import net.ofatech.technicalcore.domain.line.BlockPos;
+import net.ofatech.technicalcore.domain.line.Face;
 import net.ofatech.technicalcore.domain.line.Line;
 import net.ofatech.technicalcore.domain.line.Lines;
 import net.ofatech.technicalcore.domain.rotation.Gearing.Turn;
@@ -165,6 +166,11 @@ public final class ShaftLines {
     /** @return the part's line, or null if there is no part or it was added after the last update */
     public Line lineAt(BlockPos pos) {
         return lines.lineAt(pos);
+    }
+
+    /** Replaces the open faces and what each of them is, for example closing a side cuts a shaft connection. */
+    public void setFaces(BlockPos pos, Map<Face, ?> kinds) {
+        lines.setFaces(pos, kinds);
     }
 
     public List<Line> all() {

@@ -75,9 +75,16 @@ public final class Lines {
     }
 
     public void setFaces(BlockPos pos, Set<Face> openFaces) {
+        setFaces(pos, oneKind(openFaces));
+    }
+
+    /** Replaces the open faces and what each of them is, for example a shaft's teeth on one face. */
+    public void setFaces(BlockPos pos, Map<Face, ?> kinds) {
         changed.addAll(connected(pos));
         changed.add(pos);
-        node(pos).open = oneKind(openFaces);
+        Map<Face, Object> open = new EnumMap<>(Face.class);
+        open.putAll(kinds);
+        node(pos).open = open;
     }
 
     /** @return the faces that can connect, in a fixed order */

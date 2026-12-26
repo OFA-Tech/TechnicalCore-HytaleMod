@@ -39,6 +39,11 @@ TechnicalCoreApi.get().machines().add("mymod", "mymod:crusher", 0, () -> Machine
 | `contentEnergies()` | How much energy a liquid or gas carries |
 | `sunStrengths()` | How strong the sun is in a world |
 
+An electric machine can also ask to be driven by a shaft with `MachineType.rotation(joulesPerTurn)`, the force its
+shaft line must give. The shaft sits on both ends of the block's axis. If the line cannot carry the machine, it stops and
+says why. Its draw per second is capped, so a shaft and a cable together never give it more than one machine's worth of
+output.
+
 ## Warning: recipes that make free energy
 
 TechnicalCore refuses a recipe that pours out more energy than it takes, in liquids, gases, power and heat. **Items

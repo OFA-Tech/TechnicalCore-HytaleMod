@@ -329,6 +329,21 @@ api.machines().add("mymod", "mymod:kiln", 0, () -> MachineType.of("Furnace", tie
   value and the memory. `view.tanks()` is what the screen shows of the tanks.
 - A machine takes an upgrade that changes only values of your own if it has a rule. Name them with your mod id.
 
+## A machine driven by a shaft
+
+`MachineType.rotation(long joulesPerTurn)` lets an electric machine also run on rotation force from a shaft. A
+machine of heat or of an addon's power is refused. What an addon can use, our crusher uses too: `technicalcore:crusher` can be driven by a
+water wheel, engine or other shaft, with no converter or generator in between. Its draw per second is capped at its
+rating, so a shaft and a cable together never give it more than one machine's worth of output: it never runs on both at
+once for double output.
+
+- The shaft line must provide enough force to carry the machine (`joulesPerTurn` per turn); too little force stops it
+  and the screen says so.
+- The shaft sits on both ends of the block's axis, so the machine can be driven from two sides.
+- The screen shows its speed, load and force while it is on a shaft, and says why when the line does not turn.
+- A gear-driven machine keeps its saved jobs and progress across a restart, and loses nothing when it is broken except
+  what its tanks and running jobs hold (as any machine).
+
 **Memory** is what one block remembers, also for rules of sources and converters:
 `view.block().memory().read()` and `.write(new SavedData(version, values))`, with maps, lists, texts, numbers and
 booleans. Its size is at most 4096: each key and text counts its length, and each value 8 more; writing more stops the

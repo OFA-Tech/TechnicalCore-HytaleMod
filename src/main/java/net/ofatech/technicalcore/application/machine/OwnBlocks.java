@@ -136,6 +136,7 @@ public final class OwnBlocks implements FeatureModule {
                 number("turbine-speed", 60, LineSpeed.MAX_RPM, "Steam turbine: top speed (turns per minute)");
         lists.signalReach(number("signal-reach", 16, 64, "Signals: how far a machine reaches a switch (blocks)"));
         int crusherWatts = number("crusher-watts", 500, MOST, "Crusher: power (W)");
+        int crusherForce = number("crusher-force", 1_000, (int) Engine.MAX_FORCE, "Crusher: force (J per turn)");
         int alloyWatts = number("alloy-smelter-watts", 500, MOST, "Alloy smelter: power (W)");
         int breakerWatts = number("breaker-watts", 1_000, MOST, "Block breaker: power (W)");
         int placerWatts = number("placer-watts", 500, MOST, "Block placer: power (W)");
@@ -191,7 +192,12 @@ public final class OwnBlocks implements FeatureModule {
                         () -> LineType.of(PowerKind.HEAT, heatPipeJoules, (long) heatPipeWatts * SECOND_TIER)
                                 .loses(heatPipeLoss)));
         added.add(lists.machines().add(MOD, MOD + ":electric_furnace", 0, () -> machine("Furnace", furnaceWatts)));
-        added.add(lists.machines().add(MOD, MOD + ":crusher", 0, () -> machine("TechnicalCore_Crusher", crusherWatts)));
+        added.add(lists.machines()
+                .add(
+                        MOD,
+                        MOD + ":crusher",
+                        0,
+                        () -> machine("TechnicalCore_Crusher", crusherWatts).rotation(crusherForce)));
         added.add(lists.machines()
                 .add(MOD, MOD + ":alloy_smelter", 0, () -> machine("TechnicalCore_Alloy_Smelter", alloyWatts)));
         added.add(recipe("cobble_to_gravel", "TechnicalCore_Crusher", 2_000, "Soil_Gravel", 1, "Rock_Stone_Cobble"));

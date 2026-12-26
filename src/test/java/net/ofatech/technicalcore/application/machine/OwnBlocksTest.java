@@ -76,6 +76,7 @@ class OwnBlocksTest {
     void theCrusherAndTheAlloySmelterWorkOnTheirOwnRecipesAndTakeUpgrades() {
         settings.values.put("technicalcore:crusher-watts", 700);
         settings.values.put("technicalcore:alloy-smelter-watts", 800);
+        settings.values.put("technicalcore:crusher-force", 2_500);
         new OwnBlocks(lists, settings.api).setup(null);
 
         for (var own : java.util.Map.of("crusher", 700L, "alloy_smelter", 800L).entrySet()) {
@@ -83,6 +84,8 @@ class OwnBlocksTest {
             assertThat(machine.tier(1).watts()).isEqualTo(own.getValue());
             assertThat(machine.upgradeSlots()).isEqualTo(2);
         }
+        assertThat(lists.machines().find("technicalcore:crusher").orElseThrow().rotationForce())
+                .isEqualTo(2_500);
         List<String> crushing = Stream.of(
                         "Adamantite",
                         "Cobalt",
@@ -239,7 +242,7 @@ class OwnBlocksTest {
     @Test
     void everyValueASettingAllowsMakesAWorkingBlock() {
         new OwnBlocks(lists, settings.api).setup(null);
-        assertThat(settings.registered).hasSize(43);
+        assertThat(settings.registered).hasSize(44);
 
         for (boolean highest : new boolean[] {false, true}) {
             settings.registered.forEach((id, definition) -> settings.values.put(id, limit(definition, highest)));

@@ -44,6 +44,9 @@ Start with rows 13 and 14: without loading blocks and pages nothing else can be 
 | 95 | The collector loads with its own model and icon, and its page opens (`OpenCustomUI` → `TechnicalCore_Machine`) | Craft it at the Workbench, place it, open its page. The slot count is 24, all output | Correct the asset file or `BlockSystems.Presence` |
 | 96 | The collector pulls dropped items lying within 4 blocks into its own slots, and takes nothing without an owner | Drop items beside it, with and without an owner, wait, and check the slots. Take an item out through its page, drop another one: it must still be collected. Then: a nearly full and a full collector, a worn tool, two collectors over one stack, break it while items arrive, restart, and an item a player is about to pick up. Count every item each time | Correct `PlacedBlocks.CollectorBody` or `HytaleBlockHost.lying` |
 | 97 | The collector takes only items where its owner may build, not where it stands | Drop an item in land the owner may not build in, beside the collector: it stays. Move the item to land the owner may build in: it is taken | Correct `PlacedBlocks.CollectorBody` or `HytaleGround.land` |
+| 98 | A crusher driven by a shaft crushes ore without losing or doubling it | Place an engine, a shaft and a crusher, feed it ore by hand or pipe, run it, and count the crushed ore against the ore consumed | Ore lost or doubled |
+| 99 | A crusher whose shaft has too little force stops and says so | Connect a weaker engine than the crusher needs, run it, and read the screen | It runs on too little force, or says nothing |
+| 100 | A crusher fed by both a shaft and a cable is not doubled | Run it on electric power, then add a shaft and compare the crushed ore for the same time | Double output |
 
 ### 2. One person, one sitting: the rest
 

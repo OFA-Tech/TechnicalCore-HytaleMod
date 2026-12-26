@@ -13,6 +13,8 @@
 | Water wheel | Needs flowing water beside it. Force 1,000, 15 turns per minute |
 | Hand crank | One press turns it for 2 seconds. Force 200, 30 turns per minute |
 | Converter | Turns shaft power into electric power, or back. A part is lost |
+| Crusher | Can be driven directly by a shaft: it runs on rotation force instead of electricity, and stops and says why when the force is not enough |
 
 A shaft stops, and says why, when the load is too high, when engines or gears work against each other, or when a
-part would turn too fast.
+part would turn too fast. A machine driven by a shaft draws no more than its rated power, so a shaft and a cable
+together never give it more than one machine's worth of output.
