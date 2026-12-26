@@ -21,7 +21,7 @@ import com.hypixel.hytale.server.core.universe.world.storage.ChunkGrid;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
 import java.util.List;
 import java.util.Map;
-import java.util.OptionalInt;
+import java.util.Optional;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
 import net.ofatech.technicalcore.api.TechnicalCoreApi;
@@ -39,7 +39,6 @@ import net.ofatech.technicalcore.domain.pipe.Filter;
 import net.ofatech.technicalcore.domain.pipe.PipeFace;
 import net.ofatech.technicalcore.domain.pipe.Spread;
 import net.ofatech.technicalcore.domain.ports.system.Log;
-import net.ofatech.technicalcore.domain.result.Error;
 import net.ofatech.technicalcore.domain.result.Result;
 import net.ofatech.technicalcore.infrastructure.platforms.hytale.mapping.Messages;
 
@@ -148,13 +147,12 @@ final class PipePage extends InteractiveCustomUIPage<PipePage.Event> implements 
             select(event);
             return Result.success();
         }
-        boolean entry = event.action.startsWith("Entry") || event.action.equals("SetAmount");
-        Face face = entry ? chosenFace : face(event.face);
+        Face face = FilterEdit.forEntry(event.action) ? chosenFace : face(event.face);
         if (face == null) {
             return Result.success();
         }
         PipeFace seen = shown.pipe().getOrDefault(face, PipeFace.CONNECT);
-        if (entry && !seen.filter().ids().contains(chosen)) {
+        if (FilterEdit.gone(event.action, seen.filter(), chosen)) {
             return Result.success();
         }
         return changed(seen, event, ref, store).flatMap(setting -> {
@@ -162,7 +160,7 @@ final class PipePage extends InteractiveCustomUIPage<PipePage.Event> implements 
                     visitor, face, setting, asked -> UseQuestion.mayUse(grid, pos.next(asked), ref, store));
             if (done.isSuccess() && event.action.equals("EntryKind")) {
                 // The same place in the filter holds the new choice.
-                chosen = setting.filter().ids().get(seen.filter().ids().indexOf(chosen));
+                chosen = FilterEdit.following(seen.filter(), setting.filter(), chosen);
             }
             return done;
         });
@@ -173,13 +171,13 @@ final class PipePage extends InteractiveCustomUIPage<PipePage.Event> implements 
         if (face == null) {
             return;
         }
-        List<String> ids =
-                shown.pipe().getOrDefault(face, PipeFace.CONNECT).filter().ids();
-        if (event.slot == null || event.slot < 0 || event.slot >= ids.size()) {
+        String entry = FilterEdit.entryAt(
+                shown.pipe().getOrDefault(face, PipeFace.CONNECT).filter(), event.slot);
+        if (entry == null) {
             return;
         }
         chosenFace = face;
-        chosen = ids.get(event.slot);
+        chosen = entry;
         typed = null;
     }
 
@@ -212,52 +210,27 @@ final class PipePage extends InteractiveCustomUIPage<PipePage.Event> implements 
     }
 
     private static long perUnit(Filter filter, String entry) {
-        return FilterEdit.perUnit(
-                filter, entry, id -> TechnicalCoreApi.get().contentKinds().find(id));
+        return FilterEdit.perUnit(filter, entry, PipePage::kind);
+    }
+
+    private static Optional<ContentKind> kind(String id) {
+        return TechnicalCoreApi.get().contentKinds().find(id);
     }
 
     private Result<PipeFace> changed(PipeFace seen, Event event, Ref<EntityStore> ref, Store<EntityStore> store) {
-        Filter filter = seen.filter();
-        return switch (event.action) {
-            case "Mode" -> Result.success(seen.next());
-            case "Up" -> Result.success(seen.withPriority(Math.min(PipeFace.MAX_PRIORITY, seen.priority() + 1)));
-            case "Down" -> Result.success(seen.withPriority(Math.max(-PipeFace.MAX_PRIORITY, seen.priority() - 1)));
-            case "Spread" -> {
-                Spread[] all = Spread.values();
-                yield Result.success(seen.withSpread(all[(seen.spread().ordinal() + 1) % all.length]));
-            }
-            case "EntryKind" ->
-                Result.success(seen.withFilter(FilterEdit.next(filter, chosen, choices(filter, chosen))));
-            case "EntryRemove" -> Result.success(seen.withFilter(filter.without(chosen)));
-            case "SetAmount" -> {
-                OptionalInt amount = FilterEdit.amount(event.amount, perUnit(filter, chosen));
-                yield amount.isPresent()
-                        ? Result.success(seen.withFilter(filter.withAmount(chosen, amount.getAsInt())))
-                        : Result.failure(Error.conflict("Machine.NotAnAmount", "This is not an amount"));
-            }
-            case "AllBut" -> Result.success(seen.withFilter(filter.withAllBut(!filter.allBut())));
-            case "Remove" -> {
-                boolean known = event.slot != null
-                        && event.slot >= 0
-                        && event.slot < filter.ids().size();
-                yield Result.success(
-                        known ? seen.withFilter(filter.without(filter.ids().get(event.slot))) : seen);
-            }
-            case "AddHeld" -> {
-                ItemStack held = InventoryComponent.getItemInHand(store, ref);
-                if (ItemStack.isEmpty(held)) {
-                    yield Result.failure(Error.conflict("Machine.EmptyHand", "You hold no item"));
-                }
-                String id = Buckets.liquidIn(held.getItemId());
-                Filter more = filter.with(id);
-                yield more.ids().contains(id)
-                        ? Result.success(seen.withFilter(
-                                // A full bucket stands for its liquid.
-                                id.equals(held.getItemId()) ? more : more.withKind(id, ContentKind.LIQUIDS)))
-                        : Result.failure(Error.conflict("Machine.FilterFull", "This filter is full"));
-            }
-            default -> Result.success(seen);
-        };
+        return FilterEdit.changed(
+                seen,
+                event.action,
+                chosen,
+                event.slot,
+                event.amount,
+                () -> {
+                    ItemStack held = InventoryComponent.getItemInHand(store, ref);
+                    return ItemStack.isEmpty(held) ? null : held.getItemId();
+                },
+                Buckets::liquidIn,
+                () -> choices(seen.filter(), chosen),
+                PipePage::kind);
     }
 
     /**
@@ -309,9 +282,7 @@ final class PipePage extends InteractiveCustomUIPage<PipePage.Event> implements 
 
     private void drawEntry(UICommandBuilder commands) {
         PipeFace setting = chosenFace == null ? null : shown.pipe().getOrDefault(chosenFace, PipeFace.CONNECT);
-        boolean open = setting != null
-                && (setting.mode() == FaceMode.PULL || setting.mode() == FaceMode.PUSH)
-                && setting.filter().ids().contains(chosen);
+        boolean open = FilterEdit.entryOpen(setting, chosen);
         commands.set("#Entry.Visible", open);
         if (!open) {
             chosenFace = null;

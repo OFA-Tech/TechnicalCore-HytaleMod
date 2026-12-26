@@ -6,8 +6,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
+import java.util.stream.IntStream;
 import net.ofatech.technicalcore.domain.pipe.ContentKind;
+import net.ofatech.technicalcore.domain.pipe.FaceMode;
 import net.ofatech.technicalcore.domain.pipe.Filter;
+import net.ofatech.technicalcore.domain.pipe.PipeFace;
+import net.ofatech.technicalcore.domain.pipe.Spread;
 import org.junit.jupiter.api.Test;
 
 class FilterEditTest {
@@ -68,6 +72,114 @@ class FilterEditTest {
         // Without a kind, or with one whose mod is gone, amounts are shown as they are counted.
         assertThat(FilterEdit.perUnit(filter, "other:thing", kinds)).isEqualTo(1);
         assertThat(FilterEdit.perUnit(filter, "gone:gas", kinds)).isEqualTo(1);
+    }
+
+    private static final PipeFace PUSH = PipeFace.of(FaceMode.PUSH, Filter.of(List.of("Ore_Iron", "Stone"), false));
+
+    private static PipeFace after(PipeFace seen, String action, Integer slot, String amount, String held) {
+        return FilterEdit.changed(
+                        seen,
+                        action,
+                        "Ore_Iron",
+                        slot,
+                        amount,
+                        () -> held,
+                        item -> item.equals("Bucket_Full") ? "mod:acid" : item,
+                        () -> List.of("Ore_Iron", "#Type=Ore"),
+                        id -> Optional.empty())
+                .orElse(null);
+    }
+
+    private static PipeFace pressed(PipeFace seen, String action) {
+        return after(seen, action, null, null, null);
+    }
+
+    @Test
+    void eachButtonOfAFaceChangesOnlyWhatItSays() {
+        assertThat(pressed(PUSH, "Mode")).isEqualTo(PUSH.next());
+        assertThat(pressed(PUSH, "Up")).isEqualTo(PUSH.withPriority(1));
+        assertThat(pressed(PUSH, "Down")).isEqualTo(PUSH.withPriority(-1));
+        assertThat(pressed(PUSH.withPriority(PipeFace.MAX_PRIORITY), "Up").priority())
+                .isEqualTo(9);
+        assertThat(pressed(PUSH.withPriority(-PipeFace.MAX_PRIORITY), "Down").priority())
+                .isEqualTo(-9);
+        assertThat(pressed(PUSH, "Spread")).isEqualTo(PUSH.withSpread(Spread.NEAREST));
+        assertThat(pressed(PUSH.withSpread(Spread.FURTHEST), "Spread").spread()).isEqualTo(Spread.ROUND_ROBIN);
+        assertThat(pressed(PUSH, "AllBut"))
+                .isEqualTo(PUSH.withFilter(PUSH.filter().withAllBut(true)));
+        assertThat(pressed(PUSH, "Unknown")).isEqualTo(PUSH);
+    }
+
+    @Test
+    void theButtonsOfTheChosenEntryWorkOnIt() {
+        assertThat(pressed(PUSH, "EntryKind").filter().ids()).containsExactly("#Type=Ore", "Stone");
+        assertThat(pressed(PUSH, "EntryRemove").filter().ids()).containsExactly("Stone");
+        assertThat(after(PUSH, "SetAmount", null, "5", null).filter().amount("Ore_Iron"))
+                .isEqualTo(5);
+        assertThat(after(PUSH, "SetAmount", null, "x", null)).isNull();
+    }
+
+    @Test
+    void aDoubleClickTakesAwayTheEntryInThatPlaceAndNothingElse() {
+        assertThat(after(PUSH, "Remove", 1, null, null).filter().ids()).containsExactly("Ore_Iron");
+        for (Integer wrong : new Integer[] {null, -1, 2}) {
+            assertThat(after(PUSH, "Remove", wrong, null, null)).isEqualTo(PUSH);
+        }
+    }
+
+    @Test
+    void theHeldItemIsAddedUnlessTheHandIsEmptyOrTheFilterFull() {
+        assertThat(after(PUSH, "AddHeld", null, null, "Wood").filter().ids())
+                .containsExactly("Ore_Iron", "Stone", "Wood");
+        assertThat(after(PUSH, "AddHeld", null, null, null)).isNull();
+        List<String> many =
+                IntStream.range(0, Filter.MAX_IDS).mapToObj(i -> "item" + i).toList();
+        PipeFace full = PipeFace.of(FaceMode.PUSH, Filter.of(many, false));
+        assertThat(after(full, "AddHeld", null, null, "Wood")).isNull();
+        assertThat(after(full, "AddHeld", null, null, "item0")).isEqualTo(full);
+    }
+
+    @Test
+    void aFullBucketIsAddedAsItsLiquid() {
+        Filter filter = after(PUSH, "AddHeld", null, null, "Bucket_Full").filter();
+
+        assertThat(filter.ids()).containsExactly("Ore_Iron", "Stone", "mod:acid");
+        assertThat(filter.kind("mod:acid")).contains(ContentKind.LIQUIDS);
+        assertThat(after(PUSH, "AddHeld", null, null, "Wood").filter().kind("Wood"))
+                .isEmpty();
+    }
+
+    @Test
+    void theEntryEditorClosesWhenItsEntryOrItsFaceFilterIsGone() {
+        assertThat(FilterEdit.entryOpen(PUSH, "Ore_Iron")).isTrue();
+        assertThat(FilterEdit.entryOpen(PipeFace.of(FaceMode.PULL, PUSH.filter()), "Ore_Iron"))
+                .isTrue();
+        assertThat(FilterEdit.entryOpen(PUSH, "Wood")).isFalse();
+        for (FaceMode mode : new FaceMode[] {FaceMode.CONNECT, FaceMode.CLOSED}) {
+            assertThat(FilterEdit.entryOpen(PipeFace.of(mode, PUSH.filter()), "Ore_Iron"))
+                    .isFalse();
+        }
+        assertThat(FilterEdit.entryOpen(null, null)).isFalse();
+    }
+
+    @Test
+    void anEntryButtonDoesNothingOnceItsEntryIsGone() {
+        for (String action : new String[] {"EntryKind", "EntryRemove", "SetAmount"}) {
+            assertThat(FilterEdit.gone(action, PUSH.filter(), "Wood"))
+                    .as(action)
+                    .isTrue();
+            assertThat(FilterEdit.gone(action, PUSH.filter(), "Stone"))
+                    .as(action)
+                    .isFalse();
+        }
+        assertThat(FilterEdit.gone("Mode", PUSH.filter(), "Wood")).isFalse();
+    }
+
+    @Test
+    void theSamePlaceStaysChosenWhenItsEntryTurnsIntoAnother() {
+        Filter turned = Filter.of(List.of("Ore_Iron", "#Rock"), false);
+
+        assertThat(FilterEdit.following(PUSH.filter(), turned, "Stone")).isEqualTo("#Rock");
     }
 
     @Test
