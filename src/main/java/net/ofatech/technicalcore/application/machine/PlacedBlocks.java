@@ -409,8 +409,19 @@ public final class PlacedBlocks<S> {
      * @param burner what says what it burns, or null for Hytale's fuel
      */
     private record GeneratorBody<S>(
-            String type, SourceType entry, BlockHost<S> host, Generator device, GivenShare share, Burner burner)
+            String type,
+            SourceType entry,
+            BlockHost<S> host,
+            Generator device,
+            GivenShare share,
+            Burner burner,
+            FuelTank fuel)
             implements Body<S> {
+
+        @Override
+        public Container beside(FaceMode mode, String cargo, Container found) {
+            return fuel.beside(mode, cargo, found);
+        }
 
         @Override
         public Readout readout(Access access, Set<Face> closed) {
@@ -422,23 +433,24 @@ public final class PlacedBlocks<S> {
             }
             Readout.State state =
                     full ? Readout.State.FULL : data.burnMillis() > 0 ? Readout.State.BURNING : Readout.State.NO_FUEL;
-            return slowed(
-                    Readout.simple(
-                            BlockKind.SOURCE,
-                            type,
-                            access,
-                            closed,
-                            state,
-                            data.energy(),
-                            entry.capacity(),
-                            entry.watts()),
-                    burner);
+            return fuel.shown()
+                    .apply(slowed(
+                            Readout.simple(
+                                    BlockKind.SOURCE,
+                                    type,
+                                    access,
+                                    closed,
+                                    state,
+                                    data.energy(),
+                                    entry.capacity(),
+                                    entry.watts()),
+                            burner));
         }
 
         @Override
         public boolean step(Step step) {
             if (share == null) {
-                return burn(device::step, host, burner, step);
+                return burn(device::step, host, burner, fuel.burn(), step);
             }
             share.step(step.millis());
             device.make(step.millis(), share.last());
@@ -467,11 +479,44 @@ public final class PlacedBlocks<S> {
         }
     }
 
+    /**
+     * The liquid fuel a source holds beside its fuel slot.
+     *
+     * @param burn uses some of it and returns how long that burns, 0 if there is none that does
+     */
+    private record FuelTank(Tank tank, LongSupplier burn, UnaryOperator<Readout> shown) {
+
+        /** A pipe fills it and never takes anything back out. */
+        Container beside(FaceMode mode, String cargo, Container found) {
+            if (tank.capacity() == 0 || !cargo.equals(ContentKind.LIQUIDS)) {
+                return found;
+            }
+            return mode == FaceMode.PUSH ? tank : null;
+        }
+    }
+
+    private FuelTank fuelTank(Generator fire) {
+        Tank tank = fire.fuel();
+        return new FuelTank(
+                tank,
+                () -> {
+                    String liquid = tank.data().content();
+                    return liquid == null ? 0 : fire.burnTank(lists.heatingValue(liquid));
+                },
+                readout -> tank.capacity() == 0 && tank.data().content() == null
+                        ? readout
+                        : readout.withTanks(List.of(line(true, ContentKind.LIQUIDS, tank.data(), tank.capacity()))));
+    }
+
     /** @return whether it used up fuel */
-    private static boolean burn(BiConsumer<Long, LongSupplier> fire, BlockHost<?> host, Burner burner, Step step) {
+    private static boolean burn(
+            BiConsumer<Long, LongSupplier> fire, BlockHost<?> host, Burner burner, LongSupplier tank, Step step) {
         boolean[] tookFuel = {false};
         fire.accept(burner == null ? step.millis() : burner.step(step.millis()), () -> {
-            long burn = burner == null ? host.useFuel() : burner.nextFuel();
+            long burn = burner != null ? burner.nextFuel() : tank.getAsLong();
+            if (burner == null && burn == 0) {
+                burn = host.useFuel();
+            }
             tookFuel[0] |= burn > 0;
             return burn;
         });
@@ -511,8 +556,19 @@ public final class PlacedBlocks<S> {
     }
 
     private record EngineBody<S>(
-            String type, SourceType entry, Face facing, BlockHost<S> host, FuelEngine engine, Burner burner)
+            String type,
+            SourceType entry,
+            Face facing,
+            BlockHost<S> host,
+            FuelEngine engine,
+            Burner burner,
+            FuelTank fuel)
             implements Body<S> {
+
+        @Override
+        public Container beside(FaceMode mode, String cargo, Container found) {
+            return fuel.beside(mode, cargo, found);
+        }
 
         @Override
         public Readout readout(Access access, Set<Face> closed) {
@@ -520,17 +576,18 @@ public final class PlacedBlocks<S> {
             Readout.State state = data.energy() >= entry.capacity()
                     ? Readout.State.FULL
                     : data.burnMillis() > 0 ? Readout.State.BURNING : Readout.State.NO_FUEL;
-            return slowed(
-                    Readout.simple(
-                            BlockKind.SOURCE,
-                            type,
-                            access,
-                            closed,
-                            state,
-                            data.energy(),
-                            entry.capacity(),
-                            entry.watts()),
-                    burner);
+            return fuel.shown()
+                    .apply(slowed(
+                            Readout.simple(
+                                    BlockKind.SOURCE,
+                                    type,
+                                    access,
+                                    closed,
+                                    state,
+                                    data.energy(),
+                                    entry.capacity(),
+                                    entry.watts()),
+                            burner));
         }
 
         /** The shaft goes through it, so engines in a row work together. */
@@ -546,7 +603,7 @@ public final class PlacedBlocks<S> {
 
         @Override
         public boolean step(Step step) {
-            return burn(engine::step, host, burner, step);
+            return burn(engine::step, host, burner, fuel.burn(), step);
         }
 
         @Override
@@ -617,7 +674,7 @@ public final class PlacedBlocks<S> {
 
         @Override
         public Removed<S> breakUp(BlockPos pos) {
-            var broken = new Generator.Broken(kept.burnMillis(), kept.energy());
+            var broken = new Generator.Broken(kept.burnMillis(), kept.energy(), kept.fuel());
             return new Removed<>(List.of(), MachineItems.generator(type, broken), broken.energyLost());
         }
 
@@ -2814,7 +2871,14 @@ public final class PlacedBlocks<S> {
         return saved != null
                 && (saved.values().containsKey("Jobs")
                         || saved.values().containsKey("Job")
-                        || Stream.of("Energy", "BurnMillis", "Millijoules", "Thousandths", "Heat", "Opened")
+                        || Stream.of(
+                                        "Energy",
+                                        "BurnMillis",
+                                        "FuelAmount",
+                                        "Millijoules",
+                                        "Thousandths",
+                                        "Heat",
+                                        "Opened")
                                 .anyMatch(key ->
                                         saved.values().get(key) instanceof Number number && number.longValue() > 0));
     }
@@ -4631,7 +4695,13 @@ public final class PlacedBlocks<S> {
         if (!missing(pos, type, entry) && data.isPresent()) {
             SourceType known = entry.get();
             GeneratorData inside = data.get().data();
-            Generator fire = new Generator(known.capacity(), known.watts(), inside, known.celsius());
+            Generator fire = new Generator(
+                    known.capacity(),
+                    known.watts(),
+                    inside,
+                    known.celsius(),
+                    known.fuelTank(),
+                    liquid -> lists.heatingValue(liquid) > 0);
             GivenShare share = known.pressMillis() > 0
                     ? new Crank(known.pressMillis())
                     : known.rule()
@@ -4649,9 +4719,10 @@ public final class PlacedBlocks<S> {
                             nanos)
                     : null;
             if (carried(known.kind())) {
-                body = new GeneratorBody<>(type, known, host, fire, share, burner);
+                body = new GeneratorBody<>(type, known, host, fire, share, burner, fuelTank(fire));
             } else if (share == null) {
-                body = new EngineBody<>(type, known, facing, host, new FuelEngine(known.engine(facing), fire), burner);
+                body = new EngineBody<>(
+                        type, known, facing, host, new FuelEngine(known.engine(facing), fire), burner, fuelTank(fire));
             } else {
                 body = new ShareEngineBody<>(
                         type, known, facing, inside, new ShareMotor(known.force(), known.pressMillis() > 0), share);

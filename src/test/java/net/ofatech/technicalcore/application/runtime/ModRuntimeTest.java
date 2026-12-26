@@ -123,7 +123,9 @@ class ModRuntimeTest {
         TechnicalCoreApi api = TechnicalCoreApi.get();
 
         assertThat(api.sources().find("technicalcore:generator"))
-                .contains(SourceType.of(PowerKind.ELECTRICITY, 1_000).capacity(1_000));
+                .contains(SourceType.of(PowerKind.ELECTRICITY, 1_000)
+                        .capacity(1_000)
+                        .fuelTank(10_000));
         assertThat(api.lines().find("technicalcore:cable")).contains(LineType.of(PowerKind.ELECTRICITY, 1_000, 10_000));
         assertThat(api.stores().find("technicalcore:battery"))
                 .contains(StoreType.of(PowerKind.ELECTRICITY, 1_000_000, 2_000));

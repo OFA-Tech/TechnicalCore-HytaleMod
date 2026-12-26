@@ -6,6 +6,7 @@ column says otherwise, a change works **after the next restart**.
 | Setting | Key | Default | Works |
 |---|---|---|---|
 | Generator: power (W) | `generator-watts` | 1,000 | After a restart |
+| Engine, generator and firebox: liquid fuel they hold (L) | `fuel-tank-litres` | 10 | After a restart |
 | Cable: energy it holds (J) | `cable-joules` | 1,000 | After a restart |
 | Cable: power it carries (W) | `cable-watts` | 10,000 | After a restart |
 | Battery: energy it holds (J) | `battery-joules` | 1,000,000 | After a restart |

@@ -23,10 +23,10 @@ public final class MachineItems {
     }
 
     public static Optional<SavedData> generator(String type, Generator.Broken broken) {
-        return broken.burnMillis() == 0
+        return broken.burnMillis() == 0 && broken.fuel().equals(TankData.EMPTY)
                 ? Optional.empty()
-                : Optional.of(MachineFormats.GENERATOR.write(
-                        new MachineBlock<>(type, Access.NOBODY, new GeneratorData(broken.burnMillis(), 0, 0))));
+                : Optional.of(MachineFormats.GENERATOR.write(new MachineBlock<>(
+                        type, Access.NOBODY, new GeneratorData(broken.burnMillis(), 0, 0, broken.fuel()))));
     }
 
     public static Optional<SavedData> tank(String type, TankData data) {

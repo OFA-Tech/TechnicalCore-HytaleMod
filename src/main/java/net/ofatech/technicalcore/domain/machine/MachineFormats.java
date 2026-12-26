@@ -37,15 +37,25 @@ public final class MachineFormats {
             });
 
     public static final SaveFormat<MachineBlock<GeneratorData>> GENERATOR = format(
-            // Version 2 may hold a memory, which an older jar would drop, version 3 names the kind of power.
-            List.of(UnaryOperator.identity(), UnaryOperator.identity()),
+            // Version 2 may hold a memory, which an older jar would drop, version 3 names the kind of power, version 4
+            // may hold liquid fuel.
+            List.of(UnaryOperator.identity(), UnaryOperator.identity(), UnaryOperator.identity()),
             (data, values) -> {
                 values.put("BurnMillis", data.burnMillis());
                 values.put("Energy", data.energy());
                 values.put("Millijoules", data.millijoules());
+                if (data.fuel().content() != null) {
+                    values.put("Fuel", data.fuel().content());
+                    values.put("FuelAmount", data.fuel().amount());
+                }
             },
             values -> new GeneratorData(
-                    number(values, "BurnMillis"), number(values, "Energy"), number(values, "Millijoules")));
+                    number(values, "BurnMillis"),
+                    number(values, "Energy"),
+                    number(values, "Millijoules"),
+                    values.get("Fuel") == null
+                            ? TankData.EMPTY
+                            : new TankData((String) values.get("Fuel"), number(values, "FuelAmount"))));
 
     private MachineFormats() {}
 

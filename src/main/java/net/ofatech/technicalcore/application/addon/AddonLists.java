@@ -1,5 +1,6 @@
 package net.ofatech.technicalcore.application.addon;
 
+import java.math.BigDecimal;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -10,6 +11,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BooleanSupplier;
+import java.util.function.Function;
 import java.util.function.LongSupplier;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
@@ -87,7 +89,15 @@ public final class AddonLists {
     /** @param at the {@link #changes} this order was made at */
     private record Ranked(long at, List<Map.Entry<String, FuelType>> fuels) {}
 
+    private final Function<String, Optional<Double>> heating;
+
     public AddonLists(ClashesApi clashes, Log log) {
+        this(clashes, log, liquid -> Optional.empty());
+    }
+
+    /** @param heating a liquid's higher heating value by volume, in MJ per litre, as it is now */
+    public AddonLists(ClashesApi clashes, Log log, Function<String, Optional<Double>> heating) {
+        this.heating = heating;
         this.clashes = clashes;
         this.log = log;
         machines = list(MACHINES, "Machines", "machine");
@@ -347,8 +357,25 @@ public final class AddonLists {
         return contentEnergies;
     }
 
-    /** @return joules a unit of the content carries, fixed by the first answer, or 0 if nothing says */
+    /** @return joules a millilitre of the liquid gives as fuel now, or 0 if it does not burn */
+    public long heatingValue(String liquid) {
+        // Never rounded up, and no more than a tank's content may carry.
+        return heating.apply(liquid)
+                .map(value -> Math.min(
+                        1_000_000, BigDecimal.valueOf(value).movePointRight(3).longValue()))
+                .orElse(0L);
+    }
+
+    /**
+     * A liquid fuel is worth at least its heating value, so nothing can make it cheap.
+     *
+     * @return joules a unit of the content carries, or 0 if nothing says
+     */
     public long energyValue(String content) {
+        return Math.max(listedEnergy(content), heatingValue(content));
+    }
+
+    private long listedEnergy(String content) {
         if (content == null) {
             return 0;
         }

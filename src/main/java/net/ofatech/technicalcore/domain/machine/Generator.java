@@ -1,8 +1,12 @@
 package net.ofatech.technicalcore.domain.machine;
 
 import java.util.function.LongSupplier;
+import java.util.function.Predicate;
 import net.ofatech.technicalcore.domain.energy.Device;
 import net.ofatech.technicalcore.domain.guard.DomainException;
+import net.ofatech.technicalcore.domain.liquid.Tank;
+import net.ofatech.technicalcore.domain.liquid.TankData;
+import net.ofatech.technicalcore.domain.pipe.ContentKind;
 import net.ofatech.technicalcore.domain.rule.Share;
 
 /** Turns burn time into energy. The fire pauses while the buffer is full, so no fuel is wasted. */
@@ -14,12 +18,18 @@ public final class Generator implements Device {
      * @param burnMillis burn time left, kept on the dropped item
      * @param energyLost joules that were in its buffer
      */
-    public record Broken(long burnMillis, long energyLost) {}
+    public record Broken(long burnMillis, long energyLost, TankData fuel) {
+
+        public Broken(long burnMillis, long energyLost) {
+            this(burnMillis, energyLost, TankData.EMPTY);
+        }
+    }
 
     private final long capacity;
     private final long watts;
     private final int celsius;
     private GeneratorData data;
+    private final Tank fuel;
     private boolean broken;
 
     /** @param capacity joules its buffer holds, at least what one millisecond of burning makes */
@@ -29,6 +39,16 @@ public final class Generator implements Device {
 
     /** @param celsius for one that makes heat: it gives only while its line is colder than this */
     public Generator(long capacity, long watts, GeneratorData data, int celsius) {
+        this(capacity, watts, data, celsius, 0, content -> false);
+    }
+
+    /**
+     * @param millilitres what its fuel tank holds, 0 if it has none
+     * @param fuels which liquids the tank takes
+     */
+    public Generator(
+            long capacity, long watts, GeneratorData data, int celsius, long millilitres, Predicate<String> fuels) {
+        this.fuel = new Tank(ContentKind.LIQUIDS, millilitres, data.fuel(), fuels);
         this.celsius = celsius;
         if (watts < 1 || capacity * 1_000 < watts) {
             throw new DomainException("A buffer of " + capacity + " J is too small for " + watts + " W");
@@ -44,7 +64,28 @@ public final class Generator implements Device {
     }
 
     public GeneratorData data() {
-        return data;
+        return new GeneratorData(data.burnMillis(), data.energy(), data.millijoules(), fuel.data());
+    }
+
+    /** @return the tank pipes fill */
+    public Tank fuel() {
+        return fuel;
+    }
+
+    /**
+     * Uses up the fewest millilitres of the tank's liquid that burn for a second, or all of it if it holds less.
+     *
+     * @param joules what a millilitre of it carries, or 0 if it does not burn
+     * @return how long that burns, in milliseconds, rounded down
+     */
+    public long burnTank(long joules) {
+        long held = fuel.data().amount();
+        if (broken || held == 0 || joules <= 0) {
+            return 0;
+        }
+        long millilitres = Math.min(held, (watts + joules - 1) / joules);
+        fuel.drain(millilitres);
+        return millilitres * joules * 1_000 / watts;
     }
 
     /**
@@ -109,9 +150,10 @@ public final class Generator implements Device {
 
     /** Empties the generator for good. A second call gives nothing. */
     public Broken breakUp() {
-        Broken result = new Broken(data.burnMillis(), data.energy());
+        Broken result = new Broken(data.burnMillis(), data.energy(), fuel.data());
         broken = true;
         data = new GeneratorData(0, 0, 0);
+        fuel.restore(TankData.EMPTY);
         return result;
     }
 }

@@ -307,6 +307,41 @@ public record Readout(
         return with(state, mode, turning, faces, contents, reason);
     }
 
+    public Readout withTanks(List<TankLine> lines) {
+        return new Readout(
+                kind,
+                type,
+                access,
+                closed,
+                state,
+                energy,
+                capacity,
+                watts,
+                paidJoules,
+                jobJoules,
+                tier,
+                nextPrice,
+                upgrades,
+                upgradeSlots,
+                mode,
+                turning,
+                pipe,
+                contents,
+                reason,
+                celsius,
+                topCelsius,
+                made,
+                facesChange,
+                chances,
+                losesContents,
+                lines,
+                heatGiven,
+                sides,
+                jobs,
+                missing,
+                wrong);
+    }
+
     public Readout withContents(Contents inside) {
         return with(state, mode, turning, pipe, inside, reason);
     }

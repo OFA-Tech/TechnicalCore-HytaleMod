@@ -92,7 +92,10 @@ class PlacedBlocksTest {
 
     private final RecordingLog log = new RecordingLog();
     private final FakeClashes clashes = new FakeClashes();
-    private final AddonLists lists = new AddonLists(clashes, log);
+    /** MJ per litre, as ScienceCore has it. */
+    private final Map<String, Double> heating = new HashMap<>();
+
+    private final AddonLists lists = new AddonLists(clashes, log, id -> java.util.Optional.ofNullable(heating.get(id)));
     private final DomainEventBus bus = new DomainEventBus(log);
     private final List<DomainEvent> events = new ArrayList<>();
     private final TextItems items = new TextItems();
@@ -830,7 +833,7 @@ class PlacedBlocksTest {
     @Test
     void placingAGeneratorWithFuelLeftKeepsTheBurnTimeAndThePlacer() {
         SavedData item = new SavedData(
-                4, Map.of("Type", GENERATOR, "Private", false, "BurnMillis", 700L, "Energy", 0L, "Millijoules", 0L));
+                5, Map.of("Type", GENERATOR, "Private", false, "BurnMillis", 700L, "Energy", 0L, "Millijoules", 0L));
         load(0, BlockKind.SOURCE, GENERATOR, null);
         blocks.own(at(0), PLAYER);
 
@@ -988,11 +991,11 @@ class PlacedBlocksTest {
                 new Late(
                         BlockKind.SOURCE,
                         "late:generator",
-                        new SavedData(4, block("late:generator", burning).values())),
+                        new SavedData(5, block("late:generator", burning).values())),
                 new Late(
                         BlockKind.SOURCE,
                         "late:engine",
-                        new SavedData(4, block("late:engine", burning).values())),
+                        new SavedData(5, block("late:engine", burning).values())),
                 new Late(
                         BlockKind.CONVERTER,
                         "late:converter",
@@ -2238,6 +2241,30 @@ class PlacedBlocksTest {
         assertThat(log.lines)
                 .filteredOn(line -> line.contains("technicalcore:wash") && line.contains("more energy"))
                 .hasSize(1);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"0, false", "1, false", "1000, true"})
+    void aRecipeMayNotMakeAFuelFromLessThanItsHeatingValue(long mudWorth, boolean boughtCheap) {
+        heating.put("test:mud", 100.0);
+        lists.contentEnergies().add("test", "test:water", 0, () -> ContentEnergy.of(mudWorth == 1000 ? 200_000 : 1));
+        if (mudWorth > 0) {
+            lists.contentEnergies().add("test", "test:mud", 0, () -> ContentEnergy.of(mudWorth));
+        }
+        addWasher(1_000, 1_000);
+        var dirt = new RecipeType.Ingredient("dirt", 1);
+        addWashing("technicalcore", "technicalcore:wash", List.of(dirt, dirt), 40);
+        Map<String, Object> water = new HashMap<>(tank(true, "test:water", 40));
+        water.put("Worth", mudWorth == 1000 ? 200_000L : 1L);
+        Host host = load(0, BlockKind.MACHINE, WASHER, washer(List.of(), List.of(water)));
+        host.full = true;
+        host.inputs.addAll(List.of("dirt", "dirt"));
+
+        run(500);
+
+        assertThat("technicalcore.machine.tooMuchEnergy"
+                        .equals(blocks.readout(at(0)).orElseThrow().reason()))
+                .isEqualTo(!boughtCheap);
     }
 
     @Test

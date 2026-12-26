@@ -73,6 +73,8 @@ public final class OwnBlocks implements FeatureModule {
     public void setup(ModuleContext context) {
         settings.setModName(MOD, "TechnicalCore");
         int generatorWatts = number("generator-watts", 1_000, MOST, "Generator: power (W)");
+        int fuelLitres =
+                number("fuel-tank-litres", 10, MOST, "Engine, generator and firebox: liquid fuel they hold (L)");
         int cableJoules = number("cable-joules", 1_000, MOST, "Cable: energy it holds (J)");
         int cableWatts = number("cable-watts", 10_000, MOST, "Cable: power it carries (W)");
         int batteryJoules = number("battery-joules", 1_000_000, MOST, "Battery: energy it holds (J)");
@@ -134,7 +136,12 @@ public final class OwnBlocks implements FeatureModule {
         int jobsAdded = number("jobs-added", 1, MachineType.Tier.MAX_JOBS - 1, "Jobs upgrade: extra jobs at once");
 
         added.add(lists.sources()
-                .add(MOD, MOD + ":generator", 0, () -> SourceType.of(PowerKind.ELECTRICITY, generatorWatts)));
+                .add(
+                        MOD,
+                        MOD + ":generator",
+                        0,
+                        () -> SourceType.of(PowerKind.ELECTRICITY, generatorWatts)
+                                .fuelTank(fuelLitres * 1_000L)));
         added.add(lists.lines()
                 .add(MOD, MOD + ":cable", 0, () -> LineType.of(PowerKind.ELECTRICITY, cableJoules, cableWatts)));
         added.add(lists.stores()
@@ -153,7 +160,12 @@ public final class OwnBlocks implements FeatureModule {
                         MOD + ":block_placer",
                         0,
                         () -> DiggerType.of(DiggerType.Action.PLACE, PowerKind.ELECTRICITY, placerWatts, 200)));
-        added.add(lists.sources().add(MOD, MOD + ":engine", 0, () -> SourceType.turning(engineForce, engineSpeed)));
+        added.add(lists.sources()
+                .add(
+                        MOD,
+                        MOD + ":engine",
+                        0,
+                        () -> SourceType.turning(engineForce, engineSpeed).fuelTank(fuelLitres * 1_000L)));
         added.add(lists.sources()
                 .add(
                         MOD,
@@ -174,8 +186,12 @@ public final class OwnBlocks implements FeatureModule {
                         () -> SourceType.turning(wheelForce, wheelSpeed).rule(OwnRules::water)));
         added.add(lists.sources()
                 .add(MOD, MOD + ":hand_crank", 0, () -> SourceType.turnedByHand(crankForce, crankSpeed, CRANK_MILLIS)));
-        added.add(
-                lists.sources().add(MOD, MOD + ":firebox", 0, () -> SourceType.heating(fireboxWatts, FIREBOX_CELSIUS)));
+        added.add(lists.sources()
+                .add(
+                        MOD,
+                        MOD + ":firebox",
+                        0,
+                        () -> SourceType.heating(fireboxWatts, FIREBOX_CELSIUS).fuelTank(fuelLitres * 1_000L)));
         added.add(lists.sources()
                 .add(
                         MOD,

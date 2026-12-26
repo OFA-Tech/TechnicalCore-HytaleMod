@@ -127,7 +127,16 @@ class ExampleSavesTest {
         return switch (kind) {
             case STORE, USER, DIGGER, SIGNAL -> MachineFormats.BATTERY.write(new MachineBlock<>(type, OWNED, 1_234L));
             case SOURCE ->
-                MachineFormats.GENERATOR.write(new MachineBlock<>(type, OWNED, new GeneratorData(700, 320, 5)));
+                MachineFormats.GENERATOR.write(new MachineBlock<>(
+                        type,
+                        OWNED,
+                        new GeneratorData(
+                                700,
+                                320,
+                                5,
+                                name.equals("generator") || name.equals("engine") || name.equals("firebox")
+                                        ? new TankData("test:fuel", 250)
+                                        : TankData.EMPTY)));
             case LINE -> CableData.FORMAT.write(new CableData(12, Set.of(Face.UP), name.equals("heat_pipe") ? 40 : 0));
             case TANK ->
                 TankData.FORMAT.write(new MachineBlock<>(type, OWNED, new TankData("sciencecore:water", 5_000)));

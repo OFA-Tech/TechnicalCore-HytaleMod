@@ -1,5 +1,6 @@
 package net.ofatech.technicalcore.domain.liquid;
 
+import java.util.function.Predicate;
 import net.ofatech.technicalcore.domain.guard.DomainException;
 import net.ofatech.technicalcore.domain.guard.Guard;
 import net.ofatech.technicalcore.domain.pipe.Container;
@@ -9,34 +10,39 @@ public final class Tank implements Container, Sink {
 
     private final String kind;
     private final long capacity;
-    private final String only;
+    private final Predicate<String> takes;
     private TankData data;
 
     public Tank(String kind, long capacity, TankData data) {
-        this(kind, capacity, data, null);
+        this(kind, capacity, data, content -> true);
     }
 
     /** @param only the only content it takes, or null for any */
     public Tank(String kind, long capacity, TankData data, String only) {
+        this(kind, capacity, data, only == null ? content -> true : only::equals);
+    }
+
+    /** @param takes which contents may go in */
+    public Tank(String kind, long capacity, TankData data, Predicate<String> takes) {
         // Saved data holds no more, so filling a larger tank would fail on every step.
         if (capacity > TankData.MOST) {
             throw new DomainException("No tank holds " + capacity);
         }
-        this.only = only;
+        this.takes = takes;
         this.kind = kind;
         this.capacity = capacity;
         this.data = data;
     }
 
     Tank copy() {
-        return new Tank(kind, capacity, data, only);
+        return new Tank(kind, capacity, data, takes);
     }
 
     Tank emptied() {
-        return new Tank(kind, capacity, TankData.EMPTY, only);
+        return new Tank(kind, capacity, TankData.EMPTY, takes);
     }
 
-    void restore(TankData before) {
+    public void restore(TankData before) {
         data = before;
     }
 
@@ -54,8 +60,7 @@ public final class Tank implements Container, Sink {
 
     /** @return whether this liquid may go in, if there is room */
     public boolean accepts(String liquid) {
-        return (only == null || only.equals(liquid))
-                && (data.content() == null || data.content().equals(liquid));
+        return takes.test(liquid) && (data.content() == null || data.content().equals(liquid));
     }
 
     public void fill(String liquid, long millilitres) {

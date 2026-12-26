@@ -10,6 +10,7 @@ import net.ofatech.technicalcore.domain.energy.PowerKind;
 import net.ofatech.technicalcore.domain.guard.DomainException;
 import net.ofatech.technicalcore.domain.guard.Guard;
 import net.ofatech.technicalcore.domain.line.Face;
+import net.ofatech.technicalcore.domain.liquid.TankData;
 import net.ofatech.technicalcore.domain.rotation.Engine;
 import net.ofatech.technicalcore.domain.rotation.FuelEngine;
 import net.ofatech.technicalcore.domain.rule.SourceRule;
@@ -31,7 +32,8 @@ public final class SourceType {
             SourceRule rule,
             int celsius,
             boolean burns,
-            Set<String> fuelItems) {}
+            Set<String> fuelItems,
+            long fuelTank) {}
 
     private final Values values;
 
@@ -41,6 +43,9 @@ public final class SourceType {
         Guard.inRange(values.capacity, 1, values.force > 0 ? Engine.MAX_FORCE : Cable.MAX, "capacity");
         if (values.capacity * 1_000 < values.watts) {
             throw new DomainException("A buffer of " + values.capacity + " J is too small for " + values.watts + " W");
+        }
+        if (values.fuelTank > 0 && (values.rule != null || values.pressMillis > 0)) {
+            throw new DomainException("Only a source that burns Hytale's fuel has a fuel tank");
         }
         this.values = values;
     }
@@ -56,7 +61,7 @@ public final class SourceType {
         if (PowerKind.HEAT.equals(kind)) {
             throw new DomainException("A source of heat needs a temperature");
         }
-        return new SourceType(new Values(kind, Math.max(1_000, watts), watts, 0, 0, 0, null, 0, false, Set.of()));
+        return new SourceType(new Values(kind, Math.max(1_000, watts), watts, 0, 0, 0, null, 0, false, Set.of(), 0));
     }
 
     /**
@@ -66,7 +71,7 @@ public final class SourceType {
     public static SourceType heating(long watts, int celsius) {
         Guard.inRange(celsius, HeatLoad.AIR + 1, 100_000, "celsius");
         return new SourceType(
-                new Values(PowerKind.HEAT, Math.max(1_000, watts), watts, 0, 0, 0, null, celsius, false, Set.of()));
+                new Values(PowerKind.HEAT, Math.max(1_000, watts), watts, 0, 0, 0, null, celsius, false, Set.of(), 0));
     }
 
     /**
@@ -77,7 +82,7 @@ public final class SourceType {
         long watts = FuelEngine.watts(new Engine(1, force, topSpeed));
         long capacity = Math.min(Engine.MAX_FORCE, Math.max(1_000, watts));
         return new SourceType(
-                new Values(PowerKind.ROTATION, capacity, watts, force, topSpeed, 0, null, 0, false, Set.of()));
+                new Values(PowerKind.ROTATION, capacity, watts, force, topSpeed, 0, null, 0, false, Set.of(), 0));
     }
 
     /**
@@ -90,7 +95,17 @@ public final class SourceType {
         Guard.inRange(pressMillis, 1, 60_000, "pressMillis");
         Values turning = turning(force, topSpeed).values;
         return new SourceType(new Values(
-                turning.kind, turning.capacity, turning.watts, force, topSpeed, pressMillis, null, 0, false, Set.of()));
+                turning.kind,
+                turning.capacity,
+                turning.watts,
+                force,
+                topSpeed,
+                pressMillis,
+                null,
+                0,
+                false,
+                Set.of(),
+                0));
     }
 
     /**
@@ -108,7 +123,33 @@ public final class SourceType {
                 values.rule,
                 values.celsius,
                 values.burns,
-                values.fuelItems));
+                values.fuelItems,
+                values.fuelTank));
+    }
+
+    /**
+     * Gives it a tank that pipes fill with liquid fuels: every liquid ScienceCore knows a heating value by volume of.
+     * The tank burns before the fuel slot. Only for a source without a rule that is not turned by hand.
+     */
+    public SourceType fuelTank(long millilitres) {
+        Guard.inRange(millilitres, 1, TankData.MOST, "millilitres");
+        return new SourceType(new Values(
+                values.kind,
+                values.capacity,
+                values.watts,
+                values.force,
+                values.topSpeed,
+                values.pressMillis,
+                values.rule,
+                values.celsius,
+                values.burns,
+                values.fuelItems,
+                millilitres));
+    }
+
+    /** @return millilitres its fuel tank holds, 0 if it has none */
+    public long fuelTank() {
+        return values.fuelTank;
     }
 
     /** @param rule decides how much it gives. It burns no fuel then, and one that turns a shaft has no buffer. */
@@ -139,7 +180,8 @@ public final class SourceType {
                 rule,
                 values.celsius,
                 burns,
-                Set.of()));
+                Set.of(),
+                values.fuelTank));
     }
 
     /**
@@ -164,7 +206,8 @@ public final class SourceType {
                 values.rule,
                 values.celsius,
                 values.burns,
-                Set.copyOf(List.of(items))));
+                Set.copyOf(List.of(items)),
+                values.fuelTank));
     }
 
     /**

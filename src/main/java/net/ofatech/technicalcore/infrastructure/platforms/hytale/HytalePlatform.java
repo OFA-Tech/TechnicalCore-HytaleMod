@@ -58,7 +58,13 @@ public final class HytalePlatform implements Platform {
         Messenger messenger = new HytaleMessenger();
         Permissions permissions = new HytalePermissions();
         ClashesApi clashes = ControlCoreApi.get().clashes();
-        AddonLists lists = new AddonLists(clashes, log);
+        AddonLists lists = new AddonLists(
+                clashes,
+                log,
+                liquid -> ScienceCoreApi.get()
+                        .materials()
+                        .value(liquid, "sciencecore:higher-heating-value-volume")
+                        .map(value -> value.low()));
         binder.bind(Log.class, log);
         binder.bind(Clock.class, new SystemClock());
         binder.bind(Players.class, players);

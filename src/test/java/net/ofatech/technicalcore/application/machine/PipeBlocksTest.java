@@ -46,7 +46,8 @@ class PipeBlocksTest {
     private static final PipeFace PUSH = PipeFace.of(FaceMode.PUSH, Filter.NONE);
 
     private final RecordingLog log = new RecordingLog();
-    private final AddonLists lists = new AddonLists(new FakeClashes(), log);
+    private final AddonLists lists = new AddonLists(
+            new FakeClashes(), log, id -> java.util.Optional.ofNullable(id.equals("test:oil") ? 2.0 : null));
     private final DomainEventBus bus = new DomainEventBus(log);
     private final List<DomainEvent> events = new ArrayList<>();
     private final Chest source = new Chest();
@@ -443,6 +444,69 @@ class PipeBlocksTest {
     private void machineAtTheSource() {
         ownSource = at(0);
         blocks.load(at(0), BlockKind.STORE, BATTERY, null, Face.UP, new Host());
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.CsvSource({
+        "test:oil, PUSH, true, liquid",
+        "test:water, PUSH, false, liquid",
+        "test:oil, PULL, false, liquid",
+        "test:oil, PUSH, false, gas"
+    })
+    void aPipeFillsAFuelTankWithFuelsOnlyAndNeverDrainsIt(String liquid, FaceMode mode, boolean moves, String state) {
+        String cargo = state.equals("gas") ? ContentKind.GASES : ContentKind.LIQUIDS;
+        lists.pipes().add("test", "test:gas_pipe", 0, () -> PipeType.carrying(ContentKind.GASES, 1_000));
+        var barrel = new net.ofatech.technicalcore.domain.liquid.Tank(
+                cargo, 1_000, new net.ofatech.technicalcore.domain.liquid.TankData(liquid, 100));
+        lists.sources()
+                .add(
+                        "test",
+                        "test:generator",
+                        0,
+                        () -> net.ofatech.technicalcore.domain.machine.SourceType.of(PowerKind.ELECTRICITY, 1)
+                                .fuelTank(10_000));
+        blocks.load(at(3), BlockKind.SOURCE, "test:generator", null, Face.UP, new Host());
+        String pipe = state.equals("gas") ? "test:gas_pipe" : PIPE;
+        Host first = new Host();
+        blocks.load(at(1), BlockKind.PIPE, pipe, null, Face.UP, first);
+        first.beside.put(Face.WEST, barrel);
+        Host second = new Host();
+        blocks.load(at(2), BlockKind.PIPE, pipe, null, Face.UP, second);
+        second.own.put(Face.EAST, at(3));
+        if (mode == FaceMode.PUSH) {
+            assertThat(blocks.setPipeFace(at(1), Face.WEST, PULL)).isTrue();
+            assertThat(blocks.setPipeFace(at(2), Face.EAST, PUSH)).isTrue();
+        } else {
+            // The other way round: what the generator holds must stay there.
+            blocks.remove(at(3));
+            blocks.load(
+                    at(3),
+                    BlockKind.SOURCE,
+                    "test:generator",
+                    net.ofatech.technicalcore.domain.machine.MachineFormats.GENERATOR.write(
+                            new net.ofatech.technicalcore.domain.machine.MachineBlock<>(
+                                    "test:generator",
+                                    net.ofatech.technicalcore.domain.machine.Access.NOBODY,
+                                    new net.ofatech.technicalcore.domain.machine.GeneratorData(
+                                            60_000,
+                                            0,
+                                            0,
+                                            new net.ofatech.technicalcore.domain.liquid.TankData(liquid, 100)))),
+                    Face.UP,
+                    new Host());
+            assertThat(blocks.setPipeFace(at(2), Face.EAST, PULL)).isTrue();
+            assertThat(blocks.setPipeFace(at(1), Face.WEST, PUSH)).isTrue();
+        }
+
+        run(3_000);
+
+        var held = blocks.readout(at(3)).orElseThrow().tanks().getFirst().contents();
+        if (mode == FaceMode.PULL) {
+            assertThat(held.amount()).isEqualTo(100);
+            assertThat(barrel.data().amount()).isEqualTo(100);
+        } else {
+            assertThat(barrel.data().content() == null).isEqualTo(moves);
+        }
     }
 
     /** @return the host of the first pipe */

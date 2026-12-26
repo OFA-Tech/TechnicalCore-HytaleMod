@@ -8,7 +8,7 @@ Press **use** on a block to open its screen.
 
 | Block | What its screen does |
 |---|---|
-| Generator, firebox, engine | Fuel slot, stored energy, what it is doing |
+| Generator, firebox, engine | Fuel slot, liquid fuel tank, stored energy, what it is doing |
 | Battery, solar panel, windmill, water wheel | Energy or power, and why it gives nothing |
 | Hand crank | **Turn the crank** |
 | Electric furnace | Item slots, energy, upgrades, tier, sides |

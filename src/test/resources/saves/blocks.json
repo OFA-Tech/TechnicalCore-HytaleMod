@@ -69,18 +69,18 @@
       "Energy": 900,
       "Jobs": [
         {
+          "Joules": 1000,
+          "Paid": 400,
+          "Chances": [
+            100,
+            25
+          ],
           "Results": [
             "bar",
             "slag"
           ],
           "Ingredients": [
             "ore"
-          ],
-          "Joules": 1000,
-          "Paid": 400,
-          "Chances": [
-            100,
-            25
           ]
         }
       ],
@@ -125,25 +125,29 @@
     "values": {
       "BurnMillis": 700,
       "Energy": 320,
+      "Fuel": "test:fuel",
+      "FuelAmount": 250,
       "Millijoules": 5,
       "Owner": "00000000-0000-0001-0000-000000000002",
       "Power": "technicalcore:rotation",
       "Private": true,
       "Type": "technicalcore:engine"
     },
-    "version": 4
+    "version": 5
   },
   "technicalcore:firebox": {
     "values": {
       "BurnMillis": 700,
       "Energy": 320,
+      "Fuel": "test:fuel",
+      "FuelAmount": 250,
       "Millijoules": 5,
       "Owner": "00000000-0000-0001-0000-000000000002",
       "Power": "technicalcore:heat",
       "Private": true,
       "Type": "technicalcore:firebox"
     },
-    "version": 4
+    "version": 5
   },
   "technicalcore:gear_large": {},
   "technicalcore:gear_small": {},
@@ -152,12 +156,14 @@
     "values": {
       "BurnMillis": 700,
       "Energy": 320,
+      "Fuel": "test:fuel",
+      "FuelAmount": 250,
       "Millijoules": 5,
       "Owner": "00000000-0000-0001-0000-000000000002",
       "Private": true,
       "Type": "technicalcore:generator"
     },
-    "version": 4
+    "version": 5
   },
   "technicalcore:hand_crank": {
     "values": {
@@ -169,7 +175,7 @@
       "Private": true,
       "Type": "technicalcore:hand_crank"
     },
-    "version": 4
+    "version": 5
   },
   "technicalcore:heat_pipe": {
     "values": {
@@ -192,7 +198,7 @@
       "Private": true,
       "Type": "technicalcore:lava_collector"
     },
-    "version": 4
+    "version": 5
   },
   "technicalcore:pipe": {
     "values": {
@@ -276,7 +282,7 @@
       "Private": true,
       "Type": "technicalcore:solar_panel"
     },
-    "version": 4
+    "version": 5
   },
   "technicalcore:steam_engine": {
     "values": {
@@ -337,7 +343,7 @@
       "Private": true,
       "Type": "technicalcore:water_wheel"
     },
-    "version": 4
+    "version": 5
   },
   "technicalcore:windmill": {
     "values": {
@@ -349,6 +355,6 @@
       "Private": true,
       "Type": "technicalcore:windmill"
     },
-    "version": 4
+    "version": 5
   }
 }

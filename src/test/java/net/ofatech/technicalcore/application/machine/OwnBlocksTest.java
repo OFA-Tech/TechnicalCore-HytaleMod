@@ -38,6 +38,23 @@ class OwnBlocksTest {
     }
 
     @Test
+    void theEngineGeneratorAndFireboxHaveATenLitreFuelTankAndNothingElseDoes() {
+        new OwnBlocks(lists, settings.api).setup(null);
+
+        for (String own : java.util.List.of("engine", "generator", "firebox")) {
+            assertThat(lists.sources()
+                            .find("technicalcore:" + own)
+                            .orElseThrow()
+                            .fuelTank())
+                    .isEqualTo(10_000);
+        }
+        for (String other : java.util.List.of("steam_engine", "lava_collector", "hand_crank")) {
+            assertThat(lists.sources().find("technicalcore:" + other).map(source -> source.fuelTank()))
+                    .isNotEqualTo(java.util.Optional.of(10_000L));
+        }
+    }
+
+    @Test
     void theUpgradesStartAtTheirAgreedStrengthsAndTheFurnaceTakesTwo() {
         new OwnBlocks(lists, settings.api).setup(null);
 
@@ -88,7 +105,9 @@ class OwnBlocksTest {
         new OwnBlocks(lists, settings.api).setup(null);
 
         assertThat(lists.sources().find("technicalcore:generator"))
-                .contains(SourceType.of(PowerKind.ELECTRICITY, 2_500).capacity(2_500));
+                .contains(SourceType.of(PowerKind.ELECTRICITY, 2_500)
+                        .capacity(2_500)
+                        .fuelTank(10_000));
         assertThat(lists.lines().find("technicalcore:cable")).contains(LineType.of(PowerKind.ELECTRICITY, 7, 8));
         assertThat(lists.stores().find("technicalcore:battery")).contains(StoreType.of(PowerKind.ELECTRICITY, 9, 10));
         MachineType furnace =
@@ -104,7 +123,7 @@ class OwnBlocksTest {
         assertThat(lists.upgrades().find("technicalcore:chance")).contains(upgrade("Chance", UpgradeType.CHANCE, 40));
         assertThat(lists.upgrades().find("technicalcore:jobs")).contains(upgrade("Jobs", UpgradeType.JOBS, 3));
         assertThat(lists.sources().find("technicalcore:engine"))
-                .contains(SourceType.turning(3_000, 120).capacity(6_000));
+                .contains(SourceType.turning(3_000, 120).capacity(6_000).fuelTank(10_000));
         assertThat(lists.converters().find("technicalcore:converter")).contains(ConverterType.of(1_000, 11, 12));
         assertThat(lists.pipes().find("technicalcore:pipe"))
                 .contains(PipeType.carrying(ContentKind.ITEMS, 13)
@@ -112,7 +131,7 @@ class OwnBlocksTest {
                         .and(ContentKind.GASES, 14_000));
         assertThat(lists.tanks().find("technicalcore:tank")).contains(TankType.of(ContentKind.LIQUIDS, 15_000));
         assertThat(lists.sources().find("technicalcore:firebox"))
-                .contains(SourceType.heating(16, 600).capacity(1_000));
+                .contains(SourceType.heating(16, 600).capacity(1_000).fuelTank(10_000));
         SourceType lava = lists.sources().find("technicalcore:lava_collector").orElseThrow();
         assertThat(lava.watts()).isEqualTo(17);
         assertThat(lava.celsius()).isEqualTo(700);
@@ -138,7 +157,7 @@ class OwnBlocksTest {
 
         assertThat(lists.converters().find("technicalcore:converter")).contains(ConverterType.of(1_000, 1_000, 120));
         assertThat(lists.sources().find("technicalcore:engine"))
-                .contains(SourceType.turning(1_000, 60).capacity(1_000));
+                .contains(SourceType.turning(1_000, 60).capacity(1_000).fuelTank(10_000));
     }
 
     @Test
@@ -153,7 +172,7 @@ class OwnBlocksTest {
     @Test
     void everyValueASettingAllowsMakesAWorkingBlock() {
         new OwnBlocks(lists, settings.api).setup(null);
-        assertThat(settings.registered).hasSize(40);
+        assertThat(settings.registered).hasSize(41);
 
         for (boolean highest : new boolean[] {false, true}) {
             settings.registered.forEach((id, definition) -> settings.values.put(id, limit(definition, highest)));
