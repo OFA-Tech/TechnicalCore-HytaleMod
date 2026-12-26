@@ -184,7 +184,7 @@ class HeatRecipeTest {
         run(1_000);
 
         SavedData saved = blocks.unload(at(0));
-        assertThat(saved.version()).isEqualTo(9);
+        assertThat(saved.version()).isEqualTo(10);
         blocks.load(at(0), BlockKind.MACHINE, "test:kiln", saved, Face.UP, kiln);
         blocks.unload(at(1));
         pipe(celsius(400));

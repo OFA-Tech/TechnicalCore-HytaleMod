@@ -2713,6 +2713,11 @@ public final class PlacedBlocks<S> {
         // Read first: if it changes while the block is made, the next step only loads the block once more.
         Object entry = entryOf(kind, type);
         String power = powerOf(entry);
+        // The item of an empty block holds only its list: the block starts new and takes the list over.
+        Access listed = MachineFormats.onlyTrusted(saved) ? MachineFormats.access(saved.values(), false) : null;
+        if (listed != null) {
+            saved = null;
+        }
         Object held = saved == null ? null : heldPower(saved);
         // A kind that is not there keeps the block off anyway, for that reason.
         boolean otherKind = power != null && holdsPower(saved) && there(power) && !held.equals(power);
@@ -2734,6 +2739,9 @@ public final class PlacedBlocks<S> {
                     case DIGGER -> digger(pos, type, saved, host);
                     case SIGNAL -> signalBlock(pos, type, saved, host);
                 };
+        if (listed != null) {
+            block.access = listed;
+        }
         block.facing = facing;
         block.entry = entry;
         block.kindEntry = kindOf(entry);
@@ -2821,12 +2829,8 @@ public final class PlacedBlocks<S> {
                     .orElse(Set.of());
             return new Block<>(kind, type, host, body, Access.NOBODY, closed, saved);
         }
-        Object owner = saved.values().get("Owner");
-        Access access = owner == null
-                ? Access.NOBODY
-                : new Access(
-                        PlayerId.of(java.util.UUID.fromString((String) owner)),
-                        Boolean.TRUE.equals(saved.values().get("Private")));
+        Access access = MachineFormats.access(
+                saved.values(), Boolean.TRUE.equals(saved.values().get("Private")));
         return new Block<>(kind, type, host, body, access, Set.of(), saved);
     }
 
@@ -2996,8 +3000,7 @@ public final class PlacedBlocks<S> {
             return null;
         }
         PlayerId owner = pipe.access.owner();
-        boolean allowed = !there.access.closed() || (owner != null && owner.equals(there.access.owner()));
-        if (!allowed) {
+        if (!there.access.allows(owner)) {
             return null;
         }
         return there.body.beside(mode, cargo, found.container());
@@ -3234,7 +3237,11 @@ public final class PlacedBlocks<S> {
     public void own(BlockPos pos, PlayerId player) {
         Block<S> block = blocks.get(pos);
         if (block != null && block.access != Access.UNREADABLE) {
-            setAccess(pos, block, new Access(player, false));
+            Access owned = new Access(player, false);
+            if (player != null && player.equals(block.access.owner())) {
+                owned = owned.withTrusted(block.access.trusted());
+            }
+            setAccess(pos, block, owned);
         }
     }
 
@@ -3430,6 +3437,22 @@ public final class PlacedBlocks<S> {
             return false;
         }
         setAccess(pos, block, block.access.withClosed(closed));
+        return true;
+    }
+
+    /** @return whether there is a working block here */
+    boolean trust(BlockPos pos, PlayerId player, boolean trusted) {
+        Block<S> block = blocks.get(pos);
+        if (block == null || block.body instanceof Off<S>) {
+            return false;
+        }
+        Set<PlayerId> now = new HashSet<>(block.access.trusted());
+        if (trusted) {
+            now.add(player);
+        } else {
+            now.remove(player);
+        }
+        setAccess(pos, block, block.access.withTrusted(now));
         return true;
     }
 
@@ -3721,10 +3744,9 @@ public final class PlacedBlocks<S> {
         return block.body instanceof SignalBody source ? source.say(ground) : Signal.UNKNOWN;
     }
 
-    /** A private block is its owner's alone: no admin and nobody trusted in the claim. */
+    /** A private block is for its owner and whom they trusted: no admin, and the claim's trust does not count. */
     private boolean mayListen(BlockPos source, PlayerId player) {
-        Access access = access(source);
-        return !access.closed() || player != null && player.equals(access.owner());
+        return access(source).allows(player);
     }
 
     private boolean inReach(BlockPos from, BlockPos to) {
@@ -3794,7 +3816,14 @@ public final class PlacedBlocks<S> {
         Removed<S> removed = block.body.breakUp(pos);
         return Optional.of(new Removed<>(
                 removed.drops(),
-                removed.item().map(item -> block.body instanceof Off<S> ? item : item.with(POWER, block.power)),
+                // What is off hands its data on untouched, which already holds the list.
+                block.body instanceof Off<S>
+                        ? removed.item()
+                        : Optional.ofNullable(MachineFormats.itemWithTrusted(
+                                removed.item()
+                                        .map(item -> item.with(POWER, block.power))
+                                        .orElse(null),
+                                block.access)),
                 removed.energyLost()));
     }
 
@@ -3812,6 +3841,13 @@ public final class PlacedBlocks<S> {
         Block<S> old = blocks.get(pos);
         if (old == null || old.kind != kind || !old.type.equals(type)) {
             return next;
+        }
+        if (MachineFormats.onlyTrusted(next)) {
+            Access listed = MachineFormats.access(next.values(), false);
+            if (Objects.equals(listed.owner(), old.access.owner())) {
+                old.access = old.access.withTrusted(listed.trusted());
+            }
+            return unload(pos);
         }
         if (next == null || kind == BlockKind.LINE) {
             return carry(kind, unload(pos), next);

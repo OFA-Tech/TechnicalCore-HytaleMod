@@ -196,7 +196,7 @@ class SidesTest {
         SavedData saved = blocks.unload(at(0));
         blocks.load(at(0), BlockKind.MACHINE, "test:press", saved, Face.UP, new PlacedBlocksTest.Host());
 
-        assertThat(saved.version()).isEqualTo(9);
+        assertThat(saved.version()).isEqualTo(10);
         assertThat(readout().sides().getFirst().faces()).containsEntry(Face.EAST, SideMode.OUT);
     }
 

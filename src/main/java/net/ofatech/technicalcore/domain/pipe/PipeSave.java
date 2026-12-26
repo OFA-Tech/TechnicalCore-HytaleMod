@@ -21,7 +21,7 @@ public record PipeSave(Map<Face, PipeFace> faces) {
 
     public static final PipeSave NEW = new PipeSave(Map.of());
 
-    public static final SaveFormat<MachineBlock<PipeSave>> FORMAT = MachineFormats.format(
+    public static final SaveFormat<MachineBlock<PipeSave>> FORMAT = MachineFormats.unreleased(
             // Version 2 has priorities, spreads, amounts and what entries came from, which an older jar would drop.
             List.of(PipeSave::fromVersion1),
             (pipe, values) -> {

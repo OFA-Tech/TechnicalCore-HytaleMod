@@ -4,12 +4,15 @@
 
 ### Added
 
+- The owner of a private block can let up to 16 other players use it, from a **Trusted players** button on its screen.
+  Their pipes and signal links count too. They cannot break or change it. Mods can do the same (`trust`, `untrust`).
+  Saves are new, so an older version refuses them. Not tested in the game yet.
 - Every block that looked like a plain cube or shared another block's shape has its own model, made of Hytale's
   textures, and the heat pipe is copper so it differs from the cable. Every item also has an icon of its own, borrowed
   from Hytale, and the radiation medicine is an iridescent bottle. Not seen in the game yet.
 - Radiation medicine, made at the alchemy bench and drunk like a potion: one drink makes the radiation sickness one step
   milder. With nothing to treat it is kept. It shares the wait of Hytale's health potions.
-- A switch: use it to turn it on or off, crouch and use it for its page. A private switch is its owner's alone. A machine's page
+- A switch: use it to turn it on or off, crouch and use it for its page. A private switch is for its owner and whom they trust. A machine's page
   sets when it runs (always, with signal, without signal, never) and picks its switch from a list. Mods can read and set both, and add their own signal blocks (`signals()`), and a setting says how far a
   machine reaches one (`signal-reach`). Not tested in the game yet.
 - Pipe filters take tags, resource types and amounts; a pushing side has a priority and a pulling side shares in turn,
@@ -78,7 +81,7 @@
 - A machine's screen shows its tanks and what is in them, and says when a finished job waits for room or does not fit.
   A job too large for its tank, after a capacity upgrade is taken out, is poured over the size into empty tanks.
 - `PlayerLeft` can come twice for one leave, and is not sent for a connection a newer one has replaced.
-- Private machines: only the owner or an admin can use, change or break them.
+- Private machines: only the owner or an admin can change or break them, and nobody else uses them unless trusted.
 - API for other mods: add machines, sources, stores and lines of power, fuels, upgrades, converters, pipes and tanks,
   read and change placed blocks, and hear events. `exampleaddon/` shows a complete addon machine.
 - Pipes fill the input tanks of a machine and empty its output tanks. Not tested in the game yet.

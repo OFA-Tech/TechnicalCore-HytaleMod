@@ -161,6 +161,25 @@ class PipeBlocksTest {
     }
 
     @Test
+    void thePipesOfATrustedPlayerReachAPrivateMachineUntilTheyAreNotTrusted() {
+        machineAtTheSource();
+        pipes();
+        connectChests();
+        blocks.own(at(0), OWNER);
+        blocks.own(at(1), STRANGER);
+        blocks.own(at(2), STRANGER);
+        blocks.setPrivate(at(0), true);
+        blocks.trust(at(0), STRANGER, true);
+        run(3_000);
+        assertThat(source.items).isEmpty();
+
+        blocks.trust(at(0), STRANGER, false);
+        source.items.add("ore");
+        run(20_000);
+        assertThat(source.items).hasSize(1);
+    }
+
+    @Test
     void aClosedFaceOfAMachineStopsPipes() {
         machineAtTheSource();
         pipes();

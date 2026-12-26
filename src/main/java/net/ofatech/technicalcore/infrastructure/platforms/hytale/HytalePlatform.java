@@ -8,6 +8,7 @@ import net.ofatech.controlcore.api.SettingsApi;
 import net.ofatech.sciencecore.api.ScienceCoreApi;
 import net.ofatech.technicalcore.api.BlocksApi;
 import net.ofatech.technicalcore.application.addon.AddonLists;
+import net.ofatech.technicalcore.application.machine.PlayerNames;
 import net.ofatech.technicalcore.application.medicine.Medicine;
 import net.ofatech.technicalcore.domain.ports.command.CommandRegistrar;
 import net.ofatech.technicalcore.domain.ports.event.EventPublisher;
@@ -64,9 +65,9 @@ public final class HytalePlatform implements Platform {
         binder.bind(Messenger.class, messenger);
         binder.bind(Permissions.class, permissions);
         binder.bind(Scheduler.class, new HytaleScheduler(plugin.getTaskRegistry(), log));
-        binder.bind(
-                PlayerData.class,
-                new JsonPlayerDataStore(plugin.getDataDirectory().resolve("players.json"), log));
+        PlayerData playerData =
+                new JsonPlayerDataStore(plugin.getDataDirectory().resolve("players.json"), log);
+        binder.bind(PlayerData.class, playerData);
         binder.bind(
                 CommandRegistrar.class,
                 new HytaleCommandRegistrar(plugin.getCommandRegistry(), plugin.getBasePermission(), log));
@@ -80,6 +81,7 @@ public final class HytalePlatform implements Platform {
                 ScienceCoreApi.get().materials(),
                 ControlCoreApi.get().hub().pages(),
                 permissions,
+                new PlayerNames(players, playerData),
                 log);
         binder.bind(BlocksApi.class, blocks.api());
         TreatInteraction.use(new Medicine(new ScienceCare(ScienceCoreApi.get().radiation()), log), messenger);

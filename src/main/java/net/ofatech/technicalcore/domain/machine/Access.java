@@ -10,9 +10,11 @@ import net.ofatech.technicalcore.domain.result.Result;
  *
  * @param owner who placed it, or null
  * @param closed whether the owner made it private
- * @param trusted who else may use it while it is private. Always empty for now: nothing sets or saves it yet.
+ * @param trusted who else may use it while it is private
  */
 public record Access(PlayerId owner, boolean closed, Set<PlayerId> trusted) {
+
+    public static final int TRUSTED_LIMIT = 16;
 
     public static final Access NOBODY = new Access(null, false);
 
@@ -31,9 +33,18 @@ public record Access(PlayerId owner, boolean closed, Set<PlayerId> trusted) {
         return new Access(owner, other, trusted);
     }
 
+    public Access withTrusted(Set<PlayerId> other) {
+        return new Access(owner, closed, other);
+    }
+
+    /** @return whether a player, or what belongs to one, may use it. Nobody is not a player. */
+    public boolean allows(PlayerId player) {
+        return !closed || (player != null && (player.equals(owner) || trusted.contains(player)));
+    }
+
     /** Opening it and moving items in its slots. */
     public Result<Void> use(PlayerId player, boolean admin) {
-        return !closed || admin || player.equals(owner) || trusted.contains(player)
+        return admin || allows(player)
                 ? Result.success()
                 : refused(Error.forbidden("Machine.Private", "This machine is private"));
     }

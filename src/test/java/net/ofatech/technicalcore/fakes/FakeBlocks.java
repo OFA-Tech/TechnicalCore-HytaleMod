@@ -47,6 +47,16 @@ public final class FakeBlocks implements BlocksApi {
     }
 
     @Override
+    public CompletableFuture<Result<Void>> trust(PlayerId player, BlockAddress at, PlayerId other) {
+        return gone();
+    }
+
+    @Override
+    public CompletableFuture<Result<Void>> untrust(PlayerId player, BlockAddress at, PlayerId other) {
+        return gone();
+    }
+
+    @Override
     public CompletableFuture<Result<Void>> setMode(PlayerId player, BlockAddress at, Readout.Mode mode) {
         return gone();
     }

@@ -24,6 +24,7 @@ import net.ofatech.technicalcore.api.BlocksApi;
 import net.ofatech.technicalcore.application.addon.AddonLists;
 import net.ofatech.technicalcore.application.machine.ChangeLimit;
 import net.ofatech.technicalcore.application.machine.MachineActions;
+import net.ofatech.technicalcore.application.machine.PlayerNames;
 import net.ofatech.technicalcore.domain.machine.Readout;
 import net.ofatech.technicalcore.domain.model.PlayerId;
 import net.ofatech.technicalcore.domain.ports.event.EventPublisher;
@@ -46,6 +47,7 @@ public final class HytaleBlocks {
     private final Permissions permissions;
     private final Log log;
     private final HubPagesApi hubPages;
+    private final PlayerNames names;
     private final HytaleItems items = new HytaleItems();
     private final String adminPermission;
     private final Predicate<PlayerId> admins;
@@ -57,7 +59,9 @@ public final class HytaleBlocks {
             MaterialsApi materials,
             HubPagesApi hubPages,
             Permissions permissions,
+            PlayerNames names,
             Log log) {
+        this.names = names;
         this.hubPages = hubPages;
         this.plugin = plugin;
         this.lists = lists;
@@ -79,7 +83,7 @@ public final class HytaleBlocks {
 
     /** @return what other mods can do with placed blocks; it works once {@link #register} was called */
     public BlocksApi api() {
-        return new BlockCalls(() -> overview, items, admins, log);
+        return new BlockCalls(() -> overview, items, admins, names, log);
     }
 
     /** @param events hears what happens to our blocks */
@@ -161,7 +165,7 @@ public final class HytaleBlocks {
                 place.blockType().getItem(),
                 container == null ? null : container.getItemContainer(),
                 store.getComponent(block, type).inputs());
-        var page = new MachinePage(player, subject, lists, materials, items, admins, log);
+        var page = new MachinePage(player, subject, lists, materials, items, admins, names, log);
         return watched(page, page.view(entity, entity.getStore()), player, world);
     }
 
@@ -176,7 +180,13 @@ public final class HytaleBlocks {
         }
         WorldBlocks.Grid grid = place.grid();
         var page = new PipePage(
-                player, new MachineActions<>(grid.blocks(), place.pos()), grid.chunks(), place.pos(), admins, log);
+                player,
+                new MachineActions<>(grid.blocks(), place.pos()),
+                grid.chunks(),
+                place.pos(),
+                admins,
+                names,
+                log);
         return watched(page, page.view(entity, entity.getStore()), player, world);
     }
 

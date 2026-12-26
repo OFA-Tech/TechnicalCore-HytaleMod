@@ -1,5 +1,6 @@
 package net.ofatech.technicalcore.application.machine;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -88,6 +89,48 @@ public final class MachineActions<S> {
 
     public Result<Void> setRun(Visitor visitor, Run run) {
         return run == null ? noRun() : change(visitor, () -> blocks.setRun(pos, run) ? Result.success() : off());
+    }
+
+    /** Only a private block has a list, and only somebody who is online can be put on it. */
+    public Result<Void> trust(Visitor visitor, PlayerId player, PlayerNames names) {
+        return list(visitor, () -> {
+            Access access = blocks.access(pos);
+            if (player.equals(access.owner())) {
+                return Result.failure(Error.conflict("Machine.IsOwner", "The owner may always use it"));
+            }
+            if (access.trusted().contains(player)) {
+                return Result.success();
+            }
+            if (access.trusted().size() >= Access.TRUSTED_LIMIT) {
+                return Result.failure(Error.conflict("Machine.TrustedFull", "The list is full"));
+            }
+            if (!names.remember(player)) {
+                return Result.failure(Error.conflict("Machine.NotOnline", "That player is not online"));
+            }
+            return blocks.trust(pos, player, true) ? Result.success() : off();
+        });
+    }
+
+    /** @return the screen of the list, for who may change it */
+    public Result<List<TrustList.Row>> trustList(Visitor visitor, PlayerNames names) {
+        List<TrustList.Row> rows = new ArrayList<>();
+        return list(visitor, () -> {
+                    rows.addAll(TrustList.rows(blocks.access(pos), names));
+                    return Result.success();
+                })
+                .map(done -> rows);
+    }
+
+    public Result<Void> untrust(Visitor visitor, PlayerId player) {
+        return list(visitor, () -> blocks.trust(pos, player, false) ? Result.success() : off());
+    }
+
+    private Result<Void> list(Visitor visitor, Supplier<Result<Void>> action) {
+        return change(
+                visitor,
+                () -> blocks.access(pos).closed()
+                        ? action.get()
+                        : Result.failure(Error.conflict("Machine.NotPrivate", "Make this machine private first")));
     }
 
     /** Both the machine's owner and the visitor must be allowed to use the switch. */

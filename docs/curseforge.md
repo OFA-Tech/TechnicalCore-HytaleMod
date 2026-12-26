@@ -23,7 +23,7 @@ work together.
 - **Heat and steam:** firebox, lava collector, heat pipe, boiler, steam engine and turbine.
 - **Pipes:** they move items, liquids and gases, with filters by item, tag and amount, priorities and ways of sharing.
   A tank holds one liquid, and a storage crate holds items.
-- **Machines:** choose what each side lets in and out, add upgrades, keep a machine private. A block breaker and a
+- **Machines:** choose what each side lets in and out, add upgrades, keep a machine private and name who else may use it. A block breaker and a
   block placer work on land their owner has claimed. The chance upgrade cannot be crafted yet.
 - **Switch:** starts and stops machines within reach.
 - **Radiation medicine:** a drink that eases the radiation sickness ScienceCore gives.

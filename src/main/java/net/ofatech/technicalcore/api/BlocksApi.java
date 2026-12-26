@@ -44,8 +44,19 @@ public interface BlocksApi {
     /** @param open whether cables connect to this face */
     CompletableFuture<Result<Void>> setFace(PlayerId player, BlockAddress at, Face face, boolean open);
 
-    /** @param closed whether only the owner and admins may use and break it */
+    /**
+     * @param closed whether only the owner, trusted players and admins may use it. Only the owner and admins may break
+     *     or change it.
+     */
     CompletableFuture<Result<Void>> setPrivate(PlayerId player, BlockAddress at, boolean closed);
+
+    /**
+     * Lets another player use a private block, up to 16 of them, as its owner or an admin. Only somebody online can be
+     * added. {@link #read} shows the list in its access.
+     */
+    CompletableFuture<Result<Void>> trust(PlayerId player, BlockAddress at, PlayerId other);
+
+    CompletableFuture<Result<Void>> untrust(PlayerId player, BlockAddress at, PlayerId other);
 
     /**
      * What a signal block says now, from any thread. It checks no claim and no private setting: it is for mods, not

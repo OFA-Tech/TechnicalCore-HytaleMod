@@ -33,6 +33,12 @@ $C.@PageOverlay {
         Anchor: (Height: 40, Bottom: 4);
       }
 
+      Group #People {
+        LayoutMode: TopScrolling;
+        Anchor: (Height: 300);
+        Visible: false;
+      }
+
       Group #Faces {
         LayoutMode: Top;
       }
@@ -72,6 +78,7 @@ $C.@PageOverlay {
         Anchor: (Height: 40);
 
         $C.@SmallSecondaryTextButton #Private { @Text = ""; }
+        $C.@SmallSecondaryTextButton #Trusted { @Text = %technicalcore.ui.trusted; }
       }
     }
   }

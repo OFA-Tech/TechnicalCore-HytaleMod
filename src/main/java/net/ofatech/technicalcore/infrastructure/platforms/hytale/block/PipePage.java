@@ -27,6 +27,7 @@ import java.util.stream.Stream;
 import net.ofatech.technicalcore.api.TechnicalCoreApi;
 import net.ofatech.technicalcore.application.machine.MachineActions;
 import net.ofatech.technicalcore.application.machine.MachineActions.Visitor;
+import net.ofatech.technicalcore.application.machine.PlayerNames;
 import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.line.Face;
 import net.ofatech.technicalcore.domain.liquid.Contents;
@@ -64,18 +65,23 @@ final class PipePage extends InteractiveCustomUIPage<PipePage.Event> implements 
     /** What the amount field was last given, so a refresh leaves what the player types. */
     private String typed;
 
+    private final PlayerNames names;
+    private boolean listing;
+
     PipePage(
             PlayerRef player,
             MachineActions<ItemStack> actions,
             ChunkGrid grid,
             BlockPos pos,
             Predicate<PlayerId> admins,
+            PlayerNames names,
             Log log) {
         super(player, CustomPageLifetime.CanDismiss, Event.CODEC);
         this.actions = actions;
         this.grid = grid;
         this.pos = pos;
         this.admins = admins;
+        this.names = names;
         this.log = log;
     }
 
@@ -90,6 +96,8 @@ final class PipePage extends InteractiveCustomUIPage<PipePage.Event> implements 
         commands.append(LAYOUT);
         events.addEventBinding(
                 CustomUIEventBindingType.Activating, "#Private", EventData.of("Action", "Private"), false);
+        events.addEventBinding(
+                CustomUIEventBindingType.Activating, "#Trusted", EventData.of("Action", "Trusted"), false);
         for (String action : new String[] {"EntryKind", "EntryRemove"}) {
             events.addEventBinding(
                     CustomUIEventBindingType.Activating, "#" + action, EventData.of("Action", action), false);
@@ -99,7 +107,10 @@ final class PipePage extends InteractiveCustomUIPage<PipePage.Event> implements 
                 "#SetAmount",
                 EventData.of("Action", "SetAmount").append("@Amount", "#Amount.Value"),
                 false);
-        view(ref, store).onSuccess(readout -> draw(commands, events, readout));
+        view(ref, store).onSuccess(readout -> {
+            draw(commands, events, readout);
+            drawPeople(commands, events, visitor(ref, store));
+        });
     }
 
     @Override
@@ -141,6 +152,14 @@ final class PipePage extends InteractiveCustomUIPage<PipePage.Event> implements 
         Visitor visitor = visitor(ref, store);
         if (event.action.equals("Private")) {
             return actions.setPrivate(visitor, !shown.access().closed());
+        }
+        if (event.action.equals("Trusted")) {
+            var rows = actions.trustList(visitor, names);
+            listing = !listing && rows.isSuccess();
+            return rows.map(list -> null);
+        }
+        if (event.action.equals("Trust") || event.action.equals("Untrust")) {
+            return MachinePage.trust(actions, visitor, names, event.action, event.value);
         }
         if (event.action.equals("Select")) {
             select(event);
@@ -249,6 +268,9 @@ final class PipePage extends InteractiveCustomUIPage<PipePage.Event> implements 
         if (changed) {
             draw(commands, events, now.value());
         }
+        if (info != null || changed) {
+            drawPeople(commands, events, visitor(ref, store));
+        }
         if (info != null) {
             drawEntry(commands);
             commands.set("#Info.TextSpans", info);
@@ -277,6 +299,18 @@ final class PipePage extends InteractiveCustomUIPage<PipePage.Event> implements 
                     now.pipe().getOrDefault(face, PipeFace.CONNECT));
         }
         drawEntry(commands);
+    }
+
+    private void drawPeople(UICommandBuilder commands, UIEventBuilder events, Visitor visitor) {
+        var rows = listing ? actions.trustList(visitor, names) : null;
+        listing = rows != null && rows.isSuccess();
+        MachinePage.drawPeople(commands, events, listing ? rows.value() : null);
+        // The list takes the place of the faces, so that the page does not grow past the screen.
+        commands.set("#Faces.Visible", !listing);
+        commands.set("#Trusted.Visible", shown.access().closed());
+        if (listing) {
+            commands.set("#Entry.Visible", false);
+        }
     }
 
     private void drawEntry(UICommandBuilder commands) {
@@ -385,6 +419,8 @@ final class PipePage extends InteractiveCustomUIPage<PipePage.Event> implements 
         static final BuilderCodec<Event> CODEC = BuilderCodec.builder(Event.class, Event::new)
                 .append(new KeyedCodec<>("Action", Codec.STRING), (e, v) -> e.action = v, e -> e.action)
                 .add()
+                .append(new KeyedCodec<>("Value", Codec.STRING), (e, v) -> e.value = v, e -> e.value)
+                .add()
                 .append(new KeyedCodec<>("Face", Codec.STRING), (e, v) -> e.face = v, e -> e.face)
                 .add()
                 .append(new KeyedCodec<>("SlotIndex", Codec.INTEGER), (e, v) -> e.slot = v, e -> e.slot)
@@ -395,6 +431,7 @@ final class PipePage extends InteractiveCustomUIPage<PipePage.Event> implements 
 
         private String action;
         private String face;
+        private String value;
         private Integer slot;
         private String amount;
     }

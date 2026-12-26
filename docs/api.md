@@ -438,7 +438,7 @@ api.signals().add("mymod", "mymod:daylight", 0, () -> SignalType.of()
 Its `Kind` is `Signal`. Without a rule the block is on while its state is `On`, as our switch. A rule runs on the world's
 thread about every 10 seconds for each listening machine, so it keeps and changes nothing; if it throws, answers nothing
 or is slow five times in a row, the answer is `Signal.UNKNOWN` and the machine waits. A machine reaches a signal block
-only as far as the server's `signal-reach` setting, and a private one only for its owner.
+only as far as the server's `signal-reach` setting, and a private one only for its owner and whom they trust.
 
 `api.blocks().signal(at)` reads what a signal block says, from any thread. It checks no claim and no privacy: it is for
 mods, not for players.
@@ -572,6 +572,8 @@ api.blocks().setFace(player.id(), at, Face.UP, false).thenAccept(done -> done.on
 
 - Every call answers later, because a block may only be touched on its world's thread. Never wait for the
   answer with `join()` on a world's thread: that world would wait for itself.
+- `trust(player, at, other)` and `untrust(player, at, other)` change who else may use a private block, as its owner or
+  an admin: up to 16, and only somebody online can be added. `readout.access().trusted()` is the list.
 - `read` also shows private blocks. Check `readout.access()` before you show one to a player.
 - A change acts for a player and passes the same checks as a click on the screen: in the same world, within
   7 blocks, the owner or an admin, and paid with what the player carries.

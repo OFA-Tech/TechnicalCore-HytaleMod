@@ -131,6 +131,12 @@ $C.@PageOverlay {
         Visible: false;
       }
 
+      Group #People {
+        LayoutMode: TopScrolling;
+        Anchor: (Height: 300);
+        Visible: false;
+      }
+
       Group #Items {
         LayoutMode: Top;
 
@@ -202,6 +208,7 @@ $C.@PageOverlay {
         Anchor: (Height: 40);
 
         $C.@SmallSecondaryTextButton #Private { @Text = ""; }
+        $C.@SmallSecondaryTextButton #Trusted { @Text = %technicalcore.ui.trusted; }
         $C.@SmallSecondaryTextButton #Tier { @Text = ""; }
         $C.@SmallSecondaryTextButton #Mode { @Text = ""; }
         $C.@SmallSecondaryTextButton #Press { @Text = %technicalcore.ui.press; }

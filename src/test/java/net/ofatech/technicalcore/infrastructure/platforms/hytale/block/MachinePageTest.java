@@ -31,7 +31,7 @@ class MachinePageTest {
             new Class<?>[] {MaterialsApi.class},
             (proxy, method, args) -> Optional.of(
                     Material.compound("test:oil", net.ofatech.controlcore.domain.model.text.Text.of("Oil"))));
-    private final MachinePage page = new MachinePage(null, null, null, materials, null, null, null);
+    private final MachinePage page = new MachinePage(null, null, null, materials, null, null, null, null);
 
     @Test
     void aResourceTypeIsShownByItsIdWithSpaces() {

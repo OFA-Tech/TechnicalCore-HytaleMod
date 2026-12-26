@@ -18,6 +18,7 @@ import net.ofatech.technicalcore.api.BlocksApi;
 import net.ofatech.technicalcore.application.machine.MachineActions;
 import net.ofatech.technicalcore.application.machine.MachineActions.Visitor;
 import net.ofatech.technicalcore.application.machine.PlacedBlocks;
+import net.ofatech.technicalcore.application.machine.PlayerNames;
 import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.line.Face;
 import net.ofatech.technicalcore.domain.machine.BlockAddress;
@@ -35,7 +36,7 @@ import net.ofatech.technicalcore.domain.structure.Check;
 import net.ofatech.technicalcore.domain.structure.Shape;
 
 /** Other mods' calls. They take the same path as a click on the screen: {@link MachineActions}. */
-record BlockCalls(Supplier<Overview> worlds, HytaleItems items, Predicate<PlayerId> admins, Log log)
+record BlockCalls(Supplier<Overview> worlds, HytaleItems items, Predicate<PlayerId> admins, PlayerNames names, Log log)
         implements BlocksApi {
 
     private static final AtomicBoolean CLAIMS_FAILED = new AtomicBoolean();
@@ -84,6 +85,16 @@ record BlockCalls(Supplier<Overview> worlds, HytaleItems items, Predicate<Player
     @Override
     public CompletableFuture<Result<Void>> setPrivate(PlayerId player, BlockAddress at, boolean closed) {
         return change(player, at, (actions, visitor, purse) -> actions.setPrivate(visitor, closed));
+    }
+
+    @Override
+    public CompletableFuture<Result<Void>> trust(PlayerId player, BlockAddress at, PlayerId other) {
+        return change(player, at, (actions, visitor, purse) -> actions.trust(visitor, other, names));
+    }
+
+    @Override
+    public CompletableFuture<Result<Void>> untrust(PlayerId player, BlockAddress at, PlayerId other) {
+        return change(player, at, (actions, visitor, purse) -> actions.untrust(visitor, other));
     }
 
     @Override

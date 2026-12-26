@@ -9,6 +9,7 @@ import java.util.function.BiConsumer;
 import java.util.function.Function;
 import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import net.ofatech.technicalcore.domain.guard.DomainException;
 import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.line.Face;
@@ -265,9 +266,54 @@ public final class MachineFormats {
         Map<String, Object> values = new HashMap<>(saved.values());
         values.put("Owner", access.owner().toString());
         values.put("Private", access.closed());
-        // The players the old owner trusted are not the new owner's.
-        values.remove("Trusted");
+        values.remove(TRUSTED);
+        writeTrusted(access, values);
         return new SavedData(saved.version(), values);
+    }
+
+    private static final String TRUSTED = "Trusted";
+
+    private static void writeTrusted(Access access, Map<String, Object> values) {
+        if (!access.trusted().isEmpty()) {
+            values.put(
+                    TRUSTED,
+                    access.trusted().stream().map(PlayerId::toString).sorted().toList());
+        }
+    }
+
+    /** @return who the block belongs to, as saved. No list means nobody is trusted. */
+    public static Access access(Map<String, Object> values, boolean closed) {
+        return new Access(
+                values.get("Owner") instanceof String owner ? PlayerId.of(UUID.fromString(owner)) : null,
+                closed,
+                values.get(TRUSTED) instanceof List<?> trusted
+                        ? trusted.stream()
+                                .map(id -> PlayerId.of(UUID.fromString((String) id)))
+                                .collect(Collectors.toSet())
+                        : Set.of());
+    }
+
+    /**
+     * The item of a block that is otherwise empty still remembers who its owner trusted.
+     *
+     * @param item what the item holds anyway, or null
+     * @return that with the list, or unchanged if nobody is trusted
+     */
+    public static SavedData itemWithTrusted(SavedData item, Access access) {
+        if (access.trusted().isEmpty() || access.owner() == null) {
+            return item;
+        }
+        Map<String, Object> values = item == null ? new HashMap<>() : new HashMap<>(item.values());
+        values.put("Owner", access.owner().toString());
+        writeTrusted(access, values);
+        return new SavedData(item == null ? 1 : item.version(), values);
+    }
+
+    /** @return whether an item holds only the list: every block's own data names its type */
+    public static boolean onlyTrusted(SavedData saved) {
+        return saved != null
+                && saved.values().containsKey(TRUSTED)
+                && !saved.values().containsKey("Type");
     }
 
     /** The format of a block that saves {@code D} next to what every block of ours saves. */
@@ -280,6 +326,19 @@ public final class MachineFormats {
             List<UnaryOperator<Map<String, Object>>> upgrades,
             BiConsumer<D, Map<String, Object>> writer,
             Function<Map<String, Object>, D> reader) {
+        // Every block's newest version may hold the trusted list, which an older jar would drop.
+        return unreleased(
+                Stream.concat(upgrades.stream(), Stream.of(UnaryOperator.<Map<String, Object>>identity()))
+                        .toList(),
+                writer,
+                reader);
+    }
+
+    /** A format whose newest version was never released, so it takes changes in place. */
+    public static <D> SaveFormat<MachineBlock<D>> unreleased(
+            List<UnaryOperator<Map<String, Object>>> upgrades,
+            BiConsumer<D, Map<String, Object>> writer,
+            Function<Map<String, Object>, D> reader) {
         return new SaveFormat<>(
                 block -> {
                     Map<String, Object> values = new HashMap<>();
@@ -288,6 +347,7 @@ public final class MachineFormats {
                         values.put("Owner", block.access().owner().toString());
                     }
                     values.put("Private", block.access().closed());
+                    writeTrusted(block.access(), values);
                     if (!block.closed().isEmpty()) {
                         values.put(
                                 "Closed",
@@ -298,11 +358,7 @@ public final class MachineFormats {
                 },
                 values -> new MachineBlock<>(
                         (String) values.get("Type"),
-                        new Access(
-                                values.get("Owner") instanceof String owner
-                                        ? PlayerId.of(UUID.fromString(owner))
-                                        : null,
-                                (Boolean) values.get("Private")),
+                        access(values, (Boolean) values.get("Private")),
                         values.get("Closed") instanceof List<?> closed
                                 ? closed.stream()
                                         .map(face -> Face.valueOf((String) face))

@@ -387,6 +387,35 @@ class SignalMachineTest {
     }
 
     @Test
+    void aTrustedPlayerMayFlipAndLinkAPrivateSwitch() {
+        press(OWNER);
+        closedBlockAtTheSwitch(OTHER);
+        assertThat(link(SWITCH)).isFalse();
+
+        blocks.trust(SWITCH, OWNER, true);
+
+        assertThat(blocks.mayUse(SWITCH, OWNER)).isTrue();
+        assertThat(link(SWITCH)).isTrue();
+    }
+
+    @Test
+    void aSwitchStopsCountingOnceItsOwnerStopsTrusting() {
+        closedBlockAtTheSwitch(OTHER);
+        blocks.trust(SWITCH, OWNER, true);
+        flip(Signal.ON);
+        press(OWNER);
+        assertThat(link(SWITCH)).isTrue();
+        blocks.setRun(MACHINE, Run.WITH_SIGNAL);
+        run(500);
+
+        blocks.trust(SWITCH, OWNER, false);
+        run(5_000);
+
+        assertThat(host.outputs).isEmpty();
+        assertThat(readout().reason()).isEqualTo("technicalcore.signal.unknown");
+    }
+
+    @Test
     void onlyWhoMayChangeTheMachineSetsItsSignals() {
         press(OWNER);
         var actions = new MachineActions<>(blocks, MACHINE);

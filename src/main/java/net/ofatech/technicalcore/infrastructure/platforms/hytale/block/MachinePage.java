@@ -25,13 +25,16 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.UUID;
 import java.util.function.Predicate;
 import net.ofatech.sciencecore.api.MaterialsApi;
 import net.ofatech.technicalcore.application.addon.AddonLists;
 import net.ofatech.technicalcore.application.machine.MachineActions;
 import net.ofatech.technicalcore.application.machine.MachineActions.Visitor;
+import net.ofatech.technicalcore.application.machine.PlayerNames;
 import net.ofatech.technicalcore.application.machine.SlotMove;
 import net.ofatech.technicalcore.application.machine.SlotMove.Side;
+import net.ofatech.technicalcore.application.machine.TrustList;
 import net.ofatech.technicalcore.domain.energy.HeatLoad;
 import net.ofatech.technicalcore.domain.energy.PowerKind;
 import net.ofatech.technicalcore.domain.line.BlockPos;
@@ -84,7 +87,12 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
 
     /** What the player sees now, to send only changes. */
     private record Shown(
-            Readout readout, List<ItemStack> block, List<ItemStack> bag, Wiring wiring, List<SwitchChoice> choices) {}
+            Readout readout,
+            List<ItemStack> block,
+            List<ItemStack> bag,
+            Wiring wiring,
+            List<SwitchChoice> choices,
+            List<TrustList.Row> people) {}
 
     /** How many switches the list names, nearest first. */
     private static final int MOST_SWITCHES = 50;
@@ -101,6 +109,9 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
     /** The switches to choose from, as they were when the list was opened; null while it is closed. */
     private List<SwitchChoice> choices;
 
+    private final PlayerNames names;
+    private boolean listing;
+
     MachinePage(
             PlayerRef player,
             Subject subject,
@@ -108,6 +119,7 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
             MaterialsApi materials,
             HytaleItems items,
             Predicate<PlayerId> admins,
+            PlayerNames names,
             Log log) {
         super(player, CustomPageLifetime.CanDismiss, Event.CODEC);
         this.subject = subject;
@@ -115,6 +127,7 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
         this.materials = materials;
         this.items = items;
         this.admins = admins;
+        this.names = names;
         this.log = log;
     }
 
@@ -133,6 +146,7 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
         }
         click(events, "#Channel", "Channel", "");
         click(events, "#Private", "Private", "");
+        click(events, "#Trusted", "Trusted", "");
         click(events, "#Tier", "Tier", "");
         click(events, "#Mode", "Mode", "");
         click(events, "#Press", "Press", "");
@@ -153,7 +167,9 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
                     false);
         }
         shown = null;
-        view(ref, store).onSuccess(readout -> draw(commands, events, readout, wiring(ref, store), purse(ref, store)));
+        view(ref, store)
+                .onSuccess(readout ->
+                        draw(commands, events, readout, wiring(ref, store), people(ref, store), purse(ref, store)));
     }
 
     @Override
@@ -224,6 +240,16 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
                 yield Result.success();
             }
             case "Private" -> actions.setPrivate(visitor, !seen.access().closed());
+            case "Trusted" -> {
+                if (listing) {
+                    listing = false;
+                    yield Result.success();
+                }
+                var rows = actions.trustList(visitor, names);
+                rows.onSuccess(list -> listing = true);
+                yield rows.map(list -> null);
+            }
+            case "Trust", "Untrust" -> trust(actions, visitor, names, event.action, event.value);
             case "Tier" -> actions.raiseTier(visitor, seen.tier(), purse);
             case "Mode" -> actions.setMode(visitor, other(seen.mode()));
             case "Press" -> actions.press(visitor);
@@ -303,7 +329,8 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
         }
         UICommandBuilder commands = new UICommandBuilder();
         UIEventBuilder events = new UIEventBuilder();
-        boolean changed = draw(commands, events, now.value(), wiring(ref, store), purse(ref, store));
+        boolean changed =
+                draw(commands, events, now.value(), wiring(ref, store), people(ref, store), purse(ref, store));
         if (info != null) {
             commands.set("#Info.TextSpans", info);
         }
@@ -319,12 +346,27 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
         return wiring.isSuccess() ? wiring.value().orElse(null) : null;
     }
 
+    /** @return the trusted list, or null while it is closed or the player may no longer change it */
+    private List<TrustList.Row> people(Ref<EntityStore> ref, Store<EntityStore> store) {
+        if (!listing) {
+            return null;
+        }
+        var rows = subject.actions().trustList(visitor(ref, store), names);
+        listing = rows.isSuccess();
+        return listing ? rows.value() : null;
+    }
+
     /** @return whether anything is different from what the player sees */
     private boolean draw(
-            UICommandBuilder commands, UIEventBuilder events, Readout now, Wiring wiring, HytalePurse purse) {
+            UICommandBuilder commands,
+            UIEventBuilder events,
+            Readout now,
+            Wiring wiring,
+            List<TrustList.Row> people,
+            HytalePurse purse) {
         List<ItemStack> block = subject.container() == null ? List.of() : stacks(subject.container());
-        Shown next =
-                new Shown(now, block, subject.container() == null ? List.of() : stacks(purse.bag()), wiring, choices);
+        Shown next = new Shown(
+                now, block, subject.container() == null ? List.of() : stacks(purse.bag()), wiring, choices, people);
         Shown before = shown;
         if (next.equals(before)) {
             return false;
@@ -346,7 +388,10 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
             drawChoices(commands, events);
         }
         // The list takes the place of the items, so that the page does not grow past the screen.
-        commands.set("#Items.Visible", subject.container() != null && choices == null);
+        if (before == null || !Objects.equals(before.people(), people)) {
+            drawPeople(commands, events, people);
+        }
+        commands.set("#Items.Visible", subject.container() != null && choices == null && people == null);
         // A grid is sent only when its items changed, because that may end a drag.
         if (before == null || !before.block().equals(next.block())) {
             commands.set(BLOCK_GRID + ".Slots", grid(next.block()));
@@ -445,6 +490,7 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
                 Message.translation(
                         now.access().closed() ? "technicalcore.ui.makePublic" : "technicalcore.ui.makePrivate"));
         commands.set("#Private.Visible", !heatPipe(now));
+        commands.set("#Trusted.Visible", !heatPipe(now) && now.access().closed());
         commands.set("#Tier.Visible", now.tier() > 0);
         commands.set("#Tier.Disabled", now.nextPrice().isEmpty());
         commands.set("#Tier.TextSpans", tier(now));
@@ -693,6 +739,45 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
             commands.append("#Choices", UPGRADE_LAYOUT);
             commands.set("#Choices[1].TextSpans", Message.translation("technicalcore.ui.noSwitch"));
             commands.set("#Choices[1].Disabled", true);
+        }
+    }
+
+    static Result<Void> trust(
+            MachineActions<ItemStack> actions, Visitor visitor, PlayerNames names, String action, String value) {
+        PlayerId player;
+        try {
+            player = PlayerId.of(UUID.fromString(String.valueOf(value)));
+        } catch (IllegalArgumentException notSentByThisPage) {
+            return Result.success();
+        }
+        return action.equals("Trust") ? actions.trust(visitor, player, names) : actions.untrust(visitor, player);
+    }
+
+    /** @param rows null while the list is closed */
+    static void drawPeople(UICommandBuilder commands, UIEventBuilder events, List<TrustList.Row> rows) {
+        commands.clear("#People");
+        commands.set("#People.Visible", rows != null);
+        if (rows == null) {
+            return;
+        }
+        for (int i = 0; i < rows.size(); i++) {
+            TrustList.Row row = rows.get(i);
+            String button = "#People[" + i + "]";
+            commands.append("#People", UPGRADE_LAYOUT);
+            commands.set(
+                    button + ".TextSpans",
+                    Message.translation(row.trusted() ? "technicalcore.ui.trustRemove" : "technicalcore.ui.trustAdd")
+                            .param("name", row.name()));
+            click(
+                    events,
+                    button,
+                    row.trusted() ? "Untrust" : "Trust",
+                    row.player().toString());
+        }
+        if (rows.isEmpty()) {
+            commands.append("#People", UPGRADE_LAYOUT);
+            commands.set("#People[0].TextSpans", Message.translation("technicalcore.ui.trustNobody"));
+            commands.set("#People[0].Disabled", true);
         }
     }
 

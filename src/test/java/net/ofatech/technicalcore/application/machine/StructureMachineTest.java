@@ -218,7 +218,7 @@ class StructureMachineTest {
         assertThat(readout(OTHER).reason()).isEqualTo("technicalcore.structure.incomplete");
 
         SavedData older = blocks.unload(MAIN);
-        assertThat(older.version()).isEqualTo(9);
+        assertThat(older.version()).isEqualTo(10);
         assertThat(older.values()).containsKey("Completed");
         run(1_100);
         // Nobody knows the claim of a block that is not loaded.
