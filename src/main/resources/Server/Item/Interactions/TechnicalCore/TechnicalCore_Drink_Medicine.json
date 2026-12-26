@@ -1,0 +1,31 @@
+{
+  "Type": "Condition",
+  "RequiredGameMode": "Adventure",
+  "Crouching": false,
+  "Next": {
+    "Type": "CooldownCondition",
+    "Id": "Potion_Consume_Health",
+    "Next": {
+      "Type": "Charging",
+      "FailOnDamage": false,
+      "Effects": {
+        "ItemAnimationId": "Consume",
+        "LocalSoundEventId": "SFX_Health_Potion_Drink_Gulps_Local",
+        "WorldSoundEventId": "SFX_Health_Potion_Drink_Gulps",
+        "ClearAnimationOnFinish": true,
+        "ClearSoundEventOnFinish": true
+      },
+      "HorizontalSpeedMultiplier": 0.75,
+      "Next": {
+        "1.5": {
+          "Type": "TechnicalCore_Treat",
+          "Next": "Consume_Potion_Health_Cooldown"
+        }
+      },
+      "Failed": {
+        "Type": "Simple"
+      }
+    }
+  },
+  "Failed": "Block_Secondary"
+}

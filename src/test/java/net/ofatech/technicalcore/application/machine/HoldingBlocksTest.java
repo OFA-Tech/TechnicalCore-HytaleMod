@@ -94,7 +94,7 @@ class HoldingBlocksTest {
 
     @Test
     void everyBlockIsEitherHereOrHoldsNothing() throws IOException {
-        Pattern block = Pattern.compile("TechnicalCore_(?!Upgrade_)(\\w+)\\.json");
+        Pattern block = Pattern.compile("TechnicalCore_(?!Upgrade_|Radiation_Medicine)(\\w+)\\.json");
         try (Stream<Path> files = Files.walk(Path.of("src/main/resources/Server/Item/Items"))) {
             List<String> ours = files.map(
                             file -> block.matcher(file.getFileName().toString()))

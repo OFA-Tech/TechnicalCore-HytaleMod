@@ -4,6 +4,8 @@
 
 ### Added
 
+- Radiation medicine, made at the alchemy bench and drunk like a potion: one drink makes the radiation sickness one step
+  milder. With nothing to treat it is kept. It shares the wait of Hytale's health potions.
 - A switch: use it to turn it on or off, crouch and use it for its page. A private switch is its owner's alone. A machine's page
   sets when it runs (always, with signal, without signal, never) and picks its switch from a list. Mods can read and set both, and add their own signal blocks (`signals()`), and a setting says how far a
   machine reaches one (`signal-reach`). Not tested in the game yet.
@@ -84,5 +86,5 @@
 - A machine keeps no room for a recipe that never fits its output, and its screen says why it waits.
 - A repeating task goes on after any error, and logs a repeated one at most once a minute.
 - A machine with nothing to do does almost no work until something changes for it.
-- ControlCore 0.27.0 or newer and ScienceCore 0.1.0 or newer are required. Shared materials now come from
+- ControlCore 0.27.0 or newer and ScienceCore 0.2.0 or newer are required. Shared materials now come from
   ScienceCore, with ids like `sciencecore:water` and `sciencecore:steam`.

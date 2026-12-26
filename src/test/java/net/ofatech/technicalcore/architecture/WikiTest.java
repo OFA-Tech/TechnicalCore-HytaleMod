@@ -37,6 +37,8 @@ class WikiTest {
     private static final Map<String, String> INGREDIENTS = Map.of(
             "Ingredient_Bar_Copper", "Copper Bar",
             "Ingredient_Bar_Iron", "Iron Bar",
+            "Potion_Empty", "Empty Potion Bottle",
+            "Ingredient_Life_Essence", "Essence of Life",
             "Ingredient_Stick", "Stick",
             "Ingredient_Bolt_Linen", "Linen Bolt",
             "Tool_Pickaxe_Iron", "Iron Pickaxe",

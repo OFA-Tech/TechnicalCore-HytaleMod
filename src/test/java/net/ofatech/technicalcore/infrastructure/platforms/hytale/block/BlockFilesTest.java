@@ -63,6 +63,7 @@ class BlockFilesTest {
                         "TechnicalCore_Heat_Pipe",
                         "TechnicalCore_Lava_Collector",
                         "TechnicalCore_Pipe",
+                        "TechnicalCore_Radiation_Medicine",
                         "TechnicalCore_Shaft",
                         "TechnicalCore_Solar_Panel",
                         "TechnicalCore_Steam_Engine",

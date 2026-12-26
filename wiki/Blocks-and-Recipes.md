@@ -22,6 +22,7 @@ All are crafted at the Workbench. *Not yet tested in game.*
 | Heat Pipe | 2 Copper Bar | 4 |
 | Lava Collector | 4 Copper Bar, 6 Iron Bar | 1 |
 | Pipe | 1 Iron Bar | 4 |
+| Radiation Medicine | 1 Empty Potion Bottle, 6 Essence of Life, 2 Iron Bar | 1 |
 | Shaft | 1 Iron Bar | 4 |
 | Solar Panel | 6 Copper Bar, 4 Iron Bar | 1 |
 | Steam Engine | 6 Copper Bar, 8 Iron Bar | 1 |
@@ -37,3 +38,9 @@ All are crafted at the Workbench. *Not yet tested in game.*
 | Windmill | 16 Stick, 4 Linen Bolt, 2 Iron Bar | 1 |
 
 The Chance Upgrade has no recipe yet: no recipe of TechnicalCore leaves a result to chance.
+
+## Radiation Medicine
+
+Made at the alchemy bench and drunk like a potion. One drink makes the radiation sickness one step milder; a deadly
+dose can need three. It does not lower the slow dose. With nothing to treat, the bottle stays. It shares the wait of
+the health potions.

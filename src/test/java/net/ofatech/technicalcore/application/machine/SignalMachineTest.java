@@ -463,6 +463,17 @@ class SignalMachineTest {
         assertThat(actions.ownSwitches().error().code()).isEqualTo("Machine.NoOwner");
     }
 
+    @Test
+    void noRunIsRefusedWithAndWithoutAPlayerAndNeverSaved() {
+        press(OWNER);
+        var actions = new MachineActions<>(blocks, MACHINE);
+        assertThat(actions.ownSetRun(Run.NEVER).isSuccess()).isTrue();
+
+        assertThat(actions.ownSetRun(null).error().code()).isEqualTo("Machine.NoRun");
+        assertThat(actions.setRun(visitor(OWNER), null).error().code()).isEqualTo("Machine.NoRun");
+        assertThat(actions.signalSetting().value().run()).isEqualTo(Run.NEVER);
+    }
+
     private void closedBlockAtTheSwitch(PlayerId owner) {
         blocks.own(SWITCH, owner);
         blocks.setPrivate(SWITCH, true);

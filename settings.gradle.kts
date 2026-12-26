@@ -26,8 +26,8 @@ if (controlCore != null) {
     }
 }
 
-// ScienceCore the same way. The -api folder is a fixed copy that exists only on the owner's PC.
-listOf("../ScienceCore-HytaleMod-api", "../ScienceCore-HytaleMod").map(::file).firstOrNull { it.isDirectory }?.let {
+// ScienceCore the same way. The -api-0.2 folder is a fixed copy that exists only on the owner's PC.
+listOf("../ScienceCore-HytaleMod-api-0.2", "../ScienceCore-HytaleMod").map(::file).firstOrNull { it.isDirectory }?.let {
     includeBuild(it) {
         dependencySubstitution { substitute(module("net.ofatech:sciencecore")).using(project(":")) }
     }

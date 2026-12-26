@@ -1,5 +1,6 @@
 package net.ofatech.technicalcore.infrastructure.platforms.hytale;
 
+import com.hypixel.hytale.server.core.modules.interaction.interaction.config.Interaction;
 import com.hypixel.hytale.server.core.plugin.JavaPlugin;
 import net.ofatech.controlcore.api.ClashesApi;
 import net.ofatech.controlcore.api.ControlCoreApi;
@@ -7,6 +8,7 @@ import net.ofatech.controlcore.api.SettingsApi;
 import net.ofatech.sciencecore.api.ScienceCoreApi;
 import net.ofatech.technicalcore.api.BlocksApi;
 import net.ofatech.technicalcore.application.addon.AddonLists;
+import net.ofatech.technicalcore.application.medicine.Medicine;
 import net.ofatech.technicalcore.domain.ports.command.CommandRegistrar;
 import net.ofatech.technicalcore.domain.ports.event.EventPublisher;
 import net.ofatech.technicalcore.domain.ports.game.Messenger;
@@ -24,6 +26,8 @@ import net.ofatech.technicalcore.infrastructure.platforms.hytale.block.HytaleBlo
 import net.ofatech.technicalcore.infrastructure.platforms.hytale.command.HytaleCommandRegistrar;
 import net.ofatech.technicalcore.infrastructure.platforms.hytale.event.HytaleGameEvents;
 import net.ofatech.technicalcore.infrastructure.platforms.hytale.log.HytaleLog;
+import net.ofatech.technicalcore.infrastructure.platforms.hytale.medicine.ScienceCare;
+import net.ofatech.technicalcore.infrastructure.platforms.hytale.medicine.TreatInteraction;
 import net.ofatech.technicalcore.infrastructure.platforms.hytale.mods.HytaleModLookup;
 import net.ofatech.technicalcore.infrastructure.platforms.hytale.player.HytaleMessenger;
 import net.ofatech.technicalcore.infrastructure.platforms.hytale.player.HytalePermissions;
@@ -78,6 +82,9 @@ public final class HytalePlatform implements Platform {
                 permissions,
                 log);
         binder.bind(BlocksApi.class, blocks.api());
+        TreatInteraction.use(new Medicine(new ScienceCare(ScienceCoreApi.get().radiation()), log), messenger);
+        plugin.getCodecRegistry(Interaction.CODEC)
+                .register(TreatInteraction.TYPE, TreatInteraction.class, TreatInteraction.CODEC);
     }
 
     @Override

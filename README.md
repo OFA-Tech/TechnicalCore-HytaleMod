@@ -11,12 +11,12 @@ built. The [wiki](https://github.com/OFA-Tech/TechnicalCore-HytaleMod/wiki) says
 
 - Hytale server **0.8.3** (`>=0.8.0 <0.9.0`), Java 25, Gradle 9.8.1 and
   [`com.azuredoom.hytale-tools`](https://github.com/AzureDoom/Hytale-Gradle-Plugin)
-- Needs ControlCore 0.27.0 or newer and ScienceCore 0.1.0 or newer on the server
+- Needs ControlCore 0.27.0 or newer and ScienceCore 0.2.0 or newer on the server
 
 ## Building
 
 The build takes ControlCore and ScienceCore from sibling checkouts at `../ControlCore-HytaleMod` (0.27.0 or later)
-and `../ScienceCore-HytaleMod` (0.1.0 or later). Neither tag (`v0.27.0`, `v0.1.0`) exists yet.
+and `../ScienceCore-HytaleMod` (0.2.0 or later). Neither tag (`v0.27.0`, `v0.2.0`) exists yet.
 
 ```bash
 ./gradlew build -Pstrict         # what CI runs: compile, test, architecture rules, warnings as errors

@@ -87,7 +87,7 @@ public final class MachineActions<S> {
     }
 
     public Result<Void> setRun(Visitor visitor, Run run) {
-        return change(visitor, () -> blocks.setRun(pos, run) ? Result.success() : off());
+        return run == null ? noRun() : change(visitor, () -> blocks.setRun(pos, run) ? Result.success() : off());
     }
 
     /** Both the machine's owner and the visitor must be allowed to use the switch. */
@@ -121,7 +121,14 @@ public final class MachineActions<S> {
      * switch must still be a signal block in reach that the machine's owner may use.
      */
     public Result<Void> ownSetRun(Run run) {
+        if (run == null) {
+            return noRun();
+        }
         return blocks.setRun(pos, run) ? Result.success() : off();
+    }
+
+    private static Result<Void> noRun() {
+        return Result.failure(Error.validation("Machine.NoRun", "Say when the machine runs"));
     }
 
     public Result<Void> ownLink(BlockPos source) {
