@@ -117,6 +117,7 @@ public final class HytaleBlocks {
         entities.registerSystem(new GuardSystems.Damaging(guard));
         entities.registerSystem(new GuardSystems.DamagingByNobody(guard));
         entities.registerSystem(new GuardSystems.Placing(guard));
+        entities.registerSystem(new GuardSystems.Using(guard));
 
         // Right before Hytale stops the worlds, which is the last moment a change is still saved.
         plugin.getEventRegistry().register((short) (ShutdownEvent.SHUTDOWN_WORLDS - 1), ShutdownEvent.class, event -> {

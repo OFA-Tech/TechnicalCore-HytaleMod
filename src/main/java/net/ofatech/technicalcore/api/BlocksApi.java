@@ -7,6 +7,7 @@ import net.ofatech.technicalcore.domain.machine.Readout;
 import net.ofatech.technicalcore.domain.model.PlayerId;
 import net.ofatech.technicalcore.domain.pipe.PipeFace;
 import net.ofatech.technicalcore.domain.result.Result;
+import net.ofatech.technicalcore.domain.signal.Signal;
 import net.ofatech.technicalcore.domain.structure.Check;
 import net.ofatech.technicalcore.domain.structure.Shape;
 
@@ -40,6 +41,12 @@ public interface BlocksApi {
 
     /** @param closed whether only the owner and admins may use and break it */
     CompletableFuture<Result<Void>> setPrivate(PlayerId player, BlockAddress at, boolean closed);
+
+    /**
+     * What a signal block says now, from any thread. It checks no claim and no private setting: it is for mods, not
+     * for players. A place with no signal block of ours answers {@link Signal#UNKNOWN}.
+     */
+    CompletableFuture<Result<Signal>> signal(BlockAddress at);
 
     /** Switches a converter. */
     CompletableFuture<Result<Void>> setMode(PlayerId player, BlockAddress at, Readout.Mode mode);

@@ -25,6 +25,7 @@ import net.ofatech.technicalcore.domain.rule.Share;
 import net.ofatech.technicalcore.domain.save.SavedData;
 import net.ofatech.technicalcore.domain.signal.Run;
 import net.ofatech.technicalcore.domain.signal.Signal;
+import net.ofatech.technicalcore.domain.signal.SignalType;
 import net.ofatech.technicalcore.domain.structure.Check;
 import net.ofatech.technicalcore.domain.structure.Ground;
 import net.ofatech.technicalcore.domain.structure.Offset;
@@ -130,6 +131,8 @@ class StructureMachineTest {
         world.blocks.put(CASING, "casing");
         Host host = press(MAIN, Face.EAST);
         blocks.own(MAIN, PlayerId.of(new UUID(1, 2)));
+        lists.signals().add("test", "test:switch", 0, SignalType::of);
+        blocks.load(new BlockPos(0, 0, -3), BlockKind.SIGNAL, "test:switch", null, Face.NORTH, new Host());
         assertThat(blocks.link(MAIN, new BlockPos(0, 0, -3), PlayerId.of(new UUID(1, 2))))
                 .isTrue();
         blocks.setRun(MAIN, Run.WITH_SIGNAL);

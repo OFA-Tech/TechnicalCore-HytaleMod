@@ -27,6 +27,7 @@ import net.ofatech.technicalcore.domain.pipe.PipeFace;
 import net.ofatech.technicalcore.domain.ports.system.Log;
 import net.ofatech.technicalcore.domain.result.Error;
 import net.ofatech.technicalcore.domain.result.Result;
+import net.ofatech.technicalcore.domain.signal.Signal;
 import net.ofatech.technicalcore.domain.structure.Check;
 import net.ofatech.technicalcore.domain.structure.Shape;
 
@@ -47,6 +48,11 @@ record BlockCalls(Supplier<Overview> worlds, HytaleItems items, Predicate<Player
                 at,
                 world -> blocks ->
                         blocks.readout(at.pos()).map(Result::success).orElseGet(() -> Result.failure(gone())));
+    }
+
+    @Override
+    public CompletableFuture<Result<Signal>> signal(BlockAddress at) {
+        return ask(at, world -> blocks -> Result.success(blocks.signal(at.pos())));
     }
 
     @Override

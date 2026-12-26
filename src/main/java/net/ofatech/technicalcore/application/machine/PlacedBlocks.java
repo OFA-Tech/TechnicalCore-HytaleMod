@@ -126,6 +126,7 @@ import net.ofatech.technicalcore.domain.save.SaveFormat;
 import net.ofatech.technicalcore.domain.save.SavedData;
 import net.ofatech.technicalcore.domain.signal.Run;
 import net.ofatech.technicalcore.domain.signal.Signal;
+import net.ofatech.technicalcore.domain.signal.SignalType;
 import net.ofatech.technicalcore.domain.structure.Check;
 import net.ofatech.technicalcore.domain.structure.Ground;
 import net.ofatech.technicalcore.domain.structure.Holdings;
@@ -1416,7 +1417,7 @@ public final class PlacedBlocks<S> {
             if (heard == null || changed != heardChanges || clock >= heardAt) {
                 heardAt = clock + (heard == null ? 1 + Math.floorMod(pos.hashCode(), CHECK_MILLIS) : CHECK_MILLIS);
                 heardChanges = changed;
-                heard = ground.signal(source);
+                heard = signalAt(source, ground);
             }
             return heard;
         }
@@ -2522,8 +2523,23 @@ public final class PlacedBlocks<S> {
             return Math.clamp(joules * percent(UpgradeType.ENERGY) / 100, 1, Cable.MAX);
         }
 
+        /** What {@link #percent} worked out, for these upgrades and this count of list changes. */
+        private final Map<String, Long> percents = new HashMap<>();
+
+        private List<S> percentsOf;
+        private long percentsAt;
+
         private long percent(String value) {
-            return Math.clamp(100L + change(value), 10, 1_000);
+            List<S> upgrades = machine.data().upgrades();
+            long changes = lists.changes();
+            // The same list object is the same upgrades: MachineData's lists never change.
+            if (upgrades != percentsOf || changes != percentsAt) {
+                percents.clear();
+                percentsOf = upgrades;
+                percentsAt = changes;
+            }
+            // Asked every step and at every pipe offer, and reading the list copies all of it.
+            return percents.computeIfAbsent(value, each -> (long) Math.clamp(100L + change(each), 10, 1_000));
         }
 
         /** @return what the upgrades in this machine add up to for a value */
@@ -2590,7 +2606,7 @@ public final class PlacedBlocks<S> {
     private final String world;
     private final String gridId;
     /** How many blocks a link to a switch reaches along each axis. It becomes a setting with the switch block. */
-    IntSupplier signalReach = () -> 16;
+    IntSupplier signalReach = this::settingReach;
 
     /** Gives 0 to 999 for a chance result. Tests replace it. */
     IntSupplier dice = () -> ThreadLocalRandom.current().nextInt(1_000);
@@ -2718,6 +2734,7 @@ public final class PlacedBlocks<S> {
                     case TANK -> tank(pos, type, saved, host);
                     case USER -> user(pos, type, saved, host);
                     case DIGGER -> digger(pos, type, saved, host);
+                    case SIGNAL -> signalBlock(pos, type, saved, host);
                 };
         block.facing = facing;
         block.entry = entry;
@@ -2821,6 +2838,7 @@ public final class PlacedBlocks<S> {
             case STORE -> lists.stores();
             case USER -> lists.users();
             case DIGGER -> lists.diggers();
+            case SIGNAL -> lists.signals();
             case SOURCE -> lists.sources();
             case MACHINE -> lists.machines();
             case CONVERTER -> lists.converters();
@@ -3629,7 +3647,7 @@ public final class PlacedBlocks<S> {
                 || owner == null
                 || !ground.claimsReadable()
                 || !inReach(pos, source)
-                || ground.signal(source) == Signal.UNKNOWN
+                || signalAt(source, ground) == Signal.UNKNOWN
                 || !mayListen(source, owner)
                 || !mayListen(source, by)
                 || ground.use(owner, source) != Site.Land.ALLOWED
@@ -3650,10 +3668,35 @@ public final class PlacedBlocks<S> {
         return true;
     }
 
+    private int settingReach() {
+        return lists.signalReach();
+    }
+
+    /** @return whether the player may flip or open what is here: a private signal block is its owner's alone */
+    public boolean mayUse(BlockPos pos, PlayerId player) {
+        Block<S> block = blocks.get(pos);
+        return block == null || block.kind != BlockKind.SIGNAL || mayListen(pos, player);
+    }
+
+    /** @return what the signal block here says. Call it on the world's thread. */
+    public Signal signal(BlockPos pos) {
+        Block<S> block = blocks.get(pos);
+        Ground ground = block == null ? null : block.host.ground();
+        return ground == null ? Signal.UNKNOWN : signalAt(pos, ground);
+    }
+
+    private Signal signalAt(BlockPos pos, Ground ground) {
+        Block<S> block = blocks.get(pos);
+        if (block == null) {
+            return Signal.UNKNOWN;
+        }
+        return block.body instanceof SignalBody source ? source.say(ground) : Signal.UNKNOWN;
+    }
+
     /** A private block is its owner's alone: no admin and nobody trusted in the claim. */
     private boolean mayListen(BlockPos source, PlayerId player) {
         Access access = access(source);
-        return !access.closed() || player.equals(access.owner());
+        return !access.closed() || player != null && player.equals(access.owner());
     }
 
     private boolean inReach(BlockPos from, BlockPos to) {
@@ -3751,7 +3794,7 @@ public final class PlacedBlocks<S> {
         unload(pos);
         PlayerId owner = old.access.owner();
         return switch (kind) {
-            case STORE, USER, DIGGER ->
+            case STORE, USER, DIGGER, SIGNAL ->
                 MachineItems.placed(MachineFormats.BATTERY, next, owner).saved();
             case SOURCE ->
                 MachineItems.placed(MachineFormats.GENERATOR, next, owner).saved();
@@ -4046,6 +4089,73 @@ public final class PlacedBlocks<S> {
         Block<S> block = new Block<>(BlockKind.USER, type, host, body, accessOf(data), closedOf(data), saved);
         block.grid = entry.map(user -> gridOf(user.kind())).orElse(grid);
         return block;
+    }
+
+    private Block<S> signalBlock(BlockPos pos, String type, SavedData saved, BlockHost<S> host) {
+        // It saves only who owns it and whether it is private. On and off are states of the block itself.
+        Optional<MachineBlock<Long>> data = read(pos, BlockKind.SIGNAL, type, MachineFormats.BATTERY, saved, 0L);
+        Optional<SignalType> entry = lists.signals().find(type);
+        Body<S> body = missing(pos, type, entry) || data.isEmpty()
+                ? new Off<>(BlockKind.SIGNAL, type, saved, why(entry), blank(MachineFormats.BATTERY, type, 0L))
+                : new SignalBody(pos, type, entry.get(), host);
+        return new Block<>(BlockKind.SIGNAL, type, host, body, accessOf(data), closedOf(data), saved);
+    }
+
+    private final class SignalBody implements Body<S> {
+        private final BlockPos pos;
+        private final String type;
+        private final SignalType entry;
+        private final BlockHost<S> host;
+        private final RuleCalls calls = new RuleCalls(nanos);
+        /** Its trouble is logged, until it works again. */
+        private boolean troubled;
+
+        private SignalBody(BlockPos pos, String type, SignalType entry, BlockHost<S> host) {
+            this.pos = pos;
+            this.type = type;
+            this.entry = entry;
+            this.host = host;
+        }
+
+        private Signal say(Ground ground) {
+            if (entry.rule().isEmpty()) {
+                return ground.signal(pos);
+            }
+            BlockView view = view(pos, host);
+            try {
+                Signal said = calls.ask(() -> entry.rule().get().signal(view));
+                troubled = false;
+                return said;
+            } catch (RuntimeException e) {
+                if (!troubled) {
+                    troubled = true;
+                    log.warn("The signal of " + type + " at " + pos + " cannot be told: " + e);
+                }
+                return Signal.UNKNOWN;
+            } finally {
+                CallSurroundings.end(view);
+            }
+        }
+
+        @Override
+        public Readout readout(Access access, Set<Face> closed) {
+            return Readout.simple(BlockKind.SIGNAL, type, access, closed, Readout.State.READY, 0, 0, 0);
+        }
+
+        @Override
+        public SavedData data(Access access, Set<Face> closed) {
+            return MachineFormats.BATTERY.write(new MachineBlock<>(type, access, closed, 0L));
+        }
+
+        @Override
+        public Removed<S> breakUp(BlockPos pos) {
+            return new Removed<>(List.of(), Optional.empty(), 0);
+        }
+
+        @Override
+        public boolean empty() {
+            return true;
+        }
     }
 
     private Block<S> digger(BlockPos pos, String type, SavedData saved, BlockHost<S> host) {

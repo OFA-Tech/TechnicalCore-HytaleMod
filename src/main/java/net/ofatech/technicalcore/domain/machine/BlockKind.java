@@ -14,5 +14,8 @@ public enum BlockKind {
     PIPE,
     TANK,
     USER,
-    DIGGER
+    DIGGER,
+
+    /** A switch, or a block of an addon that gives a signal. */
+    SIGNAL
 }

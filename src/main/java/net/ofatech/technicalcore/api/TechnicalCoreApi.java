@@ -19,6 +19,7 @@ import net.ofatech.technicalcore.domain.pipe.ContentKind;
 import net.ofatech.technicalcore.domain.pipe.PipeGuard;
 import net.ofatech.technicalcore.domain.pipe.PipeType;
 import net.ofatech.technicalcore.domain.rotation.ConverterType;
+import net.ofatech.technicalcore.domain.signal.SignalType;
 
 /**
  * Entry point for other mods. Available once this mod finished {@code setup()}; declare this mod
@@ -66,6 +67,12 @@ public interface TechnicalCoreApi {
 
     /** Blocks that break or place one block at a time, only in claims their owner holds. */
     AddonList<DiggerType> diggers();
+
+    /**
+     * Blocks that give a signal a machine can run by. A block of your mod needs the {@code TechnicalCoreBlock}
+     * component with kind {@code Signal} and the id you add it here with.
+     */
+    AddonList<SignalType> signals();
 
     /** @return the blocks that store power, such as batteries */
     AddonList<StoreType> stores();

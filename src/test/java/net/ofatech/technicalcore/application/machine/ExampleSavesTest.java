@@ -125,7 +125,7 @@ class ExampleSavesTest {
     private static SavedData seed(BlockKind kind, String type) {
         String name = type.substring(type.indexOf(':') + 1);
         return switch (kind) {
-            case STORE, USER, DIGGER -> MachineFormats.BATTERY.write(new MachineBlock<>(type, OWNED, 1_234L));
+            case STORE, USER, DIGGER, SIGNAL -> MachineFormats.BATTERY.write(new MachineBlock<>(type, OWNED, 1_234L));
             case SOURCE ->
                 MachineFormats.GENERATOR.write(new MachineBlock<>(type, OWNED, new GeneratorData(700, 320, 5)));
             case LINE -> CableData.FORMAT.write(new CableData(12, Set.of(Face.UP), name.equals("heat_pipe") ? 40 : 0));

@@ -28,6 +28,7 @@ TechnicalCoreApi.get().machines().add("mymod", "mymod:crusher", 0, () -> Machine
 | `users()` | Blocks that use power |
 | `converters()` | Blocks that turn one kind of power into another |
 | `diggers()` | Breakers and placers |
+| `signals()` | Blocks that give a signal a machine can run by |
 | `recipes()` | Recipes a Hytale bench cannot hold |
 | `fuels()` | What burns, and for how long |
 | `upgrades()` | Items machines take as upgrades |

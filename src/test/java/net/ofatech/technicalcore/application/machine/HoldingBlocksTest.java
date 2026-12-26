@@ -62,6 +62,7 @@ class HoldingBlocksTest {
             "shaft",
             "solar_panel",
             "storage_crate",
+            "switch",
             "water_wheel",
             "windmill");
 

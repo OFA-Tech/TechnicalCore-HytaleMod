@@ -1561,6 +1561,20 @@ class PlacedBlocksTest {
     }
 
     @Test
+    void anUpgradeFollowsItsAddonAsItComesAndGoes() {
+        load(0, BlockKind.MACHINE, FURNACE, furnaceWith(0, List.of("big")));
+        run(50);
+        assertThat(readout(0).capacity()).isEqualTo(1_000);
+
+        var added = lists.upgrades()
+                .add("test", "test:big", 0, () -> UpgradeType.of("big").change(UpgradeType.CAPACITY, 100));
+        assertThat(readout(0).capacity()).isEqualTo(2_000);
+
+        added.close();
+        assertThat(readout(0).capacity()).isEqualTo(1_000);
+    }
+
+    @Test
     void stackedEnergyUpgradesNeverMakeAJobFree() {
         lists.upgrades()
                 .add("test", "test:saver", 0, () -> UpgradeType.of("saver").change(UpgradeType.ENERGY, -20));

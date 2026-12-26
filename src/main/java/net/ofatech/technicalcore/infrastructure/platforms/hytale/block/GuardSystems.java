@@ -11,6 +11,7 @@ import com.hypixel.hytale.component.system.WorldEventSystem;
 import com.hypixel.hytale.server.core.event.events.ecs.BreakBlockEvent;
 import com.hypixel.hytale.server.core.event.events.ecs.DamageBlockEvent;
 import com.hypixel.hytale.server.core.event.events.ecs.PlaceBlockEvent;
+import com.hypixel.hytale.server.core.event.events.ecs.UseBlockEvent;
 import com.hypixel.hytale.server.core.universe.PlayerRef;
 import com.hypixel.hytale.server.core.universe.Universe;
 import com.hypixel.hytale.server.core.universe.world.storage.ChunkGrid;
@@ -162,6 +163,34 @@ final class GuardSystems {
                 event.setCancelled(true);
             } else if (player != null) {
                 guard.grid(store, event.getChunkGrid()).placing(position(event.getTargetBlock()), player);
+            }
+        }
+    }
+
+    /** A private switch is flipped and opened only by its owner. */
+    static final class Using extends EntityEventSystem<EntityStore, UseBlockEvent.Pre> {
+        private final Guard guard;
+
+        Using(Guard guard) {
+            super(UseBlockEvent.Pre.class);
+            this.guard = guard;
+        }
+
+        @Override
+        public Query<EntityStore> getQuery() {
+            return Archetype.empty();
+        }
+
+        @Override
+        public void handle(
+                int index,
+                ArchetypeChunk<EntityStore> chunk,
+                Store<EntityStore> store,
+                CommandBuffer<EntityStore> buffer,
+                UseBlockEvent.Pre event) {
+            var at = position(event.getTargetBlock());
+            if (!guard.grid(store, event.getChunkGrid()).blocks().mayUse(at, player(chunk, index))) {
+                event.setCancelled(true);
             }
         }
     }

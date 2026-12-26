@@ -26,6 +26,7 @@ import net.ofatech.technicalcore.domain.pipe.PipeType;
 import net.ofatech.technicalcore.domain.rotation.ConverterType;
 import net.ofatech.technicalcore.domain.rotation.Engine;
 import net.ofatech.technicalcore.domain.rotation.LineSpeed;
+import net.ofatech.technicalcore.domain.signal.SignalType;
 
 /** The blocks we ship. They use the same lists as any addon. The storage crate has no rules, so it needs no entry. */
 @AutoService(FeatureModule.class)
@@ -123,6 +124,7 @@ public final class OwnBlocks implements FeatureModule {
         int turbineForce = number("turbine-force", 1_500, (int) Engine.MAX_FORCE, "Steam turbine: force (J per turn)");
         int turbineSpeed =
                 number("turbine-speed", 60, LineSpeed.MAX_RPM, "Steam turbine: top speed (turns per minute)");
+        lists.signalReach(number("signal-reach", 16, 64, "Signals: how far a machine reaches a switch (blocks)"));
         int breakerWatts = number("breaker-watts", 1_000, MOST, "Block breaker: power (W)");
         int placerWatts = number("placer-watts", 500, MOST, "Block placer: power (W)");
         int speedPercent = number("speed-percent", 50, 1_000, "Speed upgrade: extra speed (%)");
@@ -138,6 +140,7 @@ public final class OwnBlocks implements FeatureModule {
         added.add(lists.stores()
                 .add(MOD, MOD + ":battery", 0, () -> StoreType.of(PowerKind.ELECTRICITY, batteryJoules, batteryWatts)));
         added.add(lists.machines().add(MOD, MOD + ":electric_furnace", 0, () -> furnace(furnaceWatts)));
+        added.add(lists.signals().add(MOD, MOD + ":switch", 0, SignalType::of));
         added.add(lists.diggers()
                 .add(
                         MOD,

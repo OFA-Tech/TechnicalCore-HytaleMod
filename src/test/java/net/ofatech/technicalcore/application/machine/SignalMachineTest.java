@@ -30,6 +30,7 @@ import net.ofatech.technicalcore.domain.rule.Share;
 import net.ofatech.technicalcore.domain.save.SavedData;
 import net.ofatech.technicalcore.domain.signal.Run;
 import net.ofatech.technicalcore.domain.signal.Signal;
+import net.ofatech.technicalcore.domain.signal.SignalType;
 import net.ofatech.technicalcore.domain.structure.Ground;
 import net.ofatech.technicalcore.domain.structure.Site;
 import net.ofatech.technicalcore.fakes.FakeClashes;
@@ -77,7 +78,9 @@ class SignalMachineTest {
                                 1_000,
                                 List.of(new RecipeType.Ingredient("dirt", 1)),
                                 List.of(new RecipeType.Result("bar", 1, 1_000))));
+        lists.signals().add("test", "test:switch", 0, SignalType::of);
         power();
+        blocks.load(SWITCH, BlockKind.SIGNAL, "test:switch", null, Face.NORTH, host);
         world.on.put(SWITCH, Signal.OFF);
     }
 
@@ -402,7 +405,6 @@ class SignalMachineTest {
     }
 
     private void closedBlockAtTheSwitch(PlayerId owner) {
-        blocks.load(SWITCH, BlockKind.LINE, "test:cable", null, Face.EAST, new PlacedBlocksTest.Host());
         blocks.own(SWITCH, owner);
         blocks.setPrivate(SWITCH, true);
     }
@@ -439,6 +441,92 @@ class SignalMachineTest {
 
     private boolean link(BlockPos source) {
         return blocks.link(MACHINE, source, OWNER);
+    }
+
+    @Test
+    void aPrivateSwitchIsUsedByItsOwnerAloneAndAnythingElseByAnyone() {
+        blocks.own(SWITCH, OWNER);
+        assertThat(blocks.mayUse(SWITCH, OTHER)).isTrue();
+
+        assertThat(blocks.setPrivate(SWITCH, true)).isTrue();
+
+        assertThat(blocks.mayUse(SWITCH, OWNER)).isTrue();
+        assertThat(blocks.mayUse(SWITCH, OTHER)).isFalse();
+        assertThat(blocks.mayUse(SWITCH, null)).isFalse();
+        blocks.setPrivate(MACHINE, true);
+        assertThat(blocks.mayUse(MACHINE, OTHER)).isTrue();
+    }
+
+    @Test
+    void aSwitchStaysPrivateAfterARestart() {
+        blocks.own(SWITCH, OWNER);
+        blocks.setPrivate(SWITCH, true);
+        SavedData saved = blocks.unload(SWITCH);
+
+        blocks.load(SWITCH, BlockKind.SIGNAL, "test:switch", saved, Face.NORTH, host);
+
+        assertThat(blocks.mayUse(SWITCH, OTHER)).isFalse();
+        assertThat(blocks.mayUse(SWITCH, OWNER)).isTrue();
+    }
+
+    @Test
+    void aSignalBlockAnswersWhatItsStateOrItsRuleSays() {
+        assertThat(blocks.signal(SWITCH)).isEqualTo(Signal.OFF);
+        world.on.put(SWITCH, Signal.ON);
+        assertThat(blocks.signal(SWITCH)).isEqualTo(Signal.ON);
+        assertThat(blocks.signal(MACHINE)).isEqualTo(Signal.UNKNOWN);
+
+        lists.signals().add("test", "test:sensor", 0, () -> SignalType.of().rule(view -> Signal.OFF));
+        BlockPos sensor = new BlockPos(0, 0, -2);
+        blocks.load(sensor, BlockKind.SIGNAL, "test:sensor", null, Face.NORTH, host);
+
+        assertThat(blocks.signal(sensor)).isEqualTo(Signal.OFF);
+    }
+
+    @Test
+    void aRuleThatFailsSaysNothingAndIsLoggedOnce() {
+        lists.signals()
+                .add(
+                        "test",
+                        "test:broken",
+                        0,
+                        () -> SignalType.of().rule(view -> {
+                            throw new IllegalStateException("no");
+                        }));
+        BlockPos broken = new BlockPos(0, 0, -2);
+        blocks.load(broken, BlockKind.SIGNAL, "test:broken", null, Face.NORTH, host);
+
+        assertThat(blocks.signal(broken)).isEqualTo(Signal.UNKNOWN);
+        assertThat(blocks.signal(broken)).isEqualTo(Signal.UNKNOWN);
+
+        assertThat(log.lines).filteredOn(line -> line.contains("test:broken")).hasSize(1);
+    }
+
+    @Test
+    void aSwitchWhoseTypeIsGoneSaysNothing() {
+        BlockPos gone = new BlockPos(0, 0, -2);
+        blocks.load(gone, BlockKind.SIGNAL, "test:gone", null, Face.NORTH, host);
+
+        assertThat(blocks.signal(gone)).isEqualTo(Signal.UNKNOWN);
+        assertThat(link(gone)).isFalse();
+    }
+
+    @Test
+    void aSwitchFartherThanTheSettingCannotBeChosen() {
+        press(OWNER);
+        lists.signalReach(2);
+        assertThat(link(SWITCH)).isFalse();
+
+        lists.signalReach(3);
+        assertThat(link(SWITCH)).isTrue();
+    }
+
+    @Test
+    void aPlaceWithoutASignalBlockCannotBeChosen() {
+        BlockPos bare = new BlockPos(0, 0, -2);
+        world.on.put(bare, Signal.ON);
+
+        assertThat(link(bare)).isFalse();
     }
 
     private void flip(Signal signal) {

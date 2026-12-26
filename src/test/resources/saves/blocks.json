@@ -293,6 +293,15 @@
     },
     "version": 3
   },
+  "technicalcore:switch": {
+    "values": {
+      "Energy": 0,
+      "Owner": "00000000-0000-0001-0000-000000000002",
+      "Private": true,
+      "Type": "technicalcore:switch"
+    },
+    "version": 2
+  },
   "technicalcore:tank": {
     "values": {
       "Amount": 5000,

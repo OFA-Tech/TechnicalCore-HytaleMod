@@ -67,6 +67,7 @@ class BlockFilesTest {
                         "TechnicalCore_Solar_Panel",
                         "TechnicalCore_Steam_Engine",
                         "TechnicalCore_Storage_Crate",
+                        "TechnicalCore_Switch",
                         "TechnicalCore_Tank",
                         "TechnicalCore_Turbine",
                         "TechnicalCore_Upgrade_Capacity",
@@ -88,7 +89,8 @@ class BlockFilesTest {
                 BlockKind.CONVERTER, lists.converters(),
                 BlockKind.PIPE, lists.pipes(),
                 BlockKind.TANK, lists.tanks(),
-                BlockKind.DIGGER, lists.diggers());
+                BlockKind.DIGGER, lists.diggers(),
+                BlockKind.SIGNAL, lists.signals());
         Map<String, OwnBlock> own = own();
 
         // We ship no user of power: what a lamp or a gate does is for addons.
@@ -129,6 +131,24 @@ class BlockFilesTest {
             BsonDocument interactions = blockType(id).getDocument("Interactions", new BsonDocument());
             if (id.equals("TechnicalCore_Cable")) {
                 assertThat(interactions).as(id).isEmpty();
+                return;
+            }
+            if (block.kind() == BlockKind.SIGNAL) {
+                // Using a switch flips it; only crouching opens the page.
+                BsonDocument condition = interactions
+                        .getDocument("Use")
+                        .getArray("Interactions")
+                        .get(0)
+                        .asDocument();
+                assertThat(condition.getBoolean("Crouching").getValue()).isTrue();
+                assertThat(condition
+                                .getDocument("Next")
+                                .getDocument("Page")
+                                .getString("Id")
+                                .getValue())
+                        .isEqualTo(MachinePage.ID);
+                assertThat(condition.getDocument("Failed").getDocument("Changes"))
+                        .isEqualTo(BsonDocument.parse("{\"default\": \"On\", \"On\": \"default\"}"));
                 return;
             }
             BsonDocument use = interactions

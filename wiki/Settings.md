@@ -37,6 +37,7 @@ column says otherwise, a change works **after the next restart**.
 | Steam engine: top speed (turns per minute) | `steam-engine-speed` | 10 | After a restart |
 | Steam turbine: force (J per turn) | `turbine-force` | 1,500 | After a restart |
 | Steam turbine: top speed (turns per minute) | `turbine-speed` | 60 | After a restart |
+| Signals: how far a machine reaches a switch (blocks) | `signal-reach` | 16 | After a restart |
 | Block breaker: power (W) | `breaker-watts` | 1,000 | After a restart |
 | Block placer: power (W) | `placer-watts` | 500 | After a restart |
 | Speed upgrade: extra speed (%) | `speed-percent` | 50 | After a restart |

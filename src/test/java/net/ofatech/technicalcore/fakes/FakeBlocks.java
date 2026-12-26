@@ -9,6 +9,7 @@ import net.ofatech.technicalcore.domain.model.PlayerId;
 import net.ofatech.technicalcore.domain.pipe.PipeFace;
 import net.ofatech.technicalcore.domain.result.Error;
 import net.ofatech.technicalcore.domain.result.Result;
+import net.ofatech.technicalcore.domain.signal.Signal;
 import net.ofatech.technicalcore.domain.structure.Check;
 import net.ofatech.technicalcore.domain.structure.Shape;
 
@@ -17,6 +18,11 @@ public final class FakeBlocks implements BlocksApi {
 
     @Override
     public CompletableFuture<Result<Readout>> read(BlockAddress at) {
+        return gone();
+    }
+
+    @Override
+    public CompletableFuture<Result<Signal>> signal(BlockAddress at) {
         return gone();
     }
 

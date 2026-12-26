@@ -26,6 +26,7 @@ All are crafted at the Workbench. *Not yet tested in game.*
 | Solar Panel | 6 Copper Bar, 4 Iron Bar | 1 |
 | Steam Engine | 6 Copper Bar, 8 Iron Bar | 1 |
 | Storage Crate | 12 Wood Trunk, 2 Iron Bar | 1 |
+| Switch | 2 Stick, 1 Copper Bar | 1 |
 | Tank | 8 Iron Bar | 1 |
 | Steam Turbine | 8 Copper Bar, 10 Iron Bar | 1 |
 | Capacity Upgrade | 4 Copper Bar, 4 Iron Bar | 1 |

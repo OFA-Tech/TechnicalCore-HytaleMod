@@ -24,6 +24,7 @@ import net.ofatech.technicalcore.domain.pipe.ContentKind;
 import net.ofatech.technicalcore.domain.pipe.PipeGuard;
 import net.ofatech.technicalcore.domain.pipe.PipeType;
 import net.ofatech.technicalcore.domain.rotation.ConverterType;
+import net.ofatech.technicalcore.domain.signal.SignalType;
 
 @AutoService(TechnicalCoreApi.class)
 public final class TechnicalCoreApiService implements TechnicalCoreApi {
@@ -56,6 +57,11 @@ public final class TechnicalCoreApiService implements TechnicalCoreApi {
     @Override
     public AddonList<SourceType> sources() {
         return lists.sources();
+    }
+
+    @Override
+    public AddonList<SignalType> signals() {
+        return lists.signals();
     }
 
     @Override

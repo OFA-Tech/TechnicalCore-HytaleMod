@@ -1,5 +1,6 @@
 package net.ofatech.technicalcore.infrastructure.platforms.hytale.block;
 
+import com.hypixel.hytale.server.core.asset.type.blocktype.config.BlockType;
 import com.hypixel.hytale.server.core.universe.world.storage.ChunkGrid;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.LongSupplier;
@@ -8,6 +9,7 @@ import net.ofatech.controlcore.api.ControlCoreApi;
 import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.model.PlayerId;
 import net.ofatech.technicalcore.domain.ports.system.Log;
+import net.ofatech.technicalcore.domain.signal.Signal;
 import net.ofatech.technicalcore.domain.structure.Ground;
 import net.ofatech.technicalcore.domain.structure.Site;
 
@@ -36,6 +38,17 @@ final class HytaleGround implements Ground {
     @Override
     public Site.Cell cell(BlockPos at) {
         return HytaleBlockChanger.cell(grid, at);
+    }
+
+    /** The place holds a signal block without a rule, which is on while its state is On. */
+    @Override
+    public Signal signal(BlockPos at) {
+        var section = BlockContainer.section(grid, at);
+        BlockType type = section == null ? null : BlockType.getAssetMap().getAsset(section.get(at.x(), at.y(), at.z()));
+        if (type == null) {
+            return Signal.UNKNOWN;
+        }
+        return "On".equals(type.getStateForBlock(type)) ? Signal.ON : Signal.OFF;
     }
 
     @Override

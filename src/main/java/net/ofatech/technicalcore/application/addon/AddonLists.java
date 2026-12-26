@@ -37,6 +37,7 @@ import net.ofatech.technicalcore.domain.pipe.PipeType;
 import net.ofatech.technicalcore.domain.ports.system.Log;
 import net.ofatech.technicalcore.domain.rotation.ConverterType;
 import net.ofatech.technicalcore.domain.rule.RuleCalls;
+import net.ofatech.technicalcore.domain.signal.SignalType;
 
 /** Everything other mods can add to. */
 public final class AddonLists {
@@ -59,6 +60,8 @@ public final class AddonLists {
     private final AddonList<StoreType> stores;
     private final AddonList<UserType> users;
     private final AddonList<DiggerType> diggers;
+    private final AddonList<SignalType> signals;
+    private volatile int signalReach = 16;
     private final AddonList<LineType> lines;
     private final AddonList<FuelType> fuels;
     private final AddonList<UpgradeType> upgrades;
@@ -92,6 +95,7 @@ public final class AddonLists {
         stores = list("stores", "Stores of power", "store");
         users = list("users", "Users of power", "user");
         diggers = list("diggers", "Breakers and placers", "digger");
+        signals = list("signals", "Signal blocks", "signal block");
         lines = list("lines", "Lines for power", "line");
         fuels = list(FUELS, "Fuels", "fuel");
         upgrades = list("upgrades", "Machine upgrades", "upgrade");
@@ -133,6 +137,19 @@ public final class AddonLists {
 
     public AddonList<SourceType> sources() {
         return sources;
+    }
+
+    public AddonList<SignalType> signals() {
+        return signals;
+    }
+
+    /** @return how far along each axis a machine reaches a signal block */
+    public int signalReach() {
+        return signalReach;
+    }
+
+    public void signalReach(int blocks) {
+        signalReach = blocks;
     }
 
     public AddonList<DiggerType> diggers() {

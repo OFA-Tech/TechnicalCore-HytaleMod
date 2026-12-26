@@ -7,7 +7,7 @@ API survives Hytale updates.
 
 | Type | Purpose |
 |---|---|
-| `TechnicalCoreApi` | entry point: `get()`, `find()`, `apiVersion()`, `events()`, `blocks()`, `guardPipes()` and the lists `machines()`, `sources()`, `stores()`, `lines()`, `fuels()`, `upgrades()`, `recipes()`, `converters()`, `pipes()`, `tanks()`, `contentKinds()`, `contentEnergies()`, `powerKinds()`, `users()`, `diggers()`, `sunStrengths()` |
+| `TechnicalCoreApi` | entry point: `get()`, `find()`, `apiVersion()`, `events()`, `blocks()`, `guardPipes()` and the lists `machines()`, `sources()`, `stores()`, `lines()`, `fuels()`, `upgrades()`, `recipes()`, `converters()`, `pipes()`, `tanks()`, `contentKinds()`, `contentEnergies()`, `powerKinds()`, `users()`, `diggers()`, `signals()`, `sunStrengths()` |
 | `TechnicalCoreEvents` | `subscribe(eventType, listener)` returning a closable `Subscription` |
 | `AddonList<T>` | a list other mods add entries to; a broken entry is skipped and named in the log |
 | `BlocksApi` | read a placed block, or change it for a player |
@@ -427,6 +427,21 @@ While the owner is away (not in that world), the game has no event to ask other 
 and ControlCore's block guards are asked then; a break still raises the game's block damage event. Your
 rule cannot act as anybody else. It never breaks containers, machines, crops, unbreakable blocks or a block something may
 rest on, never places an item with data of its own, and works only in land its owner has claimed.
+
+## A block that gives a signal
+
+```java
+api.signals().add("mymod", "mymod:daylight", 0, () -> SignalType.of()
+        .rule(view -> view.sun() > 0 ? Signal.ON : Signal.OFF));
+```
+
+Its `Kind` is `Signal`. Without a rule the block is on while its state is `On`, as our switch. A rule runs on the world's
+thread about every 10 seconds for each listening machine, so it keeps and changes nothing; if it throws, answers nothing
+or is slow five times in a row, the answer is `Signal.UNKNOWN` and the machine waits. A machine reaches a signal block
+only as far as the server's `signal-reach` setting, and a private one only for its owner.
+
+`api.blocks().signal(at)` reads what a signal block says, from any thread. It checks no claim and no privacy: it is for
+mods, not for players.
 
 ## A source that burns your own things
 

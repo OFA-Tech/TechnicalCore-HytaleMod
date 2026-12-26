@@ -142,9 +142,18 @@ class OwnBlocksTest {
     }
 
     @Test
+    void theReachOfASwitchIsTheServersSetting() {
+        settings.values.put("technicalcore:signal-reach", 3);
+
+        new OwnBlocks(lists, settings.api).setup(null);
+
+        assertThat(lists.signalReach()).isEqualTo(3);
+    }
+
+    @Test
     void everyValueASettingAllowsMakesAWorkingBlock() {
         new OwnBlocks(lists, settings.api).setup(null);
-        assertThat(settings.registered).hasSize(39);
+        assertThat(settings.registered).hasSize(40);
 
         for (boolean highest : new boolean[] {false, true}) {
             settings.registered.forEach((id, definition) -> settings.values.put(id, limit(definition, highest)));
