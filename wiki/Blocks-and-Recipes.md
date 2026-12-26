@@ -10,6 +10,7 @@ All are crafted at the Workbench. *Not yet tested in game.*
 | Block Placer | 1 Iron Bar, 4 Copper Bar, 4 Iron Bar | 1 |
 | Boiler | 4 Copper Bar, 10 Iron Bar | 1 |
 | Cable | 1 Copper Bar | 4 |
+| Collector | 4 Iron Bar, 2 Stick | 1 |
 | Converter | 8 Copper Bar, 6 Iron Bar | 1 |
 | Crusher | 6 Iron Bar, 4 Copper Bar, 4 Cobblestone | 1 |
 | Electric Furnace | 1 Furnace, 4 Copper Bar, 4 Iron Bar | 1 |

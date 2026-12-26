@@ -2804,6 +2804,7 @@ public final class PlacedBlocks<S> {
                     case USER -> user(pos, type, saved, host);
                     case DIGGER -> digger(pos, type, saved, host);
                     case SIGNAL -> signalBlock(pos, type, saved, host);
+                    case COLLECTOR -> collector(pos, type, saved, host);
                 };
         if (listed != null) {
             block.access = listed;
@@ -2829,7 +2830,8 @@ public final class PlacedBlocks<S> {
                 || kind == BlockKind.MACHINE
                 || kind == BlockKind.CONVERTER
                 || kind == BlockKind.USER
-                || kind == BlockKind.DIGGER) {
+                || kind == BlockKind.DIGGER
+                || kind == BlockKind.COLLECTOR) {
             working.put(pos, block);
         }
         if (kind == BlockKind.DIGGER) {
@@ -2923,7 +2925,7 @@ public final class PlacedBlocks<S> {
             case CONVERTER -> lists.converters();
             case PIPE -> lists.pipes();
             case TANK -> lists.tanks();
-            case SHAFT, SMALL_GEAR, LARGE_GEAR, GEARBOX -> null;
+            case SHAFT, SMALL_GEAR, LARGE_GEAR, GEARBOX, COLLECTOR -> null;
         };
         return list == null ? null : list.find(type).orElse(null);
     }
@@ -3999,7 +4001,7 @@ public final class PlacedBlocks<S> {
         unload(pos);
         PlayerId owner = old.access.owner();
         return switch (kind) {
-            case STORE, USER, DIGGER, SIGNAL ->
+            case STORE, USER, DIGGER, SIGNAL, COLLECTOR ->
                 MachineItems.placed(MachineFormats.BATTERY, next, owner).saved();
             case SOURCE ->
                 MachineItems.placed(MachineFormats.GENERATOR, next, owner).saved();
@@ -4374,6 +4376,25 @@ public final class PlacedBlocks<S> {
         return new Block<>(BlockKind.SIGNAL, type, host, body, accessOf(data), closedOf(data), saved);
     }
 
+    /** How often a collector looks for dropped items: at most twice a second. */
+    private static final int COLLECT_MILLIS = 500;
+
+    /** How far a collector looks for dropped items. */
+    private static final int COLLECT_RANGE = 4;
+
+    private Block<S> collector(BlockPos pos, String type, SavedData saved, BlockHost<S> host) {
+        Optional<MachineBlock<Long>> data = read(pos, BlockKind.COLLECTOR, type, MachineFormats.BATTERY, saved, 0L);
+        Body<S> body = data.isEmpty()
+                ? new Off<>(
+                        BlockKind.COLLECTOR,
+                        type,
+                        saved,
+                        why(Optional.of(type)),
+                        blank(MachineFormats.BATTERY, type, 0L))
+                : new CollectorBody(pos, type, host);
+        return new Block<>(BlockKind.COLLECTOR, type, host, body, accessOf(data), closedOf(data), saved);
+    }
+
     private final class StockBody implements Body<S> {
         private final BlockPos pos;
         private final String type;
@@ -4532,6 +4553,72 @@ public final class PlacedBlocks<S> {
         @Override
         public boolean empty() {
             return true;
+        }
+    }
+
+    /**
+     * A block that pulls dropped items nearby into its own slots, with no power.
+     * It takes only items lying where its owner may build, and takes nothing without an owner.
+     */
+    private final class CollectorBody implements Body<S> {
+
+        private final BlockPos pos;
+        private final String type;
+        private final BlockHost<S> host;
+        /** Next clock value at which it may look again. */
+        private long nextCollect;
+
+        private CollectorBody(BlockPos pos, String type, BlockHost<S> host) {
+            this.pos = pos;
+            this.type = type;
+            this.host = host;
+        }
+
+        @Override
+        public boolean step(Step step) {
+            if (clock < nextCollect) {
+                return false;
+            }
+            nextCollect = clock + COLLECT_MILLIS;
+
+            PlayerId owner = access(pos).owner();
+            if (owner == null) {
+                return false;
+            }
+
+            Ground ground = host.ground();
+            if (ground == null || !ground.claimsReadable()) {
+                return false;
+            }
+
+            boolean took = false;
+            for (BlockHost.Lying item : host.lying(COLLECT_RANGE)) {
+                // Asked about where the item lies, not where the collector stands.
+                if (ground.land(owner, item.at()) == Site.Land.ALLOWED) {
+                    took |= item.take();
+                }
+            }
+            return took;
+        }
+
+        @Override
+        public Readout readout(Access access, Set<Face> closed) {
+            return Readout.simple(BlockKind.COLLECTOR, type, access, closed, Readout.State.READY, 0, 0, 0);
+        }
+
+        @Override
+        public SavedData data(Access access, Set<Face> closed) {
+            return MachineFormats.BATTERY.write(new MachineBlock<>(type, access, closed, 0L));
+        }
+
+        @Override
+        public Removed<S> breakUp(BlockPos pos) {
+            return new Removed<>(List.of(), Optional.empty(), 0);
+        }
+
+        @Override
+        public boolean empty() {
+            return host.slots().stored() == 0;
         }
     }
 

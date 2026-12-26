@@ -17,5 +17,8 @@ public enum BlockKind {
     DIGGER,
 
     /** A switch, or a block of an addon that gives a signal. */
-    SIGNAL
+    SIGNAL,
+
+    /** A block that pulls dropped items nearby into its own slots, with no power. */
+    COLLECTOR
 }

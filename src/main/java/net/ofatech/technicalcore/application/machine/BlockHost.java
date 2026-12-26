@@ -45,6 +45,19 @@ public interface BlockHost<S> {
     /** Shows the signal of a stock sensor, without changing its saved settings or block entity. */
     default void stockLook(boolean on) {}
 
+    /** A dropped item near the block. */
+    interface Lying {
+        BlockPos at();
+
+        /** Moves what fits into the block's slots and leaves the rest lying. False if it took nothing. */
+        boolean take();
+    }
+
+    /** The dropped items within this many blocks that can be picked up now. */
+    default List<Lying> lying(int range) {
+        return List.of();
+    }
+
     /** Puts the data into the block, so the game saves it together with the items in its slots. */
     void save(SavedData data);
 

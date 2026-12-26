@@ -5,6 +5,8 @@ import com.hypixel.hytale.builtin.crafting.component.CraftingManager;
 import com.hypixel.hytale.codec.ExtraInfo;
 import com.hypixel.hytale.component.ComponentType;
 import com.hypixel.hytale.component.Ref;
+import com.hypixel.hytale.component.RemoveReason;
+import com.hypixel.hytale.component.Store;
 import com.hypixel.hytale.protocol.BenchType;
 import com.hypixel.hytale.protocol.ItemResourceType;
 import com.hypixel.hytale.server.core.Message;
@@ -16,11 +18,15 @@ import com.hypixel.hytale.server.core.inventory.MaterialQuantity;
 import com.hypixel.hytale.server.core.inventory.container.ItemContainer;
 import com.hypixel.hytale.server.core.modules.block.BlockModule;
 import com.hypixel.hytale.server.core.modules.block.components.ItemContainerBlock;
+import com.hypixel.hytale.server.core.modules.entity.EntityModule;
+import com.hypixel.hytale.server.core.modules.entity.component.TransformComponent;
+import com.hypixel.hytale.server.core.modules.entity.item.ItemComponent;
 import com.hypixel.hytale.server.core.universe.PlayerRef;
 import com.hypixel.hytale.server.core.universe.Universe;
 import com.hypixel.hytale.server.core.universe.world.chunk.section.BlockSection;
 import com.hypixel.hytale.server.core.universe.world.storage.ChunkGrid;
 import com.hypixel.hytale.server.core.universe.world.storage.ChunkStore;
+import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -53,6 +59,7 @@ import net.ofatech.technicalcore.domain.model.PlayerId;
 import net.ofatech.technicalcore.domain.save.SavedData;
 import net.ofatech.technicalcore.domain.structure.Ground;
 import org.bson.BsonString;
+import org.joml.Vector3d;
 
 /** One of our blocks in the world. Use it only while the block is there, on the world thread. */
 final class HytaleBlockHost implements BlockHost<ItemStack> {
@@ -357,6 +364,52 @@ final class HytaleBlockHost implements BlockHost<ItemStack> {
                 }
             });
         }
+    }
+
+    @Override
+    public List<Lying> lying(int range) {
+        Store<EntityStore> store = grid.getWorld().getEntityStore().getStore();
+        var spatial = store.getResource(EntityModule.get().getItemSpatialResourceType());
+        List<Ref<EntityStore>> found = new ArrayList<>();
+        spatial.getSpatialStructure().ordered(new Vector3d(pos.x() + 0.5, pos.y() + 0.5, pos.z() + 0.5), range, found);
+        List<Lying> lying = new ArrayList<>();
+        for (Ref<EntityStore> ref : found) {
+            // The spatial list is from the last entity tick, so another collector may have removed it since.
+            if (!ref.isValid()) {
+                continue;
+            }
+            ItemComponent item = store.getComponent(ref, ItemComponent.getComponentType());
+            TransformComponent transform = store.getComponent(ref, TransformComponent.getComponentType());
+            if (item == null || transform == null || !item.canPickUp()) {
+                continue;
+            }
+            Vector3d at = transform.getPosition();
+            BlockPos block = new BlockPos((int) Math.floor(at.x), (int) Math.floor(at.y), (int) Math.floor(at.z));
+            lying.add(new Lying() {
+                @Override
+                public BlockPos at() {
+                    return block;
+                }
+
+                @Override
+                public boolean take() {
+                    ItemStack stack = item.getItemStack();
+                    if (!ref.isValid() || stack == null || stack.isEmpty()) {
+                        return false;
+                    }
+                    ItemStack rest = container().addItemStack(stack).getRemainder();
+                    if (rest == null || rest.isEmpty()) {
+                        store.removeEntity(ref, RemoveReason.REMOVE);
+                    } else if (rest.getQuantity() < stack.getQuantity()) {
+                        item.setItemStack(rest);
+                    } else {
+                        return false;
+                    }
+                    return true;
+                }
+            });
+        }
+        return lying;
     }
 
     @Override

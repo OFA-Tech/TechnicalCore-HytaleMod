@@ -4,6 +4,7 @@
 
 ### Added
 
+- A collector pulls dropped items lying within 4 blocks into its 24 item slots, like a chest that gathers what players drop nearby. It uses no power: a collector without an owner takes nothing, and it takes only items lying where its owner may build (claims are asked about where the item lies, not where the collector stands). Two collectors never take the same item, it looks at most twice a second, and it takes only what fits. Not tested in game.
 - A stock sensor watches one touching chest or tank. It turns on below the low threshold, off above the high one, and appears in the machine's switch list. Its page and API show the stock and let the owner set both numbers. Not tested in game.
 - The crusher turns each of Hytale's ten ores into 2 crushed ore, and a furnace turns each into a bar.
 - Salvaging a copper sickle no longer gives copper ore, so crushing cannot turn one bar into two. Another recipe that makes metal from nothing is named in the server log.

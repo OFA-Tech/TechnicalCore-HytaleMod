@@ -51,6 +51,7 @@ class BlockFilesTest {
                         "TechnicalCore_Block_Placer",
                         "TechnicalCore_Boiler",
                         "TechnicalCore_Cable",
+                        "TechnicalCore_Collector",
                         "TechnicalCore_Converter",
                         "TechnicalCore_Crushed_Adamantite_Ore",
                         "TechnicalCore_Crushed_Cobalt_Ore",
@@ -119,7 +120,9 @@ class BlockFilesTest {
                         .filter(kind -> kind != BlockKind.USER)
                         .toArray(BlockKind[]::new));
         own.forEach((id, block) -> {
-            if (PARTS.contains(block.kind())) {
+            if (block.kind() == BlockKind.COLLECTOR) {
+                assertThat(block.type()).as(id).isEqualTo("technicalcore:collector");
+            } else if (PARTS.contains(block.kind())) {
                 assertThat(block.type()).as(id).startsWith("technicalcore:");
             } else {
                 assertThat(byKind.get(block.kind()).find(block.type())).as(id).isPresent();

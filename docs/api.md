@@ -428,6 +428,21 @@ and ControlCore's block guards are asked then; a break still raises the game's b
 rule cannot act as anybody else. It never breaks containers, machines, crops, unbreakable blocks or a block something may
 rest on, never places an item with data of its own, and works only in land its owner has claimed.
 
+## A block that collects dropped items
+
+A collector (`technicalcore:collector`) pulls dropped items lying within 4 blocks into its own item slots, like a chest
+that gathers what players drop nearby. It uses no power.
+
+- A collector without an owner takes nothing.
+- It takes only items lying at a place where its owner may build: it asks land claims about where the item lies, not
+  where the collector stands. An error in a claim question means it takes nothing.
+- Two collectors never take the same item twice.
+- It looks at most twice a second.
+- It takes only what fits in its slots and leaves the rest lying with the right count.
+
+The collector is built into TechnicalCore. There is no list for it, so an addon cannot add its own. Pipes can take items
+out of it but cannot put any in.
+
 ## A block that gives a signal
 
 ```java

@@ -46,10 +46,14 @@ class HoldingBlocksTest {
     private static final String SPEED = "TechnicalCore_Upgrade_Speed";
     private static final String ENERGY = "TechnicalCore_Upgrade_Energy";
 
-    /** Energy only, or nothing. The storage crate is Hytale's own container, and a pipe moves within one step. */
+    /** Holds energy only, or nothing that TechnicalCore must spill itself. The storage crate is Hytale's own
+     * container, and so is the collector (ItemContainerBlock, 24 slots): Hytale's ItemContainerSystems drops a
+     * removed block's container contents on the ground, and the block item comes back through PlacedBlocks.drop.
+     * A pipe moves within one step. */
     private static final List<String> HOLDS_NOTHING = List.of(
             "battery",
             "cable",
+            "collector",
             "converter",
             "electric_heater",
             "gear_large",

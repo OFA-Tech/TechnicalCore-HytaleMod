@@ -64,6 +64,17 @@ high. If the sensor cannot read the first target, it looks off, its page reports
 owner must be allowed to use the target by its claim and the target's privacy rules. Trusted players can use a
 private sensor but cannot change its thresholds. *Not yet tested in game.*
 
+## Collector
+
+A collector pulls dropped items lying within 4 blocks into its 24 item slots, like a chest that gathers what players drop nearby. It uses no power.
+
+- It takes nothing without an owner.
+- It takes only items lying where its owner may build: it asks land claims about where the item lies, not where the collector stands. If claims cannot be read, it takes nothing.
+- Two collectors never take the same item twice.
+- It looks at most twice a second, and takes only what fits in its slots, leaving the rest lying with the right count.
+
+Open it to see its slots, like any chest. It does not take from another machine, pipe or tank: only from items lying on the ground. *Not yet tested in game.*
+
 ## Recipes from other mods
 
 Other mods can add recipes with chance results, liquids, gases and heat. TechnicalCore itself ships none of those.
