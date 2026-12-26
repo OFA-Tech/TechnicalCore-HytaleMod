@@ -23,6 +23,7 @@ import net.ofatech.technicalcore.domain.result.Error;
 import net.ofatech.technicalcore.domain.result.Result;
 import net.ofatech.technicalcore.domain.signal.Run;
 import net.ofatech.technicalcore.domain.signal.SignalSetting;
+import net.ofatech.technicalcore.domain.signal.StockReading;
 import net.ofatech.technicalcore.domain.signal.SwitchChoice;
 import net.ofatech.technicalcore.domain.signal.Wiring;
 
@@ -92,6 +93,37 @@ public final class MachineActions<S> {
 
     public Result<Void> setRun(Visitor visitor, Run run) {
         return run == null ? noRun() : change(visitor, () -> blocks.setRun(pos, run) ? Result.success() : off());
+    }
+
+    public boolean isStockSensor() {
+        return blocks.isStockSensor(pos);
+    }
+
+    public Result<StockReading> stockSensor(Visitor visitor) {
+        return here(visitor)
+                .flatMap(ok -> stockUse(visitor))
+                .flatMap(ok -> blocks.stockSensor(pos)
+                        .map(Result::success)
+                        .orElseGet(() -> Result.failure(
+                                Error.conflict("Machine.NoStockSensor", "There is no working stock sensor here"))));
+    }
+
+    public Result<Void> setStockThresholds(Visitor visitor, long low, long high) {
+        return change(
+                visitor,
+                () -> stockUse(visitor).flatMap(ok -> {
+                    if (!StockSensor.valid(low, high)) {
+                        return Result.failure(Error.conflict(
+                                "Machine.StockThresholds", "Use whole numbers: 0 ≤ low ≤ high ≤ 1,000,000,000"));
+                    }
+                    return blocks.setStockThresholds(pos, low, high) ? Result.success() : off();
+                }));
+    }
+
+    private Result<Void> stockUse(Visitor visitor) {
+        return blocks.mayUseStock(pos, visitor.player(), visitor.admin())
+                ? Result.success()
+                : Result.failure(Error.forbidden("Machine.StockNotAllowed", "You may not use this stock sensor here"));
     }
 
     /** Only a private block has a list, and only somebody who is online can be put on it. */

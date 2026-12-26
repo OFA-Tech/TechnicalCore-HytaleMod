@@ -48,6 +48,17 @@ class ArchitectureTest {
     private static final List<Class<?>> COMPONENT_TYPES =
             List.of(ModCommand.class, ModEventHandler.class, FeatureModule.class, ModTask.class, ModPlatform.class);
 
+    /** BlockVisuals writes a block state, so only our two looks may go through it. */
+    @ArchTest
+    static final ArchRule onlyOurTwoLooksChangeABlockState = noClasses()
+            .that()
+            .doNotHaveSimpleName("ShaftVisuals")
+            .and()
+            .doNotHaveSimpleName("HytaleBlockHost")
+            .should()
+            .dependOnClassesThat()
+            .haveSimpleName("BlockVisuals");
+
     @ArchTest
     static final ArchRule domainDependsOnNothing = classes()
             .that()
@@ -236,8 +247,9 @@ class ArchitectureTest {
         if (!owner.startsWith("com.hypixel.")) {
             return false;
         }
-        if (call.getOriginOwner().getSimpleName().equals("ShaftVisuals")
-                && (name.equals("setBlockInteractionState") || name.equals("setBlockAnimationSpeed"))) {
+        String origin = call.getOriginOwner().getSimpleName();
+        if (origin.equals("BlockVisuals") && name.equals("setBlockInteractionState")
+                || origin.equals("ShaftVisuals") && name.equals("setBlockAnimationSpeed")) {
             return false;
         }
         return name.matches("(set|break|place|remove|damage|replace|perform)\\w*Block\\w*")

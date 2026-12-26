@@ -3,7 +3,6 @@ package net.ofatech.technicalcore.infrastructure.platforms.hytale.block;
 import com.hypixel.hytale.component.Ref;
 import com.hypixel.hytale.server.core.asset.type.blocktype.config.BlockType;
 import com.hypixel.hytale.server.core.modules.blockanimation.BlockAnimationModule;
-import com.hypixel.hytale.server.core.universe.world.chunk.BlockOperations;
 import com.hypixel.hytale.server.core.universe.world.chunk.section.BlockSection;
 import com.hypixel.hytale.server.core.universe.world.storage.ChunkGrid;
 import com.hypixel.hytale.server.core.universe.world.storage.ChunkStore;
@@ -128,8 +127,7 @@ final class ShaftVisuals {
             Face facing = BlockSystems.facing(blocks.getRotation(pos.x(), pos.y(), pos.z()));
             boolean backwards = isBackwards(speed, facing);
             if (backwards != BACKWARDS.equals(type.getStateForBlock(type))) {
-                BlockOperations.setBlockInteractionState(
-                        grid, section, pos.x(), pos.y(), pos.z(), type, backwards ? BACKWARDS : FORWARDS, false);
+                BlockVisuals.state(grid, section, pos, type, backwards ? BACKWARDS : FORWARDS);
             }
         }
         BlockAnimationModule.get().setBlockAnimationSpeed(grid, pos.x(), pos.y(), pos.z(), animationSpeed(speed));

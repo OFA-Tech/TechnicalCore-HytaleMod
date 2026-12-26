@@ -8,6 +8,7 @@ import com.hypixel.hytale.component.Store;
 import com.hypixel.hytale.protocol.packets.interface_.CustomPageLifetime;
 import com.hypixel.hytale.protocol.packets.interface_.CustomUIEventBindingType;
 import com.hypixel.hytale.server.core.Message;
+import com.hypixel.hytale.server.core.asset.type.blocktype.config.BlockType;
 import com.hypixel.hytale.server.core.asset.type.item.config.Item;
 import com.hypixel.hytale.server.core.entity.entities.Player;
 import com.hypixel.hytale.server.core.entity.entities.player.pages.InteractiveCustomUIPage;
@@ -19,6 +20,7 @@ import com.hypixel.hytale.server.core.ui.builder.EventData;
 import com.hypixel.hytale.server.core.ui.builder.UICommandBuilder;
 import com.hypixel.hytale.server.core.ui.builder.UIEventBuilder;
 import com.hypixel.hytale.server.core.universe.PlayerRef;
+import com.hypixel.hytale.server.core.universe.world.storage.ChunkGrid;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -50,9 +52,11 @@ import net.ofatech.technicalcore.domain.machine.UpgradeType;
 import net.ofatech.technicalcore.domain.model.PlayerId;
 import net.ofatech.technicalcore.domain.pipe.ContentKind;
 import net.ofatech.technicalcore.domain.ports.system.Log;
+import net.ofatech.technicalcore.domain.result.Error;
 import net.ofatech.technicalcore.domain.result.Result;
 import net.ofatech.technicalcore.domain.rotation.LineSpeed;
 import net.ofatech.technicalcore.domain.signal.Run;
+import net.ofatech.technicalcore.domain.signal.StockReading;
 import net.ofatech.technicalcore.domain.signal.SwitchChoice;
 import net.ofatech.technicalcore.domain.signal.Wiring;
 import net.ofatech.technicalcore.domain.structure.Offset;
@@ -83,7 +87,13 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
      * @param container the items of the block, or null if it holds none
      * @param inputs how many slots of the container are inputs
      */
-    record Subject(MachineActions<ItemStack> actions, BlockPos pos, Item item, ItemContainer container, int inputs) {}
+    record Subject(
+            MachineActions<ItemStack> actions,
+            BlockPos pos,
+            Item item,
+            ItemContainer container,
+            int inputs,
+            ChunkGrid grid) {}
 
     /** What the player sees now, to send only changes. */
     private record Shown(
@@ -111,6 +121,8 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
 
     private final PlayerNames names;
     private boolean listing;
+    private StockReading shownStock;
+    private boolean stockEditable;
 
     MachinePage(
             PlayerRef player,
@@ -154,6 +166,15 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
         click(events, "#Source", "Source", "");
         click(events, "#EmptyBucket", "EmptyBucket", "");
         click(events, "#FillBucket", "FillBucket", "");
+        if (subject.actions().isStockSensor()) {
+            events.addEventBinding(
+                    CustomUIEventBindingType.Activating,
+                    "#SetStock",
+                    EventData.of("Action", "SetStock")
+                            .append("@Low", "#StockLow.Value")
+                            .append("@High", "#StockHigh.Value"),
+                    false);
+        }
         for (String grid : List.of(BLOCK_GRID, BAG_GRID)) {
             events.addEventBinding(
                     CustomUIEventBindingType.Dropped,
@@ -167,9 +188,10 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
                     false);
         }
         shown = null;
-        view(ref, store)
-                .onSuccess(readout ->
-                        draw(commands, events, readout, wiring(ref, store), people(ref, store), purse(ref, store)));
+        view(ref, store).onSuccess(readout -> {
+            draw(commands, events, readout, wiring(ref, store), people(ref, store), purse(ref, store));
+            drawStock(commands, ref, store, readout, true);
+        });
     }
 
     @Override
@@ -199,7 +221,9 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
     @Override
     public void handleDataEvent(Ref<EntityStore> ref, Store<EntityStore> store, Event event) {
         try {
-            Result<Void> done = act(event, visitor(ref, store), purse(ref, store));
+            Result<Void> done = "SetStock".equals(event.action)
+                    ? setStock(event, ref, store)
+                    : act(event, visitor(ref, store), purse(ref, store));
             // Everything is sent again, because after a refused drag the client may show the item in the wrong slot.
             shown = null;
             show(ref, store, done.isFailure() ? Messages.error(done.error()) : Message.raw(""));
@@ -331,6 +355,7 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
         UIEventBuilder events = new UIEventBuilder();
         boolean changed =
                 draw(commands, events, now.value(), wiring(ref, store), people(ref, store), purse(ref, store));
+        changed |= drawStock(commands, ref, store, now.value(), info != null || changed);
         if (info != null) {
             commands.set("#Info.TextSpans", info);
         }
@@ -338,6 +363,63 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
             sendUpdate(commands, events, false);
         }
         return true;
+    }
+
+    private Result<Void> setStock(Event event, Ref<EntityStore> ref, Store<EntityStore> store) {
+        if (!subject.actions().isStockSensor() || !UseQuestion.mayUse(subject.grid(), subject.pos(), ref, store)) {
+            return Result.failure(Error.forbidden("Machine.StockNotAllowed", "You may not use this stock sensor here"));
+        }
+        return subject.actions().setStockThresholds(visitor(ref, store), number(event.low), number(event.high));
+    }
+
+    private boolean drawStock(
+            UICommandBuilder commands, Ref<EntityStore> ref, Store<EntityStore> store, Readout readout, boolean reset) {
+        if (!subject.actions().isStockSensor() && shownStock == null) {
+            return false;
+        }
+        var visitor = visitor(ref, store);
+        var reading = subject.actions().stockSensor(visitor);
+        StockReading now = reading.isSuccess() ? reading.value() : null;
+        boolean editable = now != null
+                && readout.access().change(visitor.player(), visitor.admin()).isSuccess();
+        StockReading before = shownStock;
+        if (!reset && Objects.equals(before, now) && editable == stockEditable) {
+            return false;
+        }
+        shownStock = now;
+        stockEditable = editable;
+        commands.set("#Stock.Visible", now != null);
+        if (now == null) {
+            return true;
+        }
+        commands.set("#StockSettings.Visible", editable);
+        commands.set("#State.TextSpans", Message.translation("technicalcore.stock." + now.signal()));
+        commands.set("#Power.Visible", false);
+        commands.set("#StockTarget.TextSpans", stockTarget(now));
+        commands.set(
+                "#StockThresholds.TextSpans",
+                Message.translation("technicalcore.stock.thresholds")
+                        .param("low", Long.toString(now.low()))
+                        .param("high", Long.toString(now.high())));
+        if (reset || before == null || now.low() != before.low() || now.high() != before.high()) {
+            commands.set("#StockLow.Value", Long.toString(now.low()));
+            commands.set("#StockHigh.Value", Long.toString(now.high()));
+        }
+        return true;
+    }
+
+    private static Message stockTarget(StockReading now) {
+        if (now.face() == null) {
+            return Message.translation("technicalcore.stock.none");
+        }
+        Message face = Message.translation("technicalcore.ui.face." + now.face());
+        if (now.amount() == null) {
+            return Message.translation("technicalcore.stock.unreadable").param("face", face);
+        }
+        return Message.translation(now.tank() ? "technicalcore.stock.tank" : "technicalcore.stock.chest")
+                .param("face", face)
+                .param("amount", Contents.shown(now.amount(), now.perUnit()))
+                .param("unit", now.unit());
     }
 
     /** @return what the machine is set to, or null if this block is not one */
@@ -729,8 +811,12 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
         for (SwitchChoice each : choices.stream().limit(MOST_SWITCHES).toList()) {
             BlockPos at = each.at();
             BlockPos here = subject.pos();
+            var section = BlockContainer.section(subject.grid(), at);
+            BlockType type =
+                    section == null ? null : BlockType.getAssetMap().getAsset(section.get(at.x(), at.y(), at.z()));
+            Item item = type == null ? null : type.getItem();
             Message text = Message.raw("")
-                    .insert(name(each.type()))
+                    .insert(item == null ? name(each.type()) : item.getTranslationMessage())
                     .insert(", ")
                     .insert(place(new BlockPos(at.x() - here.x(), at.y() - here.y(), at.z() - here.z())));
             choice(commands, events, row++, text, at.x() + " " + at.y() + " " + at.z());
@@ -932,6 +1018,10 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
                 .add()
                 .append(new KeyedCodec<>("Value", Codec.STRING), (e, v) -> e.value = v, e -> e.value)
                 .add()
+                .append(new KeyedCodec<>("@Low", Codec.STRING), (e, v) -> e.low = v, e -> e.low)
+                .add()
+                .append(new KeyedCodec<>("@High", Codec.STRING), (e, v) -> e.high = v, e -> e.high)
+                .add()
                 .append(new KeyedCodec<>("SlotIndex", Codec.INTEGER), (e, v) -> e.slot = v, e -> e.slot)
                 .add()
                 .append(
@@ -952,6 +1042,8 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
 
         private String action;
         private String value;
+        private String low;
+        private String high;
         private Integer slot;
         private Integer sourceSection;
         private Integer sourceSlot;

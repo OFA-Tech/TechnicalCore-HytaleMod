@@ -137,7 +137,9 @@ final class BlockSystems {
                             new HytaleBlockHost(
                                     block,
                                     ref,
-                                    face -> BlockContainer.find(chunkGrid, pos.next(face), type),
+                                    chunkGrid,
+                                    pos,
+                                    type,
                                     new HytaleSurroundings(chunkGrid, pos, materials::ofLiquid),
                                     new HytaleGround(chunkGrid, claimChanges, log, claimsFailed),
                                     lists,

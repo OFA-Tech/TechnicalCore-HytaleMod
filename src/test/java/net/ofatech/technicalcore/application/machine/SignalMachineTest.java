@@ -20,10 +20,13 @@ import net.ofatech.technicalcore.application.event.DomainEventBus;
 import net.ofatech.technicalcore.domain.energy.PowerKind;
 import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.line.Face;
+import net.ofatech.technicalcore.domain.liquid.TankData;
+import net.ofatech.technicalcore.domain.liquid.TankType;
 import net.ofatech.technicalcore.domain.machine.Access;
 import net.ofatech.technicalcore.domain.machine.BlockAddress;
 import net.ofatech.technicalcore.domain.machine.BlockKind;
 import net.ofatech.technicalcore.domain.machine.LineType;
+import net.ofatech.technicalcore.domain.machine.MachineBlock;
 import net.ofatech.technicalcore.domain.machine.MachineFormats;
 import net.ofatech.technicalcore.domain.machine.MachineSettings;
 import net.ofatech.technicalcore.domain.machine.MachineType;
@@ -33,6 +36,7 @@ import net.ofatech.technicalcore.domain.machine.Setup;
 import net.ofatech.technicalcore.domain.machine.SideMode;
 import net.ofatech.technicalcore.domain.machine.SourceType;
 import net.ofatech.technicalcore.domain.model.PlayerId;
+import net.ofatech.technicalcore.domain.pipe.ContentKind;
 import net.ofatech.technicalcore.domain.rule.Share;
 import net.ofatech.technicalcore.domain.save.SavedData;
 import net.ofatech.technicalcore.domain.signal.Run;
@@ -56,6 +60,8 @@ class SignalMachineTest {
 
     private static final BlockPos MACHINE = new BlockPos(0, 0, 0);
     private static final BlockPos SWITCH = new BlockPos(0, 0, -3);
+    private static final BlockPos SENSOR = new BlockPos(0, 0, -2);
+    private static final String STOCK = "test:stock_sensor";
     private static final PlayerId OWNER = PlayerId.of(new UUID(1, 2));
     private static final PlayerId OTHER = PlayerId.of(new UUID(3, 4));
     private static final PlayerId FRIEND = PlayerId.of(new UUID(5, 6));
@@ -64,6 +70,8 @@ class SignalMachineTest {
     private final AddonLists lists = new AddonLists(new FakeClashes(), log);
     private final World world = new World();
     private final Host host = new Host();
+    private final Map<Face, BlockHost.StockNeighbour> stock = new java.util.EnumMap<>(Face.class);
+    private long count;
     private PlacedBlocks<String> blocks = grid();
 
     SignalMachineTest() {
@@ -1027,6 +1035,232 @@ class SignalMachineTest {
     }
 
     @Test
+    void stockUsesStrictThresholdsAndOnlyStepsChangeTheLatch() {
+        stockSensor();
+        chest(Face.EAST);
+        count = 2;
+        var sensor = at(SENSOR);
+        assertThat(sensor.setStockThresholds(visitor(OWNER), 3, 5).isSuccess()).isTrue();
+        int saves = host.saves;
+        assertThat(sensor.stockSensor(visitor(OWNER)).value().amount()).isEqualTo(2);
+        assertThat(blocks.signal(SENSOR)).isEqualTo(Signal.OFF);
+        blocks.readout(SENSOR);
+        assertThat(host.saves).isEqualTo(saves);
+        assertThat(host.stockLooks).isEmpty();
+        stepStock(2, Signal.ON);
+        stepStock(5, Signal.ON);
+        stepStock(6, Signal.OFF);
+        assertThat(host.stockLooks).containsExactly(true, true, false);
+        stepStock(3, Signal.OFF);
+        stepStock(4, Signal.OFF);
+        stepStock(2, Signal.ON);
+        stock.clear();
+        stepStock(0, Signal.UNKNOWN);
+        chest(Face.EAST);
+        stepStock(4, Signal.ON);
+    }
+
+    @Test
+    void stockNumbersAndLatchAreSavedButAreNotOnTheDroppedItem() {
+        stockSensor();
+        chest(Face.EAST);
+        at(SENSOR).setStockThresholds(visitor(OWNER), 3, 5);
+        stepStock(2, Signal.ON);
+        SavedData saved = blocks.unload(SENSOR);
+        blocks.load(SENSOR, BlockKind.SIGNAL, STOCK, saved, Face.WEST, host);
+        stepStock(4, Signal.ON);
+        var restored = at(SENSOR).stockSensor(visitor(OWNER)).value();
+        assertThat(restored.low()).isEqualTo(3);
+        assertThat(restored.high()).isEqualTo(5);
+        assertThat(blocks.remove(SENSOR).orElseThrow().item()).isEmpty();
+        blocks.load(SENSOR, BlockKind.SIGNAL, STOCK, null, Face.NORTH, host);
+        blocks.own(SENSOR, OWNER);
+        var fresh = at(SENSOR).stockSensor(visitor(OWNER)).value();
+        assertThat(fresh.low()).isZero();
+        assertThat(fresh.high()).isZero();
+        assertThat(fresh.signal()).isEqualTo(Signal.OFF);
+    }
+
+    @Test
+    void stockFindsTheFirstFaceAndDoesNotReadThroughDeniedOrUnreadableStock() {
+        stockSensor();
+        chest(Face.WEST);
+        chest(Face.EAST);
+        var sensor = at(SENSOR);
+        sensor.setStockThresholds(visitor(OWNER), 3, 5);
+        blocks.own(SENSOR, null);
+        stepStock(1, Signal.UNKNOWN);
+        blocks.own(SENSOR, OWNER);
+        stepStock(1, Signal.ON);
+        assertThat(sensor.stockSensor(visitor(OWNER)).value().face()).isEqualTo(Face.EAST);
+        int[] reads = {0};
+        stock.put(Face.EAST, new BlockHost.StockNeighbour(SENSOR.next(Face.EAST), false, () -> ++reads[0]));
+        try (var guard =
+                lists.pipeRules().guard("test", use -> !use.block().pos().equals(SENSOR.next(Face.EAST)))) {
+            assertThat(guard).isNotNull();
+            stepStock(1, Signal.UNKNOWN);
+        }
+        world.forbidden.add(OWNER);
+        stepStock(1, Signal.UNKNOWN);
+        world.forbidden.clear();
+        world.unreadable = true;
+        stepStock(1, Signal.UNKNOWN);
+        world.unreadable = false;
+        assertThat(reads[0]).isZero();
+        stock.put(Face.EAST, new BlockHost.StockNeighbour(SENSOR.next(Face.EAST), false, () -> {
+            throw new IllegalStateException("broken chest");
+        }));
+        stepStock(1, Signal.UNKNOWN);
+        stock.put(Face.EAST, new BlockHost.StockNeighbour(null, false, null));
+        stepStock(1, Signal.UNKNOWN);
+        stock.remove(Face.EAST);
+        stepStock(1, Signal.ON);
+        assertThat(sensor.stockSensor(visitor(OWNER)).value().face()).isEqualTo(Face.WEST);
+    }
+
+    @Test
+    void stockCountsTankUnitsAndRespectsPrivateAndTrustedAccess() {
+        stockSensor();
+        var tank = SENSOR.next(Face.EAST);
+        lists.contentKinds().add("test", "test:fluid", 0, () -> ContentKind.of("fluid", "L", 1_000));
+        lists.tanks().add("test", "test:tank", 0, () -> TankType.of("test:fluid", 10_000));
+        SavedData saved = TankData.FORMAT.write(new MachineBlock<>(
+                "test:tank", new Access(OTHER, true, Set.of(OWNER)), Set.of(), new TankData("test:water", 5_001)));
+        blocks.load(tank, BlockKind.TANK, "test:tank", saved, Face.NORTH, host);
+        stock.put(Face.EAST, new BlockHost.StockNeighbour(tank, true, null));
+        var sensor = at(SENSOR);
+        sensor.setStockThresholds(visitor(OWNER), 6, 7);
+        stepStock(0, Signal.ON);
+        var reading = sensor.stockSensor(visitor(OWNER)).value();
+        assertThat(reading.amount()).isEqualTo(5_001);
+        assertThat(reading.perUnit()).isEqualTo(1_000);
+        assertThat(reading.unit()).isEqualTo("L");
+        sensor.setStockThresholds(visitor(OWNER), 3, 5);
+        stepStock(0, Signal.OFF);
+        blocks.trust(tank, OWNER, false);
+        stepStock(0, Signal.UNKNOWN);
+        blocks.unload(tank);
+        stepStock(0, Signal.UNKNOWN);
+    }
+
+    @Test
+    void onlySomeoneWhoMayChangeTheSensorCanSaveValidThresholds() {
+        stockSensor();
+        var sensor = at(SENSOR);
+        blocks.setPrivate(SENSOR, true);
+        blocks.trust(SENSOR, FRIEND, true);
+        assertThat(sensor.stockSensor(visitor(FRIEND)).isSuccess()).isTrue();
+        assertThat(sensor.setStockThresholds(visitor(FRIEND), 1, 2).isFailure()).isTrue();
+        world.forbidden.add(OWNER);
+        assertThat(sensor.stockSensor(visitor(OWNER)).isFailure()).isTrue();
+        assertThat(sensor.setStockThresholds(visitor(OWNER), 1, 2).isFailure()).isTrue();
+        world.forbidden.clear();
+        assertThat(sensor.setStockThresholds(new MachineActions.Visitor(OWNER, false, 8, 7), 1, 2)
+                        .isFailure())
+                .isTrue();
+        assertThat(sensor.setStockThresholds(visitor(OWNER), -1, 0).isFailure()).isTrue();
+        assertThat(sensor.setStockThresholds(visitor(OWNER), 5, 4).isFailure()).isTrue();
+        assertThat(sensor.setStockThresholds(visitor(OWNER), 0, 1_000_000_001).isFailure())
+                .isTrue();
+        assertThat(sensor.stockSensor(visitor(OWNER)).value().high()).isZero();
+        assertThat(sensor.setStockThresholds(visitor(OWNER), 1_000_000_000, 1_000_000_000)
+                        .isSuccess())
+                .isTrue();
+        blocks.remove(SENSOR);
+        stockSensor();
+        assertThat(sensor.setStockThresholds(visitor(OWNER), 1, 2).isFailure()).isTrue();
+    }
+
+    @Test
+    void aStockSensorReadsTwiceASecondAndAtOnceAfterNewNumbers() {
+        stockSensor();
+        chest(Face.EAST);
+        count = 4;
+        var sensor = at(SENSOR);
+        blocks.step(50);
+        sensor.setStockThresholds(visitor(OWNER), 5, 6);
+        blocks.step(50);
+        assertThat(blocks.signal(SENSOR)).isEqualTo(Signal.ON);
+        count = 7;
+        int looks = host.stockLooks.size();
+        blocks.step(450);
+        assertThat(host.stockLooks).hasSize(looks);
+        blocks.step(50);
+        assertThat(host.stockLooks).hasSize(looks + 1);
+        assertThat(blocks.signal(SENSOR)).isEqualTo(Signal.OFF);
+    }
+
+    @Test
+    void aStockSensorSavesOnlyWhenItTurns() {
+        stockSensor();
+        chest(Face.EAST);
+        at(SENSOR).setStockThresholds(visitor(OWNER), 3, 5);
+        int saves = host.saves;
+        stepStock(2, Signal.ON);
+        assertThat(host.saves).isEqualTo(saves + 1);
+        stepStock(4, Signal.ON);
+        assertThat(host.saves).isEqualTo(saves + 1);
+    }
+
+    @Test
+    void aStrangerDoesNotReadAPrivateStockSensor() {
+        stockSensor();
+        assertThat(at(SENSOR).stockSensor(visitor(OTHER)).isSuccess()).isTrue();
+        blocks.setPrivate(SENSOR, true);
+        assertThat(at(SENSOR).stockSensor(visitor(OTHER)).isFailure()).isTrue();
+    }
+
+    @Test
+    void anAdminMaySetAPrivateStockSensor() {
+        stockSensor();
+        blocks.setPrivate(SENSOR, true);
+        var admin = new MachineActions.Visitor(OTHER, true, 1, 7);
+        assertThat(at(SENSOR).setStockThresholds(admin, 1, 2).isSuccess()).isTrue();
+    }
+
+    @Test
+    void machinesListLinkAndPauseByTheStockSensorLikeASwitch() {
+        stockSensor();
+        chest(Face.EAST);
+        press(OWNER);
+        lists.signalReach(1);
+        assertThat(link(SENSOR)).isFalse();
+        lists.signalReach(2);
+        blocks.own(SENSOR, OTHER);
+        blocks.setPrivate(SENSOR, true);
+        assertThat(link(SENSOR)).isFalse();
+        blocks.trust(SENSOR, OWNER, true);
+        assertThat(actions().switches(visitor(OWNER)).value()).containsExactly(new SwitchChoice(SENSOR, STOCK));
+        assertThat(link(SENSOR)).isTrue();
+        at(SENSOR).setStockThresholds(visitor(OTHER), 3, 5);
+        blocks.setRun(MACHINE, Run.WITH_SIGNAL);
+        stepStock(1, Signal.ON);
+        assertThat(readout().reason()).isEmpty();
+        stock.clear();
+        blocks.step(500);
+        assertThat(readout().reason()).isEqualTo("technicalcore.signal.unknown");
+        assertThat(blocks.wiring(MACHINE).orElseThrow().source()).isEqualTo(SENSOR);
+    }
+
+    private void stockSensor() {
+        if (lists.signals().find(STOCK).isEmpty()) {
+            lists.signals().add("test", STOCK, 0, SignalType::stockSensor);
+        }
+        blocks.load(SENSOR, BlockKind.SIGNAL, STOCK, null, Face.NORTH, host);
+        blocks.own(SENSOR, OWNER);
+    }
+
+    private void chest(Face face) {
+        stock.put(face, new BlockHost.StockNeighbour(SENSOR.next(face), false, () -> count));
+    }
+
+    private void stepStock(long amount, Signal expected) {
+        count = amount;
+        blocks.step(500);
+        assertThat(blocks.signal(SENSOR)).isEqualTo(expected);
+    }
+
+    @Test
     void aRuleThatFailsSaysNothingAndIsLoggedOnce() {
         lists.signals()
                 .add(
@@ -1100,6 +1334,7 @@ class SignalMachineTest {
 
     private final class Host extends PlacedBlocksTest.Host {
         private final List<String> told = new java.util.ArrayList<>();
+        private final List<Boolean> stockLooks = new java.util.ArrayList<>();
 
         @Override
         public void tell(PlayerId player, String key) {
@@ -1109,6 +1344,16 @@ class SignalMachineTest {
         @Override
         public Ground ground() {
             return world;
+        }
+
+        @Override
+        public StockNeighbour stock(Face face) {
+            return stock.get(face);
+        }
+
+        @Override
+        public void stockLook(boolean on) {
+            stockLooks.add(on);
         }
     }
 

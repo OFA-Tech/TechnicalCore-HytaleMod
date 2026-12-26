@@ -433,6 +433,17 @@
     },
     "version": 4
   },
+  "technicalcore:stock_sensor": {
+    "values": {
+      "High": 5,
+      "Low": 3,
+      "On": true,
+      "Owner": "00000000-0000-0001-0000-000000000002",
+      "Private": true,
+      "Type": "technicalcore:stock_sensor"
+    },
+    "version": 2
+  },
   "technicalcore:switch": {
     "values": {
       "Energy": 0,

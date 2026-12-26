@@ -1,0 +1,96 @@
+{
+  "TranslationProperties": {
+    "Name": "technicalcore.items.TechnicalCore_Stock_Sensor.name",
+    "Description": "technicalcore.items.TechnicalCore_Stock_Sensor.description"
+  },
+  "MaxStack": 50,
+  "Icon": "Icons/ItemsGenerated/Deco_Lantern.png",
+  "Categories": [
+    "Blocks.Metal"
+  ],
+  "PlayerAnimationsId": "Block",
+  "BlockType": {
+    "Material": "Solid",
+    "DrawType": "Model",
+    "Opacity": "Transparent",
+    "CustomModel": "Blocks/TechnicalCore/Stock_Sensor_Off.blockymodel",
+    "CustomModelTexture": [
+      {
+        "Texture": "BlockTextures/Metal_Iron_Decorative.png",
+        "Weight": 1
+      }
+    ],
+    "HitboxType": "Full",
+    "VariantRotation": "NESW",
+    "IgnoreSupportWhenPlaced": true,
+    "Interactions": {
+      "Use": {
+        "Interactions": [
+          {
+            "Type": "OpenCustomUI",
+            "Page": {
+              "Id": "TechnicalCore_Machine"
+            }
+          }
+        ]
+      }
+    },
+    "Gathering": {
+      "Breaking": {
+        "GatherType": "Rocks",
+        "DropList": "Empty"
+      }
+    },
+    "BlockParticleSetId": "Metal",
+    "BlockSoundSetId": "Metal",
+    "PhysicalMaterialId": "Metal",
+    "BlockEntity": {
+      "Components": {
+        "TechnicalCoreBlock": {
+          "Kind": "Signal",
+          "Type": "technicalcore:stock_sensor"
+        }
+      }
+    },
+    "State": {
+      "Definitions": {
+        "On": {
+          "CustomModel": "Blocks/TechnicalCore/Stock_Sensor_On.blockymodel",
+          "CustomModelTexture": [
+            {
+              "Texture": "BlockTextures/Metal_Bronze_Smooth.png",
+              "Weight": 1
+            }
+          ]
+        }
+      }
+    }
+  },
+  "Recipe": {
+    "Input": [
+      {
+        "ItemId": "Ingredient_Stick",
+        "Quantity": 2
+      },
+      {
+        "ItemId": "Ingredient_Bar_Copper",
+        "Quantity": 1
+      },
+      {
+        "Quantity": 1,
+        "ItemId": "Ingredient_Bar_Iron"
+      }
+    ],
+    "OutputQuantity": 1,
+    "BenchRequirement": [
+      {
+        "Type": "Crafting",
+        "Id": "Workbench",
+        "Categories": [
+          "Workbench_Crafting"
+        ]
+      }
+    ],
+    "TimeSeconds": 3
+  }
+}

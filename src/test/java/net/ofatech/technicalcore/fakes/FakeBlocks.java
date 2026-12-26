@@ -16,6 +16,7 @@ import net.ofatech.technicalcore.domain.result.Result;
 import net.ofatech.technicalcore.domain.signal.Run;
 import net.ofatech.technicalcore.domain.signal.Signal;
 import net.ofatech.technicalcore.domain.signal.SignalSetting;
+import net.ofatech.technicalcore.domain.signal.StockReading;
 import net.ofatech.technicalcore.domain.signal.SwitchChoice;
 import net.ofatech.technicalcore.domain.structure.Check;
 import net.ofatech.technicalcore.domain.structure.Shape;
@@ -110,6 +111,16 @@ public final class FakeBlocks implements BlocksApi {
 
     @Override
     public CompletableFuture<Result<SignalSetting>> signalSetting(BlockAddress at) {
+        return gone();
+    }
+
+    @Override
+    public CompletableFuture<Result<StockReading>> stockSensor(PlayerId player, BlockAddress at) {
+        return gone();
+    }
+
+    @Override
+    public CompletableFuture<Result<Void>> setStockThresholds(PlayerId player, BlockAddress at, long low, long high) {
         return gone();
     }
 

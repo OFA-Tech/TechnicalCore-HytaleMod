@@ -572,6 +572,25 @@ api.blocks().signalSetting(at);                         // the setting and where
   `signal-reach` that the machine's owner may use. A machine without an owner gets no switch.
 - `signalSetting` checks nothing about who asks, like `read`.
 
+A stock sensor is a `Signal` block (`technicalcore:stock_sensor`) and uses the same machine link as a switch.
+Addons can register their own with `api.signals().add("mymod", "mymod:stock_sensor", 0, SignalType::stockSensor)`.
+Use the machine page and give the block an `On` state to show when its signal is on.
+Mods can use the sensor's screen operations on behalf of a player:
+
+```java
+api.blocks().stockSensor(player.id(), at);                  // Result<StockReading>
+api.blocks().setStockThresholds(player.id(), at, 10, 40);   // Result<Void>
+```
+
+Both calls return futures and use the player's current reach, claim, protection and private-block access. Setting
+thresholds also requires change rights; trusting a player to use the sensor does not grant those rights.
+`StockReading` includes both thresholds, the watched face and position when known, whether it is a tank, and the
+current signal. A null `amount()` means unreadable or absent; it is not zero. Divide `amount()` by `perUnit()` to
+get the amount in `unit()` (chest amounts are item counts with `perUnit() == 1`). The thresholds are whole numbers
+in shown units, `0 ≤ low ≤ high ≤ 1,000,000,000`; comparison uses the full stock amount, including fractional tank
+units. Reading does not update the saved signal latch. The world step reads it twice a second (at once after new numbers), using the sensor owner's rights
+on the target, including `guardPipes()` guards, without applying the admin switch for removing items from chests.
+
 The wrench is also open to mods. `copySettings` gives the closed faces, sides, run setting and switch of a block, and
 `pasteSettings` gives them to another, both with the player's rights checked. The `Pasted` answer says what that block
 could not take. The owner, the private setting, the trusted list and upgrades are never copied, and a switch is only

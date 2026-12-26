@@ -83,6 +83,7 @@ class BlockFilesTest {
                         "TechnicalCore_Shaft",
                         "TechnicalCore_Solar_Panel",
                         "TechnicalCore_Steam_Engine",
+                        "TechnicalCore_Stock_Sensor",
                         "TechnicalCore_Storage_Crate",
                         "TechnicalCore_Switch",
                         "TechnicalCore_Tank",
@@ -151,7 +152,7 @@ class BlockFilesTest {
                 assertThat(interactions).as(id).isEmpty();
                 return;
             }
-            if (block.kind() == BlockKind.SIGNAL) {
+            if (id.equals("TechnicalCore_Switch")) {
                 // Using a switch flips it; only crouching opens the page.
                 BsonDocument condition = interactions
                         .getDocument("Use")
@@ -179,6 +180,35 @@ class BlockFilesTest {
                     .as(id)
                     .isEqualTo(block.kind() == BlockKind.PIPE ? PipePage.ID : MachinePage.ID);
         });
+    }
+
+    @Test
+    void stockSensorUsesThePublicStockTypeAndHasAWorkbenchRecipeAndTwoLooks() {
+        String item = "TechnicalCore_Stock_Sensor";
+        var block = own().get(item);
+        assertThat(lists.signals().find(block.type()).orElseThrow().watchesStock())
+                .isTrue();
+        BsonDocument type = blockType(item);
+        assertThat(type.getDocument("State")
+                        .getDocument("Definitions")
+                        .getDocument("On")
+                        .getString("CustomModel"))
+                .isNotEqualTo(type.getString("CustomModel"));
+        BsonDocument recipe = items.get(item).getDocument("Recipe");
+        assertThat(recipe.getArray("Input")).isEqualTo(BsonDocument.parse("""
+                        {"Input": [
+                          {"ItemId": "Ingredient_Stick", "Quantity": 2},
+                          {"ItemId": "Ingredient_Bar_Copper", "Quantity": 1},
+                          {"ItemId": "Ingredient_Bar_Iron", "Quantity": 1}
+                        ]}
+                        """).getArray("Input"));
+        assertThat(recipe.getInt32("OutputQuantity").getValue()).isEqualTo(1);
+        assertThat(recipe.getArray("BenchRequirement")
+                        .get(0)
+                        .asDocument()
+                        .getString("Id")
+                        .getValue())
+                .isEqualTo("Workbench");
     }
 
     @Test

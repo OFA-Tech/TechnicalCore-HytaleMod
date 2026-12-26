@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.function.LongSupplier;
 import java.util.function.Predicate;
 import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.line.Face;
@@ -32,6 +33,17 @@ public interface BlockHost<S> {
      * @param pos where the block is, which is not the next cell if it is larger than one
      */
     record Neighbour(Container container, BlockPos pos, boolean ours) {}
+
+    /** A chest count is only called after the owner is allowed to use it; a null position means not loaded. */
+    record StockNeighbour(BlockPos pos, boolean tank, LongSupplier items) {}
+
+    /** A chest or tank on this face, null if it is known that there is none. */
+    default StockNeighbour stock(Face face) {
+        return null;
+    }
+
+    /** Shows the signal of a stock sensor, without changing its saved settings or block entity. */
+    default void stockLook(boolean on) {}
 
     /** Puts the data into the block, so the game saves it together with the items in its slots. */
     void save(SavedData data);

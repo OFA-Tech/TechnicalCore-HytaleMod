@@ -17,6 +17,7 @@ import net.ofatech.technicalcore.application.addon.AddonLists;
 import net.ofatech.technicalcore.application.machine.OwnBlocks;
 import net.ofatech.technicalcore.domain.line.Face;
 import net.ofatech.technicalcore.domain.machine.Readout;
+import net.ofatech.technicalcore.domain.signal.Signal;
 import net.ofatech.technicalcore.fakes.FakeClashes;
 import net.ofatech.technicalcore.fakes.FakeSettings;
 import net.ofatech.technicalcore.fakes.RecordingLog;
@@ -30,7 +31,7 @@ class ScreenTextsTest {
     private static final Pattern ERROR_CODE = Pattern.compile("\\(\\s*\"(Machine\\.\\w+)\"");
 
     private static final Pattern REASON = Pattern.compile("\"technicalcore\\.(reason\\.\\w+)\"");
-    private static final Pattern UI_TEXT = Pattern.compile("technicalcore\\.(ui\\.\\w+)[\";]");
+    private static final Pattern UI_TEXT = Pattern.compile("technicalcore\\.((?:ui|stock)\\.\\w+)[\";]");
 
     @ParameterizedTest
     @ValueSource(strings = {"en-US", "pt-BR", "es-ES"})
@@ -53,6 +54,9 @@ class ScreenTextsTest {
         for (Face face : Face.values()) {
             wanted.add("ui.face." + face);
         }
+        for (Signal signal : Signal.values()) {
+            wanted.add("stock." + signal);
+        }
         for (Path root : List.of(Path.of("src/main/java"), Path.of("src/main/resources/Common/UI"))) {
             try (Stream<Path> files = Files.walk(root)) {
                 for (Path file : files.filter(path -> path.toString().matches(".*\\.(java|ui)"))
@@ -64,7 +68,7 @@ class ScreenTextsTest {
         assertThat(wanted).contains("ui.yourItems", "ui.energy");
 
         assertThat(Files.readAllLines(LANGUAGES.resolve(language).resolve("technicalcore.lang")).stream()
-                        .filter(line -> line.startsWith("ui."))
+                        .filter(line -> line.startsWith("ui.") || line.startsWith("stock."))
                         .map(line -> line.split(" = ", 2))
                         .filter(parts -> parts.length == 2 && !parts[1].isBlank())
                         .map(parts -> parts[0]))

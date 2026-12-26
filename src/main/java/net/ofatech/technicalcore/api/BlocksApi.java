@@ -14,6 +14,7 @@ import net.ofatech.technicalcore.domain.result.Result;
 import net.ofatech.technicalcore.domain.signal.Run;
 import net.ofatech.technicalcore.domain.signal.Signal;
 import net.ofatech.technicalcore.domain.signal.SignalSetting;
+import net.ofatech.technicalcore.domain.signal.StockReading;
 import net.ofatech.technicalcore.domain.signal.SwitchChoice;
 import net.ofatech.technicalcore.domain.structure.Check;
 import net.ofatech.technicalcore.domain.structure.Shape;
@@ -68,6 +69,12 @@ public interface BlocksApi {
 
     /** When a machine runs and by which switch. Like {@link #read}, it checks nothing about who asks. */
     CompletableFuture<Result<SignalSetting>> signalSetting(BlockAddress at);
+
+    /** Reads a stock sensor as on its screen, without changing its signal or moving stock. */
+    CompletableFuture<Result<StockReading>> stockSensor(PlayerId player, BlockAddress at);
+
+    /** Sets both thresholds as on the screen. The player must be allowed to change the sensor. */
+    CompletableFuture<Result<Void>> setStockThresholds(PlayerId player, BlockAddress at, long low, long high);
 
     /** The switches the player could choose for this machine, nearest first, as the machine's screen lists them. */
     CompletableFuture<Result<List<SwitchChoice>>> switches(PlayerId player, BlockAddress at);

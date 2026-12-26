@@ -125,6 +125,44 @@ $C.@PageOverlay {
         $C.@SmallSecondaryTextButton #Source { @Text = ""; }
       }
 
+      Group #Stock {
+        LayoutMode: Top;
+        Visible: false;
+
+        Label #StockTarget {
+          Style: @TextStyle;
+          Anchor: (Height: 24);
+        }
+
+        Label #StockThresholds {
+          Style: @TextStyle;
+          Anchor: (Height: 24);
+        }
+
+        Group #StockSettings {
+          LayoutMode: Left;
+          Anchor: (Height: 42);
+
+          Label {
+            Text: %technicalcore.stock.low;
+            Style: @TextStyle;
+            Anchor: (Width: 100);
+          }
+          $C.@TextField #StockLow {
+            Anchor: (Width: 110, Height: 38, Right: 10);
+          }
+          Label {
+            Text: %technicalcore.stock.high;
+            Style: @TextStyle;
+            Anchor: (Width: 100);
+          }
+          $C.@TextField #StockHigh {
+            Anchor: (Width: 110, Height: 38, Right: 10);
+          }
+          $C.@SmallSecondaryTextButton #SetStock { @Text = %technicalcore.stock.set; }
+        }
+      }
+
       Group #Choices {
         LayoutMode: TopScrolling;
         Anchor: (Height: 300);

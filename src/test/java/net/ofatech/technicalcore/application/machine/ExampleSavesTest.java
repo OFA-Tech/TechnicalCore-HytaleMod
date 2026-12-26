@@ -125,7 +125,11 @@ class ExampleSavesTest {
     private static SavedData seed(BlockKind kind, String type) {
         String name = type.substring(type.indexOf(':') + 1);
         return switch (kind) {
-            case STORE, USER, DIGGER, SIGNAL -> MachineFormats.BATTERY.write(new MachineBlock<>(type, OWNED, 1_234L));
+            case STORE, USER, DIGGER -> MachineFormats.BATTERY.write(new MachineBlock<>(type, OWNED, 1_234L));
+            case SIGNAL ->
+                type.equals("technicalcore:stock_sensor")
+                        ? StockSensor.FORMAT.write(new MachineBlock<>(type, OWNED, new StockSensor(3, 5, true)))
+                        : MachineFormats.BATTERY.write(new MachineBlock<>(type, OWNED, 1_234L));
             case SOURCE ->
                 MachineFormats.GENERATOR.write(new MachineBlock<>(
                         type,

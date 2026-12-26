@@ -128,6 +128,7 @@ import net.ofatech.technicalcore.domain.save.SavedData;
 import net.ofatech.technicalcore.domain.signal.Run;
 import net.ofatech.technicalcore.domain.signal.Signal;
 import net.ofatech.technicalcore.domain.signal.SignalType;
+import net.ofatech.technicalcore.domain.signal.StockReading;
 import net.ofatech.technicalcore.domain.signal.SwitchChoice;
 import net.ofatech.technicalcore.domain.signal.Wiring;
 import net.ofatech.technicalcore.domain.structure.Check;
@@ -1475,6 +1476,11 @@ public final class PlacedBlocks<S> {
                 heard = null;
                 return Signal.UNKNOWN;
             }
+            Block<S> signal = sensors.get(source);
+            if (signal != null) {
+                heard = null;
+                return signal.stoppedBy == null ? ((StockBody) signal.body).said : Signal.UNKNOWN;
+            }
             long changed = ground.changes(source);
             if (heard == null || changed != heardChanges || clock >= heardAt) {
                 heardAt = clock + (heard == null ? 1 + Math.floorMod(pos.hashCode(), CHECK_MILLIS) : CHECK_MILLIS);
@@ -2696,6 +2702,8 @@ public final class PlacedBlocks<S> {
     private final Map<BlockPos, Block<S>> blocks = new LinkedHashMap<>();
     /** The blocks that do something by themselves. Cables and batteries only take part in their line. */
     private final Map<BlockPos, Block<S>> working = new LinkedHashMap<>();
+
+    private final Map<BlockPos, Block<S>> sensors = new LinkedHashMap<>();
     /** The breakers and placers among them. */
     private final Map<BlockPos, Block<S>> diggers = new LinkedHashMap<>();
 
@@ -2827,9 +2835,13 @@ public final class PlacedBlocks<S> {
         if (kind == BlockKind.DIGGER) {
             diggers.put(pos, block);
         }
+        if (block.body instanceof StockBody) {
+            sensors.put(pos, block);
+        }
     }
 
     private static final String POWER = "Power";
+    private static final long STOCK_MILLIS = 500;
 
     private static final String COMPLETED = "Completed";
 
@@ -3196,8 +3208,11 @@ public final class PlacedBlocks<S> {
     }
 
     private boolean allows(Block<S> pipe, BlockHost.Neighbour found, FaceMode mode) {
-        PipeUse use = new PipeUse(pipe.access.owner(), address(found.pos()));
-        return lists.pipeRules().allows(use, found.ours(), mode == FaceMode.PULL);
+        return allows(pipe.access.owner(), found.pos(), found.ours(), mode == FaceMode.PULL);
+    }
+
+    private boolean allows(PlayerId owner, BlockPos target, boolean ours, boolean pulls) {
+        return lists.pipeRules().allows(new PipeUse(owner, address(target)), ours, pulls);
     }
 
     /** @return false if the admin or a protection mod keeps this pipe away from the block that is there now */
@@ -3806,7 +3821,42 @@ public final class PlacedBlocks<S> {
         if (block == null) {
             return Signal.UNKNOWN;
         }
+        if (block.body instanceof StockBody stock) {
+            return block.stoppedBy == null ? stock.reading().signal() : Signal.UNKNOWN;
+        }
         return block.body instanceof SignalBody source ? source.say(ground) : Signal.UNKNOWN;
+    }
+
+    boolean isStockSensor(BlockPos pos) {
+        return sensors.containsKey(pos);
+    }
+
+    Optional<StockReading> stockSensor(BlockPos pos) {
+        Block<S> block = sensors.get(pos);
+        return block == null || block.stoppedBy != null
+                ? Optional.empty()
+                : Optional.of(((StockBody) block.body).reading());
+    }
+
+    boolean setStockThresholds(BlockPos pos, long low, long high) {
+        Block<S> block = sensors.get(pos);
+        if (block == null || block.stoppedBy != null) {
+            return false;
+        }
+        StockBody stock = (StockBody) block.body;
+        stock.data = new StockSensor(low, high, stock.data.on());
+        stock.readAt = 0;
+        save(pos, block);
+        return true;
+    }
+
+    boolean mayUseStock(BlockPos pos, PlayerId player, boolean admin) {
+        Block<S> block = blocks.get(pos);
+        Ground ground = block == null ? null : block.host.ground();
+        return ground != null
+                && ground.claimsReadable()
+                && ground.use(player, pos) == Site.Land.ALLOWED
+                && block.access.use(player, admin).isSuccess();
     }
 
     /** A private block is for its owner and whom they trusted: no admin, and the claim's trust does not count. */
@@ -3860,6 +3910,7 @@ public final class PlacedBlocks<S> {
     private void takeOut(BlockPos pos, Block<S> block) {
         holdings.release(pos);
         working.remove(pos);
+        sensors.remove(pos);
         diggers.remove(pos);
         if (block.body instanceof CableBody<S>) {
             block.grid.lines().unload(pos);
@@ -3875,6 +3926,7 @@ public final class PlacedBlocks<S> {
             return Optional.empty();
         }
         working.remove(pos);
+        sensors.remove(pos);
         diggers.remove(pos);
         holdings.release(pos);
         Setup setup = setupOf(pos, block);
@@ -3983,7 +4035,7 @@ public final class PlacedBlocks<S> {
                                 new BlockPos(pos.x() + from.x(), pos.y() + from.y(), pos.z() + from.z())));
     }
 
-    /** Gives a newly placed block what its item kept. A machine's The switch is linked as by hand, by the one who placed it. */
+    /** Gives a newly placed block what its item kept. A machine's switch is linked as by hand, by the one who placed it. */
     private void setUp(BlockPos pos, Block<S> block, SavedData item) {
         Setup setup = MachineFormats.setup(item);
         if (setup == null) {
@@ -4090,25 +4142,8 @@ public final class PlacedBlocks<S> {
         ticks++;
         followLists();
         last = last == null ? Step.first(millis) : last.next(millis);
-        for (Map.Entry<BlockPos, Block<S>> entry : List.copyOf(working.entrySet())) {
-            Block<S> block = entry.getValue();
-            if (block.stoppedBy != null) {
-                continue;
-            }
-            try {
-                Object memory = block.memory;
-                if (block.body.step(last) | !Objects.equals(block.memory, memory)) {
-                    save(entry.getKey(), block);
-                }
-            } catch (RuntimeException | LinkageError e) {
-                block.stoppedBy = e;
-                if (reported.add(block.type + e)) {
-                    log.error("Stopped " + block.type + " at " + entry.getKey(), e);
-                }
-                happened.add(new MachineStopped(address(entry.getKey()), block.type, reason(e)));
-                save(entry.getKey(), block);
-            }
-        }
+        stepBlocks(sensors);
+        stepBlocks(working);
         for (PowerGrid power : powerGrids()) {
             EnergyLines lines = power.lines();
             for (Line line : power.step(millis)) {
@@ -4158,6 +4193,28 @@ public final class PlacedBlocks<S> {
         List<BlockEvent> news = List.copyOf(happened);
         happened.clear();
         news.forEach(events::publish);
+    }
+
+    private void stepBlocks(Map<BlockPos, Block<S>> running) {
+        for (Map.Entry<BlockPos, Block<S>> entry : List.copyOf(running.entrySet())) {
+            Block<S> block = entry.getValue();
+            if (block.stoppedBy != null) {
+                continue;
+            }
+            try {
+                Object memory = block.memory;
+                if (block.body.step(last) | !Objects.equals(block.memory, memory)) {
+                    save(entry.getKey(), block);
+                }
+            } catch (RuntimeException | LinkageError e) {
+                block.stoppedBy = e;
+                if (reported.add(block.type + e)) {
+                    log.error("Stopped " + block.type + " at " + entry.getKey(), e);
+                }
+                happened.add(new MachineStopped(address(entry.getKey()), block.type, reason(e)));
+                save(entry.getKey(), block);
+            }
+        }
     }
 
     private record Fault(BlockPos at, String cause, Predicate<BlockPos> still) {}
@@ -4296,13 +4353,129 @@ public final class PlacedBlocks<S> {
     }
 
     private Block<S> signalBlock(BlockPos pos, String type, SavedData saved, BlockHost<S> host) {
+        Optional<SignalType> entry = lists.signals().find(type);
+        if (entry.filter(SignalType::watchesStock).isPresent()) {
+            var data = read(pos, BlockKind.SIGNAL, type, StockSensor.FORMAT, saved, StockSensor.EMPTY);
+            Body<S> body = data.isEmpty()
+                    ? new Off<>(
+                            BlockKind.SIGNAL,
+                            type,
+                            saved,
+                            why(entry),
+                            blank(StockSensor.FORMAT, type, StockSensor.EMPTY))
+                    : new StockBody(pos, type, host, data.get().data());
+            return new Block<>(BlockKind.SIGNAL, type, host, body, accessOf(data), closedOf(data), saved);
+        }
         // It saves only who owns it and whether it is private. On and off are states of the block itself.
         Optional<MachineBlock<Long>> data = read(pos, BlockKind.SIGNAL, type, MachineFormats.BATTERY, saved, 0L);
-        Optional<SignalType> entry = lists.signals().find(type);
         Body<S> body = missing(pos, type, entry) || data.isEmpty()
                 ? new Off<>(BlockKind.SIGNAL, type, saved, why(entry), blank(MachineFormats.BATTERY, type, 0L))
                 : new SignalBody(pos, type, entry.get(), host);
         return new Block<>(BlockKind.SIGNAL, type, host, body, accessOf(data), closedOf(data), saved);
+    }
+
+    private final class StockBody implements Body<S> {
+        private final BlockPos pos;
+        private final String type;
+        private final BlockHost<S> host;
+        private StockSensor data;
+        private Signal said = Signal.UNKNOWN;
+        private long readAt;
+
+        private StockBody(BlockPos pos, String type, BlockHost<S> host, StockSensor data) {
+            this.pos = pos;
+            this.type = type;
+            this.host = host;
+            this.data = data;
+        }
+
+        private StockReading reading() {
+            PlayerId owner = access(pos).owner();
+            Ground ground = host.ground();
+            for (Face face : Face.values()) {
+                BlockHost.StockNeighbour found = null;
+                try {
+                    found = host.stock(face);
+                    if (found == null) {
+                        continue;
+                    }
+                    if (found.pos() != null
+                            && owner != null
+                            && ground != null
+                            && ground.claimsReadable()
+                            && ground.use(owner, found.pos()) == Site.Land.ALLOWED
+                            && allows(owner, found.pos(), found.tank(), false)) {
+                        if (found.tank()) {
+                            Block<S> target = blocks.get(found.pos());
+                            if (target != null && target.body instanceof TankBody tank && target.access.allows(owner)) {
+                                Contents contents = contents(tank.tank.cargo(), tank.tank.data(), tank.entry.amount());
+                                return reading(face, found, contents.amount(), contents.unit(), contents.perUnit());
+                            }
+                        } else if (found.items() != null) {
+                            long amount = found.items().getAsLong();
+                            if (amount >= 0) {
+                                return reading(face, found, amount, "", 1);
+                            }
+                        }
+                    }
+                } catch (RuntimeException | LinkageError e) {
+                    // If a neighbour cannot be read, do not silently switch to the next one.
+                }
+                return reading(face, found, null, "", 1);
+            }
+            return reading(null, null, null, "", 1);
+        }
+
+        private StockReading reading(
+                Face face, BlockHost.StockNeighbour found, Long amount, String unit, long perUnit) {
+            return new StockReading(
+                    data.low(),
+                    data.high(),
+                    face,
+                    found == null ? null : found.pos(),
+                    found != null && found.tank(),
+                    amount,
+                    unit,
+                    perUnit,
+                    amount == null ? Signal.UNKNOWN : data.on() ? Signal.ON : Signal.OFF);
+        }
+
+        @Override
+        public boolean step(Step step) {
+            if (clock < readAt) {
+                return false;
+            }
+            readAt = clock + STOCK_MILLIS;
+            StockReading now = reading();
+            boolean on = data.next(now);
+            said = now.amount() == null ? Signal.UNKNOWN : on ? Signal.ON : Signal.OFF;
+            host.stockLook(said == Signal.ON);
+            if (on == data.on()) {
+                return false;
+            }
+            data = new StockSensor(data.low(), data.high(), on);
+            return true;
+        }
+
+        @Override
+        public Readout readout(Access access, Set<Face> closed) {
+            return Readout.simple(BlockKind.SIGNAL, type, access, closed, Readout.State.READY, 0, 0, 0);
+        }
+
+        @Override
+        public SavedData data(Access access, Set<Face> closed) {
+            return StockSensor.FORMAT.write(new MachineBlock<>(type, access, closed, data));
+        }
+
+        @Override
+        public Removed<S> breakUp(BlockPos pos) {
+            return new Removed<>(List.of(), Optional.empty(), 0);
+        }
+
+        @Override
+        public boolean empty() {
+            return true;
+        }
     }
 
     private final class SignalBody implements Body<S> {

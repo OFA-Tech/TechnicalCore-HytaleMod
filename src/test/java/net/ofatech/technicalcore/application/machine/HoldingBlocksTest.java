@@ -64,6 +64,7 @@ class HoldingBlocksTest {
             "reinforced_heat_pipe",
             "shaft",
             "solar_panel",
+            "stock_sensor",
             "storage_crate",
             "switch",
             "water_wheel",

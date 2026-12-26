@@ -39,7 +39,7 @@ always get in.
 ## The switch
 
 Use a switch to turn it on or off. Crouch and use it to open its page, where its owner can make it private: then only
-the owner can flip it or open it.
+the owner and trusted players can flip it or open it.
 
 A machine's page has two buttons for it. **Runs** goes through always, with signal, without signal and never; a machine
 runs always until you change it. **Switch** opens the list of switches you may use within reach (16 blocks, a server
@@ -47,6 +47,22 @@ setting), nearest first, with where each one is by the compass; "No switch" remo
 machine can set either, and both the machine's owner and the player who chooses must be allowed to use the switch. While
 a machine waits for a switch that is broken, not loaded, out of reach or no longer allowed, it pauses and keeps
 everything. *Not yet tested in game.*
+
+## Stock sensor
+
+Place a stock sensor against a chest or tank and use the sensor to open its page. It watches one face, in this
+order: east, west, top, bottom, south, north. A chest counts all items, and a tank uses the units shown on its page.
+The sensor does not move anything.
+
+Set two whole numbers with `0 ≤ low ≤ high ≤ 1,000,000,000`. The sensor turns **on** strictly below low and **off**
+strictly above high, keeping its last state in between and at either number. A new sensor starts off with both
+numbers at zero. The threshold and last state survive a restart. Picking up a sensor resets its thresholds and
+state; the wrench does not copy them.
+
+Pick a readable sensor from a machine's **Switch** list and use **Runs: with signal** to stop production when stock is
+high. If the sensor cannot read the first target, it looks off, its page reports **unknown**, and linked machines wait. The sensor's
+owner must be allowed to use the target by its claim and the target's privacy rules. Trusted players can use a
+private sensor but cannot change its thresholds. *Not yet tested in game.*
 
 ## Recipes from other mods
 

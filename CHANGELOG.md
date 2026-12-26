@@ -4,6 +4,7 @@
 
 ### Added
 
+- A stock sensor watches one touching chest or tank. It turns on below the low threshold, off above the high one, and appears in the machine's switch list. Its page and API show the stock and let the owner set both numbers. Not tested in game.
 - The crusher turns each of Hytale's ten ores into 2 crushed ore, and a furnace turns each into a bar.
 - Salvaging a copper sickle no longer gives copper ore, so crushing cannot turn one bar into two. Another recipe that makes metal from nothing is named in the server log.
 - Batteries, generators and tanks keep their closed sides when picked up. Cables and pipes do not, so they always stack.

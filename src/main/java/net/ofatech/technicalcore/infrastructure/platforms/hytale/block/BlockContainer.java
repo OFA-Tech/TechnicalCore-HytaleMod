@@ -4,6 +4,8 @@ import com.hypixel.hytale.builtin.crafting.component.ProcessingBenchBlock;
 import com.hypixel.hytale.component.ComponentType;
 import com.hypixel.hytale.component.Ref;
 import com.hypixel.hytale.component.Store;
+import com.hypixel.hytale.server.core.asset.type.blocktype.config.BlockType;
+import com.hypixel.hytale.server.core.inventory.ItemStack;
 import com.hypixel.hytale.server.core.inventory.container.ItemContainer;
 import com.hypixel.hytale.server.core.modules.block.BlockModule;
 import com.hypixel.hytale.server.core.modules.block.components.ItemContainerBlock;
@@ -11,7 +13,9 @@ import com.hypixel.hytale.server.core.universe.world.chunk.section.BlockSection;
 import com.hypixel.hytale.server.core.universe.world.storage.ChunkGrid;
 import com.hypixel.hytale.server.core.universe.world.storage.ChunkStore;
 import com.hypixel.hytale.server.core.util.FillerBlockUtil;
+import net.ofatech.technicalcore.application.machine.BlockHost.StockNeighbour;
 import net.ofatech.technicalcore.domain.line.BlockPos;
+import net.ofatech.technicalcore.domain.machine.BlockKind;
 
 /**
  * A block as a pipe finds it.
@@ -57,6 +61,58 @@ record BlockContainer(Ref<ChunkStore> block, BlockPos pos, ItemContainer items, 
         return container.getDroplist() != null
                 ? null
                 : new BlockContainer(block, main, container.getItemContainer(), own, null);
+    }
+
+    /** Finds a chest or tank without opening it, rolling loot or reading items before the access check. */
+    static StockNeighbour stock(ChunkGrid grid, BlockPos pos, ComponentType<ChunkStore, OwnBlock> type) {
+        BlockSection touching = section(grid, pos);
+        if (touching == null) {
+            return new StockNeighbour(null, false, null);
+        }
+        BlockPos main = mainBlock(pos, touching.getFiller(pos.x(), pos.y(), pos.z()));
+        var section = grid.getChunkSectionReferenceAtBlock(main.x(), main.y(), main.z());
+        if (section == null || !section.isValid()) {
+            return new StockNeighbour(null, false, null);
+        }
+        var store = grid.getStore();
+        var blocks = store.getComponent(section, BlockSection.getComponentType());
+        if (blocks == null) {
+            return new StockNeighbour(null, false, null);
+        }
+        int id = blocks.get(main.x(), main.y(), main.z());
+        if (id == BlockType.EMPTY_ID) {
+            return null;
+        }
+        var asset = BlockType.getAssetMap().getAsset(id);
+        if (asset == null) {
+            return new StockNeighbour(null, false, null);
+        }
+        var definition = asset.getBlockEntity();
+        var ref = BlockModule.getBlockEntity(store, section, main.x(), main.y(), main.z());
+        boolean live = ref != null && ref.isValid();
+        var own = live ? store.getComponent(ref, type) : definition == null ? null : definition.getComponent(type);
+        if (own != null) {
+            return own.kind() == BlockKind.TANK ? new StockNeighbour(main, true, null) : null;
+        }
+        var chestType = ItemContainerBlock.getComponentType();
+        var chest = live ? store.getComponent(ref, chestType) : null;
+        if (chest != null && chest.getDroplist() == null && chest.getItemContainer() != null) {
+            return new StockNeighbour(main, false, () -> count(chest.getItemContainer()));
+        }
+        return chest != null || definition != null && definition.getComponent(chestType) != null
+                ? new StockNeighbour(main, false, null)
+                : null;
+    }
+
+    static long count(ItemContainer items) {
+        long amount = 0;
+        for (short slot = 0; slot < items.getCapacity(); slot++) {
+            ItemStack stack = items.getItemStack(slot);
+            if (!ItemStack.isEmpty(stack)) {
+                amount += stack.getQuantity();
+            }
+        }
+        return amount;
     }
 
     /** A furnace keeps its slots in its bench part, not in a chest's. */

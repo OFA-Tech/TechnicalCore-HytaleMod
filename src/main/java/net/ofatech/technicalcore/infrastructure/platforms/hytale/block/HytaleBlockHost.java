@@ -3,10 +3,12 @@ package net.ofatech.technicalcore.infrastructure.platforms.hytale.block;
 import com.hypixel.hytale.builtin.crafting.CraftingPlugin;
 import com.hypixel.hytale.builtin.crafting.component.CraftingManager;
 import com.hypixel.hytale.codec.ExtraInfo;
+import com.hypixel.hytale.component.ComponentType;
 import com.hypixel.hytale.component.Ref;
 import com.hypixel.hytale.protocol.BenchType;
 import com.hypixel.hytale.protocol.ItemResourceType;
 import com.hypixel.hytale.server.core.Message;
+import com.hypixel.hytale.server.core.asset.type.blocktype.config.BlockType;
 import com.hypixel.hytale.server.core.asset.type.item.config.CraftingRecipe;
 import com.hypixel.hytale.server.core.asset.type.item.config.Item;
 import com.hypixel.hytale.server.core.inventory.ItemStack;
@@ -16,6 +18,8 @@ import com.hypixel.hytale.server.core.modules.block.BlockModule;
 import com.hypixel.hytale.server.core.modules.block.components.ItemContainerBlock;
 import com.hypixel.hytale.server.core.universe.PlayerRef;
 import com.hypixel.hytale.server.core.universe.Universe;
+import com.hypixel.hytale.server.core.universe.world.chunk.section.BlockSection;
+import com.hypixel.hytale.server.core.universe.world.storage.ChunkGrid;
 import com.hypixel.hytale.server.core.universe.world.storage.ChunkStore;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -55,7 +59,9 @@ final class HytaleBlockHost implements BlockHost<ItemStack> {
 
     private final OwnBlock block;
     private final Ref<ChunkStore> ref;
-    private final Function<Face, BlockContainer> neighbours;
+    private final ChunkGrid grid;
+    private final BlockPos pos;
+    private final ComponentType<ChunkStore, OwnBlock> own;
     private final Surroundings around;
     private final Ground ground;
     private final AddonLists lists;
@@ -66,7 +72,9 @@ final class HytaleBlockHost implements BlockHost<ItemStack> {
     HytaleBlockHost(
             OwnBlock block,
             Ref<ChunkStore> ref,
-            Function<Face, BlockContainer> neighbours,
+            ChunkGrid grid,
+            BlockPos pos,
+            ComponentType<ChunkStore, OwnBlock> own,
             Surroundings around,
             Ground ground,
             AddonLists lists,
@@ -75,7 +83,9 @@ final class HytaleBlockHost implements BlockHost<ItemStack> {
             PipeRecipes.Kept<ItemStack> pipeRecipes) {
         this.block = block;
         this.ref = ref;
-        this.neighbours = neighbours;
+        this.grid = grid;
+        this.pos = pos;
+        this.own = own;
         this.around = around;
         this.ground = ground;
         this.lists = lists;
@@ -304,7 +314,7 @@ final class HytaleBlockHost implements BlockHost<ItemStack> {
 
     @Override
     public Neighbour beside(Face face, Function<BlockPos, BlockHost.Tanks> tanks) {
-        BlockContainer found = neighbours.apply(face);
+        BlockContainer found = BlockContainer.find(grid, pos.next(face), this.own);
         if (found == null) {
             return null;
         }
@@ -324,6 +334,29 @@ final class HytaleBlockHost implements BlockHost<ItemStack> {
                         pipeSide(own, box, Math.min(own.inputs(), size), size, tanks.apply(found.pos())),
                         found.pos(),
                         true);
+    }
+
+    @Override
+    public StockNeighbour stock(Face face) {
+        return BlockContainer.stock(grid, pos.next(face), own);
+    }
+
+    @Override
+    public void stockLook(boolean on) {
+        var section = grid.getChunkSectionReferenceAtBlock(pos.x(), pos.y(), pos.z());
+        if (section == null || !section.isValid()) {
+            return;
+        }
+        var blocks = grid.getStore().getComponent(section, BlockSection.getComponentType());
+        BlockType type =
+                blocks == null ? null : BlockType.getAssetMap().getAsset(blocks.get(pos.x(), pos.y(), pos.z()));
+        if (type != null && on != "On".equals(type.getStateForBlock(type))) {
+            grid.getWorld().execute(() -> {
+                if (ref.isValid() && section.isValid()) {
+                    BlockVisuals.state(grid, section, pos, type, on ? "On" : "default");
+                }
+            });
+        }
     }
 
     @Override

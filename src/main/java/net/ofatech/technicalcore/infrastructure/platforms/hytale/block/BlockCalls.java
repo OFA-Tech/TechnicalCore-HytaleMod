@@ -33,6 +33,7 @@ import net.ofatech.technicalcore.domain.result.Result;
 import net.ofatech.technicalcore.domain.signal.Run;
 import net.ofatech.technicalcore.domain.signal.Signal;
 import net.ofatech.technicalcore.domain.signal.SignalSetting;
+import net.ofatech.technicalcore.domain.signal.StockReading;
 import net.ofatech.technicalcore.domain.signal.SwitchChoice;
 import net.ofatech.technicalcore.domain.structure.Check;
 import net.ofatech.technicalcore.domain.structure.Shape;
@@ -102,6 +103,16 @@ record BlockCalls(Supplier<Overview> worlds, HytaleItems items, Predicate<Player
     @Override
     public CompletableFuture<Result<SignalSetting>> signalSetting(BlockAddress at) {
         return own(at, MachineActions::signalSetting);
+    }
+
+    @Override
+    public CompletableFuture<Result<StockReading>> stockSensor(PlayerId player, BlockAddress at) {
+        return change(player, at, true, (actions, visitor, purse) -> actions.stockSensor(visitor));
+    }
+
+    @Override
+    public CompletableFuture<Result<Void>> setStockThresholds(PlayerId player, BlockAddress at, long low, long high) {
+        return change(player, at, true, (actions, visitor, purse) -> actions.setStockThresholds(visitor, low, high));
     }
 
     @Override
@@ -201,6 +212,10 @@ record BlockCalls(Supplier<Overview> worlds, HytaleItems items, Predicate<Player
     }
 
     private <T> CompletableFuture<Result<T>> change(PlayerId id, BlockAddress at, Change<T> change) {
+        return change(id, at, false, change);
+    }
+
+    private <T> CompletableFuture<Result<T>> change(PlayerId id, BlockAddress at, boolean askUse, Change<T> change) {
         return ask(at, world -> blocks -> {
             PlayerRef player = Universe.get().getPlayer(id.value());
             Ref<EntityStore> ref = player == null ? null : player.getReference();
@@ -208,6 +223,10 @@ record BlockCalls(Supplier<Overview> worlds, HytaleItems items, Predicate<Player
             // A player in another world belongs to another thread, so nothing of theirs is read here.
             if (ref == null || ref.getStore() != store) {
                 return Result.failure(Error.forbidden("Machine.TooFar", "You are too far away"));
+            }
+            if (askUse && !UseQuestion.mayUse(world.getChunkStore(), at.pos(), ref, store)) {
+                return Result.failure(
+                        Error.forbidden("Machine.StockNotAllowed", "You may not use this stock sensor here"));
             }
             return change.make(
                     new MachineActions<>(blocks, at.pos()),

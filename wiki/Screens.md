@@ -17,6 +17,7 @@ Press **use** on a block to open its screen.
 | Heat pipe | Its temperature |
 | Pipe | What each side does, and its filter |
 | Tank | The liquid; **Fill my bucket** and **Empty my bucket** |
+| Stock sensor | Target, stock amount, signal, and the low and high thresholds |
 | Block breaker, block placer | Item slots, energy, and why it waits |
 
 ## Admins: stopped lines and machines

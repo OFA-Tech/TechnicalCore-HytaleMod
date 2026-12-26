@@ -37,10 +37,10 @@ public final class OwnBlocks implements FeatureModule {
 
     public static final String MOD = "technicalcore";
 
-    /** Far above any sensible value, and low enough that a line of such blocks cannot overflow. */
     private static final List<String> ORE_METALS = List.of(
             "Adamantite", "Cobalt", "Copper", "Gold", "Iron", "Mithril", "Onyxium", "Prisma", "Silver", "Thorium");
 
+    /** Far above any sensible value, and low enough that a line of such blocks cannot overflow. */
     private static final int MOST = 1_000_000_000;
 
     /** How long one press turns the hand crank. */
@@ -214,6 +214,7 @@ public final class OwnBlocks implements FeatureModule {
                 "Ingredient_Bar_Copper",
                 "Ingredient_Bar_Iron"));
         added.add(lists.signals().add(MOD, MOD + ":switch", 0, SignalType::of));
+        added.add(lists.signals().add(MOD, MOD + ":stock_sensor", 0, SignalType::stockSensor));
         added.add(lists.diggers()
                 .add(
                         MOD,
