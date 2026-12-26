@@ -28,6 +28,8 @@ import com.hypixel.hytale.server.core.universe.world.chunk.section.BlockSection;
 import com.hypixel.hytale.server.core.universe.world.events.ecs.SectionUnloadEvent;
 import com.hypixel.hytale.server.core.universe.world.storage.ChunkGrid;
 import com.hypixel.hytale.server.core.universe.world.storage.ChunkStore;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.VarHandle;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -210,10 +212,31 @@ final class BlockSystems {
     /**
      * Hands the data over when a block takes the place of the same kind of block, such as a cable that changes shape.
      *
-     * <p>shortcut: the event does not say where the new block starts, so a block larger than one cell also takes over the
-     * data of a same block it covers. Hytale's containers do that too. Change it when we ship such a block.
+     * <p>Only the block where the new one starts hands over. A block larger than one cell, from another mod, can also
+     * cover a same block with one of its side cells when it is written by force; that one is removed by Hytale and drops
+     * what it holds.
      */
     static final class Replaced extends EntityEventSystem<ChunkStore, BlockReplaceEvent> {
+
+        // The event keeps where the new block starts but has no getter for it.
+        private static final VarHandle BASE_X = base("baseX");
+        private static final VarHandle BASE_Y = base("baseY");
+        private static final VarHandle BASE_Z = base("baseZ");
+
+        private static VarHandle base(String field) {
+            try {
+                return MethodHandles.privateLookupIn(BlockReplaceEvent.class, MethodHandles.lookup())
+                        .findVarHandle(BlockReplaceEvent.class, field, int.class);
+            } catch (ReflectiveOperationException e) {
+                throw new IllegalStateException("BlockReplaceEvent has no " + field + " in this Hytale version", e);
+            }
+        }
+
+        private static boolean atStart(BlockReplaceEvent event) {
+            return event.getSelfX() == (int) BASE_X.get(event)
+                    && event.getSelfY() == (int) BASE_Y.get(event)
+                    && event.getSelfZ() == (int) BASE_Z.get(event);
+        }
 
         private final ComponentType<ChunkStore, OwnBlock> type;
         private final ResourceType<ChunkStore, WorldBlocks> worldBlocks;
@@ -241,6 +264,9 @@ final class BlockSystems {
                 Store<ChunkStore> store,
                 CommandBuffer<ChunkStore> buffer,
                 BlockReplaceEvent event) {
+            if (!atStart(event)) {
+                return;
+            }
             Live place = buffer.getResource(worldBlocks).find(chunk.getReferenceTo(index));
             OwnBlock next = event.getNewEntity().getComponent(type);
             if (place == null || next == null) {
@@ -250,7 +276,10 @@ final class BlockSystems {
         }
     }
 
-    /** The same in an area that is loaded but asleep, where a block is only stored data. */
+    /**
+     * The same in an area that is loaded but asleep, where a block is only stored data. Here a covered block is handed
+     * over too: Hytale removes it without dropping anything, so its contents would be gone.
+     */
     static final class ReplacedStored extends EntityHolderEventSystem<ChunkStore, BlockReplaceEvent> {
 
         private final ComponentType<ChunkStore, OwnBlock> type;
