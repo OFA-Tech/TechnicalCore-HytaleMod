@@ -13,7 +13,7 @@
     "Material": "Solid",
     "DrawType": "Model",
     "Opacity": "Transparent",
-    "CustomModel": "Blocks/TechnicalCore/Engine.blockymodel",
+    "CustomModel": "Blocks/TechnicalCore/Steam_Engine.blockymodel",
     "CustomModelTexture": [
       {
         "Texture": "BlockTextures/Metal_Copper.png",

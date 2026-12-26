@@ -11,7 +11,15 @@
   "PlayerAnimationsId": "Block",
   "BlockType": {
     "Material": "Solid",
-    "DrawType": "Cube",
+    "DrawType": "Model",
+    "Opacity": "Transparent",
+    "CustomModel": "Blocks/TechnicalCore/Electric_Heater.blockymodel",
+    "CustomModelTexture": [
+      {
+        "Texture": "BlockTextures/Metal_Copper.png",
+        "Weight": 1
+      }
+    ],
     "HitboxType": "Full",
     "InteractionHint": "server.interactionHints.openDoor",
     "Interactions": {
@@ -26,12 +34,6 @@
         ]
       }
     },
-    "Textures": [
-      {
-        "All": "BlockTextures/Metal_Copper.png",
-        "Weight": 1
-      }
-    ],
     "Gathering": {
       "Breaking": {
         "GatherType": "Rocks",

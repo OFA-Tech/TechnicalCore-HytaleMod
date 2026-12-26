@@ -4,7 +4,7 @@
     "Description": "technicalcore.items.TechnicalCore_Heat_Pipe.description"
   },
   "MaxStack": 50,
-  "Icon": "Icons/ItemsGenerated/Metal_Bronze_Pipe_Long.png",
+  "Icon": "Icons/ItemsGenerated/Metal_Copper_Pipe_Long.png",
   "Categories": [
     "Blocks.Metal"
   ],
@@ -16,7 +16,7 @@
     "CustomModel": "Blocks/Structures/Tubes/Long.blockymodel",
     "CustomModelTexture": [
       {
-        "Texture": "Blocks/Structures/Tubes/Corner_Textures/Metal_Bronze.png",
+        "Texture": "Blocks/Structures/Tubes/Corner_Textures/Metal_Copper.png",
         "Weight": 1
       }
     ],

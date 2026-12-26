@@ -11,7 +11,15 @@
   "PlayerAnimationsId": "Block",
   "BlockType": {
     "Material": "Solid",
-    "DrawType": "Cube",
+    "DrawType": "Model",
+    "Opacity": "Transparent",
+    "CustomModel": "Blocks/TechnicalCore/Lava_Collector.blockymodel",
+    "CustomModelTexture": [
+      {
+        "Texture": "BlockTextures/Rock_Basalt_Brick.png",
+        "Weight": 1
+      }
+    ],
     "HitboxType": "Full",
     "InteractionHint": "server.interactionHints.openDoor",
     "Interactions": {
@@ -26,12 +34,6 @@
         ]
       }
     },
-    "Textures": [
-      {
-        "All": "BlockTextures/Metal_Iron_Smooth.png",
-        "Weight": 1
-      }
-    ],
     "Gathering": {
       "Breaking": {
         "GatherType": "Rocks",
