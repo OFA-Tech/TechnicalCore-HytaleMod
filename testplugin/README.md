@@ -46,6 +46,41 @@ Use a new test world. A player needs operator rights.
 
 An empty server keeps ticking its world and unloads areas (seen on 2026-12-24).
 
+## One sitting: tests T8, T6 and T1
+
+One account, one new world that may be destroyed, in this order. It needs one server start and one restart.
+
+1. Do **T8** (the look line and the label), away from blocks 0 to 31 (x and z).
+2. Do **T6** (water), also away from blocks 0 to 31.
+3. Switch the look line **on** again and leave it on.
+4. Do **T1** (the ship), steps 1 to 5. After rejoining in step 5 the look line must be gone.
+5. Do T1 step 6. After the restart there is no label and no ship, and no water where you removed it.
+
+## Look line and label (TC-202, test T8)
+
+| # | Type | Pass |
+|---|---|---|
+| 1 | `/tcprobe look` | A line at the top left names the block under your crosshair and its position |
+| 2 | Look at five different blocks, near and far, then at the sky | The name always matches, without flicker; the sky says `nothing within 32 blocks` |
+| 3 | Look at a block, `/tcprobe label` | "TCProbe label" stands over that block |
+| 4 | Walk away until you cannot read it, then look from behind a wall | Write down the distance, and whether it shows through the wall |
+| 5 | `/tcprobe label`, then `/tcprobe look` | Both are gone |
+
+The probe keeps the label's area awake, so a label that disappears far away is how the game draws it.
+
+## Water set by code (TC-200, test T6)
+
+It writes to the world **without asking any claim**, which is why it needs the word `throwaway`.
+
+| # | Type | Pass |
+|---|---|---|
+| 1 | Stand on flat ground with 5 free blocks ahead; `/tcprobe water place throwaway` | Water shows 5 blocks ahead at your feet |
+| 2 | Watch for half a minute | It flows outwards |
+| 3 | `/tcprobe water remove`, watch for half a minute | The source is gone and the flowed water drains. Write down any that stays |
+
+If the place is not air it says so and writes nothing: turn or move. The probe forgets its water at a restart, so remove
+it first.
+
 ## The moving-block probe (TC-195, test T1)
 
 Makes a second block grid tied to an entity: a 5x5 stone floor with a post in one corner and a chest in another.

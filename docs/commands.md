@@ -35,3 +35,8 @@ Only on a test server with the probe installed: **Ctrl+F**, **Mod Hub**, card **
 | `/tcprobe ship make <word>` | Same card | **Write** = `throwaway` + Save, **Ship: make** (**World** on "My world") |
 | `/tcprobe ship move <blocks> [--world]` | Same card | **Write** = blocks + Save, **World**, **Ship: move** |
 | `/tcprobe ship remove [--world]` | Same card | **World**, **Ship: remove** |
+| `/tcprobe water` | Same card | **Water: list** |
+| `/tcprobe water place <word>` | Same card | **Write** = `throwaway` + Save, **Water: place** (**World** on "My world") |
+| `/tcprobe water remove [--world]` | Same card | **World**, **Water: remove** |
+| `/tcprobe look` | Same card | **Look line** (press again to switch off) |
+| `/tcprobe label` | Same card | **Label** (press again to take it away) |

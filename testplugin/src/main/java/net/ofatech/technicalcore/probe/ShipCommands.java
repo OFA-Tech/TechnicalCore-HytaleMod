@@ -55,7 +55,7 @@ final class ShipCommands extends AbstractCommandCollection {
         return "throwaway".equals(word);
     }
 
-    private static void say(CommandContext context, String line) {
+    static void say(CommandContext context, String line) {
         LOG.atInfo().log(line);
         context.sendMessage(Message.raw(line));
     }
@@ -189,7 +189,7 @@ final class ShipCommands extends AbstractCommandCollection {
          * A world section that stops ticking takes its entities out of the world, and an unsaved one does not come
          * back: the ship would be gone as soon as nobody stands near it.
          */
-        private static void keepTicking(World world, double x, double y, double z) {
+        static void keepTicking(World world, double x, double y, double z) {
             var chunks = world.getChunkStore().getStore().getExternalData();
             chunks.getChunkSectionReferenceAsync(
                             ChunkUtil.chunkCoordinate(x),

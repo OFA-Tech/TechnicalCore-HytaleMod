@@ -2,6 +2,7 @@ package net.ofatech.technicalcore.probe;
 
 import com.hypixel.hytale.component.Store;
 import com.hypixel.hytale.server.core.event.events.ShutdownEvent;
+import com.hypixel.hytale.server.core.event.events.player.PlayerDisconnectEvent;
 import com.hypixel.hytale.server.core.plugin.JavaPlugin;
 import com.hypixel.hytale.server.core.plugin.JavaPluginInit;
 import com.hypixel.hytale.server.core.universe.Universe;
@@ -31,6 +32,9 @@ public final class ProbePlugin extends JavaPlugin {
         getChunkStoreRegistry().registerSystem(new ProbeCost());
         getEntityStoreRegistry().registerSystem(new ProbeSystems.DenyPlace());
         getEntityStoreRegistry().registerSystem(new ShipCommands.Sailing());
+        getEntityStoreRegistry().registerSystem(new LookProbe.Watching());
+        getEventRegistry()
+                .register(PlayerDisconnectEvent.class, event -> LookProbe.forget(event.getPlayerRef().getUuid()));
         getEventRegistry().register((short) (ShutdownEvent.SHUTDOWN_WORLDS - 1), ShutdownEvent.class, event -> markStop());
         getCommandRegistry().registerCommand(new ProbeCommands());
         var probe = new ProbeScreen(
