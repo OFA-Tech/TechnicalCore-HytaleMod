@@ -6,6 +6,8 @@ import net.ofatech.technicalcore.api.BlocksApi;
 import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.line.Face;
 import net.ofatech.technicalcore.domain.machine.BlockAddress;
+import net.ofatech.technicalcore.domain.machine.MachineSettings;
+import net.ofatech.technicalcore.domain.machine.Pasted;
 import net.ofatech.technicalcore.domain.machine.Readout;
 import net.ofatech.technicalcore.domain.model.PlayerId;
 import net.ofatech.technicalcore.domain.pipe.PipeFace;
@@ -38,6 +40,16 @@ public final class FakeBlocks implements BlocksApi {
 
     @Override
     public CompletableFuture<Result<Void>> setFace(PlayerId player, BlockAddress at, Face face, boolean open) {
+        return gone();
+    }
+
+    @Override
+    public CompletableFuture<Result<MachineSettings>> copySettings(PlayerId player, BlockAddress at) {
+        return gone();
+    }
+
+    @Override
+    public CompletableFuture<Result<Pasted>> pasteSettings(PlayerId player, BlockAddress at, MachineSettings settings) {
         return gone();
     }
 

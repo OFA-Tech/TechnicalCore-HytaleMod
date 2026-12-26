@@ -66,6 +66,7 @@ class BlockModelsTest {
             "Icons/ItemsGenerated/Metal_Zinc_Decorative.png",
             "Icons/ItemsGenerated/Metal_Zinc_Pipe_Large.png",
             "Icons/ItemsGenerated/Potion_Purify.png",
+            "Icons/ItemsGenerated/Tool_Hammer_Iron.png",
             "Icons/ItemsGenerated/Rock_Basalt_Brick_Ornate.png",
             "Icons/ItemsGenerated/Tool_Drill_Scrap.png",
             "Icons/ItemsGenerated/Wood_Hardwood_Ornate.png",

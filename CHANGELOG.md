@@ -4,6 +4,9 @@
 
 ### Added
 
+- A wrench. Left click copies a machine's closed sides, side settings, run setting and switch; right click pastes
+  what fits another block and says what was left; crouch and right click opens or closes a side. Only who may change
+  the machine can use it on that machine. Other mods have `copySettings` and `pasteSettings`.
 - The owner of a private block can let up to 16 other players use it, from a **Trusted players** button on its screen.
   Their pipes and signal links count too. They cannot break or change it. Mods can do the same (`trust`, `untrust`).
   Saves are new, so an older version refuses them. Not tested in the game yet.

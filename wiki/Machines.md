@@ -43,3 +43,14 @@ everything. *Not yet tested in game.*
 ## Recipes from other mods
 
 Other mods can add recipes with chance results, liquids, gases and heat. TechnicalCore itself ships none of those.
+
+## Wrench
+
+Craft it from 3 iron bars and 1 stick at the Workbench, under tools.
+
+- Left click a machine to copy its closed sides, side settings, run setting and switch.
+- Right click another block to paste them. It takes what fits and tells you what was left.
+- Crouch and right click a side to open or close it.
+
+Only who may change a machine can use the wrench on it. Trusted players cannot. Upgrades, the owner and the trusted
+list are never copied. The server forgets what you copied when it restarts.

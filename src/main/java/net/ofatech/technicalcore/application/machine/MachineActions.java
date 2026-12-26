@@ -10,7 +10,10 @@ import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.line.Face;
 import net.ofatech.technicalcore.domain.liquid.Bucket;
 import net.ofatech.technicalcore.domain.machine.Access;
+import net.ofatech.technicalcore.domain.machine.BlockAddress;
 import net.ofatech.technicalcore.domain.machine.BlockKind;
+import net.ofatech.technicalcore.domain.machine.MachineSettings;
+import net.ofatech.technicalcore.domain.machine.Pasted;
 import net.ofatech.technicalcore.domain.machine.Readout;
 import net.ofatech.technicalcore.domain.machine.SideMode;
 import net.ofatech.technicalcore.domain.model.PlayerId;
@@ -146,6 +149,100 @@ public final class MachineActions<S> {
         return change(visitor, () -> blocks.unlink(pos) ? Result.success() : off());
     }
 
+    /** For who may change the block, because what is copied includes the place of its switch. */
+    public Result<MachineSettings> copy(Visitor visitor) {
+        return allowed(visitor).flatMap(ok -> {
+            Readout read = blocks.readout(pos).orElseThrow();
+            Optional<Wiring> wiring = blocks.wiring(pos);
+            if (!read.facesChange() && wiring.isEmpty()) {
+                return noSettings();
+            }
+            SignalSetting signal = wiring.isEmpty() ? null : signalSetting().value();
+            return Result.success(new MachineSettings(
+                    blocks.address(pos),
+                    read.facesChange() ? read.closed() : null,
+                    read.sides(),
+                    signal == null ? null : signal.run(),
+                    signal == null ? null : signal.switchAt()));
+        });
+    }
+
+    /** Takes what fits this block, and says what was left. */
+    public Result<Pasted> paste(Visitor visitor, MachineSettings settings) {
+        return allowed(visitor).flatMap(ok -> {
+            if (settings == null) {
+                return Result.failure(Error.conflict("Machine.NothingCopied", "Copy a block first"));
+            }
+            Readout before = blocks.readout(pos).orElseThrow();
+            Optional<Wiring> wiring = blocks.wiring(pos);
+            if (!before.facesChange() && wiring.isEmpty()) {
+                return noSettings();
+            }
+            boolean facesLeft = settings.closed() != null && !before.facesChange();
+            if (settings.closed() != null && !facesLeft) {
+                for (Face face : Face.values()) {
+                    boolean open = !settings.closed().contains(face);
+                    // Only where it differs, because this also clears what was set on the face by channel.
+                    if (open == before.closed().contains(face)) {
+                        blocks.setFace(pos, face, open);
+                    }
+                }
+            }
+            boolean sidesLeft = pasteSides(settings.sides());
+            boolean runLeft = settings.run() != null && wiring.isEmpty();
+            boolean switchLeft = settings.switchAt() != null && wiring.isEmpty();
+            if (settings.run() != null && wiring.isPresent()) {
+                blocks.setRun(pos, settings.run());
+                if (settings.switchAt() == null) {
+                    blocks.unlink(pos);
+                } else {
+                    BlockAddress here = blocks.address(pos);
+                    switchLeft = !here.world().equals(settings.from().world())
+                            || !here.grid().equals(settings.from().grid())
+                            || !blocks.link(pos, settings.switchAt(), visitor.player());
+                }
+            }
+            return Result.success(new Pasted(facesLeft, sidesLeft, runLeft, switchLeft));
+        });
+    }
+
+    /** @return whether a channel was left, because this block has no such one or it only turns on and off */
+    private boolean pasteSides(List<Readout.Channel> sides) {
+        List<Readout.Channel> here = blocks.readout(pos).orElseThrow().sides();
+        boolean left = false;
+        for (Readout.Channel wanted : sides) {
+            Readout.Channel found = here.stream()
+                    .filter(channel -> channel.id().equals(wanted.id()))
+                    .findFirst()
+                    .orElse(null);
+            if (found == null
+                    || (found.oneWay()
+                            && wanted.faces().values().stream()
+                                    .anyMatch(mode -> mode == SideMode.IN || mode == SideMode.OUT))) {
+                left = true;
+                continue;
+            }
+            wanted.faces().forEach((face, mode) -> {
+                if (found.faces().get(face) != mode) {
+                    blocks.setSide(pos, face, wanted.id(), mode);
+                }
+            });
+        }
+        return left;
+    }
+
+    /** @return whether the face is open now */
+    public Result<Boolean> toggleFace(Visitor visitor, Face face) {
+        return allowed(visitor).flatMap(ok -> {
+            boolean open = blocks.readout(pos).orElseThrow().closed().contains(face);
+            return blocks.setFace(pos, face, open) ? Result.success(open) : noSettings();
+        });
+    }
+
+    private static <T> Result<T> noSettings() {
+        return Result.failure(Error.conflict("Machine.NoSettings", "This block has no sides or settings to change"));
+    }
+
     public Result<Optional<Wiring>> wiring(Visitor visitor) {
         return view(visitor).map(ok -> blocks.wiring(pos));
     }
@@ -276,9 +373,11 @@ public final class MachineActions<S> {
     }
 
     private Result<Void> change(Visitor visitor, Supplier<Result<Void>> action) {
-        return here(visitor)
-                .flatMap(ok -> blocks.access(pos).change(visitor.player(), visitor.admin()))
-                .flatMap(ok -> action.get());
+        return allowed(visitor).flatMap(ok -> action.get());
+    }
+
+    private Result<Void> allowed(Visitor visitor) {
+        return here(visitor).flatMap(ok -> blocks.access(pos).change(visitor.player(), visitor.admin()));
     }
 
     private Result<Void> here(Visitor visitor) {

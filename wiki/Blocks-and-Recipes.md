@@ -36,6 +36,7 @@ All are crafted at the Workbench. *Not yet tested in game.*
 | Speed Upgrade | 4 Copper Bar, 4 Iron Bar | 1 |
 | Water Wheel | 16 Stick, 2 Iron Bar | 1 |
 | Windmill | 16 Stick, 4 Linen Bolt, 2 Iron Bar | 1 |
+| Wrench | 3 Iron Bar, 1 Stick | 1 |
 
 The Chance Upgrade has no recipe yet: no recipe of TechnicalCore leaves a result to chance.
 

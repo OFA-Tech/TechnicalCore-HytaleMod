@@ -19,11 +19,15 @@ import net.ofatech.technicalcore.application.event.DomainEventBus;
 import net.ofatech.technicalcore.domain.energy.PowerKind;
 import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.line.Face;
+import net.ofatech.technicalcore.domain.machine.Access;
+import net.ofatech.technicalcore.domain.machine.BlockAddress;
 import net.ofatech.technicalcore.domain.machine.BlockKind;
 import net.ofatech.technicalcore.domain.machine.LineType;
+import net.ofatech.technicalcore.domain.machine.MachineSettings;
 import net.ofatech.technicalcore.domain.machine.MachineType;
 import net.ofatech.technicalcore.domain.machine.Readout;
 import net.ofatech.technicalcore.domain.machine.RecipeType;
+import net.ofatech.technicalcore.domain.machine.SideMode;
 import net.ofatech.technicalcore.domain.machine.SourceType;
 import net.ofatech.technicalcore.domain.model.PlayerId;
 import net.ofatech.technicalcore.domain.rule.Share;
@@ -590,6 +594,161 @@ class SignalMachineTest {
 
         assertThat(actions().wiring(visitor(OWNER)).value())
                 .contains(new Wiring(Run.WITH_SIGNAL, new BlockPos(0, 0, -3)));
+    }
+
+    private static final BlockPos SECOND = new BlockPos(0, 0, 5);
+
+    private final Wrench wrench = new Wrench();
+
+    @Test
+    void pastingGivesAnotherMachineTheSameSidesRunSettingAndSwitch() {
+        linked(Run.WITH_SIGNAL);
+        blocks.setFace(MACHINE, Face.UP, false);
+        blocks.setSide(MACHINE, Face.EAST, "items", SideMode.IN);
+        second("test:press", BlockKind.MACHINE, SECOND);
+
+        assertThat(use(Wrench.Action.COPY, OWNER, MACHINE)).containsExactly("technicalcore.wrench.copied");
+        assertThat(use(Wrench.Action.PASTE, OWNER, SECOND)).containsExactly("technicalcore.wrench.pasted");
+
+        var copy = blocks.readout(SECOND).orElseThrow();
+        assertThat(copy.closed()).containsExactly(Face.UP);
+        assertThat(copy.sides()).isEqualTo(readout().sides());
+        assertThat(at(SECOND).signalSetting().value()).isEqualTo(new SignalSetting(Run.WITH_SIGNAL, SWITCH));
+    }
+
+    @Test
+    void anotherKindOfBlockTakesWhatFitsAndSaysWhatWasLeft() {
+        linked(Run.WITH_SIGNAL);
+        blocks.setFace(MACHINE, Face.UP, false);
+        second("test:source", BlockKind.SOURCE, SECOND);
+
+        use(Wrench.Action.COPY, OWNER, MACHINE);
+
+        assertThat(use(Wrench.Action.PASTE, OWNER, SECOND))
+                .containsExactly(
+                        "technicalcore.wrench.pasted",
+                        "technicalcore.wrench.left_sides",
+                        "technicalcore.wrench.left_run",
+                        "technicalcore.wrench.left_switch");
+        assertThat(blocks.readout(SECOND).orElseThrow().closed()).containsExactly(Face.UP);
+    }
+
+    @Test
+    void aSwitchTheOtherMachineCannotUseIsLeftAndItsOwnIsKept() {
+        linked(Run.ALWAYS);
+        BlockPos far = new BlockPos(0, 0, 14);
+        BlockPos its = new BlockPos(0, 0, 13);
+        second("test:press", BlockKind.MACHINE, far);
+        blocks.load(its, BlockKind.SIGNAL, "test:switch", null, Face.NORTH, host);
+        world.on.put(its, Signal.OFF);
+        assertThat(blocks.link(far, its, OWNER)).isTrue();
+
+        use(Wrench.Action.COPY, OWNER, MACHINE);
+
+        assertThat(use(Wrench.Action.PASTE, OWNER, far))
+                .containsExactly("technicalcore.wrench.pasted", "technicalcore.wrench.left_switch");
+        assertThat(at(far).signalSetting().value().switchAt()).isEqualTo(its);
+    }
+
+    @Test
+    void aMachineWithoutASwitchTakesTheOtherMachinesSwitchAway() {
+        press(OWNER);
+        second("test:press", BlockKind.MACHINE, SECOND);
+        assertThat(blocks.link(SECOND, SWITCH, OWNER)).isTrue();
+
+        use(Wrench.Action.COPY, OWNER, MACHINE);
+        use(Wrench.Action.PASTE, OWNER, SECOND);
+
+        assertThat(at(SECOND).signalSetting().value().switchAt()).isNull();
+    }
+
+    @Test
+    void aSwitchCopiedInAnotherWorldIsNeverUsed() {
+        linked(Run.ALWAYS);
+        second("test:press", BlockKind.MACHINE, SECOND);
+        var copied = actions().copy(visitor(OWNER)).value();
+        var elsewhere = new MachineSettings(
+                new BlockAddress("other", copied.from().grid(), MACHINE),
+                copied.closed(),
+                copied.sides(),
+                copied.run(),
+                copied.switchAt());
+
+        assertThat(at(SECOND).paste(visitor(OWNER), elsewhere).value().switchLink())
+                .isTrue();
+        assertThat(at(SECOND).signalSetting().value().switchAt()).isNull();
+    }
+
+    @Test
+    void theWrenchWorksOnlyForWhoMayChangeTheMachineCheckedOnEachUse() {
+        linked(Run.NEVER);
+        second("test:press", BlockKind.MACHINE, SECOND);
+        use(Wrench.Action.COPY, OWNER, MACHINE);
+        blocks.own(SECOND, OTHER);
+        blocks.setPrivate(SECOND, true);
+        blocks.trust(SECOND, OWNER, true);
+
+        for (var action : Wrench.Action.values()) {
+            assertThat(wrench.use(action, visitor(OWNER), at(SECOND), Face.UP)
+                            .error()
+                            .code())
+                    .isEqualTo("Machine.NotOwner");
+        }
+        assertThat(at(SECOND).signalSetting().value()).isEqualTo(new SignalSetting(Run.ALWAYS, null));
+        assertThat(blocks.readout(SECOND).orElseThrow().closed()).isEmpty();
+    }
+
+    @Test
+    void theOwnerAndTheTrustedListAreNeverCopied() {
+        press(OWNER);
+        blocks.setPrivate(MACHINE, true);
+        blocks.trust(MACHINE, OTHER, true);
+        second("test:press", BlockKind.MACHINE, SECOND);
+
+        use(Wrench.Action.COPY, OWNER, MACHINE);
+        use(Wrench.Action.PASTE, OWNER, SECOND);
+
+        assertThat(blocks.access(SECOND)).isEqualTo(new Access(OWNER, false));
+    }
+
+    @Test
+    void eachPlayerHasTheirOwnCopy() {
+        linked(Run.NEVER);
+        use(Wrench.Action.COPY, OWNER, MACHINE);
+
+        var admin = new MachineActions.Visitor(OTHER, true, 1, 7);
+
+        assertThat(wrench.use(Wrench.Action.PASTE, admin, actions(), Face.UP)
+                        .error()
+                        .code())
+                .isEqualTo("Machine.NothingCopied");
+    }
+
+    @Test
+    void crouchingOpensAndClosesTheSideThatWasClicked() {
+        press(OWNER);
+
+        assertThat(wrench.use(Wrench.Action.FACE, visitor(OWNER), actions(), Face.UP)
+                        .value())
+                .containsExactly("technicalcore.wrench.face_closed");
+        assertThat(readout().closed()).containsExactly(Face.UP);
+        assertThat(wrench.use(Wrench.Action.FACE, visitor(OWNER), actions(), Face.UP)
+                        .value())
+                .containsExactly("technicalcore.wrench.face_open");
+        assertThat(readout().closed()).isEmpty();
+    }
+
+    private void second(String type, BlockKind kind, BlockPos at) {
+        blocks.load(at, kind, type, null, Face.NORTH, host);
+        blocks.own(at, OWNER);
+    }
+
+    private List<String> use(Wrench.Action action, PlayerId by, BlockPos at) {
+        return wrench.use(action, visitor(by), at(at), Face.UP).value();
+    }
+
+    private MachineActions<String> at(BlockPos pos) {
+        return new MachineActions<>(blocks, pos);
     }
 
     private MachineActions<String> actions() {

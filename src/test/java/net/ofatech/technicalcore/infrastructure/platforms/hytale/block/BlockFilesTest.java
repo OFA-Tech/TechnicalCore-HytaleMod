@@ -77,7 +77,8 @@ class BlockFilesTest {
                         "TechnicalCore_Upgrade_Jobs",
                         "TechnicalCore_Upgrade_Speed",
                         "TechnicalCore_Water_Wheel",
-                        "TechnicalCore_Windmill");
+                        "TechnicalCore_Windmill",
+                        "TechnicalCore_Wrench");
     }
 
     @Test

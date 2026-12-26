@@ -5,6 +5,8 @@ import java.util.concurrent.CompletableFuture;
 import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.line.Face;
 import net.ofatech.technicalcore.domain.machine.BlockAddress;
+import net.ofatech.technicalcore.domain.machine.MachineSettings;
+import net.ofatech.technicalcore.domain.machine.Pasted;
 import net.ofatech.technicalcore.domain.machine.Readout;
 import net.ofatech.technicalcore.domain.model.PlayerId;
 import net.ofatech.technicalcore.domain.pipe.PipeFace;
@@ -87,6 +89,15 @@ public interface BlocksApi {
      * @param switchAt the place of the switch, or null for no switch
      */
     CompletableFuture<Result<Void>> setSwitch(BlockAddress at, BlockPos switchAt);
+
+    /**
+     * What the wrench copies: closed faces, sides, run setting and switch. Never the owner, the private setting, the
+     * trusted list or upgrades.
+     */
+    CompletableFuture<Result<MachineSettings>> copySettings(PlayerId player, BlockAddress at);
+
+    /** Gives a block the copied settings, as far as they fit it. The answer says what was left. */
+    CompletableFuture<Result<Pasted>> pasteSettings(PlayerId player, BlockAddress at, MachineSettings settings);
 
     /** Switches a converter. */
     CompletableFuture<Result<Void>> setMode(PlayerId player, BlockAddress at, Readout.Mode mode);

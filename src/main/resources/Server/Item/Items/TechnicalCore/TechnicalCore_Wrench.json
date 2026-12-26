@@ -1,0 +1,47 @@
+{
+  "TranslationProperties": {
+    "Name": "technicalcore.items.TechnicalCore_Wrench.name",
+    "Description": "technicalcore.items.TechnicalCore_Wrench.description"
+  },
+  "Categories": [
+    "Items.Tools"
+  ],
+  "Icon": "Icons/ItemsGenerated/Tool_Hammer_Iron.png",
+  "Quality": "Common",
+  "MaxStack": 1,
+  "Model": "Items/Tools/Hammer/Iron.blockymodel",
+  "Texture": "Items/Tools/Hammer/Iron_Texture.png",
+  "PlayerAnimationsId": "Pickaxe",
+  "Recipe": {
+    "TimeSeconds": 2,
+    "Input": [
+      {
+        "ItemId": "Ingredient_Bar_Iron",
+        "Quantity": 3
+      },
+      {
+        "ItemId": "Ingredient_Stick",
+        "Quantity": 1
+      }
+    ],
+    "BenchRequirement": [
+      {
+        "Id": "Workbench",
+        "Type": "Crafting",
+        "Categories": [
+          "Workbench_Tools"
+        ]
+      }
+    ]
+  },
+  "Interactions": {
+    "Primary": "Root_Primary_TechnicalCore_Wrench",
+    "Secondary": "Root_Secondary_TechnicalCore_Wrench"
+  },
+  "Tags": {
+    "Type": [
+      "Tool"
+    ]
+  },
+  "ItemSoundSetId": "ISS_Weapons_Wood"
+}

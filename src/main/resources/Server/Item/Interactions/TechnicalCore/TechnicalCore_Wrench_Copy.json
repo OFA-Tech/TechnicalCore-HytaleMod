@@ -1,0 +1,8 @@
+{
+  "Type": "TechnicalCore_Wrench",
+  "RunTime": 0.1,
+  "Effects": {
+    "ItemAnimationId": "Mine"
+  },
+  "Copy": true
+}

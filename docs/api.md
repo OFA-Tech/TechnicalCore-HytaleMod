@@ -569,6 +569,16 @@ api.blocks().signalSetting(at);                         // the setting and where
   `signal-reach` that the machine's owner may use. A machine without an owner gets no switch.
 - `signalSetting` checks nothing about who asks, like `read`.
 
+The wrench is also open to mods. `copySettings` gives the closed faces, sides, run setting and switch of a block, and
+`pasteSettings` gives them to another, both with the player's rights checked. The `Pasted` answer says what that block
+could not take. The owner, the private setting, the trusted list and upgrades are never copied, and a switch is only
+taken in the world it was copied in.
+
+```java
+api.blocks().copySettings(player.id(), from).thenAccept(copied -> copied.onSuccess(
+        settings -> api.blocks().pasteSettings(player.id(), to, settings)));
+```
+
 ## Reading and changing placed blocks
 
 ```java

@@ -22,6 +22,8 @@ import net.ofatech.technicalcore.application.machine.PlayerNames;
 import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.line.Face;
 import net.ofatech.technicalcore.domain.machine.BlockAddress;
+import net.ofatech.technicalcore.domain.machine.MachineSettings;
+import net.ofatech.technicalcore.domain.machine.Pasted;
 import net.ofatech.technicalcore.domain.machine.Readout;
 import net.ofatech.technicalcore.domain.model.PlayerId;
 import net.ofatech.technicalcore.domain.pipe.PipeFace;
@@ -138,6 +140,16 @@ record BlockCalls(Supplier<Overview> worlds, HytaleItems items, Predicate<Player
 
     private <T> CompletableFuture<Result<T>> own(BlockAddress at, Function<MachineActions<ItemStack>, Result<T>> call) {
         return ask(at, world -> blocks -> call.apply(new MachineActions<>(blocks, at.pos())));
+    }
+
+    @Override
+    public CompletableFuture<Result<MachineSettings>> copySettings(PlayerId player, BlockAddress at) {
+        return change(player, at, (actions, visitor, purse) -> actions.copy(visitor));
+    }
+
+    @Override
+    public CompletableFuture<Result<Pasted>> pasteSettings(PlayerId player, BlockAddress at, MachineSettings settings) {
+        return change(player, at, (actions, visitor, purse) -> actions.paste(visitor, settings));
     }
 
     @Override

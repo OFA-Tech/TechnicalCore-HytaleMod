@@ -4,12 +4,15 @@ import com.hypixel.hytale.component.ComponentType;
 import com.hypixel.hytale.component.Ref;
 import com.hypixel.hytale.component.ResourceType;
 import com.hypixel.hytale.component.Store;
+import com.hypixel.hytale.server.core.Message;
 import com.hypixel.hytale.server.core.event.events.ShutdownEvent;
 import com.hypixel.hytale.server.core.modules.block.components.ItemContainerBlock;
+import com.hypixel.hytale.server.core.modules.interaction.interaction.config.Interaction;
 import com.hypixel.hytale.server.core.modules.interaction.interaction.config.server.OpenCustomUIInteraction;
 import com.hypixel.hytale.server.core.plugin.JavaPlugin;
 import com.hypixel.hytale.server.core.universe.PlayerRef;
 import com.hypixel.hytale.server.core.universe.Universe;
+import com.hypixel.hytale.server.core.universe.world.World;
 import com.hypixel.hytale.server.core.universe.world.storage.ChunkStore;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
 import java.util.concurrent.CompletableFuture;
@@ -25,11 +28,15 @@ import net.ofatech.technicalcore.application.addon.AddonLists;
 import net.ofatech.technicalcore.application.machine.ChangeLimit;
 import net.ofatech.technicalcore.application.machine.MachineActions;
 import net.ofatech.technicalcore.application.machine.PlayerNames;
+import net.ofatech.technicalcore.application.machine.Wrench;
+import net.ofatech.technicalcore.domain.line.BlockPos;
+import net.ofatech.technicalcore.domain.line.Face;
 import net.ofatech.technicalcore.domain.machine.Readout;
 import net.ofatech.technicalcore.domain.model.PlayerId;
 import net.ofatech.technicalcore.domain.ports.event.EventPublisher;
 import net.ofatech.technicalcore.domain.ports.game.Permissions;
 import net.ofatech.technicalcore.domain.ports.system.Log;
+import net.ofatech.technicalcore.domain.result.Error;
 import net.ofatech.technicalcore.domain.result.Result;
 import net.ofatech.technicalcore.infrastructure.platforms.hytale.mapping.Messages;
 
@@ -115,6 +122,12 @@ public final class HytaleBlocks {
         OpenCustomUIInteraction.registerBlockEntityCustomPage(
                 plugin, PipePage.class, PipePage.ID, (player, block) -> openPipe(player, block, worldBlocks));
 
+        var wrench = new Wrench();
+        WrenchInteraction.use(
+                (world, player, at, face, action) -> wrench(wrench, world, player, at, face, action, worldBlocks));
+        plugin.getCodecRegistry(Interaction.CODEC)
+                .register(WrenchInteraction.TYPE, WrenchInteraction.class, WrenchInteraction.CODEC);
+
         var guard = new GuardSystems.Guard(worldBlocks, permissions, adminPermission);
         var entities = plugin.getEntityStoreRegistry();
         entities.registerSystem(new GuardSystems.Breaking(guard));
@@ -141,6 +154,44 @@ public final class HytaleBlocks {
                 }
             }
         });
+    }
+
+    /** On the world's thread. Claims and protection mods are asked on every click, as when a screen is opened. */
+    private void wrench(
+            Wrench wrench,
+            World world,
+            PlayerRef player,
+            BlockPos clicked,
+            Face face,
+            Wrench.Action action,
+            ResourceType<ChunkStore, WorldBlocks> worldBlocks) {
+        Ref<EntityStore> ref = player.getReference();
+        var grid = world.getChunkStore();
+        var section = BlockContainer.section(grid, clicked);
+        if (ref == null || ref.getStore() != world.getEntityStore().getStore() || section == null) {
+            return;
+        }
+        BlockPos at = BlockContainer.mainBlock(clicked, section.getFiller(clicked.x(), clicked.y(), clicked.z()));
+        var blocks = grid.getStore().getResource(worldBlocks).grid(grid).blocks();
+        // A click on a block that is not ours does nothing.
+        if (blocks.readout(at).isEmpty() || (action == Wrench.Action.FACE && face == null)) {
+            return;
+        }
+        if (!UseQuestion.mayUse(grid, at, ref, ref.getStore())) {
+            player.sendMessage(
+                    Messages.error(Error.forbidden("Machine.NotAllowedThere", "You may not use this block")));
+            return;
+        }
+        var done = wrench.use(
+                action,
+                MachinePage.visitor(player, ref, ref.getStore(), at, admins),
+                new MachineActions<>(blocks, at),
+                face);
+        if (done.isFailure()) {
+            player.sendMessage(Messages.error(done.error()));
+        } else {
+            done.value().forEach(key -> player.sendMessage(Message.translation(key)));
+        }
     }
 
     /** @return the page, or null if there is nothing to show or the player may not see it */
