@@ -4,6 +4,7 @@
 
 ### Added
 
+- Batteries, generators and tanks keep their closed sides when picked up. Cables and pipes do not, so they always stack.
 - Second tier, four times as strong: reinforced cable (a line runs at its weakest cable), battery, generator
   (burns four times as fast, so a fuel gives the same energy) and heat pipe.
 - A crusher, which grinds cobblestone into gravel and gravel into sand, and an alloy smelter, which makes 2 bronze

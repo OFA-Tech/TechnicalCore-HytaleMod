@@ -1,6 +1,8 @@
 package net.ofatech.technicalcore.domain.machine;
 
 import java.util.Optional;
+import java.util.Set;
+import net.ofatech.technicalcore.domain.line.Face;
 import net.ofatech.technicalcore.domain.liquid.TankData;
 import net.ofatech.technicalcore.domain.model.PlayerId;
 import net.ofatech.technicalcore.domain.rotation.ConverterSave;
@@ -52,7 +54,9 @@ public final class MachineItems {
         if (placer != null && placer.equals(block.access().owner())) {
             owner = owner.withTrusted(block.access().trusted());
         }
-        SavedData placed = format.write(new MachineBlock<>(block.type(), owner, block.data()));
+        Setup setup = MachineFormats.setup(item);
+        Set<Face> closed = setup == null ? Set.of() : setup.closed();
+        SavedData placed = format.write(new MachineBlock<>(block.type(), owner, closed, block.data()));
         return format.read(placed.with("Power", item.values().get("Power")));
     }
 }

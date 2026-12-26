@@ -3961,7 +3961,10 @@ public final class PlacedBlocks<S> {
 
     private Setup setupOf(BlockPos pos, Block<S> block) {
         if (!(block.body instanceof MachineBody machine)) {
-            return null;
+            // Cables and pipes keep nothing, so they always stack.
+            boolean keeps =
+                    block.kind == BlockKind.STORE || block.kind == BlockKind.SOURCE || block.kind == BlockKind.TANK;
+            return keeps ? new Setup(block.closed, Map.of(), Run.ALWAYS, null) : null;
         }
         Map<String, Map<Face, SideMode>> sides =
                 new HashMap<>(machine.machine.data().sides());
@@ -3980,13 +3983,16 @@ public final class PlacedBlocks<S> {
                                 new BlockPos(pos.x() + from.x(), pos.y() + from.y(), pos.z() + from.z())));
     }
 
-    /** Gives a newly placed machine what its item kept. The switch is linked as by hand, by the one who placed it. */
+    /** Gives a newly placed block what its item kept. A machine's The switch is linked as by hand, by the one who placed it. */
     private void setUp(BlockPos pos, Block<S> block, SavedData item) {
         Setup setup = MachineFormats.setup(item);
-        if (setup == null || !(block.body instanceof MachineBody)) {
+        if (setup == null) {
             return;
         }
         setup.closed().forEach(face -> setFace(pos, face, false));
+        if (!(block.body instanceof MachineBody)) {
+            return;
+        }
         setup.sides().forEach((channel, faces) -> faces.forEach((face, mode) -> setSide(pos, face, channel, mode)));
         setRun(pos, setup.run());
         BlockAddress at = setup.switchAt();

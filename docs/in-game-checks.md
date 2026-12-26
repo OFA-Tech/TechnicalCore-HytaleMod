@@ -107,6 +107,7 @@ The five steps under "Who can remove a private machine" below come first: a stra
 | 86 | A machine you break and place again keeps its sides, run setting and switch, and nothing is doubled | Set a side, a run setting and a switch, run a job, break it, pick up all drops, place it where the switch is in reach | Write down a lost setting, a second copy of an item or upgrade, or a switch that does not follow |
 | 87 | A kept switch is dropped with a message where it may not be used, and machines set up differently do not stack | Place such a machine too far away, as another player who may not use the switch, and after breaking the switch; then pick up two with different settings | Write down a link that stays, a missing or raw message, or two setups in one stack |
 | 88 | The second tier can be told apart and connects | Craft the reinforced cable, battery, generator and heat pipe at the Workbench and place each beside its first tier, with one mixed cable line | Write down two that look alike, a cable that does not join, or a missing recipe or name |
+| 89 | Closed sides stay on a picked-up battery, generator and tank | Close a side on each, one empty and one holding something, pick them up and place them again; do the same with a cable and a pipe | Write down a side that opened or contents that doubled, or a picked-up cable or pipe that does not stack |
 
 ### 5. Needs another mod or an addon
 

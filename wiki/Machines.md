@@ -57,6 +57,8 @@ the switch is linked only if you could link it by hand from there. If you could 
 stays and you are told. Its contents and upgrades drop as items, and its stored energy is lost. Machines with
 different settings do not stack.
 
+Batteries, generators and tanks keep their closed sides too. Cables and pipes do not, so they always stack.
+
 ## Wrench
 
 Craft it from 3 iron bars and 1 stick at the Workbench, under tools.
