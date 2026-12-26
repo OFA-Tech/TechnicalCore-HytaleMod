@@ -3,6 +3,7 @@ package net.ofatech.technicalcore.application.machine;
 import com.google.auto.service.AutoService;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Stream;
 import net.ofatech.controlcore.api.SettingsApi;
@@ -37,6 +38,9 @@ public final class OwnBlocks implements FeatureModule {
     public static final String MOD = "technicalcore";
 
     /** Far above any sensible value, and low enough that a line of such blocks cannot overflow. */
+    private static final List<String> ORE_METALS = List.of(
+            "Adamantite", "Cobalt", "Copper", "Gold", "Iron", "Mithril", "Onyxium", "Prisma", "Silver", "Thorium");
+
     private static final int MOST = 1_000_000_000;
 
     /** How long one press turns the hand crank. */
@@ -192,6 +196,15 @@ public final class OwnBlocks implements FeatureModule {
                 .add(MOD, MOD + ":alloy_smelter", 0, () -> machine("TechnicalCore_Alloy_Smelter", alloyWatts)));
         added.add(recipe("cobble_to_gravel", "TechnicalCore_Crusher", 2_000, "Soil_Gravel", 1, "Rock_Stone_Cobble"));
         added.add(recipe("gravel_to_sand", "TechnicalCore_Crusher", 2_000, "Soil_Sand", 1, "Soil_Gravel"));
+        for (String metal : ORE_METALS) {
+            added.add(recipe(
+                    "crush_" + metal.toLowerCase(Locale.ROOT) + "_ore",
+                    "TechnicalCore_Crusher",
+                    2_000,
+                    "TechnicalCore_Crushed_" + metal + "_Ore",
+                    2,
+                    "Ore_" + metal));
+        }
         added.add(recipe(
                 "bronze",
                 "TechnicalCore_Alloy_Smelter",

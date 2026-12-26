@@ -22,6 +22,16 @@ class BlockModelsTest {
 
     /** What we use of Hytale's own files, each looked up in the 0.8.3 Assets.zip. A new one is looked up first. */
     private static final Set<String> HYTALE = Set.of(
+            "Icons/ItemsGenerated/Rubble_Aqua.png",
+            "Icons/ItemsGenerated/Rubble_Basalt.png",
+            "Icons/ItemsGenerated/Rubble_Calcite.png",
+            "Icons/ItemsGenerated/Rubble_Chalk.png",
+            "Icons/ItemsGenerated/Rubble_Lime.png",
+            "Icons/ItemsGenerated/Rubble_Marble.png",
+            "Icons/ItemsGenerated/Rubble_Sandstone.png",
+            "Icons/ItemsGenerated/Rubble_Sandstone_Red.png",
+            "Icons/ItemsGenerated/Rubble_Sandstone_White.png",
+            "Icons/ItemsGenerated/Rubble_Slate.png",
             "BlockTextures/Cloth_Blue.png",
             "BlockTextures/Furniture_Village_Crate.png",
             "BlockTextures/Glass_Test_Blue.png",

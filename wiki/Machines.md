@@ -5,7 +5,9 @@
 ## What our machines make
 
 - **Electric furnace:** what Hytale's furnace makes.
-- **Crusher:** cobblestone into gravel, and gravel into sand.
+- **Crusher:** cobblestone into gravel, gravel into sand, and each of Hytale's ten ores into 2 crushed ore. A furnace
+  turns each crushed ore into a bar. Salvaging a copper sickle gives no copper ore, so this cannot make metal from
+  nothing.
 - **Alloy smelter:** a copper bar and an iron bar into 2 bronze bars.
 
 ## Sides

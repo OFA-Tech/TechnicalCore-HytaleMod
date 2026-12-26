@@ -2,7 +2,9 @@ package net.ofatech.technicalcore.application.machine;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.List;
 import java.util.Optional;
+import java.util.stream.Stream;
 import net.ofatech.controlcore.domain.model.settings.SettingDefinition;
 import net.ofatech.controlcore.domain.model.settings.SettingType;
 import net.ofatech.technicalcore.application.addon.AddonLists;
@@ -81,7 +83,22 @@ class OwnBlocksTest {
             assertThat(machine.tier(1).watts()).isEqualTo(own.getValue());
             assertThat(machine.upgradeSlots()).isEqualTo(2);
         }
-        assertThat(recipes())
+        List<String> crushing = Stream.of(
+                        "Adamantite",
+                        "Cobalt",
+                        "Copper",
+                        "Gold",
+                        "Iron",
+                        "Mithril",
+                        "Onyxium",
+                        "Prisma",
+                        "Silver",
+                        "Thorium")
+                .map(metal -> "TechnicalCore_Crusher 1 Ore_" + metal + " -> 2 TechnicalCore_Crushed_" + metal + "_Ore")
+                .toList();
+        assertThat(recipes().stream().filter(recipe -> recipe.contains("_Ore")))
+                .containsExactlyInAnyOrderElementsOf(crushing);
+        assertThat(recipes().stream().filter(recipe -> !recipe.contains("_Ore")))
                 .containsExactlyInAnyOrder(
                         "TechnicalCore_Crusher 1 Rock_Stone_Cobble -> 1 Soil_Gravel",
                         "TechnicalCore_Crusher 1 Soil_Gravel -> 1 Soil_Sand",

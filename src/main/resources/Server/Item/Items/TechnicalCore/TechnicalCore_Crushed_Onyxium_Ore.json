@@ -1,0 +1,22 @@
+{
+  "TranslationProperties": {
+    "Name": "technicalcore.items.TechnicalCore_Crushed_Onyxium_Ore.name",
+    "Description": "technicalcore.items.TechnicalCore_Crushed_Onyxium_Ore.description"
+  },
+  "Categories": [
+    "Items.Ingredients"
+  ],
+  "Icon": "Icons/ItemsGenerated/Rubble_Basalt.png",
+  "Quality": "Common",
+  "MaxStack": 50,
+  "Model": "Blocks/Stone/Rubble_Small.blockymodel",
+  "Texture": "Items/Rubble/Rubble_Textures/Basalt.png",
+  "PlayerAnimationsId": "Item",
+  "Tags": {
+    "Type": [
+      "Ingredient"
+    ]
+  },
+  "ItemSoundSetId": "ISS_Blocks_Stone",
+  "DropOnDeath": true
+}

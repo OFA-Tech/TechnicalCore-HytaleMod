@@ -1,0 +1,22 @@
+{
+  "TranslationProperties": {
+    "Name": "technicalcore.items.TechnicalCore_Crushed_Prisma_Ore.name",
+    "Description": "technicalcore.items.TechnicalCore_Crushed_Prisma_Ore.description"
+  },
+  "Categories": [
+    "Items.Ingredients"
+  ],
+  "Icon": "Icons/ItemsGenerated/Rubble_Chalk.png",
+  "Quality": "Common",
+  "MaxStack": 50,
+  "Model": "Blocks/Stone/Rubble_Small.blockymodel",
+  "Texture": "BlockTextures/Chalk.png",
+  "PlayerAnimationsId": "Item",
+  "Tags": {
+    "Type": [
+      "Ingredient"
+    ]
+  },
+  "ItemSoundSetId": "ISS_Blocks_Stone",
+  "DropOnDeath": true
+}

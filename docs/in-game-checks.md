@@ -108,6 +108,8 @@ The five steps under "Who can remove a private machine" below come first: a stra
 | 87 | A kept switch is dropped with a message where it may not be used, and machines set up differently do not stack | Place such a machine too far away, as another player who may not use the switch, and after breaking the switch; then pick up two with different settings | Write down a link that stays, a missing or raw message, or two setups in one stack |
 | 88 | The second tier can be told apart and connects | Craft the reinforced cable, battery, generator and heat pipe at the Workbench and place each beside its first tier, with one mixed cable line | Write down two that look alike, a cable that does not join, or a missing recipe or name |
 | 89 | Closed sides stay on a picked-up battery, generator and tank | Close a side on each, one empty and one holding something, pick them up and place them again; do the same with a cable and a pipe | Write down a side that opened or contents that doubled, or a picked-up cable or pipe that does not stack |
+| 90 | Two bars from one ore | Crush one of each ore, then smelt the crushed ore in Hytale's furnace and in the electric furnace | Write down an ore that does not crush, crushed ore a furnace refuses, or a missing picture or name |
+| 91 | A copper sickle salvages into no ore | Salvage a copper sickle at the salvage bench, restart and do it again | Write down any ore given, a missing fibre, or an error in the server log about recipes |
 
 ### 5. Needs another mod or an addon
 

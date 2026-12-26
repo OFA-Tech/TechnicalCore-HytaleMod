@@ -4,6 +4,8 @@
 
 ### Added
 
+- The crusher turns each of Hytale's ten ores into 2 crushed ore, and a furnace turns each into a bar.
+- Salvaging a copper sickle no longer gives copper ore, so crushing cannot turn one bar into two. Another recipe that makes metal from nothing is named in the server log.
 - Batteries, generators and tanks keep their closed sides when picked up. Cables and pipes do not, so they always stack.
 - Second tier, four times as strong: reinforced cable (a line runs at its weakest cable), battery, generator
   (burns four times as fast, so a fuel gives the same energy) and heat pipe.

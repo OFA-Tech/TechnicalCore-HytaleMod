@@ -1,0 +1,22 @@
+{
+  "TranslationProperties": {
+    "Name": "technicalcore.items.TechnicalCore_Crushed_Iron_Ore.name",
+    "Description": "technicalcore.items.TechnicalCore_Crushed_Iron_Ore.description"
+  },
+  "Categories": [
+    "Items.Ingredients"
+  ],
+  "Icon": "Icons/ItemsGenerated/Rubble_Slate.png",
+  "Quality": "Common",
+  "MaxStack": 50,
+  "Model": "Blocks/Stone/Rubble_Small.blockymodel",
+  "Texture": "Items/Rubble/Rubble_Textures/Slate.png",
+  "PlayerAnimationsId": "Item",
+  "Tags": {
+    "Type": [
+      "Ingredient"
+    ]
+  },
+  "ItemSoundSetId": "ISS_Blocks_Stone",
+  "DropOnDeath": true
+}
