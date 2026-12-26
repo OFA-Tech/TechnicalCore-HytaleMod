@@ -319,10 +319,60 @@ public final class MachineFormats {
         return new SavedData(item == null ? 1 : item.version(), values);
     }
 
-    /** @return whether an item holds only the list: every block's own data names its type */
-    public static boolean onlyTrusted(SavedData saved) {
+    private static final String SETUP = "Setup";
+
+    /** @return the item with the setup of its machine, or unchanged if that is as a new one's */
+    public static SavedData itemWithSetup(SavedData item, Setup setup) {
+        if (setup == null || setup.isNew()) {
+            return item;
+        }
+        Map<String, Object> saved = new HashMap<>();
+        // Sorted, because items stack only when their data is equal.
+        saved.put("Closed", setup.closed().stream().sorted().map(Face::name).toList());
+        saved.put("Sides", sides(setup.sides()));
+        saved.put("Run", setup.run().name());
+        BlockAddress at = setup.switchAt();
+        if (at != null) {
+            saved.put(
+                    "Switch",
+                    Map.of(
+                            "World", at.world(),
+                            "Grid", at.grid(),
+                            "X", at.pos().x(),
+                            "Y", at.pos().y(),
+                            "Z", at.pos().z()));
+        }
+        Map<String, Object> values = item == null ? new HashMap<>() : new HashMap<>(item.values());
+        values.put(SETUP, saved);
+        return new SavedData(item == null ? 1 : item.version(), values);
+    }
+
+    /** @return the setup an item carries, or null */
+    public static Setup setup(SavedData item) {
+        if (!(item.values().get(SETUP) instanceof Map<?, ?> saved)) {
+            return null;
+        }
+        Map<?, ?> at = (Map<?, ?>) saved.get("Switch");
+        return new Setup(
+                ((List<?>) saved.get("Closed"))
+                        .stream().map(face -> Face.valueOf((String) face)).collect(Collectors.toSet()),
+                readSides((Map<?, ?>) saved.get("Sides")),
+                Run.valueOf((String) saved.get("Run")),
+                at == null
+                        ? null
+                        : new BlockAddress(
+                                (String) at.get("World"),
+                                (String) at.get("Grid"),
+                                new BlockPos(
+                                        Math.toIntExact(number(at, "X")),
+                                        Math.toIntExact(number(at, "Y")),
+                                        Math.toIntExact(number(at, "Z")))));
+    }
+
+    /** @return whether an item holds only what it keeps for the next block: a block's own data names its type */
+    public static boolean onlyItemData(SavedData saved) {
         return saved != null
-                && saved.values().containsKey(TRUSTED)
+                && (saved.values().containsKey(TRUSTED) || saved.values().containsKey(SETUP))
                 && !saved.values().containsKey("Type");
     }
 

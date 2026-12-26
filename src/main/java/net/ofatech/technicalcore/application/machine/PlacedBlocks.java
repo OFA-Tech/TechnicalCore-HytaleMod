@@ -77,6 +77,7 @@ import net.ofatech.technicalcore.domain.machine.Readout;
 import net.ofatech.technicalcore.domain.machine.Recipe;
 import net.ofatech.technicalcore.domain.machine.RecipeHeat;
 import net.ofatech.technicalcore.domain.machine.RecipeType;
+import net.ofatech.technicalcore.domain.machine.Setup;
 import net.ofatech.technicalcore.domain.machine.SideMode;
 import net.ofatech.technicalcore.domain.machine.Slots;
 import net.ofatech.technicalcore.domain.machine.SourceType;
@@ -2771,7 +2772,7 @@ public final class PlacedBlocks<S> {
         Object entry = entryOf(kind, type);
         String power = powerOf(entry);
         // The item of an empty block holds only its list: the block starts new and takes the list over.
-        Access listed = MachineFormats.onlyTrusted(saved) ? MachineFormats.access(saved.values(), false) : null;
+        Access listed = MachineFormats.onlyItemData(saved) ? MachineFormats.access(saved.values(), false) : null;
         if (listed != null) {
             saved = null;
         }
@@ -3876,6 +3877,7 @@ public final class PlacedBlocks<S> {
         working.remove(pos);
         diggers.remove(pos);
         holdings.release(pos);
+        Setup setup = setupOf(pos, block);
         detach(pos, block);
         Removed<S> removed = block.body.breakUp(pos);
         return Optional.of(new Removed<>(
@@ -3883,11 +3885,13 @@ public final class PlacedBlocks<S> {
                 // What is off hands its data on untouched, which already holds the list.
                 block.body instanceof Off<S>
                         ? removed.item()
-                        : Optional.ofNullable(MachineFormats.itemWithTrusted(
-                                removed.item()
-                                        .map(item -> item.with(POWER, block.power))
-                                        .orElse(null),
-                                block.access)),
+                        : Optional.ofNullable(MachineFormats.itemWithSetup(
+                                MachineFormats.itemWithTrusted(
+                                        removed.item()
+                                                .map(item -> item.with(POWER, block.power))
+                                                .orElse(null),
+                                        block.access),
+                                setup)),
                 removed.energyLost()));
     }
 
@@ -3906,12 +3910,20 @@ public final class PlacedBlocks<S> {
         if (old == null || old.kind != kind || !old.type.equals(type)) {
             return next;
         }
-        if (MachineFormats.onlyTrusted(next)) {
+        if (MachineFormats.onlyItemData(next)) {
             Access listed = MachineFormats.access(next.values(), false);
             if (Objects.equals(listed.owner(), old.access.owner())) {
                 old.access = old.access.withTrusted(listed.trusted());
             }
+            setUp(pos, old, next);
             return unload(pos);
+        }
+        // A machine whose addon was gone when it was picked up: its link cannot be checked for the new place.
+        if (kind == BlockKind.MACHINE && next != null && next.values().containsKey("Signal")) {
+            Map<String, Object> values = new HashMap<>(next.values());
+            values.remove("Signal");
+            next = new SavedData(next.version(), values);
+            tellSwitchDropped(old);
         }
         if (next == null || kind == BlockKind.LINE) {
             return carry(kind, unload(pos), next);
@@ -3932,6 +3944,51 @@ public final class PlacedBlocks<S> {
             case PIPE -> MachineItems.placed(PipeSave.FORMAT, next, owner).saved();
             default -> next;
         };
+    }
+
+    private Setup setupOf(BlockPos pos, Block<S> block) {
+        if (!(block.body instanceof MachineBody machine)) {
+            return null;
+        }
+        Map<String, Map<Face, SideMode>> sides =
+                new HashMap<>(machine.machine.data().sides());
+        sides.values().removeIf(Map::isEmpty);
+        Wiring wiring = machine.machine.data().wiring();
+        BlockPos from = wiring.source();
+        return new Setup(
+                block.closed,
+                sides,
+                wiring.run(),
+                from == null
+                        ? null
+                        : new BlockAddress(
+                                world,
+                                gridId,
+                                new BlockPos(pos.x() + from.x(), pos.y() + from.y(), pos.z() + from.z())));
+    }
+
+    /** Gives a newly placed machine what its item kept. The switch is linked as by hand, by the one who placed it. */
+    private void setUp(BlockPos pos, Block<S> block, SavedData item) {
+        Setup setup = MachineFormats.setup(item);
+        if (setup == null || !(block.body instanceof MachineBody)) {
+            return;
+        }
+        setup.closed().forEach(face -> setFace(pos, face, false));
+        setup.sides().forEach((channel, faces) -> faces.forEach((face, mode) -> setSide(pos, face, channel, mode)));
+        setRun(pos, setup.run());
+        BlockAddress at = setup.switchAt();
+        if (at != null
+                && !(at.world().equals(world)
+                        && at.grid().equals(gridId)
+                        && link(pos, at.pos(), block.access.owner()))) {
+            tellSwitchDropped(block);
+        }
+    }
+
+    private void tellSwitchDropped(Block<S> block) {
+        if (block.access.owner() != null) {
+            block.host.tell(block.access.owner(), "technicalcore.place.switch_dropped");
+        }
     }
 
     /** The same for a block that is only stored data, because its area is not ticking. */

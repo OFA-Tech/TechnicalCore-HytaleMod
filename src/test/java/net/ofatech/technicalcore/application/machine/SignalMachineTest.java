@@ -24,10 +24,12 @@ import net.ofatech.technicalcore.domain.machine.Access;
 import net.ofatech.technicalcore.domain.machine.BlockAddress;
 import net.ofatech.technicalcore.domain.machine.BlockKind;
 import net.ofatech.technicalcore.domain.machine.LineType;
+import net.ofatech.technicalcore.domain.machine.MachineFormats;
 import net.ofatech.technicalcore.domain.machine.MachineSettings;
 import net.ofatech.technicalcore.domain.machine.MachineType;
 import net.ofatech.technicalcore.domain.machine.Readout;
 import net.ofatech.technicalcore.domain.machine.RecipeType;
+import net.ofatech.technicalcore.domain.machine.Setup;
 import net.ofatech.technicalcore.domain.machine.SideMode;
 import net.ofatech.technicalcore.domain.machine.SourceType;
 import net.ofatech.technicalcore.domain.model.PlayerId;
@@ -513,6 +515,152 @@ class SignalMachineTest {
         blocks.setPrivate(SWITCH, true);
     }
 
+    @Test
+    void aPickedUpMachineKeepsItsSidesRunAndSwitch() {
+        setUp(Run.WITHOUT_SIGNAL);
+        String channel = readout().sides().get(0).id();
+        blocks.setFace(MACHINE, Face.UP, false);
+        blocks.setSide(MACHINE, Face.DOWN, channel, SideMode.OFF);
+
+        place(pickUp(), OWNER);
+
+        assertThat(blocks.closed(MACHINE)).containsExactly(Face.UP);
+        assertThat(readout().sides().get(0).faces().get(Face.DOWN)).isEqualTo(SideMode.OFF);
+        assertThat(blocks.wiring(MACHINE).orElseThrow())
+                .isEqualTo(new Wiring(Run.WITHOUT_SIGNAL, new BlockPos(0, 0, -3)));
+        assertThat(host.told).isEmpty();
+    }
+
+    @Test
+    void twoMachinesBrokenInTurnGiveTheirContentsOnceAndTheItemsHoldNone() {
+        setUp(Run.ALWAYS);
+        blocks.setRun(MACHINE, Run.NEVER);
+        blocks.setRun(MACHINE, Run.ALWAYS);
+        run(1_000);
+        BlockPos second = new BlockPos(0, 0, 3);
+        Host other = new Host();
+        other.inputs.add("dirt");
+        blocks.load(second, BlockKind.MACHINE, "test:press", null, Face.EAST, other);
+        blocks.own(second, OWNER);
+        blocks.setRun(second, Run.NEVER);
+
+        var first = blocks.remove(MACHINE).orElseThrow();
+        var next = blocks.remove(second).orElseThrow();
+
+        assertThat(first.drops()).containsExactly("dirt");
+        assertThat(blocks.remove(MACHINE)).isEmpty();
+        assertThat(blocks.remove(second)).isEmpty();
+        assertThat(first.item().orElseThrow().values()).containsOnlyKeys("Setup");
+        assertThat(next.item().orElseThrow().values()).containsOnlyKeys("Setup");
+
+        place(next.item().orElseThrow(), OWNER);
+
+        assertThat(readout().energy()).isZero();
+        assertThat(readout().paidJoules()).isZero();
+        assertThat(blocks.remove(MACHINE).orElseThrow().drops()).isEmpty();
+    }
+
+    @Test
+    void onlyDifferentSetupsMakeDifferentItems() {
+        press(OWNER);
+        assertThat(blocks.remove(MACHINE).orElseThrow().item()).isEmpty();
+
+        assertThat(itemSetTo(Run.NEVER, Face.UP, Face.DOWN)).isEqualTo(itemSetTo(Run.NEVER, Face.DOWN, Face.UP));
+        assertThat(itemSetTo(Run.NEVER, Face.UP, Face.DOWN))
+                .isNotEqualTo(itemSetTo(Run.WITH_SIGNAL, Face.UP, Face.DOWN))
+                .isNotEqualTo(itemSetTo(Run.NEVER, Face.UP, Face.WEST));
+    }
+
+    /** A set's order changes from one server start to the next, and items stack only when their data is equal. */
+    @Test
+    void theClosedFacesAreSavedInOneOrder() {
+        assertThat(savedFaces(Face.UP, Face.DOWN, Face.WEST)).isEqualTo(savedFaces(Face.WEST, Face.DOWN, Face.UP));
+    }
+
+    private static SavedData savedFaces(Face... faces) {
+        Set<Face> ordered = new java.util.LinkedHashSet<>(List.of(faces));
+        return MachineFormats.itemWithSetup(null, new Setup(ordered, Map.of(), Run.ALWAYS, null));
+    }
+
+    @Test
+    void aSwitchThePlacerMayNotUseIsDroppedTheRestKeptAndThePlayerTold() {
+        setUp(Run.WITH_SIGNAL);
+        blocks.setFace(MACHINE, Face.UP, false);
+        SavedData item = pickUp();
+        world.forbidden.add(OTHER);
+
+        place(item, OTHER);
+
+        assertDropped();
+        assertThat(blocks.closed(MACHINE)).containsExactly(Face.UP);
+    }
+
+    @Test
+    void aSwitchThatIsGoneIsDroppedAndThePlayerTold() {
+        setUp(Run.WITH_SIGNAL);
+        SavedData item = pickUp();
+        blocks.remove(SWITCH);
+
+        place(item, OWNER);
+
+        assertDropped();
+    }
+
+    @Test
+    void aSwitchOfAnotherWorldIsDroppedThoughOneStandsAtTheSamePlace() {
+        setUp(Run.WITH_SIGNAL);
+        SavedData item = pickUp();
+        blocks = new PlacedBlocks<>("other", "", lists, new PlacedBlocksTest.TextItems(), new DomainEventBus(log), log);
+        blocks.load(SWITCH, BlockKind.SIGNAL, "test:switch", null, Face.NORTH, host);
+
+        place(item, OWNER);
+
+        assertDropped();
+    }
+
+    @Test
+    void aMachineWhoseAddonWasGoneDoesNotCarryItsSwitchToAnotherPlace() {
+        setUp(Run.WITH_SIGNAL);
+        SavedData whole = blocks.unload(MACHINE);
+        load(null);
+        blocks.own(MACHINE, OWNER);
+
+        load(blocks.replace(MACHINE, BlockKind.MACHINE, "test:press", whole));
+
+        assertDropped();
+    }
+
+    private void assertDropped() {
+        assertThat(blocks.wiring(MACHINE).orElseThrow()).isEqualTo(new Wiring(Run.WITH_SIGNAL, null));
+        assertThat(host.told).containsExactly("technicalcore.place.switch_dropped");
+    }
+
+    private void setUp(Run run) {
+        press(OWNER);
+        blocks.setRun(MACHINE, run);
+        assertThat(blocks.link(MACHINE, SWITCH, OWNER)).isTrue();
+    }
+
+    private SavedData pickUp() {
+        return blocks.remove(MACHINE).orElseThrow().item().orElseThrow();
+    }
+
+    private SavedData itemSetTo(Run run, Face first, Face second) {
+        load(null);
+        blocks.own(MACHINE, OWNER);
+        blocks.setRun(MACHINE, run);
+        blocks.setFace(MACHINE, first, false);
+        blocks.setFace(MACHINE, second, false);
+        return pickUp();
+    }
+
+    /** As the game does: an empty block that gets the placer, then the item's data in its place. */
+    private void place(SavedData item, PlayerId placer) {
+        load(null);
+        blocks.own(MACHINE, placer);
+        load(blocks.replace(MACHINE, BlockKind.MACHINE, "test:press", item));
+    }
+
     private PlacedBlocks<String> grid() {
         return new PlacedBlocks<>("world", "", lists, new PlacedBlocksTest.TextItems(), new DomainEventBus(log), log);
     }
@@ -924,6 +1072,13 @@ class SignalMachineTest {
     }
 
     private final class Host extends PlacedBlocksTest.Host {
+        private final List<String> told = new java.util.ArrayList<>();
+
+        @Override
+        public void tell(PlayerId player, String key) {
+            told.add(key);
+        }
+
         @Override
         public Ground ground() {
             return world;

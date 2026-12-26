@@ -6,6 +6,7 @@ import com.hypixel.hytale.codec.ExtraInfo;
 import com.hypixel.hytale.component.Ref;
 import com.hypixel.hytale.protocol.BenchType;
 import com.hypixel.hytale.protocol.ItemResourceType;
+import com.hypixel.hytale.server.core.Message;
 import com.hypixel.hytale.server.core.asset.type.item.config.CraftingRecipe;
 import com.hypixel.hytale.server.core.asset.type.item.config.Item;
 import com.hypixel.hytale.server.core.inventory.ItemStack;
@@ -13,6 +14,8 @@ import com.hypixel.hytale.server.core.inventory.MaterialQuantity;
 import com.hypixel.hytale.server.core.inventory.container.ItemContainer;
 import com.hypixel.hytale.server.core.modules.block.BlockModule;
 import com.hypixel.hytale.server.core.modules.block.components.ItemContainerBlock;
+import com.hypixel.hytale.server.core.universe.PlayerRef;
+import com.hypixel.hytale.server.core.universe.Universe;
 import com.hypixel.hytale.server.core.universe.world.storage.ChunkStore;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -42,6 +45,7 @@ import net.ofatech.technicalcore.domain.machine.Readout;
 import net.ofatech.technicalcore.domain.machine.Recipe;
 import net.ofatech.technicalcore.domain.machine.RecipeType;
 import net.ofatech.technicalcore.domain.machine.Surroundings;
+import net.ofatech.technicalcore.domain.model.PlayerId;
 import net.ofatech.technicalcore.domain.save.SavedData;
 import net.ofatech.technicalcore.domain.structure.Ground;
 import org.bson.BsonString;
@@ -86,6 +90,14 @@ final class HytaleBlockHost implements BlockHost<ItemStack> {
         var info = ref.getStore().getComponent(ref, BlockModule.BlockStateInfo.getComponentType());
         if (info != null) {
             info.markNeedsSaving();
+        }
+    }
+
+    @Override
+    public void tell(PlayerId player, String key) {
+        PlayerRef online = Universe.get().getPlayer(player.value());
+        if (online != null) {
+            online.sendMessage(Message.translation(key));
         }
     }
 

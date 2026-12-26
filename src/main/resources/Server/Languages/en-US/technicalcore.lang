@@ -373,3 +373,4 @@ wrench.face_open = Side opened
 wrench.face_closed = Side closed
 error.Machine.NothingCopied = Copy a machine first
 error.Machine.NoSettings = This block has no settings to copy or change
+place.switch_dropped = The switch link was dropped: that switch cannot be used from here

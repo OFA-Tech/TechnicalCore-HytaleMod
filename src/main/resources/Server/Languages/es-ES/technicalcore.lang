@@ -373,3 +373,4 @@ wrench.face_open = Cara abierta
 wrench.face_closed = Cara cerrada
 error.Machine.NothingCopied = Copia antes una máquina
 error.Machine.NoSettings = Este bloque no tiene ajustes que copiar o cambiar
+place.switch_dropped = Se quitó el enlace con el interruptor: desde aquí no se puede usar

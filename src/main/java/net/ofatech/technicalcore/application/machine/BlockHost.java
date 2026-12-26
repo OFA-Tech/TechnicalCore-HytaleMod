@@ -13,6 +13,7 @@ import net.ofatech.technicalcore.domain.machine.Recipe;
 import net.ofatech.technicalcore.domain.machine.RecipeType;
 import net.ofatech.technicalcore.domain.machine.Slots;
 import net.ofatech.technicalcore.domain.machine.Surroundings;
+import net.ofatech.technicalcore.domain.model.PlayerId;
 import net.ofatech.technicalcore.domain.pipe.Container;
 import net.ofatech.technicalcore.domain.save.SavedData;
 import net.ofatech.technicalcore.domain.structure.Ground;
@@ -145,4 +146,7 @@ public interface BlockHost<S> {
      * @param refused the listed recipes it would not run now, so a pipe brings nothing for them
      */
     record Tanks(long percent, Set<String> refused) {}
+
+    /** Sends a translated message to a player, if online. */
+    default void tell(PlayerId player, String key) {}
 }

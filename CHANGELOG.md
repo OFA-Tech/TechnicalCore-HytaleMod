@@ -6,6 +6,9 @@
 
 - A crusher, which grinds cobblestone into gravel and gravel into sand, and an alloy smelter, which makes 2 bronze
   bars from a copper bar and an iron bar. Both run on electricity and take upgrades. Not tested in the game yet.
+- A machine you break keeps its closed sides, side settings, run setting and switch in its item. Placed again,
+  the switch is linked only if you could link it by hand there; if not, the link is dropped and you are told.
+  Its contents still drop, and its stored energy is still lost.
 - A wrench. Left click copies a machine's closed sides, side settings, run setting and switch; right click pastes
   what fits another block and says what was left; crouch and right click opens or closes a side. Only who may change
   the machine can use it on that machine. Other mods have `copySettings` and `pasteSettings`.

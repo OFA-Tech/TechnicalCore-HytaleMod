@@ -50,6 +50,13 @@ everything. *Not yet tested in game.*
 
 Other mods can add recipes with chance results, liquids, gases and heat. TechnicalCore itself ships none of those.
 
+## Moving a machine
+
+A machine you break keeps its closed sides, side settings, run setting and switch in its item. When you place it,
+the switch is linked only if you could link it by hand from there. If you could not, the link is dropped, the rest
+stays and you are told. Its contents and upgrades drop as items, and its stored energy is lost. Machines with
+different settings do not stack.
+
 ## Wrench
 
 Craft it from 3 iron bars and 1 stick at the Workbench, under tools.
