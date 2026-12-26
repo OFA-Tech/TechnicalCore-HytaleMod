@@ -218,33 +218,49 @@ final class BlockSystems {
      */
     static final class Replaced extends EntityEventSystem<ChunkStore, BlockReplaceEvent> {
 
-        // The event keeps where the new block starts but has no getter for it.
-        private static final VarHandle BASE_X = base("baseX");
-        private static final VarHandle BASE_Y = base("baseY");
-        private static final VarHandle BASE_Z = base("baseZ");
+        /** Where the new block starts. The event keeps it in private fields with no getter. */
+        private record Start(VarHandle x, VarHandle y, VarHandle z) {
 
-        private static VarHandle base(String field) {
-            try {
-                return MethodHandles.privateLookupIn(BlockReplaceEvent.class, MethodHandles.lookup())
-                        .findVarHandle(BlockReplaceEvent.class, field, int.class);
-            } catch (ReflectiveOperationException e) {
-                throw new IllegalStateException("BlockReplaceEvent has no " + field + " in this Hytale version", e);
+            /** Null when this Hytale version keeps them otherwise: the mod must still start. */
+            static Start find(Class<?> event, Log log) {
+                try {
+                    var lookup = MethodHandles.privateLookupIn(event, MethodHandles.lookup());
+                    return new Start(
+                            lookup.findVarHandle(event, "baseX", int.class),
+                            lookup.findVarHandle(event, "baseY", int.class),
+                            lookup.findVarHandle(event, "baseZ", int.class));
+                } catch (ReflectiveOperationException e) {
+                    log.warn("Cannot read where a new block starts in this Hytale version, so a block larger than one"
+                            + " cell takes over every same block it covers: " + e);
+                    return null;
+                }
             }
-        }
 
-        private static boolean atStart(BlockReplaceEvent event) {
-            return event.getSelfX() == (int) BASE_X.get(event)
-                    && event.getSelfY() == (int) BASE_Y.get(event)
-                    && event.getSelfZ() == (int) BASE_Z.get(event);
+            boolean isAt(BlockReplaceEvent event) {
+                return event.getSelfX() == (int) x.get(event)
+                        && event.getSelfY() == (int) y.get(event)
+                        && event.getSelfZ() == (int) z.get(event);
+            }
         }
 
         private final ComponentType<ChunkStore, OwnBlock> type;
         private final ResourceType<ChunkStore, WorldBlocks> worldBlocks;
 
-        Replaced(ComponentType<ChunkStore, OwnBlock> type, ResourceType<ChunkStore, WorldBlocks> worldBlocks) {
+        private final Start start;
+
+        Replaced(ComponentType<ChunkStore, OwnBlock> type, ResourceType<ChunkStore, WorldBlocks> worldBlocks, Log log) {
+            this(type, worldBlocks, log, BlockReplaceEvent.class);
+        }
+
+        Replaced(
+                ComponentType<ChunkStore, OwnBlock> type,
+                ResourceType<ChunkStore, WorldBlocks> worldBlocks,
+                Log log,
+                Class<?> fields) {
             super(BlockReplaceEvent.class);
             this.type = type;
             this.worldBlocks = worldBlocks;
+            this.start = Start.find(fields, log);
         }
 
         @Override
@@ -264,7 +280,7 @@ final class BlockSystems {
                 Store<ChunkStore> store,
                 CommandBuffer<ChunkStore> buffer,
                 BlockReplaceEvent event) {
-            if (!atStart(event)) {
+            if (start != null && !start.isAt(event)) {
                 return;
             }
             Live place = buffer.getResource(worldBlocks).find(chunk.getReferenceTo(index));

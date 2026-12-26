@@ -94,7 +94,7 @@ public final class HytaleBlocks {
                 new BlockSystems.Presence(type, worldBlocks, lists, items, materials, claimChanges::get, log));
         var claimEvents =
                 ControlCoreApi.get().events().subscribe(ClaimChanged.class, event -> claimChanges.incrementAndGet());
-        blocks.registerSystem(new BlockSystems.Replaced(type, worldBlocks));
+        blocks.registerSystem(new BlockSystems.Replaced(type, worldBlocks, log));
         blocks.registerSystem(new BlockSystems.ReplacedStored(type));
         blocks.registerSystem(new BlockSystems.Unloading(worldBlocks));
         blocks.registerSystem(new BlockSystems.Ticking(worldBlocks));
