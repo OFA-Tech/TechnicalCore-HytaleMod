@@ -522,6 +522,17 @@ class SignalMachineTest {
     }
 
     @Test
+    void anotherBlockInTheSwitchsPlaceSaysNothing() {
+        blocks.remove(SWITCH);
+        blocks.load(SWITCH, BlockKind.LINE, "test:cable", null, Face.NORTH, host);
+        world.on.put(SWITCH, Signal.ON);
+        press(OWNER);
+
+        assertThat(blocks.signal(SWITCH)).isEqualTo(Signal.UNKNOWN);
+        assertThat(link(SWITCH)).isFalse();
+    }
+
+    @Test
     void aPlaceWithoutASignalBlockCannotBeChosen() {
         BlockPos bare = new BlockPos(0, 0, -2);
         world.on.put(bare, Signal.ON);
