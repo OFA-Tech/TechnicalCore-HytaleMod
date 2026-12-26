@@ -2,6 +2,7 @@ package net.ofatech.technicalcore.infrastructure.platforms.hytale.block;
 
 import com.hypixel.hytale.builtin.crafting.CraftingPlugin;
 import com.hypixel.hytale.builtin.crafting.component.CraftingManager;
+import com.hypixel.hytale.codec.ExtraInfo;
 import com.hypixel.hytale.component.Ref;
 import com.hypixel.hytale.protocol.BenchType;
 import com.hypixel.hytale.protocol.ItemResourceType;
@@ -43,6 +44,7 @@ import net.ofatech.technicalcore.domain.machine.RecipeType;
 import net.ofatech.technicalcore.domain.machine.Surroundings;
 import net.ofatech.technicalcore.domain.save.SavedData;
 import net.ofatech.technicalcore.domain.structure.Ground;
+import org.bson.BsonString;
 
 /** One of our blocks in the world. Use it only while the block is there, on the world thread. */
 final class HytaleBlockHost implements BlockHost<ItemStack> {
@@ -138,11 +140,21 @@ final class HytaleBlockHost implements BlockHost<ItemStack> {
                 .orElse(null);
     }
 
-    private static ItemMatch named(MaterialQuantity material) {
-        // shortcut: an input named only by a tag index has no name to show, so such a recipe is not reported.
-        return material.getItemId() != null
-                ? ItemMatch.item(material.getItemId())
-                : material.getResourceTypeId() != null ? ItemMatch.resourceType(material.getResourceTypeId()) : null;
+    static ItemMatch named(MaterialQuantity material) {
+        if (material.getItemId() != null) {
+            return ItemMatch.item(material.getItemId());
+        }
+        if (material.getResourceTypeId() != null) {
+            return ItemMatch.resourceType(material.getResourceTypeId());
+        }
+        // The tag's text has no getter, only the codec gives it. Without "=" it is no tag we can show.
+        String tag = MaterialQuantity.CODEC
+                .encode(material, new ExtraInfo())
+                .asDocument()
+                .getString("ItemTag", new BsonString(""))
+                .getValue();
+        int split = tag.indexOf('=');
+        return split > 0 && split < tag.length() - 1 ? ItemMatch.tag(tag) : null;
     }
 
     private static Recipe.Rank rank(CraftingRecipe recipe) {

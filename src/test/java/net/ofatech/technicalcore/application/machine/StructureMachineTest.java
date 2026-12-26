@@ -308,6 +308,25 @@ class StructureMachineTest {
     }
 
     @Test
+    void aBurstOfChangesCostsOneCheck() {
+        press(MAIN, Face.EAST);
+        run(3_000);
+        world.reads = 0;
+        world.changes++;
+        run(1_000);
+        int one = world.reads;
+        assertThat(one).isPositive();
+        world.reads = 0;
+
+        for (int i = 0; i < 20; i++) {
+            world.changes++;
+            run(50);
+        }
+
+        assertThat(world.reads).isEqualTo(one);
+    }
+
+    @Test
     void aSleepingMachineIsCheckedFullyBeforeItWorksAgain() {
         world.blocks.put(CASING, "casing");
         Host host = press(MAIN, Face.EAST);
