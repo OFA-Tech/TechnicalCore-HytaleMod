@@ -4,8 +4,8 @@
 
 ### Added
 
-- A switch: use it to turn it on or off, crouch and use it for its page. A private switch is its owner's alone. No screen
-  sets a machine to listen to it yet. Mods can add their own signal blocks (`signals()`), and a setting says how far a
+- A switch: use it to turn it on or off, crouch and use it for its page. A private switch is its owner's alone. A machine's page
+  sets when it runs (always, with signal, without signal, never) and picks its switch from a list. Mods can add their own signal blocks (`signals()`), and a setting says how far a
   machine reaches one (`signal-reach`). Not tested in the game yet.
 - Pipe filters take tags, resource types and amounts; a pushing side has a priority and a pulling side shares in turn,
   nearest or furthest first. All of it is on the pipe's screen. Pipe saves are new, so an older version refuses them.

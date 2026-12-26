@@ -127,6 +127,7 @@ import net.ofatech.technicalcore.domain.save.SavedData;
 import net.ofatech.technicalcore.domain.signal.Run;
 import net.ofatech.technicalcore.domain.signal.Signal;
 import net.ofatech.technicalcore.domain.signal.SignalType;
+import net.ofatech.technicalcore.domain.signal.Wiring;
 import net.ofatech.technicalcore.domain.structure.Check;
 import net.ofatech.technicalcore.domain.structure.Ground;
 import net.ofatech.technicalcore.domain.structure.Holdings;
@@ -2605,7 +2606,7 @@ public final class PlacedBlocks<S> {
 
     private final String world;
     private final String gridId;
-    /** How many blocks a link to a switch reaches along each axis. It becomes a setting with the switch block. */
+    /** How many blocks a link to a switch reaches along each axis: the {@code signal-reach} setting. */
     IntSupplier signalReach = this::settingReach;
 
     /** Gives 0 to 999 for a chance result. Tests replace it. */
@@ -3638,24 +3639,57 @@ public final class PlacedBlocks<S> {
      */
     boolean link(BlockPos pos, BlockPos source, PlayerId by) {
         Block<S> block = blocks.get(pos);
-        if (block == null || !(block.body instanceof MachineBody machine) || by == null) {
-            return false;
-        }
-        Ground ground = machine.host.ground();
-        PlayerId owner = block.access.owner();
-        if (ground == null
-                || owner == null
-                || !ground.claimsReadable()
-                || !inReach(pos, source)
-                || signalAt(source, ground) == Signal.UNKNOWN
-                || !mayListen(source, owner)
-                || !mayListen(source, by)
-                || ground.use(owner, source) != Site.Land.ALLOWED
-                || ground.use(by, source) != Site.Land.ALLOWED) {
+        if (block == null || !(block.body instanceof MachineBody machine) || !linkable(pos, source, by)) {
             return false;
         }
         machine.wire(pos, block, new BlockPos(source.x() - pos.x(), source.y() - pos.y(), source.z() - pos.z()));
         return true;
+    }
+
+    private boolean linkable(BlockPos pos, BlockPos source, PlayerId by) {
+        Block<S> block = blocks.get(pos);
+        Ground ground = block == null ? null : block.host.ground();
+        PlayerId owner = block == null ? null : block.access.owner();
+        return ground != null
+                && owner != null
+                && by != null
+                && ground.claimsReadable()
+                && inReach(pos, source)
+                && signalAt(source, ground) != Signal.UNKNOWN
+                && mayListen(source, owner)
+                && mayListen(source, by)
+                && ground.use(owner, source) == Site.Land.ALLOWED
+                && ground.use(by, source) == Site.Land.ALLOWED;
+    }
+
+    /** A switch a player may choose. */
+    public record SwitchChoice(BlockPos at, String type) {}
+
+    /** @return the switches that {@link #link} would take from this player now, nearest first */
+    List<SwitchChoice> switches(BlockPos pos, PlayerId by) {
+        return blocks.entrySet().stream()
+                .filter(entry -> entry.getValue().kind == BlockKind.SIGNAL && linkable(pos, entry.getKey(), by))
+                .map(entry -> new SwitchChoice(entry.getKey(), entry.getValue().type))
+                .sorted(Comparator.comparingInt((SwitchChoice choice) -> squared(pos, choice.at()))
+                        .thenComparingInt(choice -> choice.at().y())
+                        .thenComparingInt(choice -> choice.at().x())
+                        .thenComparingInt(choice -> choice.at().z()))
+                .toList();
+    }
+
+    private static int squared(BlockPos from, BlockPos to) {
+        int x = to.x() - from.x();
+        int y = to.y() - from.y();
+        int z = to.z() - from.z();
+        return x * x + y * y + z * z;
+    }
+
+    /** @return what a machine is set to, or empty if there is none here */
+    Optional<Wiring> wiring(BlockPos pos) {
+        Block<S> block = blocks.get(pos);
+        return block != null && block.body instanceof MachineBody machine
+                ? Optional.of(machine.machine.data().wiring())
+                : Optional.empty();
     }
 
     /** @return whether there is a machine here, which now listens to no switch */

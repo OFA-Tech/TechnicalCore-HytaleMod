@@ -31,6 +31,7 @@ import net.ofatech.technicalcore.domain.save.SavedData;
 import net.ofatech.technicalcore.domain.signal.Run;
 import net.ofatech.technicalcore.domain.signal.Signal;
 import net.ofatech.technicalcore.domain.signal.SignalType;
+import net.ofatech.technicalcore.domain.signal.Wiring;
 import net.ofatech.technicalcore.domain.structure.Ground;
 import net.ofatech.technicalcore.domain.structure.Site;
 import net.ofatech.technicalcore.fakes.FakeClashes;
@@ -401,7 +402,7 @@ class SignalMachineTest {
         assertThat(actions.unlink(owner).isSuccess()).isTrue();
         run(100);
         assertThat(readout().reason()).isEqualTo("technicalcore.signal.unknown");
-        assertThat(actions.link(owner, new BlockPos(0, 0, -30)).error().code()).isEqualTo("Signal.NotASwitch");
+        assertThat(actions.link(owner, new BlockPos(0, 0, -30)).error().code()).isEqualTo("Machine.NotASwitch");
     }
 
     private void closedBlockAtTheSwitch(PlayerId owner) {
@@ -441,6 +442,66 @@ class SignalMachineTest {
 
     private boolean link(BlockPos source) {
         return blocks.link(MACHINE, source, OWNER);
+    }
+
+    @Test
+    void theListHoldsTheSwitchesThePlayerMayUseInReachNearestFirst() {
+        BlockPos near = new BlockPos(0, 2, 0);
+        BlockPos closedOne = new BlockPos(0, 0, 1);
+        for (BlockPos at : List.of(near, closedOne, new BlockPos(0, 0, -20))) {
+            blocks.load(at, BlockKind.SIGNAL, "test:switch", null, Face.NORTH, host);
+        }
+        world.on.put(near, Signal.OFF);
+        world.on.put(closedOne, Signal.OFF);
+        world.on.put(new BlockPos(0, 0, -20), Signal.OFF);
+        blocks.own(closedOne, OTHER);
+        blocks.setPrivate(closedOne, true);
+        press(OWNER);
+
+        assertThat(actions().switches(visitor(OWNER)).value())
+                .containsExactly(
+                        new PlacedBlocks.SwitchChoice(near, "test:switch"),
+                        new PlacedBlocks.SwitchChoice(SWITCH, "test:switch"));
+    }
+
+    @Test
+    void aSwitchInLandThePlayerMayNotUseIsNotListed() {
+        press(OWNER);
+        world.forbidden.add(OWNER);
+
+        assertThat(actions().switches(visitor(OWNER)).value()).isEmpty();
+    }
+
+    @Test
+    void onlyWhoMayChangeTheMachineGetsTheList() {
+        press(OWNER);
+
+        assertThat(actions().switches(visitor(OTHER)).error().code()).isEqualTo("Machine.NotOwner");
+    }
+
+    @Test
+    void aMachineWithoutAnOwnerSaysSoInsteadOfListing() {
+        press(null);
+
+        var admin = new MachineActions.Visitor(OWNER, true, 1, 7);
+
+        assertThat(actions().switches(admin).error().code()).isEqualTo("Machine.NoOwner");
+    }
+
+    @Test
+    void theScreenReadsWhatTheMachineIsSetTo() {
+        linked(Run.WITH_SIGNAL);
+
+        assertThat(actions().wiring(visitor(OWNER)).value())
+                .contains(new Wiring(Run.WITH_SIGNAL, new BlockPos(0, 0, -3)));
+    }
+
+    private MachineActions<String> actions() {
+        return new MachineActions<>(blocks, MACHINE);
+    }
+
+    private static MachineActions.Visitor visitor(PlayerId player) {
+        return new MachineActions.Visitor(player, false, 1, 7);
     }
 
     @Test

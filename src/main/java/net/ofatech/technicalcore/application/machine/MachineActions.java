@@ -5,6 +5,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
+import net.ofatech.technicalcore.application.machine.PlacedBlocks.SwitchChoice;
 import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.line.Face;
 import net.ofatech.technicalcore.domain.liquid.Bucket;
@@ -18,6 +19,7 @@ import net.ofatech.technicalcore.domain.pipe.PipeFace;
 import net.ofatech.technicalcore.domain.result.Error;
 import net.ofatech.technicalcore.domain.result.Result;
 import net.ofatech.technicalcore.domain.signal.Run;
+import net.ofatech.technicalcore.domain.signal.Wiring;
 
 /**
  * What a player can do with one block. Made when its screen opens; every call checks everything again, because the screen
@@ -93,11 +95,24 @@ public final class MachineActions<S> {
                 visitor,
                 () -> blocks.link(pos, source, visitor.player())
                         ? Result.success()
-                        : Result.failure(Error.conflict("Signal.NotASwitch", "No switch there that you may use")));
+                        : Result.failure(Error.conflict("Machine.NotASwitch", "No switch there that you may use")));
     }
 
     public Result<Void> unlink(Visitor visitor) {
         return change(visitor, () -> blocks.unlink(pos) ? Result.success() : off());
+    }
+
+    public Result<Optional<Wiring>> wiring(Visitor visitor) {
+        return view(visitor).map(ok -> blocks.wiring(pos));
+    }
+
+    /** The switches this player may choose, for one who may change the machine. {@link #link} checks again. */
+    public Result<List<SwitchChoice>> switches(Visitor visitor) {
+        return here(visitor)
+                .flatMap(ok -> blocks.access(pos).change(visitor.player(), visitor.admin()))
+                .flatMap(ok -> blocks.access(pos).owner() == null
+                        ? Result.failure(Error.conflict("Machine.NoOwner", "This machine has no owner"))
+                        : Result.success(blocks.switches(pos, visitor.player())));
     }
 
     public Result<Void> setMode(Visitor visitor, Readout.Mode mode) {

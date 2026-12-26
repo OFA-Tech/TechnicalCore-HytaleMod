@@ -61,6 +61,16 @@ class MachinePageTest {
         assertThat(place.messageParams.get("depth").messageId).isEqualTo("technicalcore.structure.back");
     }
 
+    @Test
+    void aSwitchIsPlacedByTheCompass() {
+        FormattedMessage place = MachinePage.place(new BlockPos(2, 1, -3)).getFormattedMessage();
+
+        assertThat(java.util.Arrays.stream(place.children)
+                        .map(part -> part.messageId)
+                        .filter(id -> id != null))
+                .containsExactly("technicalcore.ui.north", "technicalcore.ui.east", "technicalcore.structure.up");
+    }
+
     private FormattedMessage item(Readout.Missing missing) {
         Readout waiting = Readout.simple(
                         BlockKind.MACHINE, "test:press", Access.NOBODY, Set.of(), Readout.State.IDLE, 0, 0, 0)

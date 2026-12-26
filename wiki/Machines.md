@@ -31,7 +31,14 @@ always get in.
 ## The switch
 
 Use a switch to turn it on or off. Crouch and use it to open its page, where its owner can make it private: then only
-the owner can flip it or open it. No screen sets a machine to listen to a switch yet. *Not yet tested in game.*
+the owner can flip it or open it.
+
+A machine's page has two buttons for it. **Runs** goes through always, with signal, without signal and never; a machine
+runs always until you change it. **Switch** opens the list of switches you may use within reach (16 blocks, a server
+setting), nearest first, with where each one is by the compass; "No switch" removes the link. Only who may change the
+machine can set either, and both the machine's owner and the player who chooses must be allowed to use the switch. While
+a machine waits for a switch that is broken, not loaded, out of reach or no longer allowed, it pauses and keeps
+everything. *Not yet tested in game.*
 
 ## Recipes from other mods
 

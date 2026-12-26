@@ -24,11 +24,13 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.function.Predicate;
 import net.ofatech.sciencecore.api.MaterialsApi;
 import net.ofatech.technicalcore.application.addon.AddonLists;
 import net.ofatech.technicalcore.application.machine.MachineActions;
 import net.ofatech.technicalcore.application.machine.MachineActions.Visitor;
+import net.ofatech.technicalcore.application.machine.PlacedBlocks.SwitchChoice;
 import net.ofatech.technicalcore.application.machine.SlotMove;
 import net.ofatech.technicalcore.application.machine.SlotMove.Side;
 import net.ofatech.technicalcore.domain.energy.HeatLoad;
@@ -48,6 +50,8 @@ import net.ofatech.technicalcore.domain.pipe.ContentKind;
 import net.ofatech.technicalcore.domain.ports.system.Log;
 import net.ofatech.technicalcore.domain.result.Result;
 import net.ofatech.technicalcore.domain.rotation.LineSpeed;
+import net.ofatech.technicalcore.domain.signal.Run;
+import net.ofatech.technicalcore.domain.signal.Wiring;
 import net.ofatech.technicalcore.domain.structure.Offset;
 import net.ofatech.technicalcore.domain.structure.Pattern;
 import net.ofatech.technicalcore.domain.structure.Wrong;
@@ -79,7 +83,11 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
     record Subject(MachineActions<ItemStack> actions, BlockPos pos, Item item, ItemContainer container, int inputs) {}
 
     /** What the player sees now, to send only changes. */
-    private record Shown(Readout readout, List<ItemStack> block, List<ItemStack> bag) {}
+    private record Shown(
+            Readout readout, List<ItemStack> block, List<ItemStack> bag, Wiring wiring, List<SwitchChoice> choices) {}
+
+    /** How many switches the list names, nearest first. */
+    private static final int MOST_SWITCHES = 50;
 
     private final Subject subject;
     private final AddonLists lists;
@@ -90,6 +98,8 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
     private Shown shown;
     /** Which channel the face buttons of a machine set. */
     private int channel;
+    /** The switches to choose from, as they were when the list was opened; null while it is closed. */
+    private List<SwitchChoice> choices;
 
     MachinePage(
             PlayerRef player,
@@ -126,6 +136,8 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
         click(events, "#Tier", "Tier", "");
         click(events, "#Mode", "Mode", "");
         click(events, "#Press", "Press", "");
+        click(events, "#Run", "Run", "");
+        click(events, "#Source", "Source", "");
         click(events, "#EmptyBucket", "EmptyBucket", "");
         click(events, "#FillBucket", "FillBucket", "");
         for (String grid : List.of(BLOCK_GRID, BAG_GRID)) {
@@ -141,7 +153,7 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
                     false);
         }
         shown = null;
-        view(ref, store).onSuccess(readout -> draw(commands, events, readout, purse(ref, store)));
+        view(ref, store).onSuccess(readout -> draw(commands, events, readout, wiring(ref, store), purse(ref, store)));
     }
 
     @Override
@@ -215,6 +227,24 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
             case "Tier" -> actions.raiseTier(visitor, seen.tier(), purse);
             case "Mode" -> actions.setMode(visitor, other(seen.mode()));
             case "Press" -> actions.press(visitor);
+            case "Run" ->
+                shown.wiring() == null
+                        ? Result.success()
+                        : actions.setRun(visitor, next(shown.wiring().run()));
+            case "Source" -> {
+                if (choices != null) {
+                    choices = null;
+                    yield Result.success();
+                }
+                var found = actions.switches(visitor);
+                found.onSuccess(list -> choices = list);
+                yield found.map(list -> null);
+            }
+            case "Pick" -> {
+                choices = null;
+                BlockPos chosen = position(event.value);
+                yield chosen == null ? actions.unlink(visitor) : actions.link(visitor, chosen);
+            }
             case "EmptyBucket" -> actions.emptyBucket(visitor, Buckets.all(), purse);
             case "FillBucket" -> actions.fillBucket(visitor, Buckets.all(), purse);
             case "AddUpgrade" -> actions.addUpgrade(visitor, carriedUpgrade(purse), purse);
@@ -273,7 +303,7 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
         }
         UICommandBuilder commands = new UICommandBuilder();
         UIEventBuilder events = new UIEventBuilder();
-        boolean changed = draw(commands, events, now.value(), purse(ref, store));
+        boolean changed = draw(commands, events, now.value(), wiring(ref, store), purse(ref, store));
         if (info != null) {
             commands.set("#Info.TextSpans", info);
         }
@@ -283,10 +313,18 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
         return true;
     }
 
+    /** @return what the machine is set to, or null if this block is not one */
+    private Wiring wiring(Ref<EntityStore> ref, Store<EntityStore> store) {
+        var wiring = subject.actions().wiring(visitor(ref, store));
+        return wiring.isSuccess() ? wiring.value().orElse(null) : null;
+    }
+
     /** @return whether anything is different from what the player sees */
-    private boolean draw(UICommandBuilder commands, UIEventBuilder events, Readout now, HytalePurse purse) {
+    private boolean draw(
+            UICommandBuilder commands, UIEventBuilder events, Readout now, Wiring wiring, HytalePurse purse) {
         List<ItemStack> block = subject.container() == null ? List.of() : stacks(subject.container());
-        Shown next = new Shown(now, block, subject.container() == null ? List.of() : stacks(purse.bag()));
+        Shown next =
+                new Shown(now, block, subject.container() == null ? List.of() : stacks(purse.bag()), wiring, choices);
         Shown before = shown;
         if (next.equals(before)) {
             return false;
@@ -301,7 +339,14 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
         if (before == null || !before.readout().tanks().equals(now.tanks())) {
             drawTanks(commands, now);
         }
-        commands.set("#Items.Visible", subject.container() != null);
+        if (before == null || !Objects.equals(before.wiring(), wiring)) {
+            drawWiring(commands, wiring);
+        }
+        if (before == null || !Objects.equals(before.choices(), choices)) {
+            drawChoices(commands, events);
+        }
+        // The list takes the place of the items, so that the page does not grow past the screen.
+        commands.set("#Items.Visible", subject.container() != null && choices == null);
         // A grid is sent only when its items changed, because that may end a drag.
         if (before == null || !before.block().equals(next.block())) {
             commands.set(BLOCK_GRID + ".Slots", grid(next.block()));
@@ -603,6 +648,98 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
         return Message.translation("technicalcore.ui.raiseTier")
                 .param("tier", now.tier() + 1)
                 .param("price", price);
+    }
+
+    private static void drawWiring(UICommandBuilder commands, Wiring wiring) {
+        commands.set("#Signal.Visible", wiring != null);
+        if (wiring == null) {
+            return;
+        }
+        commands.set(
+                "#Run.TextSpans",
+                Message.translation(
+                        switch (wiring.run()) {
+                            case ALWAYS -> "technicalcore.ui.runAlways";
+                            case WITH_SIGNAL -> "technicalcore.ui.runWithSignal";
+                            case WITHOUT_SIGNAL -> "technicalcore.ui.runWithoutSignal";
+                            case NEVER -> "technicalcore.ui.runNever";
+                        }));
+        BlockPos source = wiring.source();
+        commands.set(
+                "#Source.TextSpans",
+                source == null
+                        ? Message.translation("technicalcore.ui.noSource")
+                        : Message.translation("technicalcore.ui.source").param("place", place(source)));
+    }
+
+    private void drawChoices(UICommandBuilder commands, UIEventBuilder events) {
+        commands.clear("#Choices");
+        commands.set("#Choices.Visible", choices != null);
+        if (choices == null) {
+            return;
+        }
+        choice(commands, events, 0, Message.translation("technicalcore.ui.pickNone"), "");
+        int row = 1;
+        for (SwitchChoice each : choices.stream().limit(MOST_SWITCHES).toList()) {
+            BlockPos at = each.at();
+            BlockPos here = subject.pos();
+            Message text = Message.raw("")
+                    .insert(name(each.type()))
+                    .insert(", ")
+                    .insert(place(new BlockPos(at.x() - here.x(), at.y() - here.y(), at.z() - here.z())));
+            choice(commands, events, row++, text, at.x() + " " + at.y() + " " + at.z());
+        }
+        if (choices.isEmpty()) {
+            commands.append("#Choices", UPGRADE_LAYOUT);
+            commands.set("#Choices[1].TextSpans", Message.translation("technicalcore.ui.noSwitch"));
+            commands.set("#Choices[1].Disabled", true);
+        }
+    }
+
+    private static void choice(UICommandBuilder commands, UIEventBuilder events, int row, Message text, String value) {
+        String button = "#Choices[" + row + "]";
+        commands.append("#Choices", UPGRADE_LAYOUT);
+        commands.set(button + ".TextSpans", text);
+        click(events, button, "Pick", value);
+    }
+
+    /** Where a block is from the machine by the compass, such as "3 north, 1 up". North is towards -z. */
+    static Message place(BlockPos offset) {
+        Message place = Message.raw("");
+        String between = "";
+        for (Message part : new Message[] {
+            part(offset.z(), "technicalcore.ui.south", "technicalcore.ui.north"),
+            part(offset.x(), "technicalcore.ui.east", "technicalcore.ui.west"),
+            part(offset.y(), "technicalcore.structure.up", "technicalcore.structure.down")
+        }) {
+            if (part != null) {
+                place.insert(between).insert(part);
+                between = ", ";
+            }
+        }
+        return place;
+    }
+
+    private static Message part(int blocks, String positive, String negative) {
+        return blocks == 0
+                ? null
+                : Message.translation(blocks < 0 ? negative : positive).param("count", Math.abs(blocks));
+    }
+
+    private static Run next(Run run) {
+        return Run.values()[(run.ordinal() + 1) % Run.values().length];
+    }
+
+    /** @return null for "no switch", and for a value this page did not send */
+    private static BlockPos position(String value) {
+        String[] parts = value == null ? new String[0] : value.split(" ");
+        try {
+            return parts.length == 3
+                    ? new BlockPos(Integer.parseInt(parts[0]), Integer.parseInt(parts[1]), Integer.parseInt(parts[2]))
+                    : null;
+        } catch (NumberFormatException e) {
+            return null;
+        }
     }
 
     private static void drawUpgrades(UICommandBuilder commands, UIEventBuilder events, Readout now) {

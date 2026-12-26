@@ -116,6 +116,21 @@ $C.@PageOverlay {
         Anchor: (Height: 22, Bottom: 4);
       }
 
+      Group #Signal {
+        LayoutMode: Left;
+        Anchor: (Height: 40);
+        Visible: false;
+
+        $C.@SmallSecondaryTextButton #Run { @Text = ""; }
+        $C.@SmallSecondaryTextButton #Source { @Text = ""; }
+      }
+
+      Group #Choices {
+        LayoutMode: TopScrolling;
+        Anchor: (Height: 300);
+        Visible: false;
+      }
+
       Group #Items {
         LayoutMode: Top;
 
