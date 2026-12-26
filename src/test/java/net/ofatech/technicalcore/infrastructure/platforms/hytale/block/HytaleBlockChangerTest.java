@@ -80,6 +80,35 @@ class HytaleBlockChangerTest {
                 .isEqualTo(Site.Land.FORBIDDEN);
     }
 
+    @Test
+    void aSwitchIsUsedOnUnclaimedOwnedTrustedOrOpenLand() {
+        PlayerId player = PlayerId.of(UUID.randomUUID());
+        var them = net.ofatech.controlcore.domain.model.PlayerId.of(player.value());
+        var other = net.ofatech.controlcore.domain.model.PlayerId.of(UUID.randomUUID());
+        Claim theirs = Claim.of("home", "Home", Optional.of(other), new ChunkSpot("world", 0, 0), Instant.EPOCH);
+
+        assertThat(use(player, Optional.empty())).isEqualTo(Site.Land.ALLOWED);
+        assertThat(use(player, Optional.of(ClaimInfo.of(theirs, true)))).isEqualTo(Site.Land.FORBIDDEN);
+        // A stranger is not told the whole claim.
+        assertThat(use(player, Optional.of(ClaimInfo.of(theirs, false)))).isEqualTo(Site.Land.FORBIDDEN);
+        assertThat(use(player, Optional.of(ClaimInfo.of(theirs.open(true), false))))
+                .isEqualTo(Site.Land.ALLOWED);
+        assertThat(use(player, Optional.of(ClaimInfo.of(theirs.ownedBy(Optional.of(them)), true))))
+                .isEqualTo(Site.Land.ALLOWED);
+        for (Trust trust : Trust.values()) {
+            assertThat(use(player, Optional.of(ClaimInfo.of(theirs.trusting(them, Optional.of(trust)), true))))
+                    .isEqualTo(Site.Land.ALLOWED);
+        }
+        // Nothing else is asked, so admin mode cannot let anybody in.
+        assertThat(HytaleBlockChanger.use(
+                        asked(Map.of("problem", Optional.of(ClaimsApi.Problem.USING_COPY))), player, "world", 0, 0))
+                .isEqualTo(Site.Land.UNKNOWN);
+    }
+
+    private static Site.Land use(PlayerId player, Optional<ClaimInfo> there) {
+        return HytaleBlockChanger.use(asked(Map.of("problem", Optional.empty(), "at", there)), player, "world", 0, 0);
+    }
+
     private static Site.Land land(PlayerId owner, Optional<ClaimInfo> there) {
         return HytaleBlockChanger.land(asked(Map.of("problem", Optional.empty(), "at", there)), owner, "world", 0, 0);
     }

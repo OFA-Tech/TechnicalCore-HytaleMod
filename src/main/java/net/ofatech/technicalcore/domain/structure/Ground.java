@@ -19,6 +19,9 @@ public interface Ground {
     /** @return whether {@code owner}, or nobody if null, may build there */
     Site.Land land(PlayerId owner, BlockPos at);
 
+    /** @return whether {@code player} may use a block there, without admin mode */
+    Site.Land use(PlayerId player, BlockPos at);
+
     /** @return false while no claim answer can be trusted, not even an earlier one */
     default boolean claimsReadable() {
         return true;

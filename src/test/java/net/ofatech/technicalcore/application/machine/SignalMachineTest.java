@@ -339,6 +339,74 @@ class SignalMachineTest {
         assertThat(again.values()).doesNotContainKeys("Run", "Signal");
     }
 
+    @Test
+    void theRightToUseTheSwitchIsEnoughWithoutTheRightToBuildThere() {
+        world.buildForbidden.add(OWNER);
+        world.buildForbidden.add(OTHER);
+        press(OWNER);
+
+        assertThat(blocks.link(MACHINE, SWITCH, OTHER)).isTrue();
+        blocks.setRun(MACHINE, Run.WITHOUT_SIGNAL);
+        run(5_000);
+
+        assertThat(host.outputs).containsExactly("bar");
+    }
+
+    @Test
+    void aPrivateSwitchIsLinkedOnlyByItsOwnerForHisOwnMachine() {
+        press(OWNER);
+        closedBlockAtTheSwitch(OTHER);
+        assertThat(link(SWITCH)).isFalse();
+        assertThat(blocks.link(MACHINE, SWITCH, OTHER)).isFalse();
+
+        blocks.own(SWITCH, OWNER);
+        blocks.setPrivate(SWITCH, true);
+
+        assertThat(blocks.link(MACHINE, SWITCH, OTHER)).isFalse();
+        assertThat(link(SWITCH)).isTrue();
+    }
+
+    @Test
+    void aSwitchSomebodyElseMadePrivateLaterStopsCounting() {
+        closedBlockAtTheSwitch(OTHER);
+        blocks.setPrivate(SWITCH, false);
+        linked(Run.WITH_SIGNAL);
+        run(1_000);
+
+        blocks.setPrivate(SWITCH, true);
+        run(5_000);
+
+        assertThat(host.outputs).isEmpty();
+        assertThat(readout().reason()).isEqualTo("technicalcore.signal.unknown");
+    }
+
+    @Test
+    void onlyWhoMayChangeTheMachineSetsItsSignals() {
+        press(OWNER);
+        var actions = new MachineActions<>(blocks, MACHINE);
+        var stranger = new MachineActions.Visitor(OTHER, false, 1, 5);
+        var owner = new MachineActions.Visitor(OWNER, false, 1, 5);
+
+        assertThat(actions.setRun(stranger, Run.NEVER).error().code()).isEqualTo("Machine.NotOwner");
+        assertThat(actions.link(stranger, SWITCH).error().code()).isEqualTo("Machine.NotOwner");
+        assertThat(actions.link(owner, SWITCH).isSuccess()).isTrue();
+        assertThat(actions.unlink(stranger).error().code()).isEqualTo("Machine.NotOwner");
+        assertThat(actions.setRun(owner, Run.WITH_SIGNAL).isSuccess()).isTrue();
+        run(5_000);
+        assertThat(readout().reason()).isEqualTo("technicalcore.signal.waits");
+
+        assertThat(actions.unlink(owner).isSuccess()).isTrue();
+        run(100);
+        assertThat(readout().reason()).isEqualTo("technicalcore.signal.unknown");
+        assertThat(actions.link(owner, new BlockPos(0, 0, -30)).error().code()).isEqualTo("Signal.NotASwitch");
+    }
+
+    private void closedBlockAtTheSwitch(PlayerId owner) {
+        blocks.load(SWITCH, BlockKind.LINE, "test:cable", null, Face.EAST, new PlacedBlocksTest.Host());
+        blocks.own(SWITCH, owner);
+        blocks.setPrivate(SWITCH, true);
+    }
+
     private PlacedBlocks<String> grid() {
         return new PlacedBlocks<>("world", "", lists, new PlacedBlocksTest.TextItems(), new DomainEventBus(log), log);
     }
@@ -398,6 +466,7 @@ class SignalMachineTest {
     private static final class World implements Ground {
         private final Map<BlockPos, Signal> on = new java.util.HashMap<>();
         private final Set<PlayerId> forbidden = new java.util.HashSet<>();
+        private final Set<PlayerId> buildForbidden = new java.util.HashSet<>();
         private boolean unreadable;
         private long changes;
         private long claimChanges;
@@ -421,8 +490,13 @@ class SignalMachineTest {
 
         @Override
         public Site.Land land(PlayerId owner, BlockPos at) {
+            return buildForbidden.contains(owner) ? Site.Land.FORBIDDEN : Site.Land.ALLOWED;
+        }
+
+        @Override
+        public Site.Land use(PlayerId player, BlockPos at) {
             asks++;
-            return forbidden.contains(owner) ? Site.Land.FORBIDDEN : Site.Land.ALLOWED;
+            return forbidden.contains(player) ? Site.Land.FORBIDDEN : Site.Land.ALLOWED;
         }
 
         @Override

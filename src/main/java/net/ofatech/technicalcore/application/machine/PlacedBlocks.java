@@ -1397,7 +1397,7 @@ public final class PlacedBlocks<S> {
                 return Signal.UNKNOWN;
             }
             BlockPos source = new BlockPos(pos.x() + offset.x(), pos.y() + offset.y(), pos.z() + offset.z());
-            if (!inReach(pos, source)) {
+            if (!inReach(pos, source) || !mayListen(source, owner)) {
                 forgetSignal();
                 return Signal.UNKNOWN;
             }
@@ -1406,7 +1406,7 @@ public final class PlacedBlocks<S> {
                 // The first wait is shorter by a different amount for each block, so they do not all ask together.
                 landAt = clock + (heardLand == null ? 1 + Math.floorMod(pos.hashCode(), CHECK_MILLIS) : CHECK_MILLIS);
                 heardClaims = claims;
-                heardLand = ground.land(owner, source);
+                heardLand = ground.use(owner, source);
             }
             if (heardLand != Site.Land.ALLOWED) {
                 heard = null;
@@ -3602,7 +3602,7 @@ public final class PlacedBlocks<S> {
     }
 
     /** @return whether there is a working machine here */
-    public boolean setRun(BlockPos pos, Run run) {
+    boolean setRun(BlockPos pos, Run run) {
         Block<S> block = blocks.get(pos);
         if (block == null || !(block.body instanceof MachineBody machine)) {
             return false;
@@ -3618,7 +3618,7 @@ public final class PlacedBlocks<S> {
      * @param by the player who chose it, who must be allowed to use it just as the machine's owner must
      * @return whether it listens now
      */
-    public boolean link(BlockPos pos, BlockPos source, PlayerId by) {
+    boolean link(BlockPos pos, BlockPos source, PlayerId by) {
         Block<S> block = blocks.get(pos);
         if (block == null || !(block.body instanceof MachineBody machine) || by == null) {
             return false;
@@ -3630,8 +3630,10 @@ public final class PlacedBlocks<S> {
                 || !ground.claimsReadable()
                 || !inReach(pos, source)
                 || ground.signal(source) == Signal.UNKNOWN
-                || ground.land(owner, source) != Site.Land.ALLOWED
-                || ground.land(by, source) != Site.Land.ALLOWED) {
+                || !mayListen(source, owner)
+                || !mayListen(source, by)
+                || ground.use(owner, source) != Site.Land.ALLOWED
+                || ground.use(by, source) != Site.Land.ALLOWED) {
             return false;
         }
         machine.wire(pos, block, new BlockPos(source.x() - pos.x(), source.y() - pos.y(), source.z() - pos.z()));
@@ -3639,13 +3641,19 @@ public final class PlacedBlocks<S> {
     }
 
     /** @return whether there is a machine here, which now listens to no switch */
-    public boolean unlink(BlockPos pos) {
+    boolean unlink(BlockPos pos) {
         Block<S> block = blocks.get(pos);
         if (block == null || !(block.body instanceof MachineBody machine)) {
             return false;
         }
         machine.wire(pos, block, null);
         return true;
+    }
+
+    /** A private block is its owner's alone: no admin and nobody trusted in the claim. */
+    private boolean mayListen(BlockPos source, PlayerId player) {
+        Access access = access(source);
+        return !access.closed() || player.equals(access.owner());
     }
 
     private boolean inReach(BlockPos from, BlockPos to) {

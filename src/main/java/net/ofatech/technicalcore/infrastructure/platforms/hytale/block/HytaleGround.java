@@ -73,6 +73,17 @@ final class HytaleGround implements Ground {
                         ControlCoreApi.get().claims(), owner, grid.getWorld().getName(), at.x(), at.z()));
     }
 
+    @Override
+    public Site.Land use(PlayerId player, BlockPos at) {
+        if (!grid.isMainChunkGrid()) {
+            return Site.Land.UNKNOWN;
+        }
+        return ask(
+                at,
+                () -> HytaleBlockChanger.use(
+                        ControlCoreApi.get().claims(), player, grid.getWorld().getName(), at.x(), at.z()));
+    }
+
     /** A question that fails answers "can't tell", and is logged once until one works again. */
     Site.Land ask(BlockPos at, Supplier<Site.Land> question) {
         try {

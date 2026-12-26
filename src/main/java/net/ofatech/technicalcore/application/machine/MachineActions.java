@@ -17,6 +17,7 @@ import net.ofatech.technicalcore.domain.pipe.FaceMode;
 import net.ofatech.technicalcore.domain.pipe.PipeFace;
 import net.ofatech.technicalcore.domain.result.Error;
 import net.ofatech.technicalcore.domain.result.Result;
+import net.ofatech.technicalcore.domain.signal.Run;
 
 /**
  * What a player can do with one block. Made when its screen opens; every call checks everything again, because the screen
@@ -80,6 +81,23 @@ public final class MachineActions<S> {
             }
             return blocks.setPrivate(pos, closed) ? Result.success() : off();
         });
+    }
+
+    public Result<Void> setRun(Visitor visitor, Run run) {
+        return change(visitor, () -> blocks.setRun(pos, run) ? Result.success() : off());
+    }
+
+    /** Both the machine's owner and the visitor must be allowed to use the switch. */
+    public Result<Void> link(Visitor visitor, BlockPos source) {
+        return change(
+                visitor,
+                () -> blocks.link(pos, source, visitor.player())
+                        ? Result.success()
+                        : Result.failure(Error.conflict("Signal.NotASwitch", "No switch there that you may use")));
+    }
+
+    public Result<Void> unlink(Visitor visitor) {
+        return change(visitor, () -> blocks.unlink(pos) ? Result.success() : off());
     }
 
     public Result<Void> setMode(Visitor visitor, Readout.Mode mode) {

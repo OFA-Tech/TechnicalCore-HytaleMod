@@ -158,6 +158,24 @@ final class HytaleBlockChanger implements BlockChanger<ItemStack> {
         return may ? Site.Land.ALLOWED : Site.Land.FORBIDDEN;
     }
 
+    /** Like {@link #land}, for using a block: trust to use or to build is enough, and so is open land. */
+    static Site.Land use(ClaimsApi claims, PlayerId player, String world, int x, int z) {
+        if (!claimsReadable(claims)) {
+            return Site.Land.UNKNOWN;
+        }
+        var there = claims.at(world, x, z);
+        if (there.isEmpty() || there.get().openToUse()) {
+            return Site.Land.ALLOWED;
+        }
+        var them = their(player);
+        boolean may = there.get().owner().equals(Optional.of(them))
+                || there.get()
+                        .full()
+                        .map(claim -> claim.trusted().containsKey(them))
+                        .orElse(false);
+        return may ? Site.Land.ALLOWED : Site.Land.FORBIDDEN;
+    }
+
     @Override
     public Result<Break<ItemStack>> prepareBreak(String modId, PlayerId owner, BlockPos machine, BlockPos at) {
         var prepared = changes.prepareBreak(actor(modId, owner, machine), spot(at));

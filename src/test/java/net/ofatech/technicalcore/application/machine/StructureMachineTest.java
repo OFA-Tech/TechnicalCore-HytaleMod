@@ -423,5 +423,10 @@ class StructureMachineTest {
         public Site.Land land(PlayerId owner, BlockPos at) {
             return unclaimable.contains(at) ? Site.Land.UNKNOWN : Site.Land.ALLOWED;
         }
+
+        @Override
+        public Site.Land use(PlayerId player, BlockPos at) {
+            return Site.Land.ALLOWED;
+        }
     }
 }
