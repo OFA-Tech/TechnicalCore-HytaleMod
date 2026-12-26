@@ -49,6 +49,7 @@ import net.ofatech.technicalcore.fakes.RecordingLog;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /** A machine that runs by the signal of a switch three blocks north of it. It faces east. */
 class SignalMachineTest {
@@ -57,6 +58,7 @@ class SignalMachineTest {
     private static final BlockPos SWITCH = new BlockPos(0, 0, -3);
     private static final PlayerId OWNER = PlayerId.of(new UUID(1, 2));
     private static final PlayerId OTHER = PlayerId.of(new UUID(3, 4));
+    private static final PlayerId FRIEND = PlayerId.of(new UUID(5, 6));
 
     private final RecordingLog log = new RecordingLog();
     private final AddonLists lists = new AddonLists(new FakeClashes(), log);
@@ -628,6 +630,31 @@ class SignalMachineTest {
         load(blocks.replace(MACHINE, BlockKind.MACHINE, "test:press", whole));
 
         assertDropped();
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void aMachinePickedUpWithItsAddonGoneBelongsToWhoPlacesItAndKeepsTheListOnlyForItsOwner(boolean addonBack) {
+        press(OWNER);
+        SavedData whole =
+                MachineFormats.withAccess(blocks.unload(MACHINE), new Access(OWNER, true).withTrusted(Set.of(FRIEND)));
+        if (!addonBack) {
+            blocks = new PlacedBlocks<>(
+                    "world",
+                    "",
+                    new AddonLists(new FakeClashes(), log),
+                    new PlacedBlocksTest.TextItems(),
+                    new DomainEventBus(log),
+                    log);
+        }
+
+        place(whole, OTHER);
+        assertThat(blocks.access(MACHINE)).isEqualTo(new Access(OTHER, false));
+        SavedData theirs = blocks.unload(MACHINE);
+        assertThat(MachineFormats.access(theirs.values(), false).owner()).isEqualTo(OTHER);
+
+        place(whole, OWNER);
+        assertThat(blocks.access(MACHINE)).isEqualTo(new Access(OWNER, false).withTrusted(Set.of(FRIEND)));
     }
 
     private void assertDropped() {

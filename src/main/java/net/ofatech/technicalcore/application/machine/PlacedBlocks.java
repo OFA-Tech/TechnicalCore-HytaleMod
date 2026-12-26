@@ -3925,6 +3925,19 @@ public final class PlacedBlocks<S> {
             next = new SavedData(next.version(), values);
             tellSwitchDropped(old);
         }
+        // Such an item also still names its old owner. Other kinds get the placer below.
+        if (kind == BlockKind.MACHINE
+                && old.access.owner() != null
+                && next != null
+                && next.values().containsKey("Owner")) {
+            PlayerId placer = old.access.owner();
+            Access listed = MachineFormats.access(next.values(), false);
+            Access access = new Access(placer, false);
+            if (placer.equals(listed.owner())) {
+                access = access.withTrusted(listed.trusted());
+            }
+            next = MachineFormats.withAccess(next, access);
+        }
         if (next == null || kind == BlockKind.LINE) {
             return carry(kind, unload(pos), next);
         }
