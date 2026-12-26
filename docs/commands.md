@@ -31,3 +31,7 @@ Only on a test server with the probe installed: **Ctrl+F**, **Mod Hub**, card **
 | `/tcprobe cost <on> [--world]` | Same card | **Measure: on** / **off** |
 | `/tcprobe fill <x y z> [--world]` | Same card | **Place** + Save, **Fill area** (press twice) |
 | `/tcprobe around <x y z> [--world]` | Same card | **Place** + Save, **Show around** |
+| `/tcprobe ship` | Same card | **Ship: list** |
+| `/tcprobe ship make <word>` | Same card | **Write** = `throwaway` + Save, **Ship: make** (**World** on "My world") |
+| `/tcprobe ship move <blocks> [--world]` | Same card | **Write** = blocks + Save, **World**, **Ship: move** |
+| `/tcprobe ship remove [--world]` | Same card | **World**, **Ship: remove** |

@@ -46,6 +46,29 @@ Use a new test world. A player needs operator rights.
 
 An empty server keeps ticking its world and unloads areas (seen on 2026-12-24).
 
+## The moving-block probe (TC-195, test T1)
+
+Makes a second block grid tied to an entity: a 5x5 stone floor with a post in one corner and a chest in another.
+The design and what each failure would mean are in `plans/designs/moving-blocks-t1.md`. Nothing has been run.
+
+**Use a new world that may be destroyed.** The server marks every part of the grid never to be saved, but that is
+source reading: step 6 is what proves it. Before step 1, note what stands at blocks 0 to 31 (x and z).
+
+`<world>` is the world's name: `default` on a new server. In game, type the commands with a `/` in front; in the
+server console, without.
+
+| # | Type | Pass |
+|---|---|---|
+| 1 | In game: `/tcprobe ship make throwaway` | A floor and the name "TCProbe ship" appear 10 blocks ahead; the log says `Ship grid asked for column 0 0` |
+| 2 | Nothing: jump onto the floor and walk | You stand and walk, no pull-back, no damage |
+| 3 | Stand still on it; in game: `/tcprobe ship move 20` | You travel with it, 20 blocks east in 20 seconds |
+| 4 | Nothing: open the chest, place and break a block on the floor | All three work |
+| 5 | Stand on it, leave the game. In the server console: `tcprobe ship move 20 --world=<world>`. Wait 20 seconds, join again | Write down where you appear (expected: left behind) |
+| 6 | In the console: `tcprobe ship remove --world=<world>`. Stop the server, start it, visit blocks 0 to 31 | No ship, and the world there is as it was |
+
+If the console says `No ship in this world` in step 5, or the log says `The ship's entity is gone without a remove
+command`, write that down: it is a result too, not a failed step.
+
 ## Checks
 
 ### 1. Block data survives unloading and a restart

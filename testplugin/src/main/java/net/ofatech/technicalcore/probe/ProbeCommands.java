@@ -55,6 +55,7 @@ final class ProbeCommands extends AbstractCommandCollection {
         addSubCommand(new Cost());
         addSubCommand(new Fill());
         addSubCommand(new Around());
+        addSubCommand(new ShipCommands());
     }
 
     private static ProbeBlock find(CommandContext context, ChunkStore chunks, Ref<ChunkStore> section, int x, int y, int z) {

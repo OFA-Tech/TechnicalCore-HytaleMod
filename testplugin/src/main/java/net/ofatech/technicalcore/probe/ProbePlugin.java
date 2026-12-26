@@ -30,6 +30,7 @@ public final class ProbePlugin extends JavaPlugin {
         getChunkStoreRegistry().registerSystem(new ProbeSystems.Unloading());
         getChunkStoreRegistry().registerSystem(new ProbeCost());
         getEntityStoreRegistry().registerSystem(new ProbeSystems.DenyPlace());
+        getEntityStoreRegistry().registerSystem(new ShipCommands.Sailing());
         getEventRegistry().register((short) (ShutdownEvent.SHUTDOWN_WORLDS - 1), ShutdownEvent.class, event -> markStop());
         getCommandRegistry().registerCommand(new ProbeCommands());
         var probe = new ProbeScreen(

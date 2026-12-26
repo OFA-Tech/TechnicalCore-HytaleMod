@@ -91,7 +91,7 @@ final class ProbeScreen {
         worldNames.get().forEach(name -> options.put(name, Text.of(name)));
         List<HubElement> elements = new ArrayList<>();
         elements.add(HubElement.Field.of("place", Text.of("Place: X Y Z"), places.getOrDefault(player, ""), 40));
-        elements.add(HubElement.Field.of("values", Text.of("Write: energy burn"), values.getOrDefault(player, ""), 30));
+        elements.add(HubElement.Field.of("values", Text.of("Write: energy burn. Ship: the word, or blocks"), values.getOrDefault(player, ""), 30));
         elements.add(HubElement.Dropdown.of("world", Text.of("World"), worlds.getOrDefault(player, ""), options));
         int row = 0;
         for (List<String> labels : chunks(List.copyOf(BUTTONS.keySet()), 3)) {
@@ -134,6 +134,10 @@ final class ProbeScreen {
         buttons.put("Measure: off", "tcprobe cost false");
         buttons.put("Fill area", "tcprobe fill {place}");
         buttons.put("Show around", "tcprobe around {place}");
+        buttons.put("Ship: list", "tcprobe ship");
+        buttons.put("Ship: make", "tcprobe ship make {values}");
+        buttons.put("Ship: move", "tcprobe ship move {values}");
+        buttons.put("Ship: remove", "tcprobe ship remove");
         return buttons;
     }
 }

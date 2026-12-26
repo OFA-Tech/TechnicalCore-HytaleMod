@@ -30,9 +30,10 @@ class ProbeScreenTest {
             if (words.size() == 1) {
                 continue; // the bare /tcprobe only lists its subcommands
             }
+            String typed = command.substring(1).split(" [<\\[]")[0];
             assertThat(ProbeScreen.BUTTONS.values())
                     .as(command)
-                    .anyMatch(line -> (line + " ").startsWith("tcprobe " + words.get(1) + " "));
+                    .anyMatch(line -> (line + " ").startsWith(typed + " "));
         }
     }
 
@@ -68,6 +69,6 @@ class ProbeScreenTest {
                 .forEach(name -> line.append(" [--").append(name).append(']'));
         into.add(line.toString());
         command.getVariantCommands().forEach(variant -> walk(parent, variant, into));
-        command.getSubCommands().values().forEach(sub -> walk("/" + command.getName(), sub, into));
+        command.getSubCommands().values().forEach(sub -> walk(parent.isEmpty() ? "/" + command.getName() : parent + " " + command.getName(), sub, into));
     }
 }
