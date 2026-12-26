@@ -17,10 +17,13 @@ import com.hypixel.hytale.server.core.universe.Universe;
 import com.hypixel.hytale.server.core.universe.world.storage.ChunkGrid;
 import com.hypixel.hytale.server.core.universe.world.storage.ChunkStore;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.machine.Access;
 import net.ofatech.technicalcore.domain.model.PlayerId;
 import net.ofatech.technicalcore.domain.ports.game.Permissions;
+import net.ofatech.technicalcore.domain.result.Error;
 import net.ofatech.technicalcore.domain.result.Result;
 import net.ofatech.technicalcore.infrastructure.platforms.hytale.mapping.Messages;
 import org.joml.Vector3i;
@@ -34,6 +37,23 @@ final class GuardSystems {
         return access.breakBlock(player, player != null && permissions.has(player, adminPermission));
     }
 
+    /** @param tell only for a player who was refused */
+    static boolean refuses(Result<Void> allowed, PlayerId player, BiConsumer<PlayerId, Error> tell) {
+        if (allowed.isFailure() && player != null) {
+            tell.accept(player, allowed.error());
+        }
+        return allowed.isFailure();
+    }
+
+    /** A refused placer is not learnt, or a stranger would own what stands there. */
+    static void placing(boolean refused, PlayerId player, Runnable cancel, Consumer<PlayerId> learn) {
+        if (refused) {
+            cancel.run();
+        } else if (player != null) {
+            learn.accept(player);
+        }
+    }
+
     /** Asks the rule of the block itself. */
     record Guard(ResourceType<ChunkStore, WorldBlocks> worldBlocks, Permissions permissions, String adminPermission) {
 
@@ -41,13 +61,14 @@ final class GuardSystems {
         boolean refuses(Store<EntityStore> store, ChunkGrid grid, Vector3i at, PlayerId player) {
             Result<Void> allowed =
                     allowed(grid(store, grid).blocks().access(position(at)), player, permissions, adminPermission);
-            if (allowed.isFailure() && player != null) {
-                PlayerRef ref = Universe.get().getPlayer(player.value());
-                if (ref != null) {
-                    ref.sendMessage(Messages.error(allowed.error()));
-                }
+            return GuardSystems.refuses(allowed, player, Guard::tell);
+        }
+
+        private static void tell(PlayerId player, Error why) {
+            PlayerRef ref = Universe.get().getPlayer(player.value());
+            if (ref != null) {
+                ref.sendMessage(Messages.error(why));
             }
-            return allowed.isFailure();
         }
 
         WorldBlocks.Grid grid(Store<EntityStore> store, ChunkGrid grid) {
@@ -159,11 +180,12 @@ final class GuardSystems {
                 CommandBuffer<EntityStore> buffer,
                 PlaceBlockEvent event) {
             PlayerId player = player(chunk, index);
-            if (guard.refuses(store, event.getChunkGrid(), event.getTargetBlock(), player)) {
-                event.setCancelled(true);
-            } else if (player != null) {
-                guard.grid(store, event.getChunkGrid()).placing(position(event.getTargetBlock()), player);
-            }
+            GuardSystems.placing(
+                    guard.refuses(store, event.getChunkGrid(), event.getTargetBlock(), player),
+                    player,
+                    () -> event.setCancelled(true),
+                    placer ->
+                            guard.grid(store, event.getChunkGrid()).placing(position(event.getTargetBlock()), placer));
         }
     }
 

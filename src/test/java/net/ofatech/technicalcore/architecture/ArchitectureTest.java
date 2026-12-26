@@ -16,7 +16,13 @@ import com.tngtech.archunit.lang.ArchCondition;
 import com.tngtech.archunit.lang.ArchRule;
 import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
+import java.lang.reflect.Method;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+import net.ofatech.technicalcore.api.TechnicalCoreApi;
 import net.ofatech.technicalcore.application.component.FeatureModule;
 import net.ofatech.technicalcore.application.component.ModCommand;
 import net.ofatech.technicalcore.application.component.ModEventHandler;
@@ -167,6 +173,62 @@ class ArchitectureTest {
             .should()
             .callMethodWhere(
                     DescribedPredicate.describe("a Hytale method that writes a block", ArchitectureTest::writesABlock));
+
+    /** What our blocks do an addon's can do too. The two names beyond the API carry admin settings, not blocks. */
+    @ArchTest
+    static final ArchRule ourOwnBlocksUseOnlyWhatAnAddonHas =
+            classes().that(areOurOwnBlocks()).should(useOnlyWhatAnAddonHas());
+
+    /** A system nobody makes is never registered, so a guard would be missing without a sign. */
+    @ArchTest
+    static final ArchRule everyHytaleSystemIsMade = classes()
+            .that()
+            .areAssignableTo("com.hypixel.hytale.component.system.ISystem")
+            .and()
+            .doNotHaveModifier(JavaModifier.ABSTRACT)
+            .should(new ArchCondition<JavaClass>("be made somewhere") {
+                @Override
+                public void check(JavaClass javaClass, ConditionEvents events) {
+                    if (javaClass.getConstructorCallsToSelf().isEmpty()) {
+                        events.add(SimpleConditionEvent.violated(javaClass, javaClass.getName() + " is never made"));
+                    }
+                }
+            });
+
+    private static DescribedPredicate<JavaClass> areOurOwnBlocks() {
+        return DescribedPredicate.describe(
+                "are our own blocks",
+                javaClass -> javaClass.getName().matches(".*\\.application\\.machine\\.Own(Blocks|Rules)(\\$.*)?"));
+    }
+
+    private static ArchCondition<JavaClass> useOnlyWhatAnAddonHas() {
+        Set<String> classes =
+                Set.of("OwnBlocks", "OwnRules", "AddonLists", "PipeRules", "FeatureModule", "ModuleContext");
+        Set<String> calls = Stream.concat(
+                        Arrays.stream(TechnicalCoreApi.class.getMethods()).map(Method::getName),
+                        Stream.of("pipeRules", "signalReach"))
+                .collect(Collectors.toSet());
+        return new ArchCondition<>("use only what an addon has") {
+            @Override
+            public void check(JavaClass javaClass, ConditionEvents events) {
+                javaClass.getDirectDependenciesFromSelf().forEach(dependency -> {
+                    JavaClass target = dependency.getTargetClass().getBaseComponentType();
+                    if (target.getPackageName().startsWith(ROOT + ".application")
+                            && !classes.contains(target.getName().replaceAll(".*\\.|\\$.*", ""))) {
+                        events.add(SimpleConditionEvent.violated(javaClass, dependency.getDescription()));
+                    }
+                });
+                Stream.concat(
+                                javaClass.getMethodCallsFromSelf().stream(),
+                                javaClass.getMethodReferencesFromSelf().stream())
+                        .filter(access ->
+                                access.getTargetOwner().getSimpleName().equals("AddonLists")
+                                        && !calls.contains(access.getName()))
+                        .forEach(access ->
+                                events.add(SimpleConditionEvent.violated(javaClass, access.getDescription())));
+            }
+        };
+    }
 
     private static boolean writesABlock(JavaMethodCall call) {
         String owner = call.getTargetOwner().getName();
