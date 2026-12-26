@@ -302,6 +302,10 @@ final class HytaleBlockHost implements BlockHost<ItemStack> {
         var box = new PipeBox(found.block(), found.items());
         int size = found.items().getCapacity();
         OwnBlock own = found.own();
+        if (found.furnace() != null) {
+            var slots = found.furnace();
+            return new Neighbour(PipeSlots.furnace(items, box, slots.fuel(), slots.inputs(), size), found.pos(), false);
+        }
         return own == null
                 ? new Neighbour(PipeSlots.chest(items, box, size), found.pos(), false)
                 : new Neighbour(

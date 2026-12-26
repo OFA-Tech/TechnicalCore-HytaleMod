@@ -769,6 +769,36 @@ class PipeSlotsTest {
     }
 
     @Test
+    void aFurnaceIsFilledInItsFuelAndInputSlotsAndGivesOnlyItsResults() {
+        // One fuel slot, two input slots, one result slot.
+        Box box = new Box(null, null, null, stack("bar", 2));
+        PipeSlots<Stack> furnace = PipeSlots.furnace(items, box, 1, 2, 4);
+        assertThat(furnace.slots()).isEqualTo(1);
+        assertThat(furnace.offered(0)).isEqualTo("bar");
+
+        Box chest = new Box(stack("ore", 4), null);
+        box.locked.add(0); // the fuel slot takes no ore
+        assertThat(chest(chest).move(0, 4, furnace)).isEqualTo(4);
+        assertThat(furnace.move(0, 8, chest(chest))).isEqualTo(2);
+
+        assertThat(box.slots).containsExactly(null, stack("ore", 4), null, null);
+        assertThat(chest.slots).containsExactly(stack("bar", 2), null);
+    }
+
+    @Test
+    void whatBurnsAndIsAnIngredientGetsAFuelSlotAndOneInputSlot() {
+        Box box = new Box(null, null, null, null);
+        Box chest = new Box(stack("wood", 10), stack("wood", 10), stack("wood", 10));
+        PipeSlots<Stack> furnace = PipeSlots.furnace(items, box, 1, 2, 4);
+
+        assertThat(chest(chest).move(0, 10, furnace)).isEqualTo(10);
+        assertThat(chest(chest).move(1, 10, furnace)).isEqualTo(10);
+        assertThat(chest(chest).move(2, 10, furnace)).isZero();
+
+        assertThat(box.slots).containsExactly(stack("wood", 10), stack("wood", 10), null, null);
+    }
+
+    @Test
     void aSlotThatRefusesIsSkipped() {
         Box from = new Box(stack("ore", 5));
         Box to = new Box(null, null);

@@ -33,6 +33,9 @@ public final class PipeSlots<S> implements Container {
     private final ItemStacks<S> items;
     private final Box<S> box;
     private final int inputs;
+    /** How many of the input slots, from the first, are for fuel. An item may hold one of those and one other. */
+    private final int fuel;
+
     private final int firstOutput;
     private final int size;
     private final Predicate<S> accepts;
@@ -44,6 +47,7 @@ public final class PipeSlots<S> implements Container {
     private PipeSlots(
             ItemStacks<S> items,
             Box<S> box,
+            int fuel,
             int inputs,
             int firstOutput,
             int size,
@@ -52,6 +56,7 @@ public final class PipeSlots<S> implements Container {
             BiPredicate<S, List<S>> starts) {
         this.items = items;
         this.box = box;
+        this.fuel = fuel;
         this.inputs = inputs;
         this.firstOutput = firstOutput;
         this.size = size;
@@ -62,7 +67,7 @@ public final class PipeSlots<S> implements Container {
 
     /** Takes and gives in every slot. */
     public static <S> PipeSlots<S> chest(ItemStacks<S> items, Box<S> box, int size) {
-        return new PipeSlots<>(items, box, size, 0, size, stack -> true, false, (stack, present) -> true);
+        return new PipeSlots<>(items, box, 0, size, 0, size, stack -> true, false, (stack, present) -> true);
     }
 
     /**
@@ -78,7 +83,16 @@ public final class PipeSlots<S> implements Container {
             int size,
             Predicate<S> accepts,
             BiPredicate<S, List<S>> starts) {
-        return new PipeSlots<>(items, box, inputs, inputs, size, accepts, true, starts);
+        return new PipeSlots<>(items, box, 0, inputs, inputs, size, accepts, true, starts);
+    }
+
+    /**
+     * A furnace of the game: fuel slots, then input slots, then results. The furnace's own slot filters say what
+     * each takes.
+     */
+    public static <S> PipeSlots<S> furnace(ItemStacks<S> items, Box<S> box, int fuel, int inputs, int size) {
+        return new PipeSlots<>(
+                items, box, fuel, fuel + inputs, fuel + inputs, size, stack -> true, true, (stack, present) -> true);
     }
 
     public static <S> PipeSlots<S> machine(
@@ -136,8 +150,9 @@ public final class PipeSlots<S> implements Container {
         return most - left + fill(from, left, to, true);
     }
 
-    private boolean hasInput(String id) {
-        return IntStream.range(0, inputs)
+    /** @return whether the item already lies in another slot of the same group as the target */
+    private boolean hasInput(String id, int target) {
+        return IntStream.range(target < fuel ? 0 : fuel, target < fuel ? fuel : inputs)
                 .mapToObj(box::get)
                 .anyMatch(stack -> stack != null && items.id(stack).equals(id));
     }
@@ -157,11 +172,10 @@ public final class PipeSlots<S> implements Container {
             if (stack == null) {
                 break;
             }
-            if (empty && to.oneSlotEach && to.hasInput(items.id(stack))) {
-                break;
-            }
             S there = to.box.get(target);
-            if (empty != (there == null) || (there != null && !items.same(stack, there))) {
+            if (empty != (there == null)
+                    || (there != null && !items.same(stack, there))
+                    || (empty && to.oneSlotEach && to.hasInput(items.id(stack), target))) {
                 continue;
             }
             // Asked for each new slot, because what lies there changes during a pass.

@@ -65,7 +65,7 @@
 - Steam, not tested in the game yet: a boiler that turns water into steam with heat, and a steam engine and a steam
   turbine that turn a shaft with it. Steam carries its energy through pipes and tanks. Their models are placeholders.
 - Pipes for items, not tested in the game yet: each side of a pipe joins other pipes, pulls, pushes or is closed, with
-  a filter of up to 9 items. They work with Hytale's chests and our machines. Admins can stop pipes from taking items
+  a filter of up to 9 items. They work with Hytale's chests, Hytale's furnace (fuel and ore in, results out; you still switch the furnace on yourself) and our machines. Admins can stop pipes from taking items
   out of chests, and protection mods can refuse every move.
 - A tank for one liquid, not tested in the game yet: pipes move liquids between tanks, and its page fills and
   empties water buckets. Its item keeps the liquid when it is broken.

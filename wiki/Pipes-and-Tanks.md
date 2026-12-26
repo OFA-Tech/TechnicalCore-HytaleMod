@@ -2,7 +2,7 @@
 
 *Not yet tested in game.*
 
-A **pipe** moves items, liquids and gases between chests, machines and tanks. Use it to choose what each side does:
+A **pipe** moves items, liquids and gases between chests, Hytale's furnace, machines and tanks. Use it to choose what each side does:
 joins pipes, pulls, pushes or closed. A side can have a **filter** of up to 9 items. A full bucket in your hand adds
 its liquid to a filter.
 
@@ -15,7 +15,9 @@ its liquid to a filter.
 
 - By default a pipe moves 8 items, or 1,000 L or kg, per second for each pulling side.
 - A **tank** holds 16,000 L of one liquid and keeps it as an item.
-- Admins can stop pipes from taking items out of chests. See [Settings](Settings).
+- A pipe that pushes into **Hytale's furnace** puts fuel in its fuel slot and the rest in its input slots; one that
+  pulls takes only results. The pipe does not switch the furnace on: do that in the furnace, again after it ran dry.
+- Admins can stop pipes from taking items out of chests (and results out of furnaces). See [Settings](Settings).
 - Chests have no owner. A pipe at the edge of protected land can empty one inside it if your protection mod does not
   answer for pipes.
 - There is no gas tank block yet. Gases move through pipes between blocks that other mods add.
