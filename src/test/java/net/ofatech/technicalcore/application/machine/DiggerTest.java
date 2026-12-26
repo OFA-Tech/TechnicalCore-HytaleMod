@@ -179,6 +179,58 @@ class DiggerTest {
     }
 
     @Test
+    void aPlaceWhoseChunkCannotBeReadAfterwardsLosesTheItem() {
+        build(Action.PLACE);
+        host.inputs.add("rock");
+        world.throwing = true;
+        world.spotAfterPlace = Spot.NOT_LOADED;
+
+        run(1_500);
+
+        assertThat(host.inputs).isEmpty();
+        assertThat(log.lines).anyMatch(line -> line.contains("could not tell"));
+    }
+
+    @Test
+    void aLargeBlockWithOnePlaceFilledCountsAsPlaced() {
+        build(Action.PLACE);
+        host.inputs.add("rock");
+        world.large.put(AHEAD, Set.of(AHEAD, at(4)));
+        world.throwingAfter = true;
+
+        run(1_050);
+
+        assertThat(host.inputs).isEmpty();
+        assertThat(log.lines).anyMatch(line -> line.contains("and then failed"));
+    }
+
+    @Test
+    void aFailedLookCostsNothingAndIsLoggedOnce() {
+        build(Action.BREAK);
+        world.world.put(AHEAD, "rock");
+        world.lookBroken = true;
+
+        run(20_000);
+
+        assertThat(world.asked).isEmpty();
+        assertThat(blocks.readout(at(2)).orElseThrow().energy()).isEqualTo(500);
+        assertThat(log.lines)
+                .filteredOn(line -> line.contains("could not check"))
+                .hasSize(1);
+    }
+
+    @Test
+    void aBlockedMachineAsksAboutItsPlaceOnceASecond() {
+        build(Action.BREAK);
+        world.world.put(AHEAD, "rock");
+        world.others.add(AHEAD);
+
+        run(10_000);
+
+        assertThat(world.claimAsks).isBetween(8, 10);
+    }
+
+    @Test
     void aClaimCheckThatThrowsTouchesNothingAndCostsNothing() {
         build(Action.BREAK);
         world.world.put(AHEAD, "rock");

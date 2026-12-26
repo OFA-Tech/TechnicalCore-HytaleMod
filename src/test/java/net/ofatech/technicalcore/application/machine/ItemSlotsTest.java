@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.util.Arrays;
 import java.util.List;
 import net.ofatech.technicalcore.application.machine.ItemSlots.Need;
+import net.ofatech.technicalcore.domain.machine.ItemMatch;
 import org.junit.jupiter.api.Test;
 
 class ItemSlotsTest {
@@ -30,6 +31,32 @@ class ItemSlotsTest {
         put(ore(9), null, bar(2), coal(3));
 
         assertThat(slots.stored()).isEqualTo(5);
+    }
+
+    @Test
+    void namesTheFirstIngredientThatIsMissing() {
+        put(ore(3), null, null, null);
+
+        assertThat(slots.lacking(List.of(wanted("ore", 3), wanted("coal", 1), wanted("bar", 1))))
+                .contains(new ItemSlots.Lack(1, ItemMatch.item("coal")));
+        assertThat(slots.lacking(List.of(wanted("ore", 4))))
+                .as("too few of it")
+                .contains(new ItemSlots.Lack(0, ItemMatch.item("ore")));
+    }
+
+    @Test
+    void namesNothingWithoutAnyOfTheRecipeOrWithAllOfIt() {
+        put(ore(3), null, null, null);
+
+        assertThat(slots.lacking(List.of(wanted("coal", 1)))).isEmpty();
+        assertThat(slots.lacking(List.of(wanted("ore", 3)))).isEmpty();
+        assertThat(slots.lacking(List.of(wanted("ore", 3), new ItemSlots.Wanted<>(need(1, "coal"), null))))
+                .as("the missing one has no name")
+                .isEmpty();
+    }
+
+    private static ItemSlots.Wanted<Stack> wanted(String id, int count) {
+        return new ItemSlots.Wanted<>(need(count, id), ItemMatch.item(id));
     }
 
     @Test

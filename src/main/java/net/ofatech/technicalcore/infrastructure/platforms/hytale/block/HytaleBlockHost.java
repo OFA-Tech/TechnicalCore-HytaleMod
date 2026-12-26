@@ -131,26 +131,18 @@ final class HytaleBlockHost implements BlockHost<ItemStack> {
     }
 
     private static Partial partial(CraftingRecipe recipe, ItemSlots<ItemStack> slots) {
-        int met = 0;
-        boolean some = false;
-        ItemMatch first = null;
-        for (MaterialQuantity material : recipe.getInput()) {
-            ItemSlots.Need<ItemStack> need = need(material);
-            if (slots.pick(List.of(need)).isPresent()) {
-                met++;
-                some = true;
-                continue;
-            }
-            some |= slots.pick(List.of(new ItemSlots.Need<>(need.matches(), 1))).isPresent();
-            // shortcut: an input named only by a tag index has no name to show, so such a recipe is not reported.
-            ItemMatch named = material.getItemId() != null
-                    ? ItemMatch.item(material.getItemId())
-                    : material.getResourceTypeId() != null
-                            ? ItemMatch.resourceType(material.getResourceTypeId())
-                            : null;
-            first = first == null ? named : first;
-        }
-        return some && first != null ? new Partial(met, rank(recipe), Readout.Missing.of(first)) : null;
+        return slots.lacking(Stream.of(recipe.getInput())
+                        .map(material -> new ItemSlots.Wanted<>(need(material), named(material)))
+                        .toList())
+                .map(lack -> new Partial(lack.met(), rank(recipe), Readout.Missing.of(lack.first())))
+                .orElse(null);
+    }
+
+    private static ItemMatch named(MaterialQuantity material) {
+        // shortcut: an input named only by a tag index has no name to show, so such a recipe is not reported.
+        return material.getItemId() != null
+                ? ItemMatch.item(material.getItemId())
+                : material.getResourceTypeId() != null ? ItemMatch.resourceType(material.getResourceTypeId()) : null;
     }
 
     private static Recipe.Rank rank(CraftingRecipe recipe) {

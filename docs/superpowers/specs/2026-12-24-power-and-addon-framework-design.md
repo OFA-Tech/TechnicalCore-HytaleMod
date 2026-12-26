@@ -512,11 +512,11 @@ Two electric blocks. The **block breaker** breaks the block it faces and keeps t
 Each change is one task on the world thread.
 
 - **Break:** pay the energy and save the machine. `prepareBreak`. Check that the preview fits the output. `finish`. Put the returned drops in the output slots. Only what `finish` returned is ours.
-- **Place:** take one item, pay the energy and save the machine. `place`. Refused: put the item back. An error or an unclear answer: the item is gone, and one log line says so.
+- **Place:** take one item, pay the energy and save the machine. `place`. Refused: put the item back, because ControlCore refuses only what it did not place. An error: every target cell was empty just before, so look again. All still empty: put the item back. Any cell filled: it counts as placed. The second look fails or finds the chunk not loaded: the outcome is unclear (below).
 - **Full output:** the breaker asks only while at least 3 output slots are empty. Without that rule it would roll the drops again each second until a rare one fits.
 - **Unloaded chunk:** `Blocks.NotLoaded`; the machine waits. It never loads a chunk.
 - **Crash:** nothing of ours orders when Hytale writes chunks. If the machine and the target are written apart, a crash can lose or double what changed between the two writes. The plan limits the target to the machine's own chunk (question 1). That does not close it: see the readings below.
-- **Small loss that remains:** energy already paid for a change that throws, and a placed item whose outcome is unclear.
+- **What a player can lose:** nothing is ever doubled, so an unclear outcome is settled against the player. A place that threw and cannot be looked at again loses that one item and the energy of one try, and one log line names the machine and the cell: returning the item could leave a copy of it beside the block that was placed. A break that throws while it is made gives no drops and takes the energy of one try, because the drops exist only if ControlCore returns them and giving the rolled preview could double a block that still stands.
 
 ### Energy and limits
 

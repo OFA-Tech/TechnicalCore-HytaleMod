@@ -28,6 +28,10 @@ public final class FakeBlockChanger implements BlockChanger<String> {
     public boolean blindAfterPlace;
 
     public boolean busy;
+    /** What every look answers once a place was tried. */
+    public Spot spotAfterPlace;
+
+    public boolean lookBroken;
     public boolean claimsBroken;
     public boolean claimsUnreadable;
     public boolean prepareBroken;
@@ -44,6 +48,12 @@ public final class FakeBlockChanger implements BlockChanger<String> {
     public Look look(BlockPos at) {
         if (blindAfterPlace && tried) {
             throw new IllegalStateException("blind");
+        }
+        if (lookBroken) {
+            throw new IllegalStateException("no look");
+        }
+        if (spotAfterPlace != null && tried) {
+            return new Look(spotAfterPlace, cells(at, ""));
         }
         Spot spot = spots.getOrDefault(at, world.containsKey(at) ? Spot.BLOCK : Spot.EMPTY);
         return new Look(spot, cells(at, ""));

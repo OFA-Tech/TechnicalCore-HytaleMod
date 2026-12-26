@@ -7,6 +7,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Predicate;
 import java.util.stream.IntStream;
+import net.ofatech.technicalcore.domain.machine.ItemMatch;
 import net.ofatech.technicalcore.domain.machine.Slots;
 
 /**
@@ -27,6 +28,12 @@ public final class ItemSlots<S> implements Slots<S> {
 
     /** An ingredient that several items can be, for example any kind of wood. */
     public record Need<S>(Predicate<S> matches, int count) {}
+
+    /** @param named what a screen calls it, or null if it has no name to show */
+    public record Wanted<S>(Need<S> need, ItemMatch named) {}
+
+    /** How much of a recipe is there: the ingredients that are complete and the first one that is not. */
+    public record Lack(int met, ItemMatch first) {}
 
     private final ItemStacks<S> items;
     private final Store<S> store;
@@ -49,6 +56,23 @@ public final class ItemSlots<S> implements Slots<S> {
      */
     public Optional<List<S>> pick(List<Need<S>> needs) {
         return empty() ? Optional.empty() : pick(copy(0, inputs), needs);
+    }
+
+    /** @return empty if nothing of the recipe is there, nothing is missing, or what is missing has no name */
+    public Optional<Lack> lacking(List<Wanted<S>> recipe) {
+        int met = 0;
+        boolean some = false;
+        ItemMatch first = null;
+        for (Wanted<S> wanted : recipe) {
+            if (pick(List.of(wanted.need())).isPresent()) {
+                met++;
+                some = true;
+                continue;
+            }
+            some |= pick(List.of(new Need<>(wanted.need().matches(), 1))).isPresent();
+            first = first == null ? wanted.named() : first;
+        }
+        return some && first != null ? Optional.of(new Lack(met, first)) : Optional.empty();
     }
 
     /** @return whether no input slot holds anything, so no recipe needs to be looked at */
