@@ -397,7 +397,7 @@ final class HytaleBlockHost implements BlockHost<ItemStack> {
                     if (!ref.isValid() || stack == null || stack.isEmpty()) {
                         return false;
                     }
-                    ItemStack rest = container().addItemStack(stack).getRemainder();
+                    ItemStack rest = collect(container(), stack);
                     if (rest == null || rest.isEmpty()) {
                         store.removeEntity(ref, RemoveReason.REMOVE);
                     } else if (rest.getQuantity() < stack.getQuantity()) {
@@ -524,6 +524,11 @@ final class HytaleBlockHost implements BlockHost<ItemStack> {
 
     private int inputs(ItemContainer container) {
         return Math.min(block.inputs(), container.getCapacity());
+    }
+
+    /** Past the slot filter: moving an item on the page leaves every output slot refusing adds. */
+    static ItemStack collect(ItemContainer into, ItemStack stack) {
+        return into.addItemStack(stack, false, false, false).getRemainder();
     }
 
     private ItemContainer container() {

@@ -2,10 +2,12 @@ package net.ofatech.technicalcore.infrastructure.platforms.hytale.block;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.hypixel.hytale.server.core.asset.type.item.config.Item;
 import com.hypixel.hytale.server.core.inventory.ItemStack;
 import com.hypixel.hytale.server.core.inventory.container.SimpleItemContainer;
 import com.hypixel.hytale.server.core.inventory.transaction.ClearTransaction;
 import com.hypixel.hytale.server.core.util.FillerBlockUtil;
+import net.ofatech.technicalcore.application.machine.SlotMove;
 import net.ofatech.technicalcore.domain.line.BlockPos;
 import org.junit.jupiter.api.Test;
 
@@ -54,7 +56,29 @@ class BlockContainerTest {
                 .isTrue();
     }
 
-    private static final class Stack extends ItemStack {
+    @Test
+    void aCollectorStillCollectsAfterThePageProtectedItsSlots() {
+        var slots = new SimpleItemContainer((short) 2);
+        var bag = new SimpleItemContainer((short) 1);
+        MachineSlots.move(new SlotMove(SlotMove.Side.BLOCK, 0, SlotMove.Side.BAG, SlotMove.ANYWHERE), slots, 0, bag);
+
+        var iron = new Stack("Ingredient_Bar_Iron", 1) {
+            @Override
+            public Item getItem() {
+                return new Item(getItemId()) {
+                    {
+                        maxStack = 100;
+                    }
+                };
+            }
+        };
+
+        HytaleBlockHost.collect(slots, iron);
+
+        assertThat(slots.getItemStack((short) 0)).isNotNull();
+    }
+
+    private static class Stack extends ItemStack {
         private Stack(String id, int count) {
             itemId = id;
             quantity = count;
