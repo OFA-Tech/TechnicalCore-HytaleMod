@@ -1,5 +1,8 @@
 # Platforms
 
+> **Nothing is released, and no feature has been tried in the game.** What is described here is built and covered
+> by automated tests only.
+
 `infrastructure/platforms/` contains one translation module per external system:
 
 ```
@@ -39,6 +42,10 @@ folder.
 | Commands | `OwnCommands`, `LinesCommand` |
 | Calls from other mods | `HytaleBlocks`, `BlockCalls` |
 | Block changes and looks | `WorldBlocks`, `HytaleBlockChanger`, `ShaftVisuals` |
+| Claims and blocks around a structure or switch | `HytaleGround` |
+
+Outside `block/`, `medicine/TreatInteraction` is the drink's own Hytale interaction and `medicine/ScienceCare` asks
+ScienceCore to treat; `mapping/` turns our ids and messages into Hytale's.
 
 ### Updating Hytale
 
@@ -60,6 +67,9 @@ For a new kind of action (teleport, give item, ...), add a port interface in `do
 implement it in `platforms/hytale/`, and bind it in `HytalePlatform.bind`.
 
 ## Integrating another mod
+
+No folder for an optional mod exists today. ControlCore and ScienceCore are required, so they are not integrated
+this way.
 
 Ports for other mods are named after the capability, never after the mod: `Economy`.
 A feature asks `Capabilities.find(Economy.class)` and does not care which mod provides it.

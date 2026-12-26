@@ -1,5 +1,8 @@
 # Architecture
 
+> **Nothing is released, and no feature has been tried in the game.** What is described here is built and covered
+> by automated tests only.
+
 Goal: your features never import Hytale or another mod. Everything external is reached through an
 interface (a *port*) in `domain`, implemented by a *translation module* in
 `infrastructure/platforms/<system>/`. A Hytale update means fixing `platforms/hytale/`; a change in
@@ -41,19 +44,21 @@ net/ofatech/technicalcore/
 │   ├── rotation/                 shafts, gears, engines, converters
 │   ├── pipe/, liquid/            pipes, filters, tanks, buckets
 │   ├── rule/                     what an addon's own code may answer (MachineRule and the others)
+│   ├── signal/, structure/       signals of switches; shapes of many-block machines
 │   ├── line/, save/, event/      block positions and lines, saved data, events
 │   ├── result/, guard/, model/   Result and Error, checks, player types
 │   └── ports/                    everything external: platform, game, command, event, mods, capability, system
 ├── application/
 │   ├── machine/                  PlacedBlocks (our loaded blocks of one world), MachineActions, OwnBlocks
 │   ├── addon/                    what other mods added, and pipe permission rules
+│   ├── medicine/                 drinking the radiation medicine
 │   ├── player/                   leaving players
 │   ├── component/, runtime/      components, injection, lifecycle
 │   └── event/, persistence/      event bus, player data flush
 └── infrastructure/
     ├── system/                   SystemClock
     ├── persistence/              JsonPlayerDataStore
-    └── platforms/hytale/         HytalePlatform + block/ command/ event/ log/ mapping/ mods/ player/ world/
+    └── platforms/hytale/         HytalePlatform + block/ command/ event/ log/ mapping/ medicine/ mods/ player/ world/
 ```
 
 Tests mirror this under `src/test/java/...`, plus `architecture/` (ArchUnit) and `fakes/` (in-memory
@@ -90,11 +95,13 @@ green and run CI on every pull request.
 12. Classes are `final` (or records/enums/interfaces); no mutable static state. The single exception
     is the `TechnicalCoreApiProvider` holder, which uses a `final AtomicReference`.
 
+The Gradle build also fails when the jar holds a class outside our package or lacks the LICENSE.
+
 **Allowed exception.** Code that must run every tick on the world thread (ECS systems, packet
 handlers) may live in `platforms/hytale/` and call our services. List each one here:
 
 - `block/BlockSystems`: loads, saves, ticks and removes our blocks through `PlacedBlocks`.
-- `block/GuardSystems`: refuses breaking a private block and learns who places one.
+- `block/GuardSystems`: refuses breaking a private block and using a private switch, and learns who places one.
 - `block/WorldBlocks`: hands the breaker's and placer's block changes to their world, after the tick.
 
 ## Lifecycle

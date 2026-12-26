@@ -1,5 +1,13 @@
 # Components
 
+> **Nothing is released, and no feature has been tried in the game.** What is described here is built and covered
+> by automated tests only.
+
+Today the mod has three components: `OwnBlocks` (a `FeatureModule`: our blocks and their settings),
+`PlayerDataFlushTask` (a `ModTask`) and `TechnicalCoreApiService` (the API). It has no `ModCommand`, `ModEventHandler`
+or `ModPlatform`: its commands, screens and block code are in `platforms/hytale/`. The examples below show how to add
+a component and are not classes of this mod.
+
 A component is a class the runtime finds and wires for you. Write the class, annotate it with
 `@AutoService(<interface>.class)` and give it one public constructor listing what it needs.
 
@@ -19,7 +27,8 @@ All of them live in `application/<feature>/` except `ModPlatform`, which lives i
 Constructor parameters are resolved by type:
 
 - **Ports** (`Players`, `Messenger`, `Permissions`, `Scheduler`, `PlayerData`,
-  `CommandRegistrar`, `ModLookup`, `Clock`, `Log`), bound by the platform.
+  `CommandRegistrar`, `ModLookup`, `Clock`, `Log`), bound by the platform. It also binds `AddonLists`, `BlocksApi` and
+  ControlCore's `ClashesApi` and `SettingsApi`.
 - **Runtime objects**: `EventPublisher`, `TechnicalCoreEvents`, `Capabilities`, `ModuleContext`.
 - **Your own classes**, created once and shared, for example a feature's service.
 - **Interfaces with one `@AutoService` provider**, for example `TechnicalCoreApi` →
@@ -81,8 +90,7 @@ twice for one leave; the event is not sent for a connection that a newer one has
 `platforms/hytale/event/HytaleGameEvents` (see [platforms.md](platforms.md)).
 
 Blocks do not go through these components: `platforms/hytale/block/` loads and ticks them and calls
-`application/machine/PlacedBlocks`. Today the only `FeatureModule` is `OwnBlocks` (our blocks and their settings) and
-the only `ModTask` saves player data.
+`application/machine/PlacedBlocks`.
 
 ## Feature modules
 

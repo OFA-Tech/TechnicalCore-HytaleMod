@@ -4,10 +4,11 @@ A Hytale framework for energy, machines, transport and moving builds: shared eng
 can work together. Built on [ControlCore](https://github.com/OFA-Tech/ControlCore-HytaleMod) and following its
 architecture.
 
-**Status: in development. Not released, and not yet tested in game.** Built and covered by automated tests: electric,
-turning, heat and steam power; pipes and a liquid tank; machines with sides, upgrades and recipes from other mods; a
-block breaker and placer; and an API for other mods. Moving builds, storage networks and automatic crafting are not
-built. The [wiki](https://github.com/OFA-Tech/TechnicalCore-HytaleMod/wiki) says more.
+**Status: in development. Nothing is released, and no feature has been tried in the game.** Built and covered by
+automated tests: electric, turning, heat and steam power; item, liquid and gas pipes with filters, and a liquid tank;
+machines with sides, upgrades and recipes from other mods; a switch that starts and stops machines; a block breaker
+and placer; radiation medicine; and an API for other mods, which also lets them build machines of many blocks. Moving
+builds, storage networks and automatic crafting are not built. The [wiki](https://github.com/OFA-Tech/TechnicalCore-HytaleMod/wiki) says more.
 
 - Hytale server **0.8.3** (`>=0.8.0 <0.9.0`), Java 25, Gradle 9.8.1 and
   [`com.azuredoom.hytale-tools`](https://github.com/AzureDoom/Hytale-Gradle-Plugin)
@@ -16,7 +17,9 @@ built. The [wiki](https://github.com/OFA-Tech/TechnicalCore-HytaleMod/wiki) says
 ## Building
 
 The build takes ControlCore and ScienceCore from sibling checkouts at `../ControlCore-HytaleMod` (0.27.0 or later)
-and `../ScienceCore-HytaleMod` (0.2.0 or later). Neither tag (`v0.27.0`, `v0.2.0`) exists yet.
+and `../ScienceCore-HytaleMod` (0.2.0 or later). Where the folders `../ControlCore-HytaleMod-api-0.27` or
+`../ScienceCore-HytaleMod-api-0.2` exist (fixed copies on the owner's PC), they are taken instead. CI checks out the
+tags `v0.27.0` and `v0.2.0`, and neither exists yet.
 
 ```bash
 ./gradlew build -Pstrict         # what CI runs: compile, test, architecture rules, warnings as errors
@@ -65,8 +68,9 @@ src/main/java/net/ofatech/technicalcore/
 
 1. Set `version` in `gradle.properties` and run `./gradlew updatePluginManifest`.
 2. Rename `## Unreleased` in `CHANGELOG.md` to `## X.Y.Z - <date>`; it becomes the release notes.
-3. First published version only: save one example of every block as a test file. From then on those files must load for ever.
-4. Check that the ControlCore version we require is published: CI builds against its tag.
+3. First published version only: from then on the example saves (`src/test/resources/saves/blocks.json`) must load for
+   ever, so they are never written anew.
+4. Check that the ControlCore and ScienceCore versions we require are tagged: CI builds against those tags.
 5. Push the tag `vX.Y.Z`.
 
 `.github/workflows/release.yml` checks that the tag matches the version, builds with `-Pstrict`,
