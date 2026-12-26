@@ -4,7 +4,7 @@
     "Description": "technicalcore.items.TechnicalCore_Hand_Crank.description"
   },
   "MaxStack": 50,
-  "Icon": "Icons/ItemsGenerated/Metal_Iron.png",
+  "Icon": "Icons/ItemsGenerated/Wood_Lightwood_Planks_Half.png",
   "Categories": [
     "Blocks.Metal"
   ],

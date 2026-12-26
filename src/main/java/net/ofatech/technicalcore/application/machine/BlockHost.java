@@ -86,7 +86,13 @@ public interface BlockHost<S> {
      *
      * @param met how many of its ingredients are there in full
      */
-    record Partial(int met, Recipe.Rank rank, Readout.Missing missing) {}
+    record Partial(int met, Recipe.Rank rank, Readout.Missing missing) {
+
+        /** More of its ingredients are there; with as many, the recipes' own order decides. */
+        public boolean closerThan(Partial other) {
+            return met != other.met ? met > other.met : rank.compareTo(other.rank) < 0;
+        }
+    }
 
     /** @return the bench recipe that is closest to starting, if one lacks only part of what it takes */
     default Optional<Partial> partial(MachineType type) {

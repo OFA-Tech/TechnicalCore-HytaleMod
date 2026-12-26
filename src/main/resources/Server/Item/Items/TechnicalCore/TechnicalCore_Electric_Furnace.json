@@ -4,7 +4,7 @@
     "Description": "technicalcore.items.TechnicalCore_Electric_Furnace.description"
   },
   "MaxStack": 50,
-  "Icon": "Icons/ItemsGenerated/Metal_Iron.png",
+  "Icon": "Icons/ItemsGenerated/Metal_Iron_Ornate.png",
   "Categories": [
     "Blocks.Metal"
   ],

@@ -4,7 +4,7 @@
     "Description": "technicalcore.items.TechnicalCore_Lava_Collector.description"
   },
   "MaxStack": 50,
-  "Icon": "Icons/ItemsGenerated/Metal_Iron_Smooth.png",
+  "Icon": "Icons/ItemsGenerated/Rock_Basalt_Brick_Ornate.png",
   "Categories": [
     "Blocks.Metal"
   ],

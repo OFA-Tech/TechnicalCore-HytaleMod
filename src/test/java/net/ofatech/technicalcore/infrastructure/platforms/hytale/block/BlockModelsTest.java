@@ -11,6 +11,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.stream.Stream;
 import org.bson.BsonDocument;
+import org.bson.BsonString;
 import org.bson.BsonValue;
 import org.junit.jupiter.api.Test;
 
@@ -37,6 +38,41 @@ class BlockModelsTest {
             "BlockTextures/Wood_Hardwood_Planks.png",
             "BlockTextures/Wood_Lightwood_Planks.png",
             "BlockTextures/Wood_Softwood_Planks_Side.png",
+            "Icons/ItemsGenerated/Bench_Furnace_Simple.png",
+            "Icons/ItemsGenerated/Deco_Lever.png",
+            "Icons/ItemsGenerated/Furniture_Village_Crate.png",
+            "Icons/ItemsGenerated/Glass_Test_Blue.png",
+            "Icons/ItemsGenerated/Ingredient_Crystal_Fragments_Blue.png",
+            "Icons/ItemsGenerated/Ingredient_Crystal_Fragments_Green.png",
+            "Icons/ItemsGenerated/Ingredient_Crystal_Fragments_Purple.png",
+            "Icons/ItemsGenerated/Ingredient_Crystal_Fragments_Red.png",
+            "Icons/ItemsGenerated/Ingredient_Crystal_Fragments_Yellow.png",
+            "Icons/ItemsGenerated/Metal_Bronze_Ornate.png",
+            "Icons/ItemsGenerated/Metal_Bronze_Pipe_Large_Mouthpiece.png",
+            "Icons/ItemsGenerated/Metal_Bronze_Pipe_Large.png",
+            "Icons/ItemsGenerated/Metal_Bronze_Pipe_Long.png",
+            "Icons/ItemsGenerated/Metal_Copper_Ornate.png",
+            "Icons/ItemsGenerated/Metal_Copper_Pipe_Large_Mouthpiece.png",
+            "Icons/ItemsGenerated/Metal_Copper_Pipe_Long.png",
+            "Icons/ItemsGenerated/Metal_Copper_Smooth.png",
+            "Icons/ItemsGenerated/Metal_Iron_Decorative.png",
+            "Icons/ItemsGenerated/Metal_Iron_Gutter_WaterFilter.png",
+            "Icons/ItemsGenerated/Metal_Iron_Gutter.png",
+            "Icons/ItemsGenerated/Metal_Iron_Half.png",
+            "Icons/ItemsGenerated/Metal_Iron_Ornate.png",
+            "Icons/ItemsGenerated/Metal_Iron_Pipe_Large.png",
+            "Icons/ItemsGenerated/Metal_Iron_Pipe_Long.png",
+            "Icons/ItemsGenerated/Metal_Iron_Pipe_Short.png",
+            "Icons/ItemsGenerated/Metal_Zinc_Decorative.png",
+            "Icons/ItemsGenerated/Metal_Zinc_Pipe_Large.png",
+            "Icons/ItemsGenerated/Potion_Purify.png",
+            "Icons/ItemsGenerated/Rock_Basalt_Brick_Ornate.png",
+            "Icons/ItemsGenerated/Tool_Drill_Scrap.png",
+            "Icons/ItemsGenerated/Wood_Hardwood_Ornate.png",
+            "Icons/ItemsGenerated/Wood_Lightwood_Planks_Half.png",
+            "Icons/ItemsGenerated/Wood_Softwood_Ornate.png",
+            "Items/Consumables/Potions/Potion.blockymodel",
+            "Items/Consumables/Potions/Potion_Textures/Iridescent.png",
             "Blocks/Structures/Tubes/Corner.blockymodel",
             "Blocks/Structures/Tubes/Long.blockymodel",
             "Blocks/Structures/Tubes/Prototype_Tubes/Prototype_Fullsided.blockymodel",
@@ -81,6 +117,25 @@ class BlockModelsTest {
         }
 
         assertThat(looks.values()).isNotEmpty().doesNotHaveDuplicates();
+    }
+
+    @Test
+    void everyItemOfOursHasAnIconOfItsOwnThatExists() throws IOException {
+        var icons = new TreeMap<String, String>();
+        try (Stream<Path> files = Files.list(ITEMS)) {
+            for (Path file : files.toList()) {
+                var item = BsonDocument.parse(Files.readString(file));
+                // None is inherited: a parent's icon is the parent's look.
+                icons.put(
+                        file.getFileName().toString(),
+                        item.getString("Icon", new BsonString("")).getValue());
+            }
+        }
+
+        icons.forEach((item, icon) -> assertThat(HYTALE.contains(icon) || Files.isRegularFile(COMMON.resolve(icon)))
+                .as(item + " " + icon)
+                .isTrue());
+        assertThat(icons.values()).isNotEmpty().doesNotHaveDuplicates();
     }
 
     private static void collect(BsonValue value, List<String> named) {

@@ -4,7 +4,7 @@
     "Description": "technicalcore.items.TechnicalCore_Shaft.description"
   },
   "MaxStack": 50,
-  "Icon": "Icons/ItemsGenerated/Metal_Iron_Pipe_Long.png",
+  "Icon": "Icons/ItemsGenerated/Metal_Iron_Gutter.png",
   "Categories": [
     "Blocks.Metal"
   ],

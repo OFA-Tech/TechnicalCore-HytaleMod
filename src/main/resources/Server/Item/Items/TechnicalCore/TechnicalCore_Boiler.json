@@ -4,7 +4,7 @@
     "Description": "technicalcore.items.TechnicalCore_Boiler.description"
   },
   "MaxStack": 50,
-  "Icon": "Icons/ItemsGenerated/Metal_Bronze.png",
+  "Icon": "Icons/ItemsGenerated/Metal_Bronze_Pipe_Large.png",
   "Categories": [
     "Blocks.Metal"
   ],

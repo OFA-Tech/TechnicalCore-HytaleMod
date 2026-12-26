@@ -4,7 +4,7 @@
     "Description": "technicalcore.items.TechnicalCore_Water_Wheel.description"
   },
   "MaxStack": 50,
-  "Icon": "Icons/ItemsGenerated/Metal_Iron.png",
+  "Icon": "Icons/ItemsGenerated/Wood_Hardwood_Ornate.png",
   "Categories": [
     "Blocks.Metal"
   ],

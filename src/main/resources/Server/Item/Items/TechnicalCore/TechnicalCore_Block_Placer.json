@@ -4,7 +4,7 @@
     "Description": "technicalcore.items.TechnicalCore_Block_Placer.description"
   },
   "MaxStack": 50,
-  "Icon": "Icons/ItemsGenerated/Metal_Iron.png",
+  "Icon": "Icons/ItemsGenerated/Metal_Bronze_Pipe_Large_Mouthpiece.png",
   "Categories": [
     "Blocks.Metal"
   ],

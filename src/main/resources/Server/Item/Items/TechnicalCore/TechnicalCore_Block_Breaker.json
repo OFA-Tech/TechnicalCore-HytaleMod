@@ -4,7 +4,7 @@
     "Description": "technicalcore.items.TechnicalCore_Block_Breaker.description"
   },
   "MaxStack": 50,
-  "Icon": "Icons/ItemsGenerated/Metal_Iron.png",
+  "Icon": "Icons/ItemsGenerated/Tool_Drill_Scrap.png",
   "Categories": [
     "Blocks.Metal"
   ],

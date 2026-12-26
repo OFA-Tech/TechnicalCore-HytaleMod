@@ -129,7 +129,7 @@ final class HytaleBlockHost implements BlockHost<ItemStack> {
                 .map(recipe -> lists.attempt(AddonLists.BENCH, recipe.getId(), () -> partial(recipe, slots))
                         .orElse(null))
                 .filter(found -> found != null)
-                .min(Comparator.comparingInt((Partial found) -> -found.met()).thenComparing(Partial::rank));
+                .reduce((best, found) -> found.closerThan(best) ? found : best);
     }
 
     private static Partial partial(CraftingRecipe recipe, ItemSlots<ItemStack> slots) {

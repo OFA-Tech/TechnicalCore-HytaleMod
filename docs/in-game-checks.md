@@ -132,6 +132,8 @@ The five steps under "Who can remove a private machine" below come first: a stra
 | 73 | The rest of our blocks have their own models: solar panel (blue, four cells on a post), windmill (wooden sails), water wheel (dark wooden paddle wheel), hand crank (light wood handle), generator (bronze plates), battery (four teal cells), electric furnace (grey, open sides with bars), gearbox (ridged grey), block breaker (stepped grey point), block placer (bronze plate on a piston), tank (teal drum), storage crate (crate) | Place them all side by side with a cable or pipe next to each | Each is told apart at a glance, none is invisible or untextured, no face flickers, and cables and pipes visibly touch them. The gap between the windmill's sails and a neighbour looks right |
 | 74 | The breaker's point and the placer's plate show which way the block works | Place each facing up, down and to the four sides | The point or plate is on the side that breaks or places |
 | 75 | The windmill's sails, the water wheel and the crank turn with their shaft | Run each, and one of them backwards | They turn while running, stand still otherwise, and turn the other way when reversed. A turning part that sticks out of the block is acceptable or not: say which |
+| 76 | Each of our items shows an icon of its own, borrowed from Hytale | Open the inventory with one of every item of ours | No two show the same picture and none is empty or missing |
+| 77 | The radiation medicine is the iridescent bottle, in the hand, on the ground and in the inventory (it overrides only the look of Hytale's potion template) | Hold it, drop it, drink it | It is not the red health bottle anywhere, and drinking still plays and works |
 
 ## Who can remove a private machine
 

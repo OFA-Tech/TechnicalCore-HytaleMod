@@ -2392,7 +2392,7 @@ public final class PlacedBlocks<S> {
                 }
                 try {
                     BlockHost.Partial found = partial(listed.getKey(), type);
-                    if (found != null && (best == null || closer(found, best))) {
+                    if (found != null && (best == null || found.closerThan(best))) {
                         best = found;
                     }
                 } catch (RuntimeException | java.lang.Error e) {
@@ -2400,12 +2400,6 @@ public final class PlacedBlocks<S> {
                 }
             }
             return best == null ? null : best.missing();
-        }
-
-        private static boolean closer(BlockHost.Partial one, BlockHost.Partial other) {
-            return one.met() != other.met()
-                    ? one.met() > other.met()
-                    : one.rank().compareTo(other.rank()) < 0;
         }
 
         private BlockHost.Partial partial(String id, RecipeType type) {

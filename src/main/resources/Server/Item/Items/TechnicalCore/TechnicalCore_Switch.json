@@ -4,7 +4,7 @@
     "Description": "technicalcore.items.TechnicalCore_Switch.description"
   },
   "MaxStack": 50,
-  "Icon": "Icons/ItemsGenerated/Metal_Iron.png",
+  "Icon": "Icons/ItemsGenerated/Deco_Lever.png",
   "Categories": [
     "Blocks.Metal"
   ],

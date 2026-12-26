@@ -4,7 +4,7 @@
     "Description": "technicalcore.items.TechnicalCore_Generator.description"
   },
   "MaxStack": 50,
-  "Icon": "Icons/ItemsGenerated/Metal_Bronze.png",
+  "Icon": "Icons/ItemsGenerated/Metal_Bronze_Ornate.png",
   "Categories": [
     "Blocks.Metal"
   ],
