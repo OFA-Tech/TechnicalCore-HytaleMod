@@ -360,7 +360,6 @@ items.TechnicalCore_Wrench.name = Llave inglesa
 items.TechnicalCore_Wrench.description = Clic izquierdo en una máquina para copiar sus ajustes. Clic derecho en otra para pegarlos. Agáchate y haz clic derecho en una cara para abrirla o cerrarla.
 wrench.copied = Ajustes copiados
 wrench.pasted = Ajustes pegados
-wrench.left_faces = No se ha pegado: las caras cerradas, que este bloque no tiene
 wrench.left_sides = No se ha pegado: algunos ajustes de cara no sirven en este bloque
 wrench.left_run = No se ha pegado: cuándo funciona, porque este bloque no es una máquina
 wrench.left_switch = No se ha pegado: el interruptor, que este bloque no puede usar

@@ -1,6 +1,7 @@
 package net.ofatech.technicalcore.application.machine;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
@@ -736,6 +737,57 @@ class SignalMachineTest {
                         .value())
                 .containsExactly("technicalcore.wrench.face_open");
         assertThat(readout().closed()).isEmpty();
+    }
+
+    @Test
+    void anInOrOutSettingIsLeftOnAChannelThatOnlyTurnsOnAndOff() {
+        press(OWNER);
+        var before = readout().sides();
+        var power = before.stream().filter(Readout.Channel::oneWay).findFirst().orElseThrow();
+        var wanted = new Readout.Channel(power.id(), false, Map.of(Face.UP, SideMode.OUT));
+
+        var left = actions().paste(visitor(OWNER), settings(Set.of(), List.of(wanted)));
+
+        assertThat(left.value().sides()).isTrue();
+        assertThat(readout().sides()).isEqualTo(before);
+    }
+
+    @Test
+    void settingsAModLeftEmptyChangeNothing() {
+        linked(Run.ALWAYS);
+        blocks.setFace(MACHINE, Face.UP, false);
+        var channel = new Readout.Channel("items", false, null);
+
+        assertThat(actions().paste(visitor(OWNER), settings(null, null)).isSuccess())
+                .isTrue();
+        assertThat(actions()
+                        .paste(visitor(OWNER), settings(null, List.of(channel)))
+                        .isSuccess())
+                .isTrue();
+
+        assertThat(readout().closed()).containsExactly(Face.UP);
+    }
+
+    @Test
+    void settingsKeepTheirOwnCopyAndSayWhereTheyAreFrom() {
+        Set<Face> closed = new java.util.HashSet<>(Set.of(Face.UP));
+        Map<Face, SideMode> faces = new java.util.HashMap<>(Map.of(Face.UP, SideMode.OFF));
+        List<Readout.Channel> sides = new java.util.ArrayList<>(List.of(new Readout.Channel("items", false, faces)));
+        var settings = settings(closed, sides);
+
+        closed.clear();
+        faces.clear();
+        sides.clear();
+
+        assertThat(settings.closed()).containsExactly(Face.UP);
+        assertThat(settings.sides()).hasSize(1);
+        assertThat(settings.sides().get(0).faces()).containsKey(Face.UP);
+        assertThatThrownBy(() -> new MachineSettings(null, Set.of(), List.of(), null, null))
+                .hasMessageContaining("from");
+    }
+
+    private static MachineSettings settings(Set<Face> closed, List<Readout.Channel> sides) {
+        return new MachineSettings(new BlockAddress("world", "main", MACHINE), closed, sides, null, null);
     }
 
     private void second(String type, BlockKind kind, BlockPos at) {

@@ -360,7 +360,6 @@ items.TechnicalCore_Wrench.name = Chave inglesa
 items.TechnicalCore_Wrench.description = Clique esquerdo numa máquina para copiar as configurações. Clique direito em outra para colar. Agache e clique direito numa face para abrir ou fechar.
 wrench.copied = Configurações copiadas
 wrench.pasted = Configurações coladas
-wrench.left_faces = Ficou de fora: faces fechadas, que este bloco não tem
 wrench.left_sides = Ficou de fora: algumas configurações de face não servem neste bloco
 wrench.left_run = Ficou de fora: quando funcionar, porque este bloco não é uma máquina
 wrench.left_switch = Ficou de fora: o interruptor, que este bloco não pode usar

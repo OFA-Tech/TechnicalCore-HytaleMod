@@ -39,9 +39,6 @@ public final class Wrench {
 
     private static List<String> told(Pasted left) {
         List<String> keys = new ArrayList<>(List.of(key("pasted")));
-        if (left.faces()) {
-            keys.add(key("left_faces"));
-        }
         if (left.sides()) {
             keys.add(key("left_sides"));
         }

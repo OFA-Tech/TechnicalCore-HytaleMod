@@ -360,7 +360,6 @@ items.TechnicalCore_Wrench.name = Wrench
 items.TechnicalCore_Wrench.description = Left click a machine to copy its settings. Right click another to paste them. Crouch and right click a side to open or close it.
 wrench.copied = Settings copied
 wrench.pasted = Settings pasted
-wrench.left_faces = Left out: closed sides, which this block does not have
 wrench.left_sides = Left out: some side settings do not fit this block
 wrench.left_run = Left out: the run setting, because this block is not a machine
 wrench.left_switch = Left out: the switch, which this block cannot use

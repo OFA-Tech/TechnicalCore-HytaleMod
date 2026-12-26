@@ -178,8 +178,7 @@ public final class MachineActions<S> {
             if (!before.facesChange() && wiring.isEmpty()) {
                 return noSettings();
             }
-            boolean facesLeft = settings.closed() != null && !before.facesChange();
-            if (settings.closed() != null && !facesLeft) {
+            if (settings.closed() != null) {
                 for (Face face : Face.values()) {
                     boolean open = !settings.closed().contains(face);
                     // Only where it differs, because this also clears what was set on the face by channel.
@@ -202,7 +201,7 @@ public final class MachineActions<S> {
                             || !blocks.link(pos, settings.switchAt(), visitor.player());
                 }
             }
-            return Result.success(new Pasted(facesLeft, sidesLeft, runLeft, switchLeft));
+            return Result.success(new Pasted(sidesLeft, runLeft, switchLeft));
         });
     }
 
