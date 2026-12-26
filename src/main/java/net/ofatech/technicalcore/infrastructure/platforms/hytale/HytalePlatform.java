@@ -2,9 +2,11 @@ package net.ofatech.technicalcore.infrastructure.platforms.hytale;
 
 import com.hypixel.hytale.server.core.modules.interaction.interaction.config.Interaction;
 import com.hypixel.hytale.server.core.plugin.JavaPlugin;
+import java.util.Optional;
 import net.ofatech.controlcore.api.ClashesApi;
 import net.ofatech.controlcore.api.ControlCoreApi;
 import net.ofatech.controlcore.api.SettingsApi;
+import net.ofatech.sciencecore.api.MaterialsApi;
 import net.ofatech.sciencecore.api.ScienceCoreApi;
 import net.ofatech.technicalcore.api.BlocksApi;
 import net.ofatech.technicalcore.application.addon.AddonLists;
@@ -59,12 +61,7 @@ public final class HytalePlatform implements Platform {
         Permissions permissions = new HytalePermissions();
         ClashesApi clashes = ControlCoreApi.get().clashes();
         AddonLists lists = new AddonLists(
-                clashes,
-                log,
-                liquid -> ScienceCoreApi.get()
-                        .materials()
-                        .value(liquid, "sciencecore:higher-heating-value-volume")
-                        .map(value -> value.low()));
+                clashes, log, liquid -> heatingValue(ScienceCoreApi.get().materials(), liquid));
         binder.bind(Log.class, log);
         binder.bind(Clock.class, new SystemClock());
         binder.bind(Players.class, players);
@@ -99,5 +96,12 @@ public final class HytalePlatform implements Platform {
     public void connect(EventPublisher publisher) {
         new HytaleGameEvents(plugin.getEventRegistry(), publisher).register();
         blocks.register(publisher);
+    }
+
+    /** @return megajoules a litre of the liquid gives, the low end if ScienceCore has a range */
+    static Optional<Double> heatingValue(MaterialsApi materials, String liquid) {
+        return materials
+                .value(liquid, "sciencecore:higher-heating-value-volume")
+                .map(value -> value.low());
     }
 }

@@ -38,7 +38,7 @@ public final class MachineFormats {
 
     public static final SaveFormat<MachineBlock<GeneratorData>> GENERATOR = format(
             // Version 2 may hold a memory, which an older jar would drop, version 3 names the kind of power, version 4
-            // may hold liquid fuel.
+            // is the trusted list `format` adds, version 5 may hold liquid fuel.
             List.of(UnaryOperator.identity(), UnaryOperator.identity(), UnaryOperator.identity()),
             (data, values) -> {
                 values.put("BurnMillis", data.burnMillis());

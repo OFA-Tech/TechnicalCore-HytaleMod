@@ -469,6 +469,8 @@ api.sources().add("mymod", "mymod:burner", 0, () -> SourceType.of("technicalcore
 - A new fuel may be asked for as soon as the last one is burnt, at least 1 second apart. The 5 seconds between
   calls hold for `share` and for a `nextFuel` that had nothing.
 - A fuel's container, such as a bucket, is not given back yet.
+- The item is matched by its id only, so a damaged or charged one burns like any other.
+- A share below 1,000 makes the fire burn slower. Nothing is wasted.
 
 **Liquid fuels.** A liquid is a fuel when ScienceCore knows its `sciencecore:higher-heating-value-volume`: add the
 material with that value there. Its material id is the liquid's id in pipes and tanks. TechnicalCore reads the value each time it burns some,
@@ -476,8 +478,6 @@ and counts the liquid as worth at least that in the recipe energy check. `Source
 your own source the tank our engine, generator and firebox have: pipes fill it and never drain it, and it burns
 before the fuel slot. Only a source without a `rule` or `burner` that is not turned by hand can have one. The
 tank and what is in it show in `Readout.tanks()`.
-- The item is matched by its id only, so a damaged or charged one burns like any other.
-- A share below 1,000 makes the fire burn slower. Nothing is wasted.
 
 ## Heat lines
 
