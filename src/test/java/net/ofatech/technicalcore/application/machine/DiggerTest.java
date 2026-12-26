@@ -210,10 +210,12 @@ class DiggerTest {
         world.world.put(AHEAD, "rock");
         world.lookBroken = true;
 
-        run(20_000);
+        // Read just after the first try, before the source has filled it up again.
+        run(1_050);
+        assertThat(blocks.readout(at(2)).orElseThrow().energy()).isEqualTo(500);
+        run(18_950);
 
         assertThat(world.asked).isEmpty();
-        assertThat(blocks.readout(at(2)).orElseThrow().energy()).isEqualTo(500);
         assertThat(log.lines)
                 .filteredOn(line -> line.contains("could not check"))
                 .hasSize(1);
@@ -236,11 +238,13 @@ class DiggerTest {
         world.world.put(AHEAD, "rock");
         world.claimsBroken = true;
 
-        run(20_000);
+        // Read just after the first try, before the source has filled it up again.
+        run(1_050);
+        assertThat(blocks.readout(at(2)).orElseThrow().energy()).isEqualTo(500);
+        run(18_950);
 
         assertThat(world.world).containsKey(AHEAD);
         assertThat(world.asked).isEmpty();
-        assertThat(blocks.readout(at(2)).orElseThrow().energy()).isEqualTo(500);
         // Asked at once, then after 2, 4 and 8 seconds.
         assertThat(world.claimAsks).isBetween(4, 5);
         assertThat(log.lines)
@@ -259,10 +263,12 @@ class DiggerTest {
         world.world.put(AHEAD, "rock");
         world.prepareBroken = true;
 
-        run(5_000);
+        // Read just after the first try, before the source has filled it up again.
+        run(1_050);
+        assertThat(blocks.readout(at(2)).orElseThrow().energy()).isEqualTo(500);
+        run(3_950);
 
         assertThat(world.world).containsKey(AHEAD);
-        assertThat(blocks.readout(at(2)).orElseThrow().energy()).isEqualTo(500);
         assertThat(log.lines)
                 .filteredOn(line -> line.contains("could not check"))
                 .hasSize(1);
