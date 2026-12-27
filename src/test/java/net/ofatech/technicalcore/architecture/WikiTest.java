@@ -154,9 +154,8 @@ class WikiTest {
         Properties texts = lang();
         List<String> rows = new ArrayList<>();
         try (Stream<Path> files = Files.list(ITEMS)) {
-            // Path order ignores case on Windows only, so the order is said here.
             for (Path file : files.sorted(Comparator.comparing(
-                            (Path path) -> path.getFileName().toString().toUpperCase(java.util.Locale.ROOT)))
+                            (Path path) -> path.getFileName().toString()))
                     .toList()) {
                 String id = file.getFileName().toString().replace(".json", "");
                 JsonObject recipe = JsonParser.parseString(Files.readString(file))
