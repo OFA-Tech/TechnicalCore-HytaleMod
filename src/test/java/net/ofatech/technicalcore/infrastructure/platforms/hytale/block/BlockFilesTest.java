@@ -87,6 +87,7 @@ class BlockFilesTest {
                         "TechnicalCore_Shaft",
                         "TechnicalCore_Smelter",
                         "TechnicalCore_Solar_Panel",
+                        "TechnicalCore_Sorter",
                         "TechnicalCore_Steam_Engine",
                         "TechnicalCore_Stock_Sensor",
                         "TechnicalCore_Storage_Crate",
@@ -150,6 +151,8 @@ class BlockFilesTest {
         own.forEach((id, block) -> {
             if (block.kind() == BlockKind.COLLECTOR) {
                 assertThat(block.type()).as(id).isEqualTo("technicalcore:collector");
+            } else if (block.kind() == BlockKind.SORTER) {
+                assertThat(block.type()).as(id).isEqualTo("technicalcore:sorter");
             } else if (PARTS.contains(block.kind())) {
                 assertThat(block.type()).as(id).startsWith("technicalcore:");
             } else {

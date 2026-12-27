@@ -34,6 +34,7 @@ All are crafted at the Workbench. *Not yet tested in game.*
 | Shaft | 1 Iron Bar | 4 |
 | Smelter | 1 Furnace, 6 Iron Bar | 1 |
 | Solar Panel | 6 Copper Bar, 4 Iron Bar | 1 |
+| Sorter | 2 Stick, 2 Iron Bar | 1 |
 | Steam Engine | 6 Copper Bar, 8 Iron Bar | 1 |
 | Stock Sensor | 2 Stick, 1 Copper Bar, 1 Iron Bar | 1 |
 | Storage Crate | 12 Wood Trunk, 2 Iron Bar | 1 |

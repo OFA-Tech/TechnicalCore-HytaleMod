@@ -58,6 +58,16 @@ public interface BlockHost<S> {
         return List.of();
     }
 
+    /** The chests within this many blocks that may receive items, nearest first and in a stable order. */
+    default List<Neighbour> chests(int range) {
+        return List.of();
+    }
+
+    /** The plain chest at this position, or null if it is unloaded, unrolled, ours or not a chest. */
+    default Neighbour chestAt(BlockPos at) {
+        return null;
+    }
+
     /** Puts the data into the block, so the game saves it together with the items in its slots. */
     void save(SavedData data);
 

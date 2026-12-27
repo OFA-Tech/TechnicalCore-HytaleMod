@@ -2903,6 +2903,7 @@ public final class PlacedBlocks<S> {
                     case DIGGER -> digger(pos, type, saved, host);
                     case SIGNAL -> signalBlock(pos, type, saved, host);
                     case COLLECTOR -> collector(pos, type, saved, host);
+                    case SORTER -> sorter(pos, type, saved, host);
                 };
         if (listed != null) {
             block.access = listed;
@@ -2932,7 +2933,8 @@ public final class PlacedBlocks<S> {
                 || kind == BlockKind.CONVERTER
                 || kind == BlockKind.USER
                 || kind == BlockKind.DIGGER
-                || kind == BlockKind.COLLECTOR) {
+                || kind == BlockKind.COLLECTOR
+                || kind == BlockKind.SORTER) {
             working.put(pos, block);
         }
         if (kind == BlockKind.DIGGER) {
@@ -3026,7 +3028,7 @@ public final class PlacedBlocks<S> {
             case CONVERTER -> lists.converters();
             case PIPE -> lists.pipes();
             case TANK -> lists.tanks();
-            case SHAFT, SMALL_GEAR, LARGE_GEAR, GEARBOX, COLLECTOR -> null;
+            case SHAFT, SMALL_GEAR, LARGE_GEAR, GEARBOX, COLLECTOR, SORTER -> null;
         };
         return list == null ? null : list.find(type).orElse(null);
     }
@@ -4231,7 +4233,7 @@ public final class PlacedBlocks<S> {
         unload(pos);
         PlayerId owner = old.access.owner();
         return switch (kind) {
-            case STORE, USER, DIGGER, SIGNAL, COLLECTOR ->
+            case STORE, USER, DIGGER, SIGNAL, COLLECTOR, SORTER ->
                 MachineItems.placed(MachineFormats.BATTERY, next, owner).saved();
             case SOURCE ->
                 MachineItems.placed(MachineFormats.GENERATOR, next, owner).saved();
@@ -4659,6 +4661,26 @@ public final class PlacedBlocks<S> {
     /** How far a collector looks for dropped items. */
     private static final int COLLECT_RANGE = 4;
 
+    /** How often a sorter looks through chests: at most twice a second. */
+    private static final int SORT_MILLIS = 500;
+
+    /** How far a sorter looks for chests holding the same item. */
+    private static final int SORT_RANGE = 8;
+
+    /** How many destination chests a sorter looks inside in one step, so one step stays bounded. */
+    private static final int SORT_BUDGET = 32;
+    /** How often a sorter rescans the 17x17x17 cube for chests: at most once every 5 seconds. */
+    private static final int SORT_SCAN_MILLIS = 5_000;
+
+    private Block<S> sorter(BlockPos pos, String type, SavedData saved, BlockHost<S> host) {
+        Optional<MachineBlock<Long>> data = read(pos, BlockKind.SORTER, type, MachineFormats.BATTERY, saved, 0L);
+        Body<S> body = data.isEmpty()
+                ? new Off<>(
+                        BlockKind.SORTER, type, saved, why(Optional.of(type)), blank(MachineFormats.BATTERY, type, 0L))
+                : new SorterBody(pos, type, host);
+        return new Block<>(BlockKind.SORTER, type, host, body, accessOf(data), closedOf(data), saved);
+    }
+
     private Block<S> collector(BlockPos pos, String type, SavedData saved, BlockHost<S> host) {
         Optional<MachineBlock<Long>> data = read(pos, BlockKind.COLLECTOR, type, MachineFormats.BATTERY, saved, 0L);
         Body<S> body = data.isEmpty()
@@ -4914,6 +4936,172 @@ public final class PlacedBlocks<S> {
         @Override
         public boolean empty() {
             return host.slots().stored() == 0;
+        }
+    }
+
+    /**
+     * A block that moves items from touching chests to nearby chests that already hold the same item, with no power.
+     * A chest touching any sorter is never a destination, so two sorters can never pass an item back and forth.
+     */
+    private final class SorterBody implements Body<S> {
+
+        private final BlockPos pos;
+        private final String type;
+        private final BlockHost<S> host;
+        /** Next clock value at which it may look again. */
+        private long nextSort;
+        /** Index in the destination list where the last step stopped, so the search goes on from there. */
+        private int cursor;
+        /** Chest positions from the last scan, looked up again each step. */
+        private List<BlockPos> scanned = List.of();
+        /** Next clock value at which it may scan for chests again. */
+        private long nextScan;
+
+        private SorterBody(BlockPos pos, String type, BlockHost<S> host) {
+            this.pos = pos;
+            this.type = type;
+            this.host = host;
+        }
+
+        @Override
+        public boolean step(Step step) {
+            if (clock < nextSort) {
+                return false;
+            }
+            nextSort = clock + SORT_MILLIS;
+
+            PlayerId owner = access(pos).owner();
+            if (owner == null) {
+                return false;
+            }
+
+            Ground ground = host.ground();
+            if (ground == null || !ground.claimsReadable()) {
+                return false;
+            }
+
+            Map<BlockPos, BlockHost.Neighbour> sources = new LinkedHashMap<>();
+            for (Face face : Face.values()) {
+                BlockHost.Neighbour side = host.chestAt(pos.next(face));
+                if (side != null && ground.land(owner, side.pos()) == Site.Land.ALLOWED) {
+                    sources.put(side.pos(), side);
+                }
+            }
+            boolean hasItem = false;
+            for (BlockHost.Neighbour source : sources.values()) {
+                for (int slot = 0; slot < source.container().slots(); slot++) {
+                    if (source.container().offered(slot) != null) {
+                        hasItem = true;
+                        break;
+                    }
+                }
+            }
+            if (!hasItem) {
+                return false;
+            }
+
+            Set<BlockPos> touching = touchingSorters();
+
+            List<BlockHost.Neighbour> chests = positions().stream()
+                    .filter(at -> !touching.contains(at))
+                    .map(host::chestAt)
+                    .filter(chest -> chest != null && ground.land(owner, chest.pos()) == Site.Land.ALLOWED)
+                    .toList();
+
+            boolean moved = false;
+            for (BlockHost.Neighbour side : sources.values()) {
+                Container source = side.container();
+                for (int slot = 0; slot < source.slots(); slot++) {
+                    String id = source.offered(slot);
+                    if (id == null) {
+                        continue;
+                    }
+                    for (BlockHost.Neighbour candidate : chests) {
+                        Container into = candidate.container();
+                        if (!holds(into, id)) {
+                            continue;
+                        }
+                        if (source.move(slot, 64, into) > 0) {
+                            moved = true;
+                        }
+                    }
+                }
+            }
+            return moved;
+        }
+
+        /** The next few of the kept positions; the whole cube is rescanned at most once every 5 seconds. */
+        private List<BlockPos> positions() {
+            if (clock >= nextScan) {
+                nextScan = clock + SORT_SCAN_MILLIS;
+                scanned = host.chests(SORT_RANGE).stream()
+                        .map(BlockHost.Neighbour::pos)
+                        .filter(Objects::nonNull)
+                        .distinct()
+                        .toList();
+            }
+            if (scanned.isEmpty()) {
+                return List.of();
+            }
+            int start = cursor % scanned.size();
+            int count = Math.min(SORT_BUDGET, scanned.size());
+            cursor = (start + count) % scanned.size();
+            return IntStream.range(0, count)
+                    .mapToObj(i -> scanned.get((start + i) % scanned.size()))
+                    .toList();
+        }
+
+        /**
+         * The chests touching this or any other loaded sorter near enough to matter. None is ever a destination.
+         * The margin covers chests of more than one cell.
+         */
+        private Set<BlockPos> touchingSorters() {
+            Set<BlockPos> touching = new HashSet<>();
+            int near = SORT_RANGE + 3;
+            working.forEach((at, block) -> {
+                if (block.kind != BlockKind.SORTER
+                        || Math.abs(at.x() - pos.x()) > near
+                        || Math.abs(at.y() - pos.y()) > near
+                        || Math.abs(at.z() - pos.z()) > near) {
+                    return;
+                }
+                for (Face face : Face.values()) {
+                    BlockHost.Neighbour side = host.chestAt(at.next(face));
+                    if (side != null) {
+                        touching.add(side.pos());
+                    }
+                }
+            });
+            return touching;
+        }
+
+        private boolean holds(Container chest, String id) {
+            for (int slot = 0; slot < chest.slots(); slot++) {
+                if (id.equals(chest.offered(slot))) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        @Override
+        public Readout readout(Access access, Set<Face> closed) {
+            return Readout.simple(BlockKind.SORTER, type, access, closed, Readout.State.READY, 0, 0, 0);
+        }
+
+        @Override
+        public SavedData data(Access access, Set<Face> closed) {
+            return MachineFormats.BATTERY.write(new MachineBlock<>(type, access, closed, 0L));
+        }
+
+        @Override
+        public Removed<S> breakUp(BlockPos pos) {
+            return new Removed<>(List.of(), Optional.empty(), 0);
+        }
+
+        @Override
+        public boolean empty() {
+            return true;
         }
     }
 

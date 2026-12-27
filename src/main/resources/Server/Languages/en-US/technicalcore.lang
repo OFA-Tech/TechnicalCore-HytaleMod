@@ -442,3 +442,5 @@ stock.set = Save
 error.Machine.NoStockSensor = There is no working stock sensor here
 error.Machine.StockNotAllowed = You may not use this stock sensor here
 error.Machine.StockThresholds = Use whole numbers: 0 ≤ low ≤ high ≤ 1,000,000,000
+items.TechnicalCore_Sorter.name = Sorter
+items.TechnicalCore_Sorter.description = Moves items from touching chests to nearby chests that already hold the same item, within 8 blocks, with no power.

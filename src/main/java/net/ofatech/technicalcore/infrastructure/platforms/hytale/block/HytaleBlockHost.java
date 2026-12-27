@@ -349,6 +349,42 @@ final class HytaleBlockHost implements BlockHost<ItemStack> {
     }
 
     @Override
+    public List<Neighbour> chests(int range) {
+        List<Neighbour> found = new ArrayList<>();
+        Set<BlockPos> seen = new HashSet<>();
+        for (int dx = -range; dx <= range; dx++) {
+            for (int dy = -range; dy <= range; dy++) {
+                for (int dz = -range; dz <= range; dz++) {
+                    BlockPos at = new BlockPos(pos.x() + dx, pos.y() + dy, pos.z() + dz);
+                    Neighbour chest = chestAt(at);
+                    if (chest != null && seen.add(chest.pos())) {
+                        found.add(chest);
+                    }
+                }
+            }
+        }
+        found.sort(Comparator.comparingLong(neighbour -> {
+            BlockPos p = neighbour.pos();
+            long x = p.x() - pos.x();
+            long y = p.y() - pos.y();
+            long z = p.z() - pos.z();
+            return x * x + y * y + z * z;
+        }));
+        return found;
+    }
+
+    @Override
+    public Neighbour chestAt(BlockPos at) {
+        BlockContainer container = BlockContainer.find(grid, at, own);
+        if (container == null || container.items() == null || container.own() != null || container.furnace() != null) {
+            return null;
+        }
+        var box = new PipeBox(container.block(), container.items());
+        int size = container.items().getCapacity();
+        return new Neighbour(PipeSlots.chest(items, box, size), container.pos(), false);
+    }
+
+    @Override
     public void stockLook(boolean on) {
         var section = grid.getChunkSectionReferenceAtBlock(pos.x(), pos.y(), pos.z());
         if (section == null || !section.isValid()) {

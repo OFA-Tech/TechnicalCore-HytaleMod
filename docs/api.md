@@ -458,6 +458,13 @@ that gathers what players drop nearby. It uses no power.
 The collector is built into TechnicalCore. There is no list for it, so an addon cannot add its own. Pipes can take items
 out of it but cannot put any in.
 
+## Sorter
+
+A sorter (`technicalcore:sorter`) moves items from plain chests touching it to plain chests within 8 blocks that already
+hold the same item. It needs no power. A chest touching any sorter is never a destination. It takes nothing without an
+owner, uses only chests where the owner may build, and never loads a chunk or rolls a chest's loot. It is built into
+TechnicalCore: an addon cannot add its own.
+
 ## A block that gives a signal
 
 ```java

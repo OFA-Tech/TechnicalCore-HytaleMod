@@ -4,6 +4,9 @@
 
 ### Added
 
+- A sorter moves items from chests touching it to chests within 8 blocks that already hold the same item, with no
+  power. A chest touching a sorter never receives, and both chests must be where its owner may build. Not tested in
+  the game yet.
 - Pipes fill and empty Hytale's tannery and campfire, as they do its furnace. The salvage bench stays by hand. Not
   tested in the game yet.
 - A smelter that runs on heat, not electricity: it melts copper, iron, gold, silver and cobalt ore (crushed too)

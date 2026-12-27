@@ -114,3 +114,14 @@ Craft it from 3 iron bars and 1 stick at the Workbench, under tools.
 
 Only who may change a machine can use the wrench on it. Trusted players cannot. Upgrades, the owner and the trusted
 list are never copied. The server forgets what you copied when it restarts.
+
+## Sorter
+
+A sorter moves items from chests touching it to chests within 8 blocks that already hold the same item. It uses no power.
+Craft it from 2 sticks and 2 iron bars. Not tested in the game yet.
+
+- Items with no matching chest stay where they are. A full chest takes what fits and the rest stays.
+- Only plain chests count: no furnace, tannery, campfire, machine, tank, or chest whose loot nobody has rolled yet.
+- A chest touching a sorter never receives sorted items, so two sorters cannot pass items back and forth.
+- Without an owner it moves nothing. Both chests must be where its owner may build.
+- It moves items twice a second, checking up to 32 chests each time. A newly placed chest is found within 5 seconds.

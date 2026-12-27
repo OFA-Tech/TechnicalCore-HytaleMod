@@ -20,5 +20,8 @@ public enum BlockKind {
     SIGNAL,
 
     /** A block that pulls dropped items nearby into its own slots, with no power. */
-    COLLECTOR
+    COLLECTOR,
+
+    /** A block that moves items from touching chests to nearby chests holding the same item, with no power. */
+    SORTER
 }

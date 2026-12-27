@@ -486,6 +486,15 @@
     },
     "version": 5
   },
+  "technicalcore:sorter": {
+    "values": {
+      "Energy": 0,
+      "Owner": "00000000-0000-0001-0000-000000000002",
+      "Private": true,
+      "Type": "technicalcore:sorter"
+    },
+    "version": 3
+  },
   "technicalcore:steam_engine": {
     "values": {
       "Energy": 50,

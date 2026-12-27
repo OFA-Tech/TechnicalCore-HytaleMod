@@ -442,3 +442,5 @@ stock.set = Guardar
 error.Machine.NoStockSensor = Aquí no hay ningún sensor de existencias operativo
 error.Machine.StockNotAllowed = No puedes usar este sensor de existencias aquí
 error.Machine.StockThresholds = Usa números enteros: 0 ≤ bajo ≤ alto ≤ 1 000 000 000
+items.TechnicalCore_Sorter.name = Clasificador
+items.TechnicalCore_Sorter.description = Mueve objetos de cofres adyacentes a cofres cercanos que ya contienen el mismo objeto, hasta 8 bloques, sin energía.

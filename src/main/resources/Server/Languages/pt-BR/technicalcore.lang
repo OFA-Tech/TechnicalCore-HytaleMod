@@ -442,3 +442,5 @@ stock.set = Salvar
 error.Machine.NoStockSensor = Não há um sensor de estoque funcionando aqui
 error.Machine.StockNotAllowed = Você não pode usar este sensor de estoque aqui
 error.Machine.StockThresholds = Use números inteiros: 0 ≤ baixo ≤ alto ≤ 1.000.000.000
+items.TechnicalCore_Sorter.name = Classificador
+items.TechnicalCore_Sorter.description = Move itens de baús encostados para baús próximos que já tenham o mesmo item, até 8 blocos, sem usar energia.
