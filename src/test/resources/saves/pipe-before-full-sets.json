@@ -1,0 +1,72 @@
+{
+  "values": {
+    "Faces": {
+      "DOWN": {
+        "AllBut": true,
+        "Amounts": [
+          13,
+          0,
+          0
+        ],
+        "Ids": [
+          "ore",
+          "#Type=Ore",
+          "sciencecore:water"
+        ],
+        "Kinds": [
+          "",
+          "",
+          "technicalcore:liquids"
+        ],
+        "Mode": "PUSH",
+        "Priority": -4,
+        "Sources": [
+          "",
+          "ore",
+          ""
+        ],
+        "Spread": "ROUND_ROBIN"
+      },
+      "EAST": {
+        "AllBut": false,
+        "Amounts": [],
+        "Ids": [],
+        "Kinds": [],
+        "Mode": "CLOSED",
+        "Priority": 0,
+        "Sources": [],
+        "Spread": "ROUND_ROBIN"
+      },
+      "UP": {
+        "AllBut": false,
+        "Amounts": [
+          13,
+          0,
+          0
+        ],
+        "Ids": [
+          "ore",
+          "#Type=Ore",
+          "sciencecore:water"
+        ],
+        "Kinds": [
+          "",
+          "",
+          "technicalcore:liquids"
+        ],
+        "Mode": "PULL",
+        "Priority": 0,
+        "Sources": [
+          "",
+          "ore",
+          ""
+        ],
+        "Spread": "FURTHEST"
+      }
+    },
+    "Owner": "00000000-0000-0001-0000-000000000002",
+    "Private": true,
+    "Type": "technicalcore:pipe"
+  },
+  "version": 2
+}

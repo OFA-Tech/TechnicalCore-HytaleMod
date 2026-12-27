@@ -132,6 +132,45 @@ class PipeBlocksTest {
     }
 
     @Test
+    void aSetAmountSurvivesLoadingThePipeAgain() {
+        Host first = pipes();
+        assertThat(blocks.setPipeFace(
+                        at(1),
+                        Face.WEST,
+                        PipeFace.of(
+                                FaceMode.PULL, Filter.of(List.of("ore"), false).withSetAmount("ore", 5))))
+                .isTrue();
+
+        SavedData saved = blocks.unload(at(1));
+        blocks = fresh();
+        load(1, saved).beside.put(Face.WEST, source);
+
+        assertThat(blocks.readout(at(1))
+                        .orElseThrow()
+                        .pipe()
+                        .get(Face.WEST)
+                        .filter()
+                        .setAmount("ore"))
+                .isEqualTo(5);
+    }
+
+    @Test
+    void aDugUpPipeKeepsNoSetAmount() {
+        pipes();
+        assertThat(blocks.setPipeFace(
+                        at(1),
+                        Face.WEST,
+                        PipeFace.of(
+                                FaceMode.PULL, Filter.of(List.of("ore"), false).withSetAmount("ore", 5))))
+                .isTrue();
+
+        var removed = blocks.remove(at(1)).orElseThrow();
+
+        assertThat(removed.item()).isEmpty();
+        assertThat(removed.drops()).isEmpty();
+    }
+
+    @Test
     void aPrivateMachineServesOnlyPipesOfItsOwnerAlsoWhenItBecomesPrivateLater() {
         machineAtTheSource();
         pipes();

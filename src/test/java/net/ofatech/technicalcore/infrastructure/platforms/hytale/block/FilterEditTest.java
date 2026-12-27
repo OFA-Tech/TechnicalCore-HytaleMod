@@ -121,6 +121,18 @@ class FilterEditTest {
     }
 
     @Test
+    void anEntryTurnedIntoATagKeepsItsSetAmountAndSoDoTheOthers() {
+        Filter filter = Filter.of(List.of("Ore_Iron", "Stone"), false)
+                .withSetAmount("Ore_Iron", 5)
+                .withSetAmount("Stone", 2);
+
+        Filter next = FilterEdit.next(filter, "Ore_Iron", List.of("Ore_Iron", "#Type=Ore"));
+
+        assertThat(next.setAmount("#Type=Ore")).isEqualTo(5);
+        assertThat(next.setAmount("Stone")).isEqualTo(2);
+    }
+
+    @Test
     void aDoubleClickTakesAwayTheEntryInThatPlaceAndNothingElse() {
         assertThat(after(PUSH, "Remove", 1, null, null).filter().ids()).containsExactly("Ore_Iron");
         for (Integer wrong : new Integer[] {null, -1, 2}) {

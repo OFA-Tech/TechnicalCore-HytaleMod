@@ -167,6 +167,7 @@ final class FilterEdit {
         for (String id : only.ids()) {
             String turned = id.equals(entry) ? choice : id;
             result = result.withAmount(turned, only.amount(id));
+            result = result.withSetAmount(turned, only.setAmount(id));
             if (!id.equals(entry)) {
                 result = only.source(id).map(source(result, turned)).orElse(result);
                 result = only.kind(id).map(kind(result, turned)).orElse(result);

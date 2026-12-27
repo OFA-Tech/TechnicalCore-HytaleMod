@@ -22,8 +22,9 @@ public record PipeSave(Map<Face, PipeFace> faces) {
     public static final PipeSave NEW = new PipeSave(Map.of());
 
     public static final SaveFormat<MachineBlock<PipeSave>> FORMAT = MachineFormats.unreleased(
-            // Version 2 has priorities, spreads, amounts and what entries came from, which an older jar would drop.
-            List.of(PipeSave::fromVersion1),
+            // Version 3 has set amounts beside the leave amounts, which an older jar would ignore, so it refuses
+            // instead of dropping them.
+            List.of(PipeSave::fromVersion1, PipeSave::fromVersion2),
             (pipe, values) -> {
                 Map<String, Object> faces = new HashMap<>();
                 pipe.faces.forEach((face, setting) -> faces.put(
@@ -33,6 +34,7 @@ public record PipeSave(Map<Face, PipeFace> faces) {
                                 "Ids", setting.filter().ids(),
                                 "AllBut", setting.filter().allBut(),
                                 "Amounts", amounts(setting.filter()),
+                                "SetAmounts", setAmounts(setting.filter()),
                                 "Sources", notes(setting.filter(), setting.filter()::source),
                                 "Kinds", notes(setting.filter(), setting.filter()::kind),
                                 "Priority", setting.priority(),
@@ -66,9 +68,11 @@ public record PipeSave(Map<Face, PipeFace> faces) {
         List<String> ids =
                 ((List<?>) setting.get("Ids")).stream().map(String.class::cast).toList();
         List<?> amounts = (List<?>) setting.get("Amounts");
+        List<?> setAmounts = (List<?>) setting.get("SetAmounts");
         Filter filter = Filter.of(ids, false);
         for (int i = 0; i < ids.size(); i++) {
             filter = filter.withAmount(ids.get(i), ((Number) amounts.get(i)).intValue());
+            filter = filter.withSetAmount(ids.get(i), ((Number) setAmounts.get(i)).intValue());
             String source = (String) ((List<?>) setting.get("Sources")).get(i);
             if (!source.isEmpty()) {
                 filter = filter.withSource(ids.get(i), source);
@@ -90,6 +94,12 @@ public record PipeSave(Map<Face, PipeFace> faces) {
         return only.ids().stream().map(only::amount).toList();
     }
 
+    /** One set amount for each id, in the same "only these" view as the leave amounts. */
+    private static List<Integer> setAmounts(Filter filter) {
+        Filter only = filter.withAllBut(false);
+        return only.ids().stream().map(only::setAmount).toList();
+    }
+
     /** One text for each id, empty for none. */
     private static List<String> notes(Filter filter, Function<String, Optional<String>> note) {
         return filter.ids().stream().map(id -> note.apply(id).orElse("")).toList();
@@ -105,6 +115,20 @@ public record PipeSave(Map<Face, PipeFace> faces) {
             more.put("Kinds", Collections.nCopies(((List<?>) more.get("Ids")).size(), ""));
             more.put("Priority", 0);
             more.put("Spread", Spread.ROUND_ROBIN.name());
+            faces.put((String) face, more);
+        });
+        Map<String, Object> values = new HashMap<>(old);
+        values.put("Faces", faces);
+        return values;
+    }
+
+    private static Map<String, Object> fromVersion2(Map<String, Object> old) {
+        Map<String, Object> faces = new HashMap<>();
+        ((Map<?, ?>) old.get("Faces")).forEach((face, setting) -> {
+            Map<String, Object> more = new HashMap<>();
+            ((Map<?, ?>) setting).forEach((key, value) -> more.put((String) key, value));
+            // Old saves know no set amounts, so they load with the sets off.
+            more.put("SetAmounts", Collections.nCopies(((List<?>) more.get("Ids")).size(), 0));
             faces.put((String) face, more);
         });
         Map<String, Object> values = new HashMap<>(old);

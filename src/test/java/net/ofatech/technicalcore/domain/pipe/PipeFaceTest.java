@@ -53,6 +53,50 @@ class PipeFaceTest {
     }
 
     @Test
+    void aSetAmountBelongsToAnEntryAndGoesWithIt() {
+        Filter filter = Filter.of(List.of("ore", "coal"), false).withSetAmount("ore", 5);
+
+        assertThat(filter.setAmount("ore")).isEqualTo(5);
+        assertThat(filter.setAmount("coal")).isZero();
+        assertThat(filter.withSetAmount("bar", 3)).isEqualTo(filter);
+        assertThat(filter.without("ore").with("ore").setAmount("ore")).isZero();
+        assertThat(filter.withSetAmount("ore", 0)).isEqualTo(Filter.of(List.of("ore", "coal"), false));
+        assertThatThrownBy(() -> filter.withSetAmount("ore", -1)).isInstanceOf(DomainException.class);
+    }
+
+    @Test
+    void setAmountsOfAtMostTwoHundredAndFiftySixAreAllowedAndTwoHundredAndFiftySevenAreNot() {
+        Filter.of(List.of("ore", "coal"), false).withSetAmount("ore", 200).withSetAmount("coal", 56);
+
+        assertThatThrownBy(() -> Filter.of(List.of("ore", "coal"), false)
+                        .withSetAmount("ore", 200)
+                        .withSetAmount("coal", 57))
+                .isInstanceOf(DomainException.class);
+    }
+
+    @Test
+    void aSetAmountAboveTheLimitIsRefused() {
+        assertThatThrownBy(() -> Filter.of(List.of("ore"), false).withSetAmount("ore", 1_000_000_001))
+                .isInstanceOf(DomainException.class);
+    }
+
+    @Test
+    void allButKeepsSetAmountsButAnswersNone() {
+        Filter filter = Filter.of(List.of("ore"), false).withSetAmount("ore", 5);
+
+        assertThat(filter.withAllBut(true).setAmount("ore")).isZero();
+        assertThat(filter.withAllBut(true).withAllBut(false)).isEqualTo(filter);
+    }
+
+    @Test
+    void theModesKeepTheSetAmounts() {
+        PipeFace face =
+                PipeFace.of(FaceMode.PULL, Filter.of(List.of("ore"), false).withSetAmount("ore", 5));
+
+        assertThat(face.next().next().next().next().filter().setAmount("ore")).isEqualTo(5);
+    }
+
+    @Test
     void allButHasNoAmountsAndSwitchingBackKeepsThem() {
         Filter filter = Filter.of(List.of("ore"), false).withAmount("ore", 5);
 
