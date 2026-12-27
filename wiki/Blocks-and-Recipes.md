@@ -32,6 +32,7 @@ All are crafted at the Workbench. *Not yet tested in game.*
 | Reinforced Generator | 4 Bronze Bar, 8 Copper Bar, 4 Iron Bar | 1 |
 | Reinforced Heat Pipe | 1 Bronze Bar, 2 Copper Bar | 4 |
 | Shaft | 1 Iron Bar | 4 |
+| Smelter | 1 Furnace, 6 Iron Bar | 1 |
 | Solar Panel | 6 Copper Bar, 4 Iron Bar | 1 |
 | Steam Engine | 6 Copper Bar, 8 Iron Bar | 1 |
 | Stock Sensor | 2 Stick, 1 Copper Bar, 1 Iron Bar | 1 |

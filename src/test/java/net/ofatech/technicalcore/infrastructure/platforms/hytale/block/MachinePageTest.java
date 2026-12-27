@@ -16,6 +16,7 @@ import net.ofatech.controlcore.domain.model.PlayerId;
 import net.ofatech.controlcore.domain.model.frequency.Frequency;
 import net.ofatech.sciencecore.api.MaterialsApi;
 import net.ofatech.sciencecore.domain.model.material.Material;
+import net.ofatech.technicalcore.application.addon.AddonLists;
 import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.liquid.ContentAmount;
 import net.ofatech.technicalcore.domain.machine.Access;
@@ -27,7 +28,9 @@ import net.ofatech.technicalcore.domain.signal.SwitchChoice;
 import net.ofatech.technicalcore.domain.structure.Offset;
 import net.ofatech.technicalcore.domain.structure.Pattern;
 import net.ofatech.technicalcore.domain.structure.Wrong;
+import net.ofatech.technicalcore.fakes.FakeClashes;
 import net.ofatech.technicalcore.fakes.FakeFrequencies;
+import net.ofatech.technicalcore.fakes.RecordingLog;
 import org.junit.jupiter.api.Test;
 
 /** What the status line of a machine says while it waits. A plain item needs the game's item list: in-game check 54. */
@@ -154,6 +157,111 @@ class MachinePageTest {
                         .map(part -> part.messageId)
                         .filter(id -> id != null))
                 .containsExactly("technicalcore.ui.north", "technicalcore.ui.east", "technicalcore.structure.up");
+    }
+
+    @Test
+    void aSmelterTooColdNamesTheNeededHeat() {
+        Readout readout = Readout.simple(
+                        BlockKind.MACHINE,
+                        "technicalcore:smelter",
+                        Access.NOBODY,
+                        Set.of(),
+                        Readout.State.IDLE,
+                        0,
+                        0,
+                        0)
+                .withHeat(600, 1085)
+                .withReason("technicalcore.machine.tooCold");
+        FormattedMessage line = page.stateLine(readout).getFormattedMessage();
+        assertThat(line.messageId).isEqualTo("technicalcore.machine.tooCold");
+        assertThat(line.params.get("celsius")).hasToString(param(600).toString());
+        assertThat(line.params.get("needed")).hasToString(param(1085).toString());
+    }
+
+    @Test
+    void aMeltingSmelterShowsTheRealHeatThePaceAndWhatIsPaid() {
+        var lists = new AddonLists(new FakeClashes(), new RecordingLog());
+        lists.smelting("technicalcore:smelter", 30, List.of("Ore_Thorium", "Ore_Mithril"));
+        var screen = new MachinePage(null, null, lists, materials, null, null, null, null, null);
+
+        FormattedMessage line = screen.smeltLine(melting("technicalcore:smelter", 10_000, 22_433))
+                .getFormattedMessage();
+
+        assertThat(line.messageId).isEqualTo("technicalcore.ui.smeltHeat");
+        assertThat(line.params).hasSize(4);
+        assertThat(line.params.get("heat")).hasToString(param(673L).toString());
+        assertThat(line.params.get("pace")).hasToString(param(30).toString());
+        assertThat(line.params.get("paid")).hasToString(param(10000L).toString());
+        assertThat(line.params.get("needed")).hasToString(param(22433L).toString());
+        assertThat(screen.smeltLine(melting("technicalcore:smelter", 0, 0))).isNull();
+        assertThat(screen.smeltLine(melting("test:press", 10_000, 22_433))).isNull();
+    }
+
+    @Test
+    void theSmelterPageNamesWhatItCannotMelt() {
+        var lists = new AddonLists(new FakeClashes(), new RecordingLog());
+        lists.smelting("technicalcore:smelter", 30, List.of("Ore_Thorium", "Ore_Mithril"));
+        var screen = new MachinePage(null, null, lists, materials, null, null, null, null, null);
+
+        FormattedMessage line = screen.cannotMeltLine(
+                        melting("technicalcore:smelter", 0, 0), com.hypixel.hytale.server.core.Message::raw)
+                .getFormattedMessage();
+
+        assertThat(line.messageId).isEqualTo("technicalcore.ui.cannotMelt");
+        assertThat(line.messageParams.get("metals").children).hasSize(3);
+        assertThat(screen.cannotMeltLine(melting("test:press", 0, 0), com.hypixel.hytale.server.core.Message::raw))
+                .isNull();
+    }
+
+    private static Object param(int value) {
+        return com.hypixel.hytale.server.core.Message.translation("x")
+                .param("p", value)
+                .getFormattedMessage()
+                .params
+                .get("p");
+    }
+
+    private static Object param(long value) {
+        return com.hypixel.hytale.server.core.Message.translation("x")
+                .param("p", value)
+                .getFormattedMessage()
+                .params
+                .get("p");
+    }
+
+    private static Readout melting(String type, long paid, long needed) {
+        return new Readout(
+                BlockKind.MACHINE,
+                type,
+                Access.NOBODY,
+                Set.of(),
+                Readout.State.WORKING,
+                0,
+                0,
+                3_000,
+                paid,
+                needed,
+                0,
+                java.util.Map.of(),
+                List.of(),
+                0,
+                null,
+                null,
+                java.util.Map.of(),
+                null,
+                "",
+                null,
+                null,
+                null,
+                false,
+                java.util.Map.of(),
+                false,
+                List.of(),
+                0,
+                List.of(),
+                List.of(),
+                null,
+                List.of());
     }
 
     private FormattedMessage item(Readout.Missing missing) {

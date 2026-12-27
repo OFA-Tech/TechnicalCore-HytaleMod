@@ -2,6 +2,7 @@ package net.ofatech.technicalcore.application.machine;
 
 import com.google.auto.service.AutoService;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -26,6 +27,8 @@ import net.ofatech.technicalcore.domain.machine.StoreType;
 import net.ofatech.technicalcore.domain.machine.UpgradeType;
 import net.ofatech.technicalcore.domain.pipe.ContentKind;
 import net.ofatech.technicalcore.domain.pipe.PipeType;
+import net.ofatech.technicalcore.domain.ports.mods.MaterialValues;
+import net.ofatech.technicalcore.domain.ports.system.Log;
 import net.ofatech.technicalcore.domain.rotation.ConverterType;
 import net.ofatech.technicalcore.domain.rotation.Engine;
 import net.ofatech.technicalcore.domain.rotation.LineSpeed;
@@ -62,6 +65,7 @@ public final class OwnBlocks implements FeatureModule {
 
     private final AddonLists lists;
     private final SettingsApi settings;
+    private final MaterialValues materials;
     private static final Text CATEGORY_TEXT = Text.key("technicalcore.settings.category", "Machines and electricity");
     private static final Text RESTART_TEXT = Text.key(
             "technicalcore.settings.restart",
@@ -71,15 +75,35 @@ public final class OwnBlocks implements FeatureModule {
             "Works after the next restart. A converter with more power holds more energy, and loses more of it when it breaks.");
 
     private final List<Subscription> added = new ArrayList<>();
+    private final Map<String, List<Subscription>> smelted = new HashMap<>();
+    private boolean stopped;
+    /** Logged once when ScienceCore cannot be read or a value is missing. */
+    private Log log = new Log() {
+        @Override
+        public void debug(String message) {}
 
-    public OwnBlocks(AddonLists lists, SettingsApi settings) {
+        @Override
+        public void info(String message) {}
+
+        @Override
+        public void warn(String message) {}
+
+        @Override
+        public void error(String message, Throwable cause) {}
+    };
+
+    public OwnBlocks(AddonLists lists, SettingsApi settings, MaterialValues materials) {
         this.lists = lists;
         this.settings = settings;
+        this.materials = materials;
     }
 
     /** Reads the settings once, so all blocks of a kind follow the same numbers until the next restart. */
     @Override
     public void setup(ModuleContext context) {
+        if (context != null) {
+            this.log = context.log();
+        }
         settings.setModName(MOD, "TechnicalCore");
         int generatorWatts = number("generator-watts", 1_000, MOST, "Generator: power (W)");
         int fuelLitres =
@@ -140,6 +164,8 @@ public final class OwnBlocks implements FeatureModule {
         int crusherWatts = number("crusher-watts", 500, MOST, "Crusher: power (W)");
         int crusherForce = number("crusher-force", 1_000, (int) Engine.MAX_FORCE, "Crusher: force (J per turn)");
         int alloyWatts = number("alloy-smelter-watts", 500, MOST, "Alloy smelter: power (W)");
+        int smelterWatts = number("smelter-watts", 3_000, MOST, "Smelter: heat it draws (W)");
+        int smelterPace = number("smelter-pace", 30, MOST, "Smelter: real heat divided by this (pace)");
         int breakerWatts = number("breaker-watts", 1_000, MOST, "Block breaker: power (W)");
         int placerWatts = number("placer-watts", 500, MOST, "Block placer: power (W)");
         int speedPercent = number("speed-percent", 50, 1_000, "Speed upgrade: extra speed (%)");
@@ -202,6 +228,16 @@ public final class OwnBlocks implements FeatureModule {
                         () -> machine("TechnicalCore_Crusher", crusherWatts).rotation(crusherForce)));
         added.add(lists.machines()
                 .add(MOD, MOD + ":alloy_smelter", 0, () -> machine("TechnicalCore_Alloy_Smelter", alloyWatts)));
+        added.add(lists.machines()
+                .add(
+                        MOD,
+                        MOD + ":smelter",
+                        0,
+                        () -> MachineType.of(
+                                        "TechnicalCore_Smelter",
+                                        List.of(MachineType.Tier.of(buffer(smelterWatts), smelterWatts, Map.of())),
+                                        0)
+                                .power(PowerKind.HEAT)));
         added.add(recipe("cobble_to_gravel", "TechnicalCore_Crusher", 2_000, "Soil_Gravel", 1, "Rock_Stone_Cobble"));
         added.add(recipe("gravel_to_sand", "TechnicalCore_Crusher", 2_000, "Soil_Sand", 1, "Soil_Gravel"));
         for (String metal : ORE_METALS) {
@@ -221,6 +257,7 @@ public final class OwnBlocks implements FeatureModule {
                 2,
                 "Ingredient_Bar_Copper",
                 "Ingredient_Bar_Iron"));
+        registerSmelterRecipes(smelterPace);
         added.add(lists.signals().add(MOD, MOD + ":switch", 0, SignalType::of));
         added.add(lists.signals().add(MOD, MOD + ":stock_sensor", 0, SignalType::stockSensor));
         added.add(lists.diggers()
@@ -360,6 +397,11 @@ public final class OwnBlocks implements FeatureModule {
     public void shutdown() {
         added.forEach(Subscription::close);
         added.clear();
+        synchronized (this) {
+            smelted.values().forEach(made -> made.forEach(Subscription::close));
+            smelted.clear();
+            stopped = true;
+        }
     }
 
     private static ConverterType converter(int force, int topSpeed) {
@@ -386,6 +428,76 @@ public final class OwnBlocks implements FeatureModule {
                                 List.of(new RecipeType.Result(result, count, 1_000))));
     }
 
+    private Subscription recipe(
+            String id, String bench, long joules, int needsHeat, String result, int count, String... ingredients) {
+        return lists.recipes()
+                .add(
+                        MOD,
+                        MOD + ":" + id,
+                        0,
+                        () -> RecipeType.of(
+                                        bench,
+                                        joules,
+                                        Stream.of(ingredients)
+                                                .map(item -> new RecipeType.Ingredient(item, 1))
+                                                .toList(),
+                                        List.of(new RecipeType.Result(result, count, 1_000)))
+                                .needsHeat(needsHeat));
+    }
+
+    /** Registers the smelter recipes whose heat numbers come from ScienceCore at setup time, never copied here.
+     *  If ScienceCore is not installed or lacks a metal's values, that metal is not smelted and the log says why. */
+    private void registerSmelterRecipes(int pace) {
+        synchronized (this) {
+            stopped = false;
+        }
+        ORE_METALS.forEach(metal -> registerSmelted(metal, pace));
+        added.add(materials.watch(changed -> ORE_METALS.stream()
+                .filter(metal -> changed.equals("sciencecore:" + metal.toLowerCase(Locale.ROOT)))
+                .forEach(metal -> registerSmelted(metal, pace))));
+    }
+    /** Replaces the two recipes of a metal. A job already running keeps the heat it started with. */
+    private synchronized void registerSmelted(String metal, int pace) {
+        // A change that was already running when we shut down would add recipes nobody closes.
+        if (stopped) {
+            return;
+        }
+        var made = smelted.computeIfAbsent(metal, name -> new ArrayList<>());
+        made.forEach(Subscription::close);
+        made.clear();
+        String id = "sciencecore:" + metal.toLowerCase(Locale.ROOT);
+        double warm = materials.warmPerKg(id).orElse(Double.NaN);
+        double melt = materials.meltPerKg(id).orElse(Double.NaN);
+        double kelvin = materials.meltingPointKelvin(id).orElse(Double.NaN);
+        if (!usable(warm) || !usable(melt) || !usable(kelvin)) {
+            log.warn("Smelter: " + id + " has no usable heat values in ScienceCore, so it cannot be smelted");
+        } else {
+            long joules = Math.max(1, Math.round((warm + melt) * 1000.0 / pace));
+            int needsCelsius = (int) Math.round(kelvin - 273.15);
+            String bar = "Ingredient_Bar_" + metal;
+            String name = metal.toLowerCase(Locale.ROOT);
+            made.add(recipe(name + "_bar", "TechnicalCore_Smelter", joules, needsCelsius, bar, 1, "Ore_" + metal));
+            made.add(recipe(
+                    name + "_crushed_bar",
+                    "TechnicalCore_Smelter",
+                    joules,
+                    needsCelsius,
+                    bar,
+                    1,
+                    "TechnicalCore_Crushed_" + metal + "_Ore"));
+        }
+        lists.smelting(
+                "technicalcore:smelter",
+                pace,
+                ORE_METALS.stream()
+                        .filter(each -> smelted.getOrDefault(each, List.of()).isEmpty())
+                        .map(each -> "Ore_" + each)
+                        .toList());
+    }
+
+    private static boolean usable(double value) {
+        return value > 0 && Double.isFinite(value);
+    }
     /** A machine of ours with a second tier, as the electric furnace has. */
     private static MachineType machine(String bench, long watts) {
         return MachineType.of(

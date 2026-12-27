@@ -17,6 +17,7 @@ import net.ofatech.technicalcore.application.addon.AddonLists;
 import net.ofatech.technicalcore.application.machine.OwnBlocks;
 import net.ofatech.technicalcore.domain.line.Face;
 import net.ofatech.technicalcore.domain.machine.Readout;
+import net.ofatech.technicalcore.domain.ports.mods.MaterialValues;
 import net.ofatech.technicalcore.domain.signal.Signal;
 import net.ofatech.technicalcore.fakes.FakeClashes;
 import net.ofatech.technicalcore.fakes.FakeSettings;
@@ -118,7 +119,7 @@ class ScreenTextsTest {
     void everySettingAndAddonListHasAText(String language) throws IOException {
         FakeSettings settings = new FakeSettings();
         FakeClashes clashes = new FakeClashes();
-        new OwnBlocks(new AddonLists(clashes, new RecordingLog()), settings.api).setup(null);
+        new OwnBlocks(new AddonLists(clashes, new RecordingLog()), settings.api, MaterialValues.NONE).setup(null);
         Map<String, String> wanted = new TreeMap<>();
         settings.registered.values().stream()
                 .flatMap(setting -> Stream.of(setting.nameText(), setting.descriptionText(), setting.categoryText()))

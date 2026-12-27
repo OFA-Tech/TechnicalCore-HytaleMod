@@ -29,6 +29,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.function.Predicate;
 import net.ofatech.controlcore.api.FrequenciesApi;
 import net.ofatech.sciencecore.api.MaterialsApi;
@@ -553,6 +554,37 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
         return now.missing() == null ? state : state.param("item", lacked(now.missing()));
     }
 
+    /** The real heat of the bar being melted, or null when the block is no smelter or melts nothing. */
+    Message smeltLine(Readout now) {
+        var smelting = now.jobJoules() > 0 ? lists.smelting(now.type()) : null;
+        if (smelting == null) {
+            return null;
+        }
+        int pace = smelting.pace();
+        return Message.translation("technicalcore.ui.smeltHeat")
+                .param("heat", Math.round(now.jobJoules() * pace / 1000.0))
+                .param("pace", pace)
+                .param("paid", now.paidJoules())
+                .param("needed", now.jobJoules());
+    }
+
+    /** The ores this smelter has no real heat values for, or null when there is nothing to say. */
+    Message cannotMeltLine(Readout now, Function<String, Message> name) {
+        var smelting = now.type() == null ? null : lists.smelting(now.type());
+        if (smelting == null || smelting.cannotMelt().isEmpty()) {
+            return null;
+        }
+        var metals = new ArrayList<Message>();
+        for (String ore : smelting.cannotMelt()) {
+            if (!metals.isEmpty()) {
+                metals.add(Message.raw(", "));
+            }
+            metals.add(name.apply(ore));
+        }
+        return Message.translation("technicalcore.ui.cannotMelt")
+                .param("metals", Message.join(metals.toArray(Message[]::new)));
+    }
+
     private void drawReadout(UICommandBuilder commands, Readout now) {
         commands.set("#State.TextSpans", stateLine(now));
         drawEnergy(commands, now);
@@ -565,6 +597,16 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
         commands.set("#JobBar.Value", share(now.paidJoules(), now.jobJoules()));
         drawChances(commands, now);
         drawStructure(commands, now);
+        Message smelting = smeltLine(now);
+        commands.set("#SmeltHeat.Visible", smelting != null);
+        if (smelting != null) {
+            commands.set("#SmeltHeat.TextSpans", smelting);
+        }
+        Message cannotMelt = cannotMeltLine(now, MachinePage::name);
+        commands.set("#CannotMelt.Visible", cannotMelt != null);
+        if (cannotMelt != null) {
+            commands.set("#CannotMelt.TextSpans", cannotMelt);
+        }
         commands.set("#HeatGiven.Visible", now.heatGiven() > 0);
         if (now.heatGiven() > 0) {
             commands.set(

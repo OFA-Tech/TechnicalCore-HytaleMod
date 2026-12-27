@@ -24,6 +24,7 @@ import net.ofatech.technicalcore.domain.machine.Access;
 import net.ofatech.technicalcore.domain.machine.BlockKind;
 import net.ofatech.technicalcore.domain.machine.MachineBlock;
 import net.ofatech.technicalcore.domain.model.PlayerId;
+import net.ofatech.technicalcore.domain.ports.mods.MaterialValues;
 import net.ofatech.technicalcore.domain.rotation.ConverterData;
 import net.ofatech.technicalcore.domain.rotation.ConverterSave;
 import net.ofatech.technicalcore.domain.save.SavedData;
@@ -68,6 +69,7 @@ class HoldingBlocksTest {
             "reinforced_heat_pipe",
             "shaft",
             "solar_panel",
+            "smelter",
             "stock_sensor",
             "storage_crate",
             "switch",
@@ -177,7 +179,7 @@ class HoldingBlocksTest {
 
         World(Holder holder) {
             this.holder = holder;
-            new OwnBlocks(lists, new FakeSettings().api).setup(null);
+            new OwnBlocks(lists, new FakeSettings().api, MaterialValues.NONE).setup(null);
             RecordingLog log = new RecordingLog();
             blocks = new PlacedBlocks<>("world", "", lists, new TextItems(), new DomainEventBus(log), log);
             subject = switch (holder) {

@@ -3,15 +3,19 @@ package net.ofatech.technicalcore.infrastructure.platforms.hytale;
 import com.hypixel.hytale.server.core.modules.interaction.interaction.config.Interaction;
 import com.hypixel.hytale.server.core.plugin.JavaPlugin;
 import java.util.Optional;
+import java.util.function.Consumer;
 import net.ofatech.controlcore.api.ClashesApi;
 import net.ofatech.controlcore.api.ControlCoreApi;
 import net.ofatech.controlcore.api.SettingsApi;
 import net.ofatech.sciencecore.api.MaterialsApi;
 import net.ofatech.sciencecore.api.ScienceCoreApi;
+import net.ofatech.sciencecore.domain.event.MaterialChanged;
+import net.ofatech.sciencecore.domain.model.material.MaterialValue;
 import net.ofatech.technicalcore.api.BlocksApi;
 import net.ofatech.technicalcore.application.addon.AddonLists;
 import net.ofatech.technicalcore.application.machine.PlayerNames;
 import net.ofatech.technicalcore.application.medicine.Medicine;
+import net.ofatech.technicalcore.domain.event.Subscription;
 import net.ofatech.technicalcore.domain.ports.command.CommandRegistrar;
 import net.ofatech.technicalcore.domain.ports.event.EventPublisher;
 import net.ofatech.technicalcore.domain.ports.game.Messenger;
@@ -19,6 +23,7 @@ import net.ofatech.technicalcore.domain.ports.game.Permissions;
 import net.ofatech.technicalcore.domain.ports.game.PlayerData;
 import net.ofatech.technicalcore.domain.ports.game.Players;
 import net.ofatech.technicalcore.domain.ports.game.Scheduler;
+import net.ofatech.technicalcore.domain.ports.mods.MaterialValues;
 import net.ofatech.technicalcore.domain.ports.mods.ModLookup;
 import net.ofatech.technicalcore.domain.ports.platform.Platform;
 import net.ofatech.technicalcore.domain.ports.platform.PortBinder;
@@ -78,6 +83,34 @@ public final class HytalePlatform implements Platform {
         binder.bind(ClashesApi.class, clashes);
         binder.bind(SettingsApi.class, ControlCoreApi.get().settings());
         binder.bind(AddonLists.class, lists);
+        binder.bind(MaterialValues.class, new MaterialValues() {
+            @Override
+            public Optional<Double> warmPerKg(String materialId) {
+                return materialValue(materialId, "sciencecore:heat-to-melting-point");
+            }
+
+            @Override
+            public Optional<Double> meltPerKg(String materialId) {
+                return materialValue(materialId, "sciencecore:heat-of-melting");
+            }
+
+            @Override
+            public Optional<Double> meltingPointKelvin(String materialId) {
+                return materialValue(materialId, "sciencecore:melting-point");
+            }
+
+            @Override
+            public Subscription watch(Consumer<String> changed) {
+                var watched = ScienceCoreApi.get()
+                        .events()
+                        .subscribe(MaterialChanged.class, event -> changed.accept(event.materialId()));
+                return watched::close;
+            }
+
+            private Optional<Double> materialValue(String materialId, String kind) {
+                return ScienceCoreApi.get().materials().value(materialId, kind).map(MaterialValue::low);
+            }
+        });
         blocks = new HytaleBlocks(
                 plugin,
                 lists,

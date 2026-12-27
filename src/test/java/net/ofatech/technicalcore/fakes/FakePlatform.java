@@ -11,6 +11,7 @@ import net.ofatech.technicalcore.domain.ports.game.Permissions;
 import net.ofatech.technicalcore.domain.ports.game.PlayerData;
 import net.ofatech.technicalcore.domain.ports.game.Players;
 import net.ofatech.technicalcore.domain.ports.game.Scheduler;
+import net.ofatech.technicalcore.domain.ports.mods.MaterialValues;
 import net.ofatech.technicalcore.domain.ports.mods.ModLookup;
 import net.ofatech.technicalcore.domain.ports.platform.Platform;
 import net.ofatech.technicalcore.domain.ports.platform.PortBinder;
@@ -54,6 +55,7 @@ public final class FakePlatform implements Platform {
         binder.bind(SettingsApi.class, settings.api);
         binder.bind(BlocksApi.class, blocks);
         binder.bind(AddonLists.class, lists);
+        binder.bind(MaterialValues.class, MaterialValues.NONE);
     }
 
     @Override

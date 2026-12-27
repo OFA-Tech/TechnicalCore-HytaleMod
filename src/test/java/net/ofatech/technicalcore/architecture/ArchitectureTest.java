@@ -185,7 +185,7 @@ class ArchitectureTest {
             .callMethodWhere(
                     DescribedPredicate.describe("a Hytale method that writes a block", ArchitectureTest::writesABlock));
 
-    /** What our blocks do an addon's can do too. The two names beyond the API carry admin settings, not blocks. */
+    /** What our blocks do an addon's can do too. The names beyond the API carry admin settings, not blocks. */
     @ArchTest
     static final ArchRule ourOwnBlocksUseOnlyWhatAnAddonHas =
             classes().that(areOurOwnBlocks()).should(useOnlyWhatAnAddonHas());
@@ -217,7 +217,7 @@ class ArchitectureTest {
                 Set.of("OwnBlocks", "OwnRules", "AddonLists", "PipeRules", "FeatureModule", "ModuleContext");
         Set<String> calls = Stream.concat(
                         Arrays.stream(TechnicalCoreApi.class.getMethods()).map(Method::getName),
-                        Stream.of("pipeRules", "signalReach"))
+                        Stream.of("pipeRules", "signalReach", "smelting"))
                 .collect(Collectors.toSet());
         return new ArchCondition<>("use only what an addon has") {
             @Override

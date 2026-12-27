@@ -4,6 +4,10 @@
 
 ### Added
 
+- A smelter that runs on heat, not electricity: it melts copper, iron, gold, silver and cobalt ore (crushed too)
+  into bars, each above its real melting point, with the heat values read from ScienceCore. Its page shows the real
+  heat, the pace and which ores it cannot melt. Admin settings `smelter-watts` and `smelter-pace`. Not tested in
+  the game yet.
 - A collector pulls dropped items lying within 4 blocks into its 24 item slots, like a chest that gathers what players drop nearby. It uses no power: a collector without an owner takes nothing, and it takes only items lying where its owner may build (claims are asked about where the item lies, not where the collector stands). Two collectors never take the same item, it looks at most twice a second, and it takes only what fits. Not tested in game.
 - A stock sensor watches one touching chest or tank. It turns on below the low threshold, off above the high one, and appears in the machine's switch list. Its page and API show the stock and let the owner set both numbers. Not tested in game.
 - A crusher can be driven directly by a shaft (water wheel, engine, …) as well as by electricity. Too little force stops it and the screen says so; the electric crusher keeps working, and one crusher never runs on both at once for double output. Not tested in the game yet.

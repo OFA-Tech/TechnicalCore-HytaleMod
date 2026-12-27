@@ -64,6 +64,7 @@ public final class AddonLists {
     private final AddonList<DiggerType> diggers;
     private final AddonList<SignalType> signals;
     private volatile int signalReach = 16;
+    private final Map<String, Smelting> smelting = new ConcurrentHashMap<>();
     private final AddonList<LineType> lines;
     private final AddonList<FuelType> fuels;
     private final AddonList<UpgradeType> upgrades;
@@ -160,6 +161,21 @@ public final class AddonLists {
 
     public void signalReach(int blocks) {
         signalReach = blocks;
+    }
+
+    /**
+     * @param pace what the registered recipes divided the real heat by
+     * @param cannotMelt ore items left without a recipe for lack of real heat values
+     */
+    public record Smelting(int pace, List<String> cannotMelt) {}
+
+    /** @return how this smelting machine's recipes were registered, or null for every other machine */
+    public Smelting smelting(String machine) {
+        return smelting.get(machine);
+    }
+
+    public void smelting(String machine, int pace, List<String> cannotMelt) {
+        smelting.put(machine, new Smelting(pace, List.copyOf(cannotMelt)));
     }
 
     public AddonList<DiggerType> diggers() {

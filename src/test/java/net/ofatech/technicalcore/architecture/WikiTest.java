@@ -20,6 +20,7 @@ import net.ofatech.technicalcore.api.AddonList;
 import net.ofatech.technicalcore.api.TechnicalCoreApi;
 import net.ofatech.technicalcore.application.addon.AddonLists;
 import net.ofatech.technicalcore.application.machine.OwnBlocks;
+import net.ofatech.technicalcore.domain.ports.mods.MaterialValues;
 import net.ofatech.technicalcore.fakes.FakeClashes;
 import net.ofatech.technicalcore.fakes.FakeSettings;
 import net.ofatech.technicalcore.fakes.RecordingLog;
@@ -127,7 +128,8 @@ class WikiTest {
     @Test
     void theSettingsAndTheirDefaultsAreThoseOfTheCode() throws IOException {
         FakeSettings settings = new FakeSettings();
-        new OwnBlocks(new AddonLists(new FakeClashes(), new RecordingLog()), settings.api).setup(null);
+        new OwnBlocks(new AddonLists(new FakeClashes(), new RecordingLog()), settings.api, MaterialValues.NONE)
+                .setup(null);
         Properties texts = lang();
         List<String> rows = settings.registered.values().stream()
                 .map(setting -> {
@@ -195,7 +197,8 @@ class WikiTest {
     @Test
     void theNumbersOnFeaturePagesAreThoseOfTheCode() throws IOException {
         FakeSettings settings = new FakeSettings();
-        new OwnBlocks(new AddonLists(new FakeClashes(), new RecordingLog()), settings.api).setup(null);
+        new OwnBlocks(new AddonLists(new FakeClashes(), new RecordingLog()), settings.api, MaterialValues.NONE)
+                .setup(null);
         java.util.function.Function<String, String> set = key -> String.format(java.util.Locale.US, "%,d", (Integer)
                 settings.registered.get("technicalcore:" + key).defaultValue());
         String own =

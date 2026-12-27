@@ -20,7 +20,7 @@ work together.
 - **Electric power:** generator, solar panel, cable, battery, electric furnace, crusher, alloy smelter and electric heater.
 - **Turning power:** shafts, gears, a gearbox, engine, windmill, water wheel, hand crank, and a converter to and from
   electric power.
-- **Heat and steam:** firebox, lava collector, heat pipe, boiler, steam engine and turbine.
+- **Heat and steam:** firebox, lava collector, smelter, heat pipe, boiler, steam engine and turbine.
 - **Pipes:** they move items, liquids and gases, with filters by item, tag and amount, priorities and ways of sharing.
   A tank holds one liquid, and a storage crate holds items.
 - **Machines:** choose what each side lets in and out, add upgrades, keep a machine private and name who else may use it. A block breaker and a

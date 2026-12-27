@@ -43,6 +43,7 @@ import net.ofatech.technicalcore.domain.pipe.Filter;
 import net.ofatech.technicalcore.domain.pipe.PipeFace;
 import net.ofatech.technicalcore.domain.pipe.PipeSave;
 import net.ofatech.technicalcore.domain.pipe.Spread;
+import net.ofatech.technicalcore.domain.ports.mods.MaterialValues;
 import net.ofatech.technicalcore.domain.rotation.ConverterData;
 import net.ofatech.technicalcore.domain.rotation.ConverterSave;
 import net.ofatech.technicalcore.domain.save.SavedData;
@@ -117,7 +118,7 @@ class ExampleSavesTest {
 
     private static AddonLists lists() {
         AddonLists lists = new AddonLists(new FakeClashes(), new RecordingLog());
-        new OwnBlocks(lists, new FakeSettings().api).setup(null);
+        new OwnBlocks(lists, new FakeSettings().api, MaterialValues.NONE).setup(null);
         return lists;
     }
 
@@ -200,7 +201,7 @@ class ExampleSavesTest {
     /** Loads one block into a world of its own and saves it again. */
     private static SavedData reloaded(BlockKind kind, String type, SavedData saved) {
         AddonLists lists = new AddonLists(new FakeClashes(), new RecordingLog());
-        new OwnBlocks(lists, new FakeSettings().api).setup(null);
+        new OwnBlocks(lists, new FakeSettings().api, MaterialValues.NONE).setup(null);
         RecordingLog log = new RecordingLog();
         PlacedBlocks<String> blocks =
                 new PlacedBlocks<>("world", "", lists, new TextItems(), new DomainEventBus(log), log);

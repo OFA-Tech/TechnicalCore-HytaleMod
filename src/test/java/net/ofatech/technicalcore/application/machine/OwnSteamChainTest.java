@@ -18,6 +18,7 @@ import net.ofatech.technicalcore.domain.machine.MachineBlock;
 import net.ofatech.technicalcore.domain.pipe.FaceMode;
 import net.ofatech.technicalcore.domain.pipe.Filter;
 import net.ofatech.technicalcore.domain.pipe.PipeFace;
+import net.ofatech.technicalcore.domain.ports.mods.MaterialValues;
 import net.ofatech.technicalcore.domain.rotation.ConverterData;
 import net.ofatech.technicalcore.domain.rotation.ConverterSave;
 import net.ofatech.technicalcore.domain.save.SavedData;
@@ -37,7 +38,7 @@ class OwnSteamChainTest {
             new PlacedBlocks<>("world", "", lists, new TextItems(), new DomainEventBus(log), log);
 
     OwnSteamChainTest() {
-        new OwnBlocks(lists, new FakeSettings().api).setup(null);
+        new OwnBlocks(lists, new FakeSettings().api, MaterialValues.NONE).setup(null);
     }
 
     @Test

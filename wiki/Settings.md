@@ -43,6 +43,8 @@ column says otherwise, a change works **after the next restart**.
 | Crusher: power (W) | `crusher-watts` | 500 | After a restart |
 | Crusher: force (J per turn) | `crusher-force` | 1,000 | After a restart |
 | Alloy smelter: power (W) | `alloy-smelter-watts` | 500 | After a restart |
+| Smelter: heat it draws (W) | `smelter-watts` | 3,000 | After a restart |
+| Smelter: real heat divided by this (pace) | `smelter-pace` | 30 | After a restart |
 | Block breaker: power (W) | `breaker-watts` | 1,000 | After a restart |
 | Block placer: power (W) | `placer-watts` | 500 | After a restart |
 | Speed upgrade: extra speed (%) | `speed-percent` | 50 | After a restart |

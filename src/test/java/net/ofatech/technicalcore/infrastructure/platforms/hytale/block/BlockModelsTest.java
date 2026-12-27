@@ -52,6 +52,7 @@ class BlockModelsTest {
             "Icons/ItemsGenerated/Bench_Furnace_Simple.png",
             "Icons/ItemsGenerated/Bench_Furnace.png",
             "Icons/ItemsGenerated/Bench_Salvage.png",
+            "Icons/ItemsGenerated/Bench_Stonecutter.png",
             "Icons/ItemsGenerated/Deco_Lantern.png",
             "Icons/ItemsGenerated/Deco_Lever.png",
             "Icons/ItemsGenerated/Furniture_Ancient_Crate.png",

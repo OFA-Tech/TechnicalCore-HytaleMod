@@ -101,6 +101,17 @@ $C.@PageOverlay {
         Anchor: (Height: 22);
       }
 
+      Label #SmeltHeat {
+        Style: (...$C.@DefaultLabelStyle, FontSize: 13, Wrap: true);
+        Anchor: (Height: 22);
+        Visible: false;
+      }
+
+      Label #CannotMelt {
+        Style: (...$C.@DefaultLabelStyle, FontSize: 13, Wrap: true);
+        Visible: false;
+      }
+
       Label #HeatGiven {
         Style: (...$C.@DefaultLabelStyle, FontSize: 13, Wrap: true);
         Anchor: (Height: 22);

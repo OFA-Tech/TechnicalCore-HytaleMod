@@ -37,6 +37,7 @@ import net.ofatech.technicalcore.domain.machine.SideMode;
 import net.ofatech.technicalcore.domain.machine.SourceType;
 import net.ofatech.technicalcore.domain.model.PlayerId;
 import net.ofatech.technicalcore.domain.pipe.ContentKind;
+import net.ofatech.technicalcore.domain.ports.mods.MaterialValues;
 import net.ofatech.technicalcore.domain.rule.Share;
 import net.ofatech.technicalcore.domain.save.SavedData;
 import net.ofatech.technicalcore.domain.signal.Run;
@@ -344,7 +345,7 @@ class SignalMachineTest {
         Map<String, Object> values =
                 gson.fromJson(example.get("values"), new TypeToken<Map<String, Object>>() {}.getType());
         AddonLists ours = new AddonLists(new FakeClashes(), log);
-        new OwnBlocks(ours, new FakeSettings().api).setup(null);
+        new OwnBlocks(ours, new FakeSettings().api, MaterialValues.NONE).setup(null);
         PlacedBlocks<String> old =
                 new PlacedBlocks<>("world", "", ours, new PlacedBlocksTest.TextItems(), new DomainEventBus(log), log);
 
