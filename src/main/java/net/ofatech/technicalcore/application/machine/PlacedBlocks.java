@@ -111,6 +111,8 @@ import net.ofatech.technicalcore.domain.rotation.ConverterData;
 import net.ofatech.technicalcore.domain.rotation.ConverterSave;
 import net.ofatech.technicalcore.domain.rotation.ConverterType;
 import net.ofatech.technicalcore.domain.rotation.FuelEngine;
+import net.ofatech.technicalcore.domain.rotation.Fuse;
+import net.ofatech.technicalcore.domain.rotation.FuseSave;
 import net.ofatech.technicalcore.domain.rotation.LineSpeed;
 import net.ofatech.technicalcore.domain.rotation.Part;
 import net.ofatech.technicalcore.domain.rotation.ShaftGrid;
@@ -551,6 +553,68 @@ public final class PlacedBlocks<S> {
         @Override
         public SavedData data(Access access, Set<Face> closed) {
             return null;
+        }
+
+        @Override
+        public Removed<S> breakUp(BlockPos pos) {
+            return new Removed<>(List.of(), Optional.empty(), 0);
+        }
+
+        @Override
+        public boolean empty() {
+            return true;
+        }
+    }
+
+    /** A shaft that opens when its line stays overloaded, and then joins on one face only. */
+    private static final class FuseBody<S> implements Body<S>, Fuse {
+
+        private final String type;
+        private final Part shaft;
+        private final BlockHost<S> host;
+        private FuseSave save;
+
+        private FuseBody(String type, Part shaft, BlockHost<S> host, FuseSave save) {
+            this.type = type;
+            this.shaft = shaft;
+            this.host = host;
+            this.save = save;
+        }
+
+        @Override
+        public Part part() {
+            return save.kept() == null ? shaft : Part.end(save.kept());
+        }
+
+        @Override
+        public void drive(ShaftGrid shafts, BlockPos pos) {
+            if (save.kept() == null) {
+                shafts.addFuse(pos, this);
+            }
+        }
+
+        @Override
+        public boolean loaded(BlockPos pos) {
+            Ground ground = host.ground();
+            return ground != null && ground.cell(pos) != null;
+        }
+
+        @Override
+        public void open(Face kept, long load, long force) {
+            save = new FuseSave(kept, load, force);
+        }
+
+        @Override
+        public Readout readout(Access access, Set<Face> closed) {
+            return Readout.simple(BlockKind.FUSE, type, access, closed, Readout.State.READY, 0, 0, 0);
+        }
+
+        @Override
+        public SavedData data(Access access, Set<Face> closed) {
+            if (save.kept() == null && access.owner() == null) {
+                return null;
+            }
+            return FuseSave.FORMAT.write(new MachineBlock<>(type, access, closed, save));
         }
 
         @Override
@@ -3081,6 +3145,7 @@ public final class PlacedBlocks<S> {
                     case SOURCE -> source(pos, type, saved, facing, host);
                     case MACHINE -> machine(pos, type, saved, host, facing);
                     case SHAFT -> part(kind, type, Part.shaft(Part.Axis.of(facing)), host);
+                    case FUSE -> fuse(pos, type, saved, facing, host);
                     case SMALL_GEAR -> part(kind, type, Part.gear(Part.Axis.of(facing), false), host);
                     case LARGE_GEAR -> part(kind, type, Part.gear(Part.Axis.of(facing), true), host);
                     case GEARBOX -> part(kind, type, Part.gearbox(), host);
@@ -3223,7 +3288,7 @@ public final class PlacedBlocks<S> {
             case CONVERTER -> lists.converters();
             case PIPE -> lists.pipes();
             case TANK -> lists.tanks();
-            case BIG_TANK, BIG_TANK_CASING, SHAFT, SMALL_GEAR, LARGE_GEAR, GEARBOX, COLLECTOR, SORTER -> null;
+            case BIG_TANK, BIG_TANK_CASING, SHAFT, SMALL_GEAR, LARGE_GEAR, GEARBOX, COLLECTOR, SORTER, FUSE -> null;
         };
         return list == null ? null : list.find(type).orElse(null);
     }
@@ -6056,6 +6121,16 @@ public final class PlacedBlocks<S> {
         return entry.celsius() > 0 || entry.to() != null
                 ? new HeaterBody<>(type, entry, saved.data(), share)
                 : new ConverterBody<>(type, entry, facing, saved, share);
+    }
+
+    private Block<S> fuse(BlockPos pos, String type, SavedData saved, Face facing, BlockHost<S> host) {
+        BlockKind kind = BlockKind.FUSE;
+        Optional<MachineBlock<FuseSave>> data = read(pos, kind, type, FuseSave.FORMAT, saved, FuseSave.CLOSED);
+        Body<S> body = data.isEmpty()
+                ? new Off<>(kind, type, saved, Readout.State.UNREADABLE, null)
+                : new FuseBody<>(
+                        type, Part.shaft(Part.Axis.of(facing)), host, data.get().data());
+        return new Block<>(kind, type, host, body, accessOf(data), closedOf(data), saved);
     }
 
     private Block<S> pipe(BlockPos pos, String type, SavedData saved, BlockHost<S> host) {

@@ -25,5 +25,8 @@ public enum BlockKind {
     /** A block that moves items from touching chests to nearby chests holding the same item, with no power. */
     SORTER,
     BIG_TANK,
-    BIG_TANK_CASING
+    BIG_TANK_CASING,
+
+    /** A shaft that opens when its line stays overloaded. */
+    FUSE
 }

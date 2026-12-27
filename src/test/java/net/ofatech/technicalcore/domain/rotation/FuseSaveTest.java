@@ -1,14 +1,12 @@
 package net.ofatech.technicalcore.domain.rotation;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.math.BigInteger;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
-import net.ofatech.technicalcore.domain.guard.DomainException;
 import net.ofatech.technicalcore.domain.line.Face;
 import net.ofatech.technicalcore.domain.machine.Access;
 import net.ofatech.technicalcore.domain.machine.MachineBlock;
@@ -111,8 +109,10 @@ class FuseSaveTest {
     }
 
     @Test
-    void anOpenFuseAlwaysNamesItsKeptFace() {
-        assertThatThrownBy(() -> new FuseSave(null, 0, 0)).isInstanceOf(DomainException.class);
+    void aClosedFuseRoundTripsWithoutAFace() {
+        SavedData saved = FuseSave.FORMAT.write(new MachineBlock<>("test:fuse", Access.NOBODY, FuseSave.CLOSED));
+
+        assertThat(FuseSave.FORMAT.read(saved).value().value().data()).isEqualTo(FuseSave.CLOSED);
     }
 
     private static SavedData save(FuseSave data) {

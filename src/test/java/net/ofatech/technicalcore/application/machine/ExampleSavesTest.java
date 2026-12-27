@@ -153,7 +153,7 @@ class ExampleSavesTest {
             case MACHINE ->
                 MachineFormats.<String>machine(item -> item, item -> (String) item)
                         .write(new MachineBlock<>(type, OWNED, machine()));
-            case SHAFT, SMALL_GEAR, LARGE_GEAR, GEARBOX -> null;
+            case SHAFT, SMALL_GEAR, LARGE_GEAR, GEARBOX, FUSE -> null;
             case COLLECTOR -> MachineFormats.BATTERY.write(new MachineBlock<>(type, OWNED, 0L));
             case SORTER -> MachineFormats.BATTERY.write(new MachineBlock<>(type, OWNED, 0L));
         };

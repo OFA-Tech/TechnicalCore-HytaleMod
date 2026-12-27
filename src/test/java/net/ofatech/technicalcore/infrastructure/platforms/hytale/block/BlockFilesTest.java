@@ -197,7 +197,8 @@ class BlockFilesTest {
         assertThat(own.values())
                 .extracting(OwnBlock::kind)
                 .containsOnly(java.util.Arrays.stream(BlockKind.values())
-                        .filter(kind -> kind != BlockKind.USER)
+                        // The fuse has no item yet: it gets one with its screen and recipe (TC-060).
+                        .filter(kind -> kind != BlockKind.USER && kind != BlockKind.FUSE)
                         .toArray(BlockKind[]::new));
         own.forEach((id, block) -> {
             if (block.kind() == BlockKind.COLLECTOR) {
