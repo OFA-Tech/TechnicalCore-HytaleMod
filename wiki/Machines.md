@@ -52,8 +52,12 @@ A machine's switch can also be a ControlCore frequency. Pick it from the machine
 switch or open a stock sensor, then choose **Sends on** to bind it to the same frequency. **No frequency** clears a
 sender. The signal reaches any distance on the same world grid. If any eligible loaded sender is on, the signal
 is on; if no sender can be read, machines waiting for the signal to be on or off pause. Only the frequency owner's
-blocks can use a private frequency, and only that owner sees its name. A picked-up switch or stock sensor has to
-be bound again. *Not yet tested in game.*
+blocks can use a private frequency, and only that owner sees its name. A picked-up switch or stock sensor keeps
+the frequency it sends on; placing it again checks the frequency for the new owner. One that ControlCore cannot
+find keeps its saved id and sends nothing until it is found again; only one that is found and that the new owner
+may not use is cleared and the placer is told. The private name is never shown, not even to an admin. If the
+frequency list cannot be read when the block is placed, the saved id is kept and never erased. *Not yet tested
+in game.*
 
 ## Stock sensor
 

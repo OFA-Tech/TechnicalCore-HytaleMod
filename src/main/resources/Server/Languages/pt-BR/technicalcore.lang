@@ -395,6 +395,7 @@ wrench.face_closed = Face fechada
 error.Machine.NothingCopied = Copie uma máquina primeiro
 error.Machine.NoSettings = Este bloco não tem configurações para copiar ou mudar
 place.switch_dropped = A ligação com o interruptor foi removida: daqui não dá para usá-lo
+place.frequency_refused = A frequência foi removida: não é possível usá-la daqui
 items.TechnicalCore_Crushed_Adamantite_Ore.name = Minério de Adamantita Triturado
 items.TechnicalCore_Crushed_Adamantite_Ore.description = Vira uma barra na fornalha.
 items.TechnicalCore_Crushed_Cobalt_Ore.name = Minério de Cobalto Triturado

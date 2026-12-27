@@ -3,9 +3,11 @@ package net.ofatech.technicalcore.application.machine;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import net.ofatech.controlcore.domain.model.frequency.Frequency;
 import net.ofatech.technicalcore.application.addon.AddonLists;
@@ -438,7 +440,13 @@ class WirelessSignalTest {
     }
 
     private final class Host extends PlacedBlocksTest.Host {
+        private final List<String> told = new ArrayList<>();
         private Long stock;
+
+        @Override
+        public void tell(PlayerId player, String key) {
+            told.add(key);
+        }
 
         @Override
         public Ground ground() {
@@ -793,7 +801,7 @@ class WirelessSignalTest {
     }
 
     @Test
-    void pickedUpSwitchAndSensorKeepTrustedItemDataButRequireRebinding() {
+    void pickedUpSwitchAndSensorKeepFrequencyAndTrustedWhenPlacedByOwner() {
         for (String type : List.of("test:switch", "test:sensor")) {
             SavedData old = type.equals("test:switch")
                     ? MachineFormats.SIGNAL.write(new MachineBlock<>(type, new Access(OWNER, true), FREQ))
@@ -802,12 +810,251 @@ class WirelessSignalTest {
             old = old.with("Trusted", List.of(OTHER.toString()));
             blocks.load(SENDER, BlockKind.SIGNAL, type, old, Face.NORTH, host);
             SavedData item = blocks.remove(SENDER).orElseThrow().item().orElseThrow();
-            sender(type, OWNER);
-            SavedData placed = blocks.replace(SENDER, BlockKind.SIGNAL, type, item);
-            blocks.load(SENDER, BlockKind.SIGNAL, type, placed, Face.NORTH, host);
+            if (type.equals("test:sensor")) {
+                // Only the frequency travels: the numbers and on/off state start afresh, as before.
+                assertThat(item.values())
+                        .containsEntry("Low", 0L)
+                        .containsEntry("High", 0L)
+                        .containsEntry("On", false);
+            }
+            // Placing the picked-up item again: same owner, so the frequency is kept.
+            blocks.load(SENDER, BlockKind.SIGNAL, type, item, Face.NORTH, host);
+            blocks.own(SENDER, OWNER);
             assertThat(blocks.access(SENDER).trusted()).containsExactly(OTHER);
-            assertThat(blocks.unload(SENDER).values()).doesNotContainKey("Frequency");
+            assertThat(blocks.unload(SENDER).values()).containsEntry("Frequency", FREQ);
         }
+    }
+
+    @Test
+    void pickedUpSwitchAndSensorSendOnTheSameFrequencyAfterBeingPickedUpAndPlacedAgain() {
+        for (String type : List.of("test:switch", "test:sensor")) {
+            blocks.load(SENDER, BlockKind.SIGNAL, type, null, Face.NORTH, host);
+            blocks.own(SENDER, OWNER);
+            assertThat(new MachineActions<>(blocks, SENDER)
+                            .ownSetFrequency(FREQ)
+                            .isSuccess())
+                    .isTrue();
+            SavedData item = blocks.remove(SENDER).orElseThrow().item().orElseThrow();
+            blocks.load(SENDER, BlockKind.SIGNAL, type, item, Face.NORTH, host);
+            blocks.own(SENDER, OWNER);
+            assertThat(blocks.unload(SENDER).values()).containsEntry("Frequency", FREQ);
+        }
+    }
+
+    @Test
+    void placedSwitchClearsAnotherPlayersPrivateFrequencyAndTellsThePlacer() {
+        Frequency privateFreq = new Frequency("private", cc(OWNER), "Private", false, Instant.now());
+        frequencies.add(privateFreq);
+        blocks.load(
+                SENDER,
+                BlockKind.SIGNAL,
+                "test:switch",
+                MachineFormats.SIGNAL.write(new MachineBlock<>("test:switch", new Access(OWNER, true), "private")),
+                Face.NORTH,
+                host);
+        SavedData item = blocks.remove(SENDER).orElseThrow().item().orElseThrow();
+        // OTHER places it: cannot use OWNER's private frequency, so it is cleared and the placer is told.
+        blocks.load(SENDER, BlockKind.SIGNAL, "test:switch", item, Face.NORTH, host);
+        blocks.own(SENDER, OTHER);
+        assertThat(host.told).containsExactly("technicalcore.place.frequency_refused");
+        assertThat(blocks.unload(SENDER).values()).doesNotContainKey("Frequency");
+    }
+
+    @Test
+    void placedSwitchKeepsADeletedFrequencyInsteadOfErasingIt() {
+        frequencies.add(new Frequency("other", cc(OWNER), "Other", true, Instant.now()));
+        blocks.load(
+                SENDER,
+                BlockKind.SIGNAL,
+                "test:switch",
+                MachineFormats.SIGNAL.write(new MachineBlock<>("test:switch", new Access(OWNER, true), FREQ)),
+                Face.NORTH,
+                host);
+        SavedData item = blocks.remove(SENDER).orElseThrow().item().orElseThrow();
+        frequencies.remove(FREQ); // deleted, while another frequency keeps the list readable
+        blocks.load(SENDER, BlockKind.SIGNAL, "test:switch", item, Face.NORTH, host);
+        blocks.own(SENDER, OWNER);
+        assertThat(host.told).isEmpty();
+        assertThat(blocks.unload(SENDER).values()).containsEntry("Frequency", FREQ);
+    }
+
+    @Test
+    void aSwitchKeptItsPrivateFrequencyWhenTheListWasUnreadable() {
+        Frequency privateFreq = new Frequency("private", cc(OWNER), "Private", false, Instant.now());
+        frequencies.add(privateFreq);
+        press(OWNER);
+        // OWNER's own switch on "private": the machine hears it, so the machine is really connected.
+        blocks.load(SENDER, BlockKind.SIGNAL, "test:switch", null, Face.NORTH, host);
+        blocks.own(SENDER, OWNER);
+        assertThat(new MachineActions<>(blocks, SENDER)
+                        .ownSetFrequency("private")
+                        .isSuccess())
+                .isTrue();
+        assertThat(new MachineActions<>(blocks, MACHINE)
+                        .ownLinkFrequency("private")
+                        .isSuccess())
+                .isTrue();
+        blocks.setRun(MACHINE, Run.WITH_SIGNAL);
+        world.on.put(SENDER, Signal.ON);
+        run(5_000);
+        assertThat(readout().reason()).isEqualTo("");
+        assertThat(host.outputs).containsExactly("bar");
+
+        // OTHER picks up that switch and places it while the list is unreadable: the id is kept.
+        SavedData item = blocks.remove(SENDER).orElseThrow().item().orElseThrow();
+        frequencies.readable(false);
+        blocks.load(SENDER, BlockKind.SIGNAL, "test:switch", item, Face.NORTH, host);
+        blocks.own(SENDER, OTHER);
+        assertThat(host.told).isEmpty();
+        SavedData savedAgain = blocks.unload(SENDER);
+        assertThat(savedAgain.values()).containsEntry("Frequency", "private");
+
+        // Load it again from that data: it already has its owner, so no own() call. Readable again now.
+        frequencies.readable(true);
+        blocks.load(SENDER, BlockKind.SIGNAL, "test:switch", savedAgain, Face.NORTH, host);
+        world.on.put(SENDER, Signal.ON);
+        run(5_000);
+        assertThat(readout().reason()).isEqualTo("technicalcore.signal.unknown");
+        assertThat(host.outputs).hasSize(1); // still just the first bar: OTHER's switch is not heard
+    }
+
+    @Test
+    void placedSwitchKeepsFrequencyWhenTheFrequencyListCannotBeRead() {
+        frequencies.readable(false);
+        blocks.load(
+                SENDER,
+                BlockKind.SIGNAL,
+                "test:switch",
+                MachineFormats.SIGNAL.write(new MachineBlock<>("test:switch", new Access(OWNER, true), FREQ)),
+                Face.NORTH,
+                host);
+        SavedData item = blocks.remove(SENDER).orElseThrow().item().orElseThrow();
+        blocks.load(SENDER, BlockKind.SIGNAL, "test:switch", item, Face.NORTH, host);
+        blocks.own(SENDER, OWNER);
+        assertThat(host.told).isEmpty();
+        assertThat(blocks.unload(SENDER).values()).containsEntry("Frequency", FREQ);
+    }
+
+    @Test
+    void anAdminPlacingAnotherPlayersPrivateFrequencyClearsItWithoutNamingIt() {
+        Frequency privateFreq = new Frequency("private", cc(OWNER), "Private", false, Instant.now());
+        frequencies.add(privateFreq);
+        blocks.load(
+                SENDER,
+                BlockKind.SIGNAL,
+                "test:switch",
+                MachineFormats.SIGNAL.write(new MachineBlock<>("test:switch", new Access(OWNER, true), "private")),
+                Face.NORTH,
+                host);
+        SavedData item = blocks.remove(SENDER).orElseThrow().item().orElseThrow();
+        blocks.load(SENDER, BlockKind.SIGNAL, "test:switch", item, Face.NORTH, host);
+        blocks.own(SENDER, ADMIN);
+        assertThat(host.told).containsExactly("technicalcore.place.frequency_refused");
+        assertThat(blocks.unload(SENDER).values()).doesNotContainKey("Frequency");
+    }
+
+    @Test
+    void placedSwitchWithNoOwnerClearsAPrivateFrequencyWithoutTellingAnyone() {
+        Frequency privateFreq = new Frequency("private", cc(OWNER), "Private", false, Instant.now());
+        frequencies.add(privateFreq);
+        blocks.load(
+                SENDER,
+                BlockKind.SIGNAL,
+                "test:switch",
+                MachineFormats.SIGNAL.write(new MachineBlock<>("test:switch", new Access(OWNER, true), "private")),
+                Face.NORTH,
+                host);
+        SavedData item = blocks.remove(SENDER).orElseThrow().item().orElseThrow();
+        blocks.load(SENDER, BlockKind.SIGNAL, "test:switch", item, Face.NORTH, host);
+        blocks.own(SENDER, null);
+        assertThat(host.told).isEmpty();
+        assertThat(blocks.unload(SENDER).values()).doesNotContainKey("Frequency");
+    }
+
+    @Test
+    void pickedUpItemsStackOnlyWhenTheFrequencyMatches() {
+        frequencies.add(new Frequency("other-freq", cc(OWNER), "Other", true, Instant.now()));
+        Optional<SavedData> sameA = pickedUpItem("test:switch", FREQ);
+        Optional<SavedData> sameB = pickedUpItem("test:switch", FREQ);
+        assertThat(sameA).isEqualTo(sameB); // same frequency → same item data → stack
+        assertThat(pickedUpItem("test:switch", "other-freq")).isNotEqualTo(sameA); // different frequency → never merge
+        Optional<SavedData> plain = pickedUpItem("test:switch", null);
+        assertThat(plain).isEmpty(); // no frequency → plain item
+        assertThat(pickedUpItem("test:switch", null)).isEqualTo(plain); // plain stacks with plain
+    }
+
+    @Test
+    void nothingSentBeforePlacingAndTheOldPlaceStopsSendingOnPickup() {
+        setUp();
+        run(5_000);
+        assertThat(host.outputs).containsExactly("bar");
+        // Pick up the sender: the old place stops sending.
+        blocks.remove(SENDER);
+        run(5_000);
+        assertThat(readout().reason()).isEqualTo("technicalcore.signal.unknown");
+        assertThat(host.outputs).hasSize(1);
+        // A fresh, unbound switch placed afterward sends nothing.
+        blocks.load(SENDER, BlockKind.SIGNAL, "test:switch", null, Face.NORTH, host);
+        blocks.own(SENDER, OWNER);
+        run(5_000);
+        assertThat(readout().reason()).isEqualTo("technicalcore.signal.unknown");
+        assertThat(host.outputs).hasSize(1);
+    }
+
+    @Test
+    void anExistingItemWithoutFrequencyPlacesNormallyAndKeepsItsTrustedList() {
+        Map<String, Object> values = new HashMap<>();
+        values.put("Type", "test:switch");
+        values.put("Owner", OWNER.toString());
+        values.put("Private", true);
+        values.put("Trusted", List.of(OTHER.toString()));
+        SavedData old = new SavedData(3, values); // picked up before this change: no Frequency field
+        blocks.load(SENDER, BlockKind.SIGNAL, "test:switch", old, Face.NORTH, host);
+        blocks.own(SENDER, OWNER);
+        assertThat(blocks.access(SENDER).trusted()).containsExactly(OTHER);
+        assertThat(blocks.unload(SENDER).values()).doesNotContainKey("Frequency");
+    }
+
+    @Test
+    void anAddonSignalBlockFollowsTheSameFrequencyRule() {
+        lists.signals().add("test", "test:addon", 0, () -> SignalType.of().rule(view -> Signal.ON));
+        Frequency addonFreq = new Frequency("addon-freq", cc(OWNER), "Addon", true, Instant.now());
+        frequencies.add(addonFreq);
+        SavedData saved =
+                MachineFormats.SIGNAL.write(new MachineBlock<>("test:addon", new Access(OWNER, true), "addon-freq"));
+        blocks.load(SENDER, BlockKind.SIGNAL, "test:addon", saved, Face.NORTH, host);
+        SavedData item = blocks.remove(SENDER).orElseThrow().item().orElseThrow();
+        blocks.load(SENDER, BlockKind.SIGNAL, "test:addon", item, Face.NORTH, host);
+        blocks.own(SENDER, OWNER);
+        assertThat(blocks.unload(SENDER).values()).containsEntry("Frequency", "addon-freq");
+    }
+
+    @Test
+    void anAddonSignalBlockClearsAFrequencyItsNewOwnerMayNotUse() {
+        lists.signals().add("test", "test:addon", 0, () -> SignalType.of());
+        Frequency privateFreq = new Frequency("private", cc(OTHER), "Private", false, Instant.now());
+        frequencies.add(privateFreq);
+        SavedData saved =
+                MachineFormats.SIGNAL.write(new MachineBlock<>("test:addon", new Access(OWNER, true), "private"));
+        blocks.load(SENDER, BlockKind.SIGNAL, "test:addon", saved, Face.NORTH, host);
+        SavedData item = blocks.remove(SENDER).orElseThrow().item().orElseThrow();
+        blocks.load(SENDER, BlockKind.SIGNAL, "test:addon", item, Face.NORTH, host);
+        blocks.own(SENDER, OWNER);
+        assertThat(host.told).containsExactly("technicalcore.place.frequency_refused");
+        assertThat(blocks.unload(SENDER).values()).doesNotContainKey("Frequency");
+    }
+
+    /** Picks up a switch owned by OWNER, optionally bound to a frequency, and returns its item data. */
+    private Optional<SavedData> pickedUpItem(String type, String frequency) {
+        blocks.load(SENDER, BlockKind.SIGNAL, type, null, Face.NORTH, host);
+        blocks.own(SENDER, OWNER);
+        if (frequency != null) {
+            assertThat(new MachineActions<>(blocks, SENDER)
+                            .ownSetFrequency(frequency)
+                            .isSuccess())
+                    .isTrue();
+        }
+        return blocks.remove(SENDER).orElseThrow().item();
     }
 
     private SavedData replaceMachineFromItem(SavedData item, PlayerId placer) {

@@ -3426,6 +3426,9 @@ public final class PlacedBlocks<S> {
                 owned = owned.withTrusted(block.access.trusted());
             }
             setAccess(pos, block, owned);
+            if (block.kind == BlockKind.SIGNAL) {
+                rebindSignalFrequency(pos, block, player);
+            }
         }
     }
 
@@ -4297,6 +4300,47 @@ public final class PlacedBlocks<S> {
         }
     }
 
+    /**
+     * A placed signal block keeps its send frequency only if the new owner may still use it: public, or owned by the
+     * block's new owner. Admin rights never widen this. A private name is never shown, not even to an admin. If the
+     * frequency list cannot be read right now, the saved id is kept, never erased.
+     */
+    private void rebindSignalFrequency(BlockPos pos, Block<S> block, PlayerId newOwner) {
+        String frequency = sending(block);
+        if (frequency.isEmpty()) {
+            return;
+        }
+        Frequency tuned = frequencies().find(frequency).orElse(null);
+        if (tuned != null && !allowsFrequency(tuned, newOwner)) {
+            // Someone else's private frequency, or otherwise not usable: clear it and tell the placer.
+            clearSignalFrequency(pos, block);
+            tellFrequencyRefused(block, newOwner);
+            return;
+        }
+        // find() is empty (deleted, or the list cannot be read right now): keep the saved id, never erase it.
+        // The owner's right is checked again whenever a machine actually hears the frequency.
+    }
+
+    private void clearSignalFrequency(BlockPos pos, Block<S> block) {
+        if (sending(block).isEmpty()) {
+            return;
+        }
+        unregisterSender(pos, block);
+        Body<S> body = block.body;
+        if (body instanceof SignalBody signal) {
+            signal.frequency = "";
+        } else if (body instanceof StockBody stock) {
+            stock.data = stock.data.withFrequency("");
+        }
+        save(pos, block);
+    }
+
+    private void tellFrequencyRefused(Block<S> block, PlayerId newOwner) {
+        if (newOwner != null) {
+            block.host.tell(newOwner, "technicalcore.place.frequency_refused");
+        }
+    }
+
     /** The same for a block that is only stored data, because its area is not ticking. */
     public static SavedData carry(BlockKind kind, SavedData old, SavedData next) {
         if (old == null || (next != null && kind != BlockKind.LINE)) {
@@ -4724,7 +4768,14 @@ public final class PlacedBlocks<S> {
 
         @Override
         public Removed<S> breakUp(BlockPos pos) {
-            return new Removed<>(List.of(), Optional.empty(), 0);
+            if (data.frequency().isEmpty()) {
+                return new Removed<>(List.of(), Optional.empty(), 0);
+            }
+            return new Removed<>(
+                    List.of(),
+                    Optional.of(StockSensor.FORMAT.write(new MachineBlock<>(
+                            type, Access.NOBODY, Set.of(), StockSensor.EMPTY.withFrequency(data.frequency())))),
+                    0);
         }
 
         @Override
@@ -4784,7 +4835,14 @@ public final class PlacedBlocks<S> {
 
         @Override
         public Removed<S> breakUp(BlockPos pos) {
-            return new Removed<>(List.of(), Optional.empty(), 0);
+            if (frequency.isEmpty()) {
+                return new Removed<>(List.of(), Optional.empty(), 0);
+            }
+            return new Removed<>(
+                    List.of(),
+                    Optional.of(
+                            MachineFormats.SIGNAL.write(new MachineBlock<>(type, Access.NOBODY, Set.of(), frequency))),
+                    0);
         }
 
         @Override

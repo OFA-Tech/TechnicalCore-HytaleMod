@@ -34,7 +34,10 @@
 - Switches and stock sensors can send on a ControlCore frequency, and machines can listen at any distance in the
   same world grid. Any loaded, eligible sender that is on makes the frequency on. If no sender can be read, the
   machine waits. Private frequencies are for their owner's blocks, and other viewers never see their names on those
-  block pages. Hytale's chunk removal path was read in source; wireless signals have not been tested in game.
+  block pages. A picked-up switch or stock sensor keeps the frequency it sends on; placing it again checks the
+  frequency for the new owner. One that ControlCore cannot find keeps its saved id and sends nothing until it is
+  found again; only one that is found and that the new owner may not use is cleared, and the placer is told. Hytale's placement and chunk removal paths were read in source; wireless signals
+  have not been tested in game.
 - Pipe filters take tags, resource types and amounts; a pushing side has a priority and a pulling side shares in turn,
   nearest or furthest first. All of it is on the pipe's screen. Pipe saves are new, so an older version refuses them.
   Not tested in the game yet.

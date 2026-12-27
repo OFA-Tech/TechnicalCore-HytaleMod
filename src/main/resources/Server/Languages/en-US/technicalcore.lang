@@ -395,6 +395,7 @@ wrench.face_closed = Side closed
 error.Machine.NothingCopied = Copy a machine first
 error.Machine.NoSettings = This block has no settings to copy or change
 place.switch_dropped = The switch link was dropped: that switch cannot be used from here
+place.frequency_refused = The frequency was cleared: you may not use it there
 items.TechnicalCore_Crushed_Adamantite_Ore.name = Crushed Adamantite Ore
 items.TechnicalCore_Crushed_Adamantite_Ore.description = Smelts into one bar in a furnace.
 items.TechnicalCore_Crushed_Cobalt_Ore.name = Crushed Cobalt Ore

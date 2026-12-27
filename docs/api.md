@@ -611,8 +611,12 @@ api.blocks().signalSetting(at);                         // the setting and where
   is on, the signal is on; otherwise a readable off sender makes it off. A failed lookup never clears the saved id.
 - `signalSetting(at).frequency()` gives the listening id or `null`. The wrench copies a machine's listening id,
   which is checked again on paste. A picked-up machine keeps the id among its settings and placement checks the
-  new owner's rights. Switch and stock sensor sender bindings are saved on the placed block, not carried by their
-  standard dropped items. The Hytale placement and chunk unload paths were read in source, not tested in game.
+  new owner's rights. Switch and stock sensor sender bindings are carried by their dropped item, and placement
+  checks the frequency again for the new owner. One that ControlCore cannot find keeps its saved id and sends
+  nothing until it is found again; only one that is found and that the new owner may not use is cleared and the
+  placer is told; the private name is never shown. If the frequency list cannot be read when the block is placed,
+  the saved id is kept and never erased. The Hytale placement and chunk unload paths were read in source, not
+  tested in game.
 - `signalSetting` checks nothing about who asks, like `read`.
 
 A stock sensor is a `Signal` block (`technicalcore:stock_sensor`) and uses the same machine link as a switch.
