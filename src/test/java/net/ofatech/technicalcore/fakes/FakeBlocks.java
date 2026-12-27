@@ -154,6 +154,36 @@ public final class FakeBlocks implements BlocksApi {
         return gone();
     }
 
+    @Override
+    public CompletableFuture<Result<Void>> linkFrequency(PlayerId player, BlockAddress at, String frequency) {
+        return gone();
+    }
+
+    @Override
+    public CompletableFuture<Result<Void>> linkFrequency(BlockAddress at, String frequency) {
+        return gone();
+    }
+
+    @Override
+    public CompletableFuture<Result<List<SwitchChoice>>> frequencySwitches(PlayerId player, BlockAddress at) {
+        return gone();
+    }
+
+    @Override
+    public CompletableFuture<Result<List<SwitchChoice>>> frequencySwitches(BlockAddress at) {
+        return gone();
+    }
+
+    @Override
+    public CompletableFuture<Result<Void>> setSwitchFrequency(PlayerId player, BlockAddress at, String frequency) {
+        return gone();
+    }
+
+    @Override
+    public CompletableFuture<Result<Void>> setSwitchFrequency(BlockAddress at, String frequency) {
+        return gone();
+    }
+
     private static <T> CompletableFuture<Result<T>> gone() {
         return CompletableFuture.completedFuture(Result.failure(Error.notFound("Test.Gone", "No block")));
     }

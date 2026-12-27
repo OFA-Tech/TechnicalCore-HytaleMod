@@ -6,7 +6,7 @@
 
 - A collector pulls dropped items lying within 4 blocks into its 24 item slots, like a chest that gathers what players drop nearby. It uses no power: a collector without an owner takes nothing, and it takes only items lying where its owner may build (claims are asked about where the item lies, not where the collector stands). Two collectors never take the same item, it looks at most twice a second, and it takes only what fits. Not tested in game.
 - A stock sensor watches one touching chest or tank. It turns on below the low threshold, off above the high one, and appears in the machine's switch list. Its page and API show the stock and let the owner set both numbers. Not tested in game.
-- A crusher can be driven directly by a shaft (water wheel, engine, …) instead of electricity. Too little force stops it and the screen says so; the electric crusher keeps working, and one crusher never runs on both at once for double output. Not tested in the game yet.
+- A crusher can be driven directly by a shaft (water wheel, engine, …) as well as by electricity. Too little force stops it and the screen says so; the electric crusher keeps working, and one crusher never runs on both at once for double output. Not tested in the game yet.
 - The crusher turns each of Hytale's ten ores into 2 crushed ore, and a furnace turns each into a bar.
 - Salvaging a copper sickle no longer gives copper ore, so crushing cannot turn one bar into two. Another recipe that makes metal from nothing is named in the server log.
 - Batteries, generators and tanks keep their closed sides when picked up. Cables and pipes do not, so they always stack.
@@ -31,6 +31,10 @@
 - A switch: use it to turn it on or off, crouch and use it for its page. A private switch is for its owner and whom they trust. A machine's page
   sets when it runs (always, with signal, without signal, never) and picks its switch from a list. Mods can read and set both, and add their own signal blocks (`signals()`), and a setting says how far a
   machine reaches one (`signal-reach`). Not tested in the game yet.
+- Switches and stock sensors can send on a ControlCore frequency, and machines can listen at any distance in the
+  same world grid. Any loaded, eligible sender that is on makes the frequency on. If no sender can be read, the
+  machine waits. Private frequencies are for their owner's blocks, and other viewers never see their names on those
+  block pages. Hytale's chunk removal path was read in source; wireless signals have not been tested in game.
 - Pipe filters take tags, resource types and amounts; a pushing side has a priority and a pulling side shares in turn,
   nearest or furthest first. All of it is on the pipe's screen. Pipe saves are new, so an older version refuses them.
   Not tested in the game yet.

@@ -9,6 +9,7 @@ import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -27,6 +28,9 @@ import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
+import net.ofatech.controlcore.api.ControlCoreApi;
+import net.ofatech.controlcore.api.FrequenciesApi;
+import net.ofatech.controlcore.domain.model.frequency.Frequency;
 import net.ofatech.technicalcore.api.AddonList;
 import net.ofatech.technicalcore.application.addon.AddonLists;
 import net.ofatech.technicalcore.domain.energy.Cable;
@@ -1430,6 +1434,12 @@ public final class PlacedBlocks<S> {
             save(pos, block);
         }
 
+        private void wire(BlockPos pos, Block<S> block, String frequency) {
+            machine.wire(machine.data().wiring().fromFrequency(frequency));
+            forgetSignal();
+            save(pos, block);
+        }
+
         private void forgetSignal() {
             heard = null;
             heardLand = null;
@@ -1445,7 +1455,8 @@ public final class PlacedBlocks<S> {
             }
             Signal signal = signal();
             if (signal == Signal.UNKNOWN) {
-                return machine.data().wiring().source() == null
+                Wiring wiring = machine.data().wiring();
+                return wiring.source() == null && wiring.frequency() == null
                         ? "technicalcore.signal.none"
                         : "technicalcore.signal.unknown";
             }
@@ -1453,7 +1464,11 @@ public final class PlacedBlocks<S> {
         }
 
         private Signal signal() {
-            BlockPos offset = machine.data().wiring().source();
+            Wiring wiring = machine.data().wiring();
+            if (wiring.isFrequency()) {
+                return signalFrequency(wiring.frequency());
+            }
+            BlockPos offset = wiring.source();
             Ground ground = host.ground();
             PlayerId owner = blocks.get(pos).access.owner();
             if (offset == null || ground == null || owner == null || !ground.claimsReadable()) {
@@ -1490,6 +1505,31 @@ public final class PlacedBlocks<S> {
             return heard;
         }
 
+        /** The signal on a ControlCore frequency: the on/off of its loaded senders in this world, or can't tell. */
+        private Signal signalFrequency(String frequency) {
+            Ground ground = host.ground();
+            PlayerId owner = blocks.get(pos).access.owner();
+            Frequency tuned = frequencies().find(frequency).orElse(null);
+            if (ground == null || owner == null || !allowsFrequency(tuned, owner)) {
+                return Signal.UNKNOWN;
+            }
+            Signal heard = Signal.UNKNOWN;
+            for (BlockPos senderPos : sendersByFrequency.getOrDefault(frequency, Set.of())) {
+                Block<S> sender = blocks.get(senderPos);
+                if (sender == null || !allowsFrequency(tuned, sender.access.owner())) {
+                    continue;
+                }
+                Signal signal = PlacedBlocks.this.signal(senderPos);
+                if (signal == Signal.ON) {
+                    return Signal.ON;
+                }
+                if (signal == Signal.OFF) {
+                    heard = Signal.OFF;
+                }
+            }
+            return heard;
+        }
+
         /** When this structure was completed, saved; 0 while it is not. */
         private long since;
         /** Null until looked at. */
@@ -1515,7 +1555,7 @@ public final class PlacedBlocks<S> {
         private final MachineType entry;
         private final Machine<S> machine;
         private final Face facing;
-        /** Whether a shaft drives this machine directly instead of electricity. */
+        /** Whether a shaft can drive this machine directly, besides electricity. */
         private final boolean rotation;
 
         private MachineState state = MachineState.IDLE;
@@ -2708,6 +2748,11 @@ public final class PlacedBlocks<S> {
 
     /** Measures how long addon code takes. */
     private final LongSupplier nanos;
+    /** The frequency API, injected when tests plug a fake in; resolved from ControlCore on first use otherwise. */
+    private FrequenciesApi frequencies;
+
+    /** Which signal blocks send on which frequency, indexed by frequency so a receiver need not walk every sender. */
+    private final Map<String, Set<BlockPos>> sendersByFrequency = new HashMap<>();
 
     /** Paused lines that were logged, by where, until they have worked again. */
     private final Map<BlockPos, Fault> faults = new HashMap<>();
@@ -2756,7 +2801,30 @@ public final class PlacedBlocks<S> {
      */
     public PlacedBlocks(
             String world, String gridId, AddonLists lists, ItemStacks<S> items, EventPublisher events, Log log) {
-        this(world, gridId, lists, items, events, log, System::nanoTime);
+        this(world, gridId, lists, items, events, log, null, System::nanoTime);
+    }
+
+    public PlacedBlocks(
+            String world,
+            String gridId,
+            AddonLists lists,
+            ItemStacks<S> items,
+            EventPublisher events,
+            Log log,
+            LongSupplier nanos) {
+        this(world, gridId, lists, items, events, log, null, nanos);
+    }
+
+    /** Like the public constructor, but the frequency API is injected so tests can plug a fake in. */
+    public PlacedBlocks(
+            String world,
+            String gridId,
+            AddonLists lists,
+            ItemStacks<S> items,
+            EventPublisher events,
+            Log log,
+            FrequenciesApi frequencies) {
+        this(world, gridId, lists, items, events, log, frequencies, System::nanoTime);
     }
 
     PlacedBlocks(
@@ -2766,6 +2834,7 @@ public final class PlacedBlocks<S> {
             ItemStacks<S> items,
             EventPublisher events,
             Log log,
+            FrequenciesApi frequencies,
             LongSupplier nanos) {
         this.world = world;
         this.gridId = gridId;
@@ -2774,7 +2843,15 @@ public final class PlacedBlocks<S> {
         this.events = events;
         this.log = log;
         this.nanos = nanos;
+        this.frequencies = frequencies;
         machineFormat = MachineFormats.machine(items::write, items::read);
+    }
+
+    private FrequenciesApi frequencies() {
+        if (frequencies == null) {
+            frequencies = ControlCoreApi.get().frequencies();
+        }
+        return frequencies;
     }
 
     public PowerGrid grid() {
@@ -2847,6 +2924,9 @@ public final class PlacedBlocks<S> {
         }
         blocks.put(pos, block);
         attach(pos, block);
+        if (kind == BlockKind.SIGNAL) {
+            registerSender(pos, block);
+        }
         if (kind == BlockKind.SOURCE
                 || kind == BlockKind.MACHINE
                 || kind == BlockKind.CONVERTER
@@ -3770,6 +3850,37 @@ public final class PlacedBlocks<S> {
         return true;
     }
 
+    /**
+     * Makes the machine listen to a ControlCore frequency instead of a placed switch.
+     *
+     * @param by the player who chose it; the machine's owner must be able to listen to the frequency
+     * @return whether it listens now
+     */
+    boolean linkFrequency(BlockPos pos, String frequency, PlayerId by) {
+        Block<S> block = blocks.get(pos);
+        if (block == null || !(block.body instanceof MachineBody machine) || frequency == null) {
+            return false;
+        }
+        PlayerId owner = block.access.owner();
+        if (owner == null) {
+            return false;
+        }
+        Frequency tuned = frequencies().find(frequency).orElse(null);
+        if (!allowsFrequency(tuned, owner) || (by != null && !allowsFrequency(tuned, by))) {
+            return false;
+        }
+        machine.wire(pos, block, frequency);
+        return true;
+    }
+
+    /**
+     * The {@code own} variant: a mod acting for itself links the machine to a frequency. No right to change the machine
+     * is asked, but the machine's owner must be able to listen to the frequency.
+     */
+    boolean ownLinkFrequency(BlockPos pos, String frequency) {
+        return linkFrequency(pos, frequency, null);
+    }
+
     private boolean linkable(BlockPos pos, BlockPos source, PlayerId by) {
         Block<S> block = blocks.get(pos);
         Ground ground = block == null ? null : block.host.ground();
@@ -3798,6 +3909,83 @@ public final class PlacedBlocks<S> {
                 .toList();
     }
 
+    /** @return the frequencies this player may use as a wireless switch, so the machine's screen can offer them */
+    List<SwitchChoice> frequencyChoices(PlayerId owner, PlayerId viewer) {
+        return frequencies().all().stream()
+                .filter(frequency -> allowsFrequency(frequency, owner))
+                .filter(frequency -> viewer == null || allowsFrequency(frequency, viewer))
+                .map(frequency -> new SwitchChoice(null, frequency.name(), frequency.id()))
+                .toList();
+    }
+
+    private static boolean allowsFrequency(Frequency frequency, PlayerId player) {
+        return frequency != null
+                && (frequency.isPublic()
+                        || (player != null && frequency.owner().value().equals(player.value())));
+    }
+
+    /** Notes a signal block that sends on a ControlCore frequency, so machines listening to that frequency hear it. */
+    private void registerSender(BlockPos pos, Block<S> block) {
+        String frequency = sending(block);
+        if (!frequency.isEmpty()) {
+            sendersByFrequency
+                    .computeIfAbsent(frequency, k -> new LinkedHashSet<>())
+                    .add(pos);
+        }
+    }
+
+    /** @return the ControlCore frequency this signal block sends on, kept in its own save field so it survives a restart */
+    private String sending(Block<S> block) {
+        Body<S> body = block.body;
+        if (body instanceof SignalBody signal) {
+            return signal.frequency;
+        }
+        if (body instanceof StockBody stock) {
+            return stock.data.frequency();
+        }
+        return "";
+    }
+
+    String sendingFrequency(BlockPos pos) {
+        Block<S> block = blocks.get(pos);
+        return block == null ? "" : sending(block);
+    }
+
+    /** Sets what frequency this signal block sends on, or clears it for null or empty. */
+    boolean setSignalFrequency(BlockPos pos, String frequency, PlayerId viewer) {
+        Block<S> block = blocks.get(pos);
+        if (block == null || block.kind != BlockKind.SIGNAL || block.body instanceof Off<S>) {
+            return false;
+        }
+        frequency = Objects.requireNonNullElse(frequency, "");
+        if (!frequency.isEmpty()) {
+            Frequency tuned = frequencies().find(frequency).orElse(null);
+            if (!allowsFrequency(tuned, block.access.owner()) || (viewer != null && !allowsFrequency(tuned, viewer))) {
+                return false;
+            }
+        }
+        unregisterSender(pos, block);
+        Body<S> body = block.body;
+        if (body instanceof SignalBody signal) {
+            signal.frequency = frequency;
+        } else if (body instanceof StockBody stock) {
+            stock.data = stock.data.withFrequency(frequency);
+        } else {
+            return false;
+        }
+        registerSender(pos, block);
+        save(pos, block);
+        return true;
+    }
+
+    private void unregisterSender(BlockPos pos, Block<S> block) {
+        String frequency = sending(block);
+        Set<BlockPos> senders = sendersByFrequency.get(frequency);
+        if (senders != null && senders.remove(pos) && senders.isEmpty()) {
+            sendersByFrequency.remove(frequency);
+        }
+    }
+
     private static int squared(BlockPos from, BlockPos to) {
         int x = to.x() - from.x();
         int y = to.y() - from.y();
@@ -3819,7 +4007,7 @@ public final class PlacedBlocks<S> {
         if (block == null || !(block.body instanceof MachineBody machine)) {
             return false;
         }
-        machine.wire(pos, block, null);
+        machine.wire(pos, block, (BlockPos) null);
         return true;
     }
 
@@ -3868,7 +4056,7 @@ public final class PlacedBlocks<S> {
             return false;
         }
         StockBody stock = (StockBody) block.body;
-        stock.data = new StockSensor(low, high, stock.data.on());
+        stock.data = new StockSensor(low, high, stock.data.on(), stock.data.frequency());
         stock.readAt = 0;
         save(pos, block);
         return true;
@@ -3947,6 +4135,7 @@ public final class PlacedBlocks<S> {
     }
 
     private void takeOut(BlockPos pos, Block<S> block) {
+        unregisterSender(pos, block);
         holdings.release(pos);
         working.remove(pos);
         sensors.remove(pos);
@@ -3964,6 +4153,7 @@ public final class PlacedBlocks<S> {
         if (block == null) {
             return Optional.empty();
         }
+        unregisterSender(pos, block);
         working.remove(pos);
         sensors.remove(pos);
         diggers.remove(pos);
@@ -4071,7 +4261,8 @@ public final class PlacedBlocks<S> {
                         : new BlockAddress(
                                 world,
                                 gridId,
-                                new BlockPos(pos.x() + from.x(), pos.y() + from.y(), pos.z() + from.z())));
+                                new BlockPos(pos.x() + from.x(), pos.y() + from.y(), pos.z() + from.z())),
+                wiring.frequency());
     }
 
     /** Gives a newly placed block what its item kept. A machine's switch is linked as by hand, by the one who placed it. */
@@ -4086,12 +4277,17 @@ public final class PlacedBlocks<S> {
         }
         setup.sides().forEach((channel, faces) -> faces.forEach((face, mode) -> setSide(pos, face, channel, mode)));
         setRun(pos, setup.run());
-        BlockAddress at = setup.switchAt();
-        if (at != null
-                && !(at.world().equals(world)
-                        && at.grid().equals(gridId)
-                        && link(pos, at.pos(), block.access.owner()))) {
+        String frequency = setup.switchFrequency();
+        if (frequency != null && !linkFrequency(pos, frequency, block.access.owner())) {
             tellSwitchDropped(block);
+        } else {
+            BlockAddress at = setup.switchAt();
+            if (at != null
+                    && !(at.world().equals(world)
+                            && at.grid().equals(gridId)
+                            && link(pos, at.pos(), block.access.owner()))) {
+                tellSwitchDropped(block);
+            }
         }
     }
 
@@ -4405,11 +4601,11 @@ public final class PlacedBlocks<S> {
                     : new StockBody(pos, type, host, data.get().data());
             return new Block<>(BlockKind.SIGNAL, type, host, body, accessOf(data), closedOf(data), saved);
         }
-        // It saves only who owns it and whether it is private. On and off are states of the block itself.
-        Optional<MachineBlock<Long>> data = read(pos, BlockKind.SIGNAL, type, MachineFormats.BATTERY, saved, 0L);
+        // On and off are states of the block itself.
+        Optional<MachineBlock<String>> data = read(pos, BlockKind.SIGNAL, type, MachineFormats.SIGNAL, saved, "");
         Body<S> body = missing(pos, type, entry) || data.isEmpty()
-                ? new Off<>(BlockKind.SIGNAL, type, saved, why(entry), blank(MachineFormats.BATTERY, type, 0L))
-                : new SignalBody(pos, type, entry.get(), host);
+                ? new Off<>(BlockKind.SIGNAL, type, saved, why(entry), blank(MachineFormats.SIGNAL, type, ""))
+                : new SignalBody(pos, type, entry.get(), host, data.get().data());
         return new Block<>(BlockKind.SIGNAL, type, host, body, accessOf(data), closedOf(data), saved);
     }
 
@@ -4437,6 +4633,7 @@ public final class PlacedBlocks<S> {
         private final String type;
         private final BlockHost<S> host;
         private StockSensor data;
+
         private Signal said = Signal.UNKNOWN;
         private long readAt;
 
@@ -4511,7 +4708,7 @@ public final class PlacedBlocks<S> {
             if (on == data.on()) {
                 return false;
             }
-            data = new StockSensor(data.low(), data.high(), on);
+            data = new StockSensor(data.low(), data.high(), on, data.frequency());
             return true;
         }
 
@@ -4544,12 +4741,15 @@ public final class PlacedBlocks<S> {
         private final RuleCalls calls = new RuleCalls(nanos);
         /** Its trouble is logged, until it works again. */
         private boolean troubled;
+        /** The ControlCore frequency this switch sends on, or empty for none. Kept in its own save field. */
+        private String frequency;
 
-        private SignalBody(BlockPos pos, String type, SignalType entry, BlockHost<S> host) {
+        private SignalBody(BlockPos pos, String type, SignalType entry, BlockHost<S> host, String frequency) {
             this.pos = pos;
             this.type = type;
             this.entry = entry;
             this.host = host;
+            this.frequency = frequency;
         }
 
         private Signal say(Ground ground) {
@@ -4579,7 +4779,7 @@ public final class PlacedBlocks<S> {
 
         @Override
         public SavedData data(Access access, Set<Face> closed) {
-            return MachineFormats.BATTERY.write(new MachineBlock<>(type, access, closed, 0L));
+            return MachineFormats.SIGNAL.write(new MachineBlock<>(type, access, closed, frequency));
         }
 
         @Override

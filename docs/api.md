@@ -600,6 +600,19 @@ api.blocks().signalSetting(at);                         // the setting and where
 - Without one (`setRun(at, run)`, `setSwitch(at, place)`, `switches(at)`) your mod acts for itself: no right to change
   the machine is asked, so ask yourself whether you should. The switch must still be a signal block within
   `signal-reach` that the machine's owner may use. A machine without an owner gets no switch.
+- Use `frequencySwitches(player.id(), at)` to list frequencies, `linkFrequency(player.id(), at, id)` to link a
+  machine, and `setSwitchFrequency(player.id(), at, id)` to bind a switch, stock sensor or addon signal. Pass `null`
+  to clear either; the sender also accepts an empty string. Each operation has a variant without a player for mods
+  acting on their own. Do not expose private names from that listing to players.
+- A link is heard at any distance on the same world grid. The machine needs an owner; a sender without an owner can
+  use public frequencies. A private frequency works only for sender and machine blocks owned by its owner. The
+  player variant also checks the viewer's frequency rights, including for admins. An unavailable frequency or
+  a frequency without a readable, loaded sender pauses machines set to run with or without signal. If any sender
+  is on, the signal is on; otherwise a readable off sender makes it off. A failed lookup never clears the saved id.
+- `signalSetting(at).frequency()` gives the listening id or `null`. The wrench copies a machine's listening id,
+  which is checked again on paste. A picked-up machine keeps the id among its settings and placement checks the
+  new owner's rights. Switch and stock sensor sender bindings are saved on the placed block, not carried by their
+  standard dropped items. The Hytale placement and chunk unload paths were read in source, not tested in game.
 - `signalSetting` checks nothing about who asks, like `read`.
 
 A stock sensor is a `Signal` block (`technicalcore:stock_sensor`) and uses the same machine link as a switch.

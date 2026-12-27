@@ -177,6 +177,24 @@ public final class MachineActions<S> {
                         : Result.failure(Error.conflict("Machine.NotASwitch", "No switch there that you may use")));
     }
 
+    /** Links the machine to a ControlCore frequency, so it runs by that frequency's signal. */
+    public Result<Void> linkFrequency(Visitor visitor, String frequency) {
+        return change(
+                visitor,
+                () -> blocks.linkFrequency(pos, frequency, visitor.player())
+                        ? Result.success()
+                        : Result.failure(Error.conflict("Machine.NoFrequency", "No frequency you may use there")));
+    }
+
+    /** Sets what frequency this switch block sends on. The player must be able to change the switch. */
+    public Result<Void> setFrequency(Visitor visitor, String frequency) {
+        return change(
+                visitor,
+                () -> blocks.setSignalFrequency(pos, frequency, visitor.player())
+                        ? Result.success()
+                        : Result.failure(Error.conflict("Machine.NoFrequency", "No frequency you may use there")));
+    }
+
     public Result<Void> unlink(Visitor visitor) {
         return change(visitor, () -> blocks.unlink(pos) ? Result.success() : off());
     }
@@ -195,7 +213,8 @@ public final class MachineActions<S> {
                     read.facesChange() ? read.closed() : null,
                     read.sides(),
                     signal == null ? null : signal.run(),
-                    signal == null ? null : signal.switchAt()));
+                    signal == null ? null : signal.switchAt(),
+                    signal == null ? null : signal.frequency()));
         });
     }
 
@@ -221,10 +240,16 @@ public final class MachineActions<S> {
             }
             boolean sidesLeft = pasteSides(settings.sides());
             boolean runLeft = settings.run() != null && wiring.isEmpty();
-            boolean switchLeft = settings.switchAt() != null && wiring.isEmpty();
+            boolean switchLeft =
+                    (settings.switchAt() != null || settings.switchFrequency() != null) && wiring.isEmpty();
             if (settings.run() != null && wiring.isPresent()) {
                 blocks.setRun(pos, settings.run());
-                if (settings.switchAt() == null) {
+                if (settings.switchFrequency() != null) {
+                    BlockAddress here = blocks.address(pos);
+                    switchLeft = !here.world().equals(settings.from().world())
+                            || !here.grid().equals(settings.from().grid())
+                            || !blocks.linkFrequency(pos, settings.switchFrequency(), visitor.player());
+                } else if (settings.switchAt() == null) {
                     blocks.unlink(pos);
                 } else {
                     BlockAddress here = blocks.address(pos);
@@ -287,6 +312,22 @@ public final class MachineActions<S> {
                         : Result.success(blocks.switches(pos, visitor.player())));
     }
 
+    /** The frequencies this player may choose as a wireless switch. {@link #linkFrequency} checks again. */
+    public Result<List<SwitchChoice>> frequencySwitches(Visitor visitor) {
+        return here(visitor)
+                .flatMap(ok -> blocks.access(pos).change(visitor.player(), visitor.admin()))
+                .flatMap(ok -> {
+                    PlayerId owner = blocks.access(pos).owner();
+                    return owner == null && blocks.wiring(pos).isPresent()
+                            ? Result.failure(Error.conflict("Machine.NoOwner", "This machine has no owner"))
+                            : Result.success(blocks.frequencyChoices(owner, visitor.player()));
+                });
+    }
+
+    public Result<String> sendingFrequency(Visitor visitor) {
+        return view(visitor).map(readout -> blocks.sendingFrequency(pos));
+    }
+
     /**
      * The {@code own} calls are for a mod acting for itself: no player and no right to change the machine is asked. A
      * switch must still be a signal block in reach that the machine's owner may use.
@@ -309,12 +350,35 @@ public final class MachineActions<S> {
                         : Result.failure(Error.conflict("Machine.NotASwitch", "No switch there that you may use")));
     }
 
+    public Result<Void> ownLinkFrequency(String frequency) {
+        return ownedMachine()
+                .flatMap(owner -> blocks.ownLinkFrequency(pos, frequency)
+                        ? Result.success()
+                        : Result.failure(Error.conflict("Machine.NoFrequency", "No frequency you may use there")));
+    }
+
     public Result<Void> ownUnlink() {
         return blocks.unlink(pos) ? Result.success() : off();
     }
 
     public Result<List<SwitchChoice>> ownSwitches() {
         return ownedMachine().map(owner -> blocks.switches(pos, owner));
+    }
+
+    public Result<List<SwitchChoice>> ownFrequencySwitches() {
+        if (!blocks.wiring(pos).isPresent()
+                && blocks.readout(pos)
+                        .filter(read -> read.kind() == BlockKind.SIGNAL)
+                        .isPresent()) {
+            return Result.success(blocks.frequencyChoices(blocks.access(pos).owner(), null));
+        }
+        return ownedMachine().map(owner -> blocks.frequencyChoices(owner, null));
+    }
+
+    public Result<Void> ownSetFrequency(String frequency) {
+        return blocks.setSignalFrequency(pos, frequency, null)
+                ? Result.success()
+                : Result.failure(Error.conflict("Machine.NoFrequency", "No frequency you may use there"));
     }
 
     /** Reads for a mod: it checks nothing about who asks. */
@@ -325,7 +389,7 @@ public final class MachineActions<S> {
                     BlockPos at = offset == null
                             ? null
                             : new BlockPos(pos.x() + offset.x(), pos.y() + offset.y(), pos.z() + offset.z());
-                    return Result.success(new SignalSetting(wiring.run(), at));
+                    return Result.success(new SignalSetting(wiring.run(), at, wiring.frequency()));
                 })
                 .orElseGet(() -> Result.failure(Error.notFound("Machine.Gone", "This machine is no longer there")));
     }

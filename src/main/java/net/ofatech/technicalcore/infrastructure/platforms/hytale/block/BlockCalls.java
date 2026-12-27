@@ -149,6 +149,40 @@ record BlockCalls(Supplier<Overview> worlds, HytaleItems items, Predicate<Player
         return own(at, actions -> switchAt == null ? actions.ownUnlink() : actions.ownLink(switchAt));
     }
 
+    @Override
+    public CompletableFuture<Result<Void>> linkFrequency(PlayerId player, BlockAddress at, String frequency) {
+        return change(
+                player,
+                at,
+                (actions, visitor, purse) ->
+                        frequency == null ? actions.unlink(visitor) : actions.linkFrequency(visitor, frequency));
+    }
+
+    @Override
+    public CompletableFuture<Result<Void>> linkFrequency(BlockAddress at, String frequency) {
+        return own(at, actions -> frequency == null ? actions.ownUnlink() : actions.ownLinkFrequency(frequency));
+    }
+
+    @Override
+    public CompletableFuture<Result<List<SwitchChoice>>> frequencySwitches(PlayerId player, BlockAddress at) {
+        return change(player, at, (actions, visitor, purse) -> actions.frequencySwitches(visitor));
+    }
+
+    @Override
+    public CompletableFuture<Result<List<SwitchChoice>>> frequencySwitches(BlockAddress at) {
+        return own(at, MachineActions::ownFrequencySwitches);
+    }
+
+    @Override
+    public CompletableFuture<Result<Void>> setSwitchFrequency(PlayerId player, BlockAddress at, String frequency) {
+        return change(player, at, (actions, visitor, purse) -> actions.setFrequency(visitor, frequency));
+    }
+
+    @Override
+    public CompletableFuture<Result<Void>> setSwitchFrequency(BlockAddress at, String frequency) {
+        return own(at, actions -> actions.ownSetFrequency(frequency));
+    }
+
     private <T> CompletableFuture<Result<T>> own(BlockAddress at, Function<MachineActions<ItemStack>, Result<T>> call) {
         return ask(at, world -> blocks -> call.apply(new MachineActions<>(blocks, at.pos())));
     }

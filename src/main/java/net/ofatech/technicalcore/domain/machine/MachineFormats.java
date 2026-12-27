@@ -36,6 +36,19 @@ public final class MachineFormats {
                 return energy;
             });
 
+    /** A signal block's send frequency, or empty for a switch saved in the old battery format. */
+    public static final SaveFormat<MachineBlock<String>> SIGNAL = format(
+            List.of(UnaryOperator.identity(), UnaryOperator.identity(), UnaryOperator.identity()),
+            (frequency, values) -> {
+                if (frequency != null && !frequency.isEmpty()) {
+                    values.put("Frequency", frequency);
+                }
+            },
+            values -> {
+                Object f = values.get("Frequency");
+                return f == null ? "" : String.valueOf(f);
+            });
+
     public static final SaveFormat<MachineBlock<GeneratorData>> GENERATOR = format(
             // Version 2 may hold a memory, which an older jar would drop, version 3 names the kind of power, version 4
             // is the trusted list `format` adds, version 5 may hold liquid fuel.
@@ -68,9 +81,10 @@ public final class MachineFormats {
         return format(
                 // Version 2 may hold contents in a job, version 3 in tanks, version 4 a memory and finished jobs. An
                 // older jar would drop them, so it reads them as too new. Version 5 names the kind of power, version 6
-                // may
-                // hold heat, version 7 sides, version 8 the time a structure was completed, version 9 when it runs.
+                // may hold heat, version 7 sides, version 8 structure completion, version 9 run and wired switch
+                // settings, version 10 the trusted list and version 11 the ControlCore frequency.
                 List.of(
+                        UnaryOperator.identity(),
                         UnaryOperator.identity(),
                         UnaryOperator.identity(),
                         UnaryOperator.identity(),
@@ -108,6 +122,10 @@ public final class MachineFormats {
                     if (source != null) {
                         values.put("Signal", Map.of("X", source.x(), "Y", source.y(), "Z", source.z()));
                     }
+                    String frequency = data.wiring().frequency();
+                    if (frequency != null) {
+                        values.put("Frequency", frequency);
+                    }
                 },
                 values -> new MachineData<>(
                         Math.toIntExact(number(values, "Tier")),
@@ -124,15 +142,18 @@ public final class MachineFormats {
 
     private static Wiring readWiring(Map<String, Object> values) {
         Object run = values.get("Run");
+        Run nextRun = run == null ? Run.ALWAYS : Run.valueOf((String) run);
+        String frequency = values.get("Frequency") == null ? null : String.valueOf(values.get("Frequency"));
         Map<?, ?> source = (Map<?, ?>) values.get("Signal");
         return new Wiring(
-                run == null ? Run.ALWAYS : Run.valueOf((String) run),
+                nextRun,
                 source == null
                         ? null
                         : new BlockPos(
                                 Math.toIntExact(number(source, "X")),
                                 Math.toIntExact(number(source, "Y")),
-                                Math.toIntExact(number(source, "Z"))));
+                                Math.toIntExact(number(source, "Z"))),
+                frequency);
     }
 
     private static Map<String, Object> sides(Map<String, Map<Face, SideMode>> sides) {
@@ -342,6 +363,10 @@ public final class MachineFormats {
                             "Y", at.pos().y(),
                             "Z", at.pos().z()));
         }
+        String frequency = setup.switchFrequency();
+        if (frequency != null) {
+            saved.put("Frequency", frequency);
+        }
         Map<String, Object> values = item == null ? new HashMap<>() : new HashMap<>(item.values());
         values.put(SETUP, saved);
         return new SavedData(item == null ? 1 : item.version(), values);
@@ -366,7 +391,8 @@ public final class MachineFormats {
                                 new BlockPos(
                                         Math.toIntExact(number(at, "X")),
                                         Math.toIntExact(number(at, "Y")),
-                                        Math.toIntExact(number(at, "Z")))));
+                                        Math.toIntExact(number(at, "Z")))),
+                saved.get("Frequency") == null ? null : String.valueOf(saved.get("Frequency")));
     }
 
     /** @return whether an item holds only what it keeps for the next block: a block's own data names its type */

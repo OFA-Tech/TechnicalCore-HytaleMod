@@ -128,8 +128,9 @@ class ExampleSavesTest {
             case STORE, USER, DIGGER -> MachineFormats.BATTERY.write(new MachineBlock<>(type, OWNED, 1_234L));
             case SIGNAL ->
                 type.equals("technicalcore:stock_sensor")
-                        ? StockSensor.FORMAT.write(new MachineBlock<>(type, OWNED, new StockSensor(3, 5, true)))
-                        : MachineFormats.BATTERY.write(new MachineBlock<>(type, OWNED, 1_234L));
+                        ? StockSensor.FORMAT.write(
+                                new MachineBlock<>(type, OWNED, new StockSensor(3, 5, true, "furnace-line")))
+                        : MachineFormats.SIGNAL.write(new MachineBlock<>(type, OWNED, "furnace-line"));
             case SOURCE ->
                 MachineFormats.GENERATOR.write(new MachineBlock<>(
                         type,
@@ -225,6 +226,45 @@ class ExampleSavesTest {
         Map<String, Object> values = GSON.fromJson(
                 example.getAsJsonObject().get("values"), new TypeToken<Map<String, Object>>() {}.getType());
         return new SavedData(example.getAsJsonObject().get("version").getAsInt(), values);
+    }
+
+    @Test
+    void originalStockSensorSaveLoadsWithoutAFrequency() {
+        SavedData old = saved(JsonParser.parseString("""
+                {"values":{"High":5,"Low":3,"On":true,
+                "Owner":"00000000-0000-0001-0000-000000000002","Private":true,
+                "Type":"technicalcore:stock_sensor"},"version":2}
+                """));
+        SavedData now = reloaded(BlockKind.SIGNAL, "technicalcore:stock_sensor", old);
+        assertThat(now.version()).isEqualTo(3);
+        assertThat(now.values()).isEqualTo(old.values());
+    }
+
+    /** The electric furnace and collector examples as the build before wireless frequencies wrote them. */
+    @Test
+    void savesFromBeforeFrequenciesLoadAndLoseNothing() {
+        SavedData furnace = saved(JsonParser.parseString("""
+                {"values":{"Energy":900,"Jobs":[{"Chances":[100,25],"Paid":400,"Joules":1000,"Ingredients":["ore"],
+                "Results":["bar","slag"]}],"Owner":"00000000-0000-0001-0000-000000000002","PaidForTier":["plate"],
+                "Private":true,"Run":"WITH_SIGNAL","Sides":{"items":{"DOWN":"OUT","UP":"IN"}},
+                "Signal":{"X":0,"Y":1,"Z":-3},"Tier":1,"Type":"technicalcore:electric_furnace",
+                "Upgrades":["TechnicalCore_Upgrade_Speed","TechnicalCore_Upgrade_Energy"]},"version":10}
+                """))
+                // No version 10 example had a trusted list.
+                .with("Trusted", List.of("00000000-0000-0003-0000-000000000004"));
+        SavedData now = reloaded(BlockKind.MACHINE, "technicalcore:electric_furnace", furnace);
+        assertThat(now.version()).isEqualTo(11);
+        assertThat(json(now).getAsJsonObject().get("values"))
+                .isEqualTo(json(furnace).getAsJsonObject().get("values"));
+
+        SavedData collector = saved(JsonParser.parseString("""
+                {"values":{"Energy":0,"Owner":"00000000-0000-0001-0000-000000000002","Private":true,
+                "Type":"technicalcore:collector"},"version":2}
+                """));
+        SavedData collected = reloaded(BlockKind.COLLECTOR, "technicalcore:collector", collector);
+        assertThat(collected.version()).isEqualTo(3);
+        assertThat(json(collected).getAsJsonObject().get("values"))
+                .isEqualTo(json(collector).getAsJsonObject().get("values"));
     }
 
     @Test

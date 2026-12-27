@@ -217,7 +217,16 @@ public final class HytaleBlocks {
                 container == null ? null : container.getItemContainer(),
                 store.getComponent(block, type).inputs(),
                 place.grid().chunks());
-        var page = new MachinePage(player, subject, lists, materials, items, admins, names, log);
+        var page = new MachinePage(
+                player,
+                subject,
+                lists,
+                materials,
+                items,
+                admins,
+                names,
+                ControlCoreApi.get().frequencies(),
+                log);
         return watched(page, page.view(entity, entity.getStore()), player, world);
     }
 

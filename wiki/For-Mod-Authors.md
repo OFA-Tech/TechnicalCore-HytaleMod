@@ -44,6 +44,12 @@ shaft line must give. The shaft sits on both ends of the block's axis. If the li
 says why. Its draw per second is capped, so a shaft and a cable together never give it more than one machine's worth of
 output.
 
+A machine can use a ControlCore frequency as its switch. Use `frequencySwitches(player, at)` to list choices,
+`linkFrequency(player, at, id)` to link a machine, and `setSwitchFrequency(player, at, id)` to bind a signal block.
+Pass `null` to clear either link. The player and block owner must both be allowed to use the frequency; admin rights
+do not reveal someone else's private name. `signalSetting(at)` reports the run setting and either a block position
+or a frequency id.
+
 ## Warning: recipes that make free energy
 
 TechnicalCore refuses a recipe that pours out more energy than it takes, in liquids, gases, power and heat. **Items

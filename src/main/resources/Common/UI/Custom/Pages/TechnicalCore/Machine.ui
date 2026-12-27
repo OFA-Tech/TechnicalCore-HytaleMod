@@ -125,6 +125,8 @@ $C.@PageOverlay {
         $C.@SmallSecondaryTextButton #Source { @Text = ""; }
       }
 
+      $C.@SmallSecondaryTextButton #SendFrequency { @Text = ""; Visible: false; }
+
       Group #Stock {
         LayoutMode: Top;
         Visible: false;

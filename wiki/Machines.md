@@ -7,7 +7,7 @@
 - **Electric furnace:** what Hytale's furnace makes.
 - **Crusher:** cobblestone into gravel, gravel into sand, and each of Hytale's ten ores into 2 crushed ore. A furnace
   turns each crushed ore into a bar. Salvaging a copper sickle gives no copper ore, so this cannot make metal from
-  nothing. It can be driven directly by a shaft instead of electricity; see Turning power.
+  nothing. It runs on a shaft or on electricity; both together never give more than one crusher's output. See Turning power.
 - **Alloy smelter:** a copper bar and an iron bar into 2 bronze bars.
 
 ## Sides
@@ -47,6 +47,13 @@ setting), nearest first, with where each one is by the compass; "No switch" remo
 machine can set either, and both the machine's owner and the player who chooses must be allowed to use the switch. While
 a machine waits for a switch that is broken, not loaded, out of reach or no longer allowed, it pauses and keeps
 everything. *Not yet tested in game.*
+
+A machine's switch can also be a ControlCore frequency. Pick it from the machine's **Switch** list. The list shows up to 50 switches and 50 frequencies, plus the current one, and says how many more it left out. Crouch-use a
+switch or open a stock sensor, then choose **Sends on** to bind it to the same frequency. **No frequency** clears a
+sender. The signal reaches any distance on the same world grid. If any eligible loaded sender is on, the signal
+is on; if no sender can be read, machines waiting for the signal to be on or off pause. Only the frequency owner's
+blocks can use a private frequency, and only that owner sees its name. A picked-up switch or stock sensor has to
+be bound again. *Not yet tested in game.*
 
 ## Stock sensor
 

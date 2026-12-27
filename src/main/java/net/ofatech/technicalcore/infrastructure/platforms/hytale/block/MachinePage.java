@@ -5,6 +5,7 @@ import com.hypixel.hytale.codec.KeyedCodec;
 import com.hypixel.hytale.codec.builder.BuilderCodec;
 import com.hypixel.hytale.component.Ref;
 import com.hypixel.hytale.component.Store;
+import com.hypixel.hytale.protocol.FormattedMessage;
 import com.hypixel.hytale.protocol.packets.interface_.CustomPageLifetime;
 import com.hypixel.hytale.protocol.packets.interface_.CustomUIEventBindingType;
 import com.hypixel.hytale.server.core.Message;
@@ -29,6 +30,7 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Predicate;
+import net.ofatech.controlcore.api.FrequenciesApi;
 import net.ofatech.sciencecore.api.MaterialsApi;
 import net.ofatech.technicalcore.application.addon.AddonLists;
 import net.ofatech.technicalcore.application.machine.MachineActions;
@@ -101,10 +103,11 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
             List<ItemStack> block,
             List<ItemStack> bag,
             Wiring wiring,
+            FormattedMessage source,
             List<SwitchChoice> choices,
             List<TrustList.Row> people) {}
 
-    /** How many switches the list names, nearest first. */
+    /** How many switches, and how many frequencies, the list names; switches nearest first. */
     private static final int MOST_SWITCHES = 50;
 
     private final Subject subject;
@@ -116,10 +119,11 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
     private Shown shown;
     /** Which channel the face buttons of a machine set. */
     private int channel;
-    /** The switches to choose from, as they were when the list was opened; null while it is closed. */
+    /** The switches and frequencies this viewer may choose now; null while the list is closed. */
     private List<SwitchChoice> choices;
 
     private final PlayerNames names;
+    private final FrequenciesApi frequencies;
     private boolean listing;
     private StockReading shownStock;
     private boolean stockEditable;
@@ -132,6 +136,7 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
             HytaleItems items,
             Predicate<PlayerId> admins,
             PlayerNames names,
+            FrequenciesApi frequencies,
             Log log) {
         super(player, CustomPageLifetime.CanDismiss, Event.CODEC);
         this.subject = subject;
@@ -140,6 +145,7 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
         this.items = items;
         this.admins = admins;
         this.names = names;
+        this.frequencies = frequencies;
         this.log = log;
     }
 
@@ -164,6 +170,7 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
         click(events, "#Press", "Press", "");
         click(events, "#Run", "Run", "");
         click(events, "#Source", "Source", "");
+        click(events, "#SendFrequency", "Source", "");
         click(events, "#EmptyBucket", "EmptyBucket", "");
         click(events, "#FillBucket", "FillBucket", "");
         if (subject.actions().isStockSensor()) {
@@ -189,7 +196,7 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
         }
         shown = null;
         view(ref, store).onSuccess(readout -> {
-            draw(commands, events, readout, wiring(ref, store), people(ref, store), purse(ref, store));
+            draw(commands, events, readout, visitor(ref, store), people(ref, store), purse(ref, store));
             drawStock(commands, ref, store, readout, true);
         });
     }
@@ -286,14 +293,24 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
                     choices = null;
                     yield Result.success();
                 }
-                var found = actions.switches(visitor);
+                var found = choices(seen, visitor);
                 found.onSuccess(list -> choices = list);
                 yield found.map(list -> null);
             }
             case "Pick" -> {
                 choices = null;
-                BlockPos chosen = position(event.value);
-                yield chosen == null ? actions.unlink(visitor) : actions.link(visitor, chosen);
+                String value = event.value;
+                if (shown.readout().kind() == BlockKind.SIGNAL) {
+                    yield actions.setFrequency(visitor, value);
+                }
+                BlockPos chosen = position(value);
+                if (chosen != null) {
+                    yield actions.link(visitor, chosen);
+                }
+                if (value == null || value.isEmpty()) {
+                    yield actions.unlink(visitor);
+                }
+                yield actions.linkFrequency(visitor, value);
             }
             case "EmptyBucket" -> actions.emptyBucket(visitor, Buckets.all(), purse);
             case "FillBucket" -> actions.fillBucket(visitor, Buckets.all(), purse);
@@ -354,7 +371,7 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
         UICommandBuilder commands = new UICommandBuilder();
         UIEventBuilder events = new UIEventBuilder();
         boolean changed =
-                draw(commands, events, now.value(), wiring(ref, store), people(ref, store), purse(ref, store));
+                draw(commands, events, now.value(), visitor(ref, store), people(ref, store), purse(ref, store));
         changed |= drawStock(commands, ref, store, now.value(), info != null || changed);
         if (info != null) {
             commands.set("#Info.TextSpans", info);
@@ -422,10 +439,17 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
                 .param("unit", now.unit());
     }
 
-    /** @return what the machine is set to, or null if this block is not one */
-    private Wiring wiring(Ref<EntityStore> ref, Store<EntityStore> store) {
-        var wiring = subject.actions().wiring(visitor(ref, store));
-        return wiring.isSuccess() ? wiring.value().orElse(null) : null;
+    private Result<List<SwitchChoice>> choices(Readout readout, Visitor visitor) {
+        var actions = subject.actions();
+        var wireless = actions.frequencySwitches(visitor);
+        if (readout.kind() == BlockKind.SIGNAL || wireless.isFailure()) {
+            return wireless;
+        }
+        return actions.switches(visitor).map(wired -> {
+            List<SwitchChoice> combined = new ArrayList<>(wired);
+            combined.addAll(wireless.value());
+            return combined;
+        });
     }
 
     /** @return the trusted list, or null while it is closed or the player may no longer change it */
@@ -443,12 +467,26 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
             UICommandBuilder commands,
             UIEventBuilder events,
             Readout now,
-            Wiring wiring,
+            Visitor visitor,
             List<TrustList.Row> people,
             HytalePurse purse) {
+        var settings = subject.actions().wiring(visitor);
+        Wiring wiring = settings.isSuccess() ? settings.value().orElse(null) : null;
+        boolean sender = now.kind() == BlockKind.SIGNAL;
+        Message source = sourceLabel(sender, wiring, visitor);
+        if (choices != null) {
+            var current = choices(now, visitor);
+            choices = current.isSuccess() ? current.value() : null;
+        }
         List<ItemStack> block = subject.container() == null ? List.of() : stacks(subject.container());
         Shown next = new Shown(
-                now, block, subject.container() == null ? List.of() : stacks(purse.bag()), wiring, choices, people);
+                now,
+                block,
+                subject.container() == null ? List.of() : stacks(purse.bag()),
+                wiring,
+                source == null ? null : source.getFormattedMessage(),
+                choices,
+                people);
         Shown before = shown;
         if (next.equals(before)) {
             return false;
@@ -466,8 +504,13 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
         if (before == null || !Objects.equals(before.wiring(), wiring)) {
             drawWiring(commands, wiring);
         }
+        if (before == null
+                || before.readout().kind() != now.kind()
+                || !Objects.equals(before.source(), next.source())) {
+            drawSource(commands, sender, source);
+        }
         if (before == null || !Objects.equals(before.choices(), choices)) {
-            drawChoices(commands, events);
+            drawChoices(commands, events, visitor);
         }
         // The list takes the place of the items, so that the page does not grow past the screen.
         if (before == null || !Objects.equals(before.people(), people)) {
@@ -792,23 +835,86 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
                             case WITHOUT_SIGNAL -> "technicalcore.ui.runWithoutSignal";
                             case NEVER -> "technicalcore.ui.runNever";
                         }));
-        BlockPos source = wiring.source();
-        commands.set(
-                "#Source.TextSpans",
-                source == null
-                        ? Message.translation("technicalcore.ui.noSource")
-                        : Message.translation("technicalcore.ui.source").param("place", place(source)));
     }
 
-    private void drawChoices(UICommandBuilder commands, UIEventBuilder events) {
+    private Message sourceLabel(boolean sender, Wiring wiring, Visitor visitor) {
+        if (sender) {
+            var sending = subject.actions().sendingFrequency(visitor);
+            return sending.isFailure() || sending.value().isEmpty()
+                    ? Message.translation("technicalcore.ui.sendsNone")
+                    : Message.translation("technicalcore.ui.sendsOn")
+                            .param(
+                                    "frequency",
+                                    frequencyName(
+                                            sending.value(), visitor.player().value()));
+        }
+        if (wiring == null) {
+            return null;
+        }
+        if (wiring.source() != null) {
+            return Message.translation("technicalcore.ui.source").param("place", place(wiring.source()));
+        }
+        return wiring.frequency() == null
+                ? Message.translation("technicalcore.ui.noSource")
+                : frequencyName(wiring.frequency(), visitor.player().value());
+    }
+
+    static void drawSource(UICommandBuilder commands, boolean sender, Message source) {
+        commands.set("#SendFrequency.Visible", sender);
+        if (source != null) {
+            commands.set(sender ? "#SendFrequency.TextSpans" : "#Source.TextSpans", source);
+        }
+    }
+
+    Message frequencyName(String id, UUID viewer) {
+        return frequencies
+                .find(id)
+                .map(frequency ->
+                        frequency.isPublic() || frequency.owner().value().equals(viewer)
+                                ? Message.translation("technicalcore.ui.sourceFrequency")
+                                        .param("name", frequency.name())
+                                : Message.translation("technicalcore.ui.privateFrequency"))
+                .orElseGet(() -> Message.translation("technicalcore.ui.unavailableFrequency"));
+    }
+
+    private void drawChoices(UICommandBuilder commands, UIEventBuilder events, Visitor visitor) {
         commands.clear("#Choices");
         commands.set("#Choices.Visible", choices != null);
         if (choices == null) {
             return;
         }
-        choice(commands, events, 0, Message.translation("technicalcore.ui.pickNone"), "");
+        boolean sender = shown.readout().kind() == BlockKind.SIGNAL;
+        choice(
+                commands,
+                events,
+                0,
+                Message.translation(sender ? "technicalcore.ui.pickNoFrequency" : "technicalcore.ui.pickNone"),
+                "");
         int row = 1;
-        for (SwitchChoice each : choices.stream().limit(MOST_SWITCHES).toList()) {
+        BlockPos linkedAt = null;
+        String linkedTo = null;
+        if (sender) {
+            var sending = subject.actions().sendingFrequency(visitor);
+            linkedTo = sending.isSuccess() ? sending.value() : null;
+        } else if (shown.wiring() != null) {
+            linkedTo = shown.wiring().frequency();
+            BlockPos offset = shown.wiring().source();
+            BlockPos here = subject.pos();
+            linkedAt = offset == null
+                    ? null
+                    : new BlockPos(here.x() + offset.x(), here.y() + offset.y(), here.z() + offset.z());
+        }
+        Listed listed = listed(choices, linkedAt, linkedTo);
+        for (SwitchChoice each : listed.shown()) {
+            if (each.isFrequency()) {
+                choice(
+                        commands,
+                        events,
+                        row++,
+                        Message.translation("technicalcore.ui.sourceFrequency").param("name", each.type()),
+                        each.frequency());
+                continue;
+            }
             BlockPos at = each.at();
             BlockPos here = subject.pos();
             var section = BlockContainer.section(subject.grid(), at);
@@ -821,11 +927,50 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
                     .insert(place(new BlockPos(at.x() - here.x(), at.y() - here.y(), at.z() - here.z())));
             choice(commands, events, row++, text, at.x() + " " + at.y() + " " + at.z());
         }
+        row = hidden(commands, row, "technicalcore.ui.moreSwitches", listed.hiddenSwitches());
+        hidden(commands, row, "technicalcore.ui.moreFrequencies", listed.hiddenFrequencies());
         if (choices.isEmpty()) {
             commands.append("#Choices", UPGRADE_LAYOUT);
-            commands.set("#Choices[1].TextSpans", Message.translation("technicalcore.ui.noSwitch"));
+            commands.set(
+                    "#Choices[1].TextSpans",
+                    Message.translation(sender ? "technicalcore.ui.noFrequency" : "technicalcore.ui.noSwitch"));
             commands.set("#Choices[1].Disabled", true);
         }
+    }
+
+    static int hidden(UICommandBuilder commands, int row, String key, int count) {
+        if (count == 0) {
+            return row;
+        }
+        String line = "#Choices[" + row + "]";
+        commands.append("#Choices", UPGRADE_LAYOUT);
+        commands.set(line + ".TextSpans", Message.translation(key).param("count", count));
+        commands.set(line + ".Disabled", true);
+        return row + 1;
+    }
+
+    record Listed(List<SwitchChoice> shown, int hiddenSwitches, int hiddenFrequencies) {}
+
+    /** The first of each kind, and the current link wherever it stands, so one kind never pushes out the other. */
+    static Listed listed(List<SwitchChoice> all, BlockPos linkedAt, String linkedTo) {
+        List<SwitchChoice> shown = new ArrayList<>();
+        int switches = 0;
+        int frequencies = 0;
+        int hiddenSwitches = 0;
+        int hiddenFrequencies = 0;
+        for (SwitchChoice each : all) {
+            boolean frequency = each.isFrequency();
+            boolean linked =
+                    frequency ? each.frequency().equals(linkedTo) : each.at().equals(linkedAt);
+            if ((frequency ? frequencies++ : switches++) < MOST_SWITCHES || linked) {
+                shown.add(each);
+            } else if (frequency) {
+                hiddenFrequencies++;
+            } else {
+                hiddenSwitches++;
+            }
+        }
+        return new Listed(shown, hiddenSwitches, hiddenFrequencies);
     }
 
     static Result<Void> trust(

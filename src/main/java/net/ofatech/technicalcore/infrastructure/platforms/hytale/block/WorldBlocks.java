@@ -108,7 +108,14 @@ final class WorldBlocks implements Resource<ChunkStore> {
                 grid,
                 key -> new Grid(
                         key,
-                        new PlacedBlocks<>(key.getWorld().getName(), idOf(key), lists, items, events, log),
+                        new PlacedBlocks<>(
+                                key.getWorld().getName(),
+                                idOf(key),
+                                lists,
+                                items,
+                                events,
+                                log,
+                                ControlCoreApi.get().frequencies()),
                         ShaftVisuals.of(key, log)));
     }
 

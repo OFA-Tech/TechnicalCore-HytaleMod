@@ -4,8 +4,16 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.hypixel.hytale.protocol.FormattedMessage;
 import java.lang.reflect.Proxy;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
+import net.ofatech.controlcore.domain.model.PlayerId;
+import net.ofatech.controlcore.domain.model.frequency.Frequency;
 import net.ofatech.sciencecore.api.MaterialsApi;
 import net.ofatech.sciencecore.domain.model.material.Material;
 import net.ofatech.technicalcore.domain.line.BlockPos;
@@ -15,9 +23,11 @@ import net.ofatech.technicalcore.domain.machine.BlockKind;
 import net.ofatech.technicalcore.domain.machine.ItemMatch;
 import net.ofatech.technicalcore.domain.machine.Readout;
 import net.ofatech.technicalcore.domain.pipe.ContentKind;
+import net.ofatech.technicalcore.domain.signal.SwitchChoice;
 import net.ofatech.technicalcore.domain.structure.Offset;
 import net.ofatech.technicalcore.domain.structure.Pattern;
 import net.ofatech.technicalcore.domain.structure.Wrong;
+import net.ofatech.technicalcore.fakes.FakeFrequencies;
 import org.junit.jupiter.api.Test;
 
 /** What the status line of a machine says while it waits. A plain item needs the game's item list: in-game check 54. */
@@ -31,7 +41,82 @@ class MachinePageTest {
             new Class<?>[] {MaterialsApi.class},
             (proxy, method, args) -> Optional.of(
                     Material.compound("test:oil", net.ofatech.controlcore.domain.model.text.Text.of("Oil"))));
-    private final MachinePage page = new MachinePage(null, null, null, materials, null, null, null, null);
+    private final MachinePage page = new MachinePage(null, null, null, materials, null, null, null, null, null);
+
+    @Test
+    void aSenderHasItsOwnButtonOutsideTheMachineOnlyControls() throws Exception {
+        String layout = Files.readString(Path.of("src/main/resources/Common/UI/Custom/Pages/TechnicalCore/Machine.ui"));
+        String beforeStock = layout.substring(0, layout.indexOf("Group #Stock {"));
+        assertThat(beforeStock).containsPattern("(?s)#Source\\s*\\{[^}]*}\\s*}\\s*[^\\n]*#SendFrequency\\s*\\{");
+    }
+
+    private static List<SwitchChoice> many(int switches, int frequencies) {
+        List<SwitchChoice> all = new ArrayList<>();
+        for (int i = 0; i < switches; i++) {
+            all.add(new SwitchChoice(new BlockPos(i, 0, 0), "test:switch"));
+        }
+        for (int i = 0; i < frequencies; i++) {
+            all.add(new SwitchChoice(null, "F" + i, "f" + i));
+        }
+        return all;
+    }
+
+    @Test
+    void manySwitchesDoNotPushFrequenciesOut() {
+        var listed = MachinePage.listed(many(60, 3), null, null);
+        assertThat(listed.shown()).filteredOn(SwitchChoice::isFrequency).hasSize(3);
+        assertThat(listed.shown()).hasSize(53);
+        assertThat(listed.hiddenSwitches()).isEqualTo(10);
+        assertThat(listed.hiddenFrequencies()).isZero();
+    }
+
+    @Test
+    void manyFrequenciesDoNotPushSwitchesOut() {
+        var listed = MachinePage.listed(many(3, 60), null, null);
+        assertThat(listed.shown()).filteredOn(each -> !each.isFrequency()).hasSize(3);
+        assertThat(listed.hiddenFrequencies()).isEqualTo(10);
+        assertThat(listed.hiddenSwitches()).isZero();
+    }
+
+    @Test
+    void onlyTheFiftyFirstOfAKindIsCountedAsHidden() {
+        var fifty = MachinePage.listed(many(50, 50), null, null);
+        assertThat(fifty.hiddenSwitches()).isZero();
+        assertThat(fifty.hiddenFrequencies()).isZero();
+        var more = MachinePage.listed(many(51, 51), null, null);
+        assertThat(more.hiddenSwitches()).isEqualTo(1);
+        assertThat(more.hiddenFrequencies()).isEqualTo(1);
+    }
+
+    @Test
+    void theCurrentLinkShowsWhereverItIsInTheList() {
+        var bySwitch = MachinePage.listed(many(60, 0), new BlockPos(55, 0, 0), null);
+        assertThat(bySwitch.shown()).extracting(SwitchChoice::at).contains(new BlockPos(55, 0, 0));
+        assertThat(bySwitch.hiddenSwitches()).isEqualTo(9);
+        var byFrequency = MachinePage.listed(many(0, 60), null, "f55");
+        assertThat(byFrequency.shown()).extracting(SwitchChoice::frequency).contains("f55");
+        assertThat(byFrequency.hiddenFrequencies()).isEqualTo(9);
+    }
+
+    @Test
+    void anAdminNeverSeesAnotherPlayersPrivateFrequencyName() {
+        UUID owner = new UUID(1, 2);
+        UUID admin = new UUID(3, 4);
+        Frequency frequency = new Frequency("line", PlayerId.of(owner), "Owner only", true, Instant.EPOCH);
+        var frequencies = new FakeFrequencies(frequency);
+        frequencies.admin(PlayerId.of(admin));
+        var screen = new MachinePage(null, null, null, materials, null, ignored -> true, null, frequencies, null);
+
+        assertThat(screen.frequencyName("line", admin).getFormattedMessage().messageId)
+                .isEqualTo("technicalcore.ui.sourceFrequency");
+
+        frequencies.add(frequency.open(false));
+
+        FormattedMessage hidden = screen.frequencyName("line", admin).getFormattedMessage();
+        assertThat(hidden.messageId).isEqualTo("technicalcore.ui.privateFrequency");
+        assertThat(hidden.params).isNullOrEmpty();
+        assertThat(hidden.messageParams).isNullOrEmpty();
+    }
 
     @Test
     void aResourceTypeIsShownByItsIdWithSpaces() {

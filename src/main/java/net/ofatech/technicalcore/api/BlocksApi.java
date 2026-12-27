@@ -98,6 +98,32 @@ public interface BlocksApi {
     CompletableFuture<Result<Void>> setSwitch(BlockAddress at, BlockPos switchAt);
 
     /**
+     * Sets the switch for your mod itself to a ControlCore frequency. The machine's owner must be able to listen to
+     * the frequency.
+     *
+     * @param frequency the frequency's id, or null for no switch
+     */
+    CompletableFuture<Result<Void>> linkFrequency(BlockAddress at, String frequency);
+
+    /** @param frequency a frequency id from {@link #frequencySwitches(PlayerId, BlockAddress)}, or null for no switch */
+    CompletableFuture<Result<Void>> linkFrequency(PlayerId player, BlockAddress at, String frequency);
+
+    /** The frequencies the player could choose for this machine or sender. */
+    CompletableFuture<Result<List<SwitchChoice>>> frequencySwitches(PlayerId player, BlockAddress at);
+
+    /** The frequencies the owner of this machine or sender may use. This variant may return private names. */
+    CompletableFuture<Result<List<SwitchChoice>>> frequencySwitches(BlockAddress at);
+
+    /**
+     * Sets what frequency a signal block sends on. The player must be able to change the block, and both the player
+     * and the block's owner must be allowed to use the frequency. Use null or empty to stop sending.
+     */
+    CompletableFuture<Result<Void>> setSwitchFrequency(PlayerId player, BlockAddress at, String frequency);
+
+    /** Sets what frequency a switch block sends on, for your mod itself. The switch's owner must be able to use it. */
+    CompletableFuture<Result<Void>> setSwitchFrequency(BlockAddress at, String frequency);
+
+    /**
      * What the wrench copies: closed faces, sides, run setting and switch. Never the owner, the private setting, the
      * trusted list or upgrades.
      */

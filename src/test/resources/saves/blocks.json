@@ -4,14 +4,14 @@
       "Energy": 900,
       "Jobs": [
         {
+          "Ingredients": [
+            "ore"
+          ],
+          "Joules": 1000,
+          "Paid": 400,
           "Chances": [
             100,
             25
-          ],
-          "Paid": 400,
-          "Joules": 1000,
-          "Ingredients": [
-            "ore"
           ],
           "Results": [
             "bar",
@@ -43,7 +43,7 @@
         "TechnicalCore_Upgrade_Energy"
       ]
     },
-    "version": 10
+    "version": 11
   },
   "technicalcore:battery": {
     "values": {
@@ -106,7 +106,7 @@
       "Private": true,
       "Type": "technicalcore:collector"
     },
-    "version": 2
+    "version": 3
   },
   "technicalcore:converter": {
     "values": {
@@ -124,14 +124,14 @@
       "Energy": 900,
       "Jobs": [
         {
+          "Ingredients": [
+            "ore"
+          ],
+          "Joules": 1000,
+          "Paid": 400,
           "Chances": [
             100,
             25
-          ],
-          "Paid": 400,
-          "Joules": 1000,
-          "Ingredients": [
-            "ore"
           ],
           "Results": [
             "bar",
@@ -163,21 +163,21 @@
         "TechnicalCore_Upgrade_Energy"
       ]
     },
-    "version": 10
+    "version": 11
   },
   "technicalcore:electric_furnace": {
     "values": {
       "Energy": 900,
       "Jobs": [
         {
+          "Ingredients": [
+            "ore"
+          ],
+          "Joules": 1000,
+          "Paid": 400,
           "Chances": [
             100,
             25
-          ],
-          "Paid": 400,
-          "Joules": 1000,
-          "Ingredients": [
-            "ore"
           ],
           "Results": [
             "bar",
@@ -209,7 +209,7 @@
         "TechnicalCore_Upgrade_Energy"
       ]
     },
-    "version": 10
+    "version": 11
   },
   "technicalcore:electric_heater": {
     "values": {
@@ -444,6 +444,7 @@
   },
   "technicalcore:stock_sensor": {
     "values": {
+      "Frequency": "furnace-line",
       "High": 5,
       "Low": 3,
       "On": true,
@@ -451,16 +452,16 @@
       "Private": true,
       "Type": "technicalcore:stock_sensor"
     },
-    "version": 2
+    "version": 3
   },
   "technicalcore:switch": {
     "values": {
-      "Energy": 0,
+      "Frequency": "furnace-line",
       "Owner": "00000000-0000-0001-0000-000000000002",
       "Private": true,
       "Type": "technicalcore:switch"
     },
-    "version": 3
+    "version": 5
   },
   "technicalcore:tank": {
     "values": {
