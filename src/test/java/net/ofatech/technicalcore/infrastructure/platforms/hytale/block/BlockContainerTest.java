@@ -78,6 +78,15 @@ class BlockContainerTest {
         assertThat(slots.getItemStack((short) 0)).isNotNull();
     }
 
+    @Test
+    void pipesFeedTheFurnaceTanneryAndCampfireButNotTheSalvageBench() {
+        assertThat(BlockContainer.pipeFed("Furnace")).isTrue();
+        assertThat(BlockContainer.pipeFed("Tannery")).isTrue();
+        assertThat(BlockContainer.pipeFed("Campfire")).isTrue();
+        assertThat(BlockContainer.pipeFed("Salvagebench")).isFalse();
+        assertThat(BlockContainer.pipeFed("Workbench")).isFalse();
+    }
+
     private static class Stack extends ItemStack {
         private Stack(String id, int count) {
             itemId = id;

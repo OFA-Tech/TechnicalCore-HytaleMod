@@ -13,6 +13,7 @@ import com.hypixel.hytale.server.core.universe.world.chunk.section.BlockSection;
 import com.hypixel.hytale.server.core.universe.world.storage.ChunkGrid;
 import com.hypixel.hytale.server.core.universe.world.storage.ChunkStore;
 import com.hypixel.hytale.server.core.util.FillerBlockUtil;
+import java.util.Set;
 import net.ofatech.technicalcore.application.machine.BlockHost.StockNeighbour;
 import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.machine.BlockKind;
@@ -23,15 +24,15 @@ import net.ofatech.technicalcore.domain.machine.BlockKind;
  * @param pos where the block keeps its data
  * @param items null if the block is ours and holds none
  * @param own our own part of the block, or null if the block is not ours
- * @param furnace null unless the block is Hytale's furnace
+ * @param furnace null unless the block is a bench of Hytale's that pipes feed
  */
 record BlockContainer(Ref<ChunkStore> block, BlockPos pos, ItemContainer items, OwnBlock own, Furnace furnace) {
 
     /** How many slots come first for fuel, and how many after those for what is smelted. */
     record Furnace(int fuel, int inputs) {}
 
-    /** Other processing benches come later. */
-    private static final String FURNACE = "Furnace";
+    /** The salvage bench stays by hand. */
+    private static final Set<String> PIPE_FED = Set.of("Furnace", "Tannery", "Campfire");
 
     /**
      * Never loads an area. A block in an area that no longer ticks has no live entity, so it is not found either.
@@ -115,13 +116,17 @@ record BlockContainer(Ref<ChunkStore> block, BlockPos pos, ItemContainer items, 
         return amount;
     }
 
-    /** A furnace keeps its slots in its bench part, not in a chest's. */
+    static boolean pipeFed(String bench) {
+        return PIPE_FED.contains(bench);
+    }
+
+    /** A furnace, tannery or campfire keeps its slots in its bench part, not in a chest's. */
     private static BlockContainer furnace(Store<ChunkStore> store, Ref<ChunkStore> block, BlockPos pos) {
         var bench = store.getComponent(block, ProcessingBenchBlock.getComponentType());
         // Its slots are only there once the game has set the bench up.
         if (bench == null
                 || bench.getItemContainer() == null
-                || !FURNACE.equals(bench.getBench().getId())) {
+                || !pipeFed(bench.getBench().getId())) {
             return null;
         }
         var slots = new Furnace(

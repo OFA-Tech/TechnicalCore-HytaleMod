@@ -4,6 +4,8 @@
 
 ### Added
 
+- Pipes fill and empty Hytale's tannery and campfire, as they do its furnace. The salvage bench stays by hand. Not
+  tested in the game yet.
 - A smelter that runs on heat, not electricity: it melts copper, iron, gold, silver and cobalt ore (crushed too)
   into bars, each above its real melting point, with the heat values read from ScienceCore. Its page shows the real
   heat, the pace and which ores it cannot melt. Admin settings `smelter-watts` and `smelter-pace`. Not tested in

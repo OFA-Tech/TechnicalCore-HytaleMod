@@ -799,6 +799,20 @@ class PipeSlotsTest {
     }
 
     @Test
+    void aBenchWithoutFuelIsFilledFromItsFirstSlot() {
+        // A tannery: two input slots, one result slot.
+        Box box = new Box(null, null, stack("leather", 1));
+        PipeSlots<Stack> tannery = PipeSlots.furnace(items, box, 0, 2, 3);
+        Box chest = new Box(stack("hide", 4), null);
+
+        assertThat(chest(chest).move(0, 4, tannery)).isEqualTo(4);
+        assertThat(tannery.move(0, 8, chest(chest))).isEqualTo(1);
+
+        assertThat(box.slots).containsExactly(stack("hide", 4), null, null);
+        assertThat(chest.slots).containsExactly(stack("leather", 1), null);
+    }
+
+    @Test
     void aSlotThatRefusesIsSkipped() {
         Box from = new Box(stack("ore", 5));
         Box to = new Box(null, null);
