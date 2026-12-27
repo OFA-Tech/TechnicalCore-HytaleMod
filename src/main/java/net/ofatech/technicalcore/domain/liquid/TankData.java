@@ -21,17 +21,19 @@ public record TankData(String content, long amount, long worth) {
     public static final TankData EMPTY = new TankData(null, 0, 0);
 
     public static final SaveFormat<MachineBlock<TankData>> FORMAT = MachineFormats.format(
-            (data, values) -> {
-                if (data.content != null) {
-                    values.put("Content", data.content);
-                }
-                values.put("Amount", data.amount);
-                if (data.worth > 0) {
-                    values.put("Worth", data.worth);
-                }
-            },
+            TankData::writeContents,
             values -> new TankData(
                     (String) values.get("Content"), ((Number) values.get("Amount")).longValue(), savedWorth(values)));
+
+    void writeContents(Map<String, Object> values) {
+        if (content != null) {
+            values.put("Content", content);
+        }
+        values.put("Amount", amount);
+        if (worth > 0) {
+            values.put("Worth", worth);
+        }
+    }
 
     /** A missing value is 0. A damaged one throws, so that the data is kept untouched. */
     public static long savedWorth(Map<?, ?> values) {
