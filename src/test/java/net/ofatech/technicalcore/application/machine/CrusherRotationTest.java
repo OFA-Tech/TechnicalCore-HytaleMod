@@ -181,6 +181,54 @@ class CrusherRotationTest {
         assertThat(crusher.outputs).isNotEmpty();
     }
 
+    /** The line names no weakest part when overloaded: it shows the force it has and the load on it. */
+    @Test
+    void shaftOverloadShowsForceAndLoadAndNamesNoPart() {
+        Host engine = load(0, BlockKind.SOURCE, ENGINE, null);
+        engine.fuel = 1;
+        load(1, BlockKind.SHAFT, SHAFT, null, EAST);
+        Host first = load(2, BlockKind.MACHINE, CRUSHER, null, WEST);
+        Host second = load(3, BlockKind.MACHINE, CRUSHER, null, WEST);
+        first.inputs.add("ore");
+        second.inputs.add("ore");
+
+        run(60_000);
+
+        assertThat(state(2)).isEqualTo(Readout.State.OVERLOADED);
+        assertThat(readout(2).turning().speed()).isZero();
+        assertThat(readout(2).turning().force()).isEqualTo(1_000);
+        assertThat(readout(2).turning().load()).isEqualTo(2_000);
+        assertThat(readout(2).turning().at()).isEmpty();
+        assertThat(first.outputs).isEmpty();
+        assertThat(second.outputs).isEmpty();
+        // The ore is already in a job, nothing of it paid: breaking gives it back.
+        assertThat(readout(2).paidJoules()).isZero();
+        assertThat(blocks.remove(at(2)).orElseThrow().drops()).containsExactly("ore");
+    }
+
+    @Test
+    void crusherStopsWhenOutputFull() {
+        Host engine = load(0, BlockKind.SOURCE, ENGINE, null);
+        engine.fuel = 100;
+        load(1, BlockKind.SHAFT, SHAFT, null, EAST);
+        Host crusher = load(2, BlockKind.MACHINE, CRUSHER, null, WEST);
+        crusher.inputs.add("ore");
+        // Room for one item only, and a crush gives two.
+        crusher.outputs.addAll(java.util.Collections.nCopies(999, "other"));
+
+        run(12_000);
+
+        assertThat(state(2)).isEqualTo(Readout.State.OUTPUT_FULL);
+        assertThat(crusher.inputs).containsExactly("ore");
+        assertThat(crusher.outputs).hasSize(999);
+
+        crusher.outputs.clear();
+        run(12_000);
+
+        assertThat(crusher.inputs).isEmpty();
+        assertThat(crusher.outputs).containsExactly("crushed", "crushed");
+    }
+
     @Test
     void removingTheShaftStopsTheCrusher() {
         Host engine = load(0, BlockKind.SOURCE, ENGINE, null);
