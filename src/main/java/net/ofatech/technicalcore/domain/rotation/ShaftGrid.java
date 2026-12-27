@@ -114,7 +114,7 @@ public final class ShaftGrid {
         }
         Set<BlockPos> onLine =
                 fuses.keySet().stream().filter(line.members()::contains).collect(Collectors.toSet());
-        if (onLine.isEmpty()) {
+        if (onLine.isEmpty() || !endsLoaded(line, fuses.get(onLine.iterator().next()))) {
             return;
         }
         picks++;
@@ -125,6 +125,13 @@ public final class ShaftGrid {
             fuses.remove(pick.fuse());
             lines.setFaces(pick.fuse(), Part.end(pick.kept()).joints());
         });
+    }
+
+    private boolean endsLoaded(Line line, Fuse fuse) {
+        return line.members().stream()
+                .allMatch(pos -> lines.graph().openFaces(pos).stream()
+                        .map(pos::next)
+                        .allMatch(next -> line.members().contains(next) || fuse.loaded(next)));
     }
 
     private void step(Line line, int millis) {

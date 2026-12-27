@@ -255,6 +255,34 @@ class ShaftGridTest {
         assertThat(up.opened).hasSize(1);
     }
 
+    @Test
+    void noFuseOpensWhileAnEndOfTheLineIsNotLoaded() {
+        TestFuse fuse = overloadedBehindAFuse();
+        fuse.unloaded = at(4, 0);
+
+        steps(40, 1_000);
+        assertThat(fuse.opened).isEmpty();
+
+        fuse.unloaded = null;
+        steps(10, 1_000);
+        assertThat(fuse.opened).hasSize(1);
+    }
+
+    @Test
+    void aSideOfAGearboxThatIsNotLoadedCountsAsAnEnd() {
+        motor(at(0, 0), 1, 100, 60, 1_000_000);
+        grid.add(at(1, 0), Part.gearbox());
+        machine(at(2, 0), 60, 1_000_000);
+        TestFuse fuse = fuse(at(1, 1), Axis.Y);
+        grid.add(at(1, 2), Part.shaft(Axis.Y));
+        grid.addMachine(at(1, 2), 50, new TestMachine(1_000_000));
+        fuse.unloaded = at(1, -1);
+
+        steps(40, 1_000);
+
+        assertThat(fuse.opened).isEmpty();
+    }
+
     private TestFuse overloadedBehindAFuse() {
         motor(at(0, 0), 1, 100, 60, 1_000_000);
         return behindAFuse();
@@ -276,6 +304,12 @@ class ShaftGridTest {
 
     private static final class TestFuse implements Fuse {
         private final List<String> opened = new ArrayList<>();
+        private BlockPos unloaded;
+
+        @Override
+        public boolean loaded(BlockPos pos) {
+            return !pos.equals(unloaded);
+        }
 
         @Override
         public void open(Face kept, long load, long force) {
