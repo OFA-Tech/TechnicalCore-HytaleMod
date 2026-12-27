@@ -49,6 +49,7 @@ public final class OwnBlocks implements FeatureModule {
     private static final int SECOND_TIER = 4;
 
     private static final int FIREBOX_CELSIUS = 600;
+    private static final int HIGH_HEAT_CELSIUS = 1_600;
     private static final int LAVA_CELSIUS = 700;
     private static final int BOILER_CELSIUS = 120;
     /** 2,257 of the 2,613 J it takes to make a gram of steam from cold water come back. */
@@ -120,6 +121,7 @@ public final class OwnBlocks implements FeatureModule {
                 .value();
         lists.pipeRules().pullFromChests(chests::get);
         int fireboxWatts = number("firebox-watts", 3_000, MOST, "Firebox: heat it makes (W)");
+        int highHeatWatts = number("high-heat-firebox-watts", 3_000, MOST, "High-Heat Firebox: heat it makes (W)");
         int lavaWatts = number("lava-collector-watts", 500, MOST, "Lava collector: heat it makes (W)");
         int heatPipeJoules = number("heat-pipe-joules", 200, MOST, "Heat pipe: joules for one degree");
         int heatPipeWatts = number("heat-pipe-watts", 10_000, MOST, "Heat pipe: heat it carries (W)");
@@ -265,6 +267,8 @@ public final class OwnBlocks implements FeatureModule {
                         MOD + ":firebox",
                         0,
                         () -> SourceType.heating(fireboxWatts, FIREBOX_CELSIUS).fuelTank(fuelLitres * 1_000L)));
+        added.add(lists.sources()
+                .add(MOD, MOD + ":high_heat_firebox", 0, () -> SourceType.heating(highHeatWatts, HIGH_HEAT_CELSIUS)));
         added.add(lists.sources()
                 .add(
                         MOD,

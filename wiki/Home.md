@@ -21,7 +21,7 @@ from different mods work together. It is built on [ControlCore](https://github.c
 |---|---|
 | [Electric power](Electric-Power) | Generator, solar panel, cable, battery, electric furnace, upgrades, storage crate |
 | [Turning power](Turning-Power) | Shafts, gears, engines, windmill, water wheel, hand crank, converter |
-| [Heat and steam](Heat-and-Steam) | Firebox, lava collector, electric heater, heat pipe, boiler, steam engine, steam turbine |
+| [Heat and steam](Heat-and-Steam) | Firebox, high-heat firebox, lava collector, electric heater, heat pipe, boiler, steam engine, steam turbine |
 | [Pipes and tanks](Pipes-and-Tanks) | Pipes for items, liquids and gases, and a liquid tank |
 | [Machines](Machines) | Sides, upgrades, private machines, recipes from other mods |
 | [Breaker and placer](Breaker-and-Placer) | Machines that break and place blocks, only in their owner's claims |

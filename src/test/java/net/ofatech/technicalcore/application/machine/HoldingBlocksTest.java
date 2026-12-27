@@ -82,6 +82,7 @@ class HoldingBlocksTest {
         block_placer(BlockKind.DIGGER, 1_200),
         generator(BlockKind.SOURCE, 1_500),
         firebox(BlockKind.SOURCE, 1_500),
+        high_heat_firebox(BlockKind.SOURCE, 1_500),
         reinforced_generator(BlockKind.SOURCE, 1_500),
         engine(BlockKind.SOURCE, 1_500),
         boiler(BlockKind.CONVERTER, 8_000),
@@ -215,6 +216,10 @@ class HoldingBlocksTest {
                     place(0, holder.kind, holder.type(), null).fuel = 3;
                     place(1, BlockKind.LINE, "technicalcore:heat_pipe", null);
                 }
+                case high_heat_firebox -> {
+                    place(0, holder.kind, holder.type(), null).fuel = 3;
+                    place(1, BlockKind.LINE, "technicalcore:heat_pipe", null);
+                }
                 case engine -> place(0, holder.kind, holder.type(), null).fuel = 3;
                 case boiler -> {
                     place(0, holder.kind, holder.type(), converter(new TankData(WATER, 1_000), TankData.EMPTY));
@@ -325,7 +330,7 @@ class HoldingBlocksTest {
                     assertThat(host.inputs.size() + changer.world.size()).isEqualTo(2);
                     assertThat(removed.drops()).isEmpty();
                 }
-                case generator, reinforced_generator, firebox, engine -> {
+                case generator, reinforced_generator, firebox, high_heat_firebox, engine -> {
                     // Fuel already lit is gone with the block; the slots are dropped by Hytale.
                     assertThat(host.fuel).isLessThan(3);
                     assertThat(removed.drops()).isEmpty();

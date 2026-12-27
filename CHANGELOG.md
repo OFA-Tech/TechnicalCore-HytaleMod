@@ -36,8 +36,8 @@
   machine waits. Private frequencies are for their owner's blocks, and other viewers never see their names on those
   block pages. A picked-up switch or stock sensor keeps the frequency it sends on; placing it again checks the
   frequency for the new owner. One that ControlCore cannot find keeps its saved id and sends nothing until it is
-  found again; only one that is found and that the new owner may not use is cleared, and the placer is told. Hytale's placement and chunk removal paths were read in source; wireless signals
-  have not been tested in game.
+  found again; only one that is found and that the new owner may not use is cleared, and the placer is told.
+  Hytale's placement and chunk removal paths were read in source; wireless signals have not been tested in game.
 - Pipe filters take tags, resource types and amounts; a pushing side has a priority and a pulling side shares in turn,
   nearest or furthest first. All of it is on the pipe's screen. Pipe saves are new, so an older version refuses them.
   Not tested in the game yet.
@@ -85,6 +85,8 @@
 - Heat, not tested in the game yet: a heat pipe, a firebox that burns fuel, a lava collector and
   an electric heater. The boiler takes heat out of a pipe. Use a heat pipe to see its
   temperature; the heat blocks show it too, and the highest they reach.
+- A high-heat firebox that burns solid fuel with Hytale's burn times. It makes 3,000 W of heat, up to 1,600 °C, as an
+  admin setting (`high-heat-firebox-watts`), and takes no liquid fuel. Not tested in the game yet.
 - Steam, not tested in the game yet: a boiler that turns water into steam with heat, and a steam engine and a steam
   turbine that turn a shaft with it. Steam carries its energy through pipes and tanks. Their models are placeholders.
 - Pipes for items, not tested in the game yet: each side of a pipe joins other pipes, pulls, pushes or is closed, with

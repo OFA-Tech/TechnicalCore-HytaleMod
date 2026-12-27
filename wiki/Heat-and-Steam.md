@@ -5,6 +5,7 @@
 | Block | What it does |
 |---|---|
 | Firebox | Burns fuel. 3,000 W of heat, up to 600 °C |
+| High-Heat Firebox | Burns solid fuel. 3,000 W of heat, up to 1,600 °C |
 | Lava collector | 500 W of heat from lava beside it, up to 700 °C. The lava stays |
 | Electric heater | Turns electric power into heat. 2,000 W, up to 600 °C |
 | Heat pipe | Carries heat. It loses some to the air |

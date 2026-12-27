@@ -23,6 +23,7 @@ All are crafted at the Workbench. *Not yet tested in game.*
 | Generator | 8 Copper Bar, 4 Iron Bar | 1 |
 | Hand Crank | 6 Stick, 1 Copper Bar | 1 |
 | Heat Pipe | 2 Copper Bar | 4 |
+| High-Heat Firebox | 1 Firebox, 6 Iron Bar | 1 |
 | Lava Collector | 4 Copper Bar, 6 Iron Bar | 1 |
 | Pipe | 1 Iron Bar | 4 |
 | Radiation Medicine | 1 Empty Potion Bottle, 6 Essence of Life, 2 Iron Bar | 1 |

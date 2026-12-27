@@ -102,7 +102,9 @@ class BlockModelsTest {
             "Blocks/Structures/Tubes/Prototype_Tubes/Prototype_Fullsided.blockymodel",
             "Blocks/Structures/Tubes/Corner_Textures/Metal_Bronze.png",
             "Blocks/Structures/Tubes/Corner_Textures/Metal_Copper.png",
-            "Blocks/Structures/Tubes/Corner_Textures/Metal_Iron.png");
+            "Blocks/Structures/Tubes/Corner_Textures/Metal_Iron.png",
+            "BlockTextures/Rock_Stone_Brick_Mossy.png",
+            "Icons/ItemsGenerated/Bench_Anvil.png");
 
     /** Made before the rule that a model fills its block. */
     private static final Set<String> FIRST_MODELS =

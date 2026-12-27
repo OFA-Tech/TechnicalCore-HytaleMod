@@ -161,6 +161,7 @@ class OwnBlocksTest {
         settings.values.put("technicalcore:pipe-litres", 14);
         settings.values.put("technicalcore:tank-litres", 15);
         settings.values.put("technicalcore:firebox-watts", 16);
+        settings.values.put("technicalcore:high-heat-firebox-watts", 16);
         settings.values.put("technicalcore:lava-collector-watts", 17);
         settings.values.put("technicalcore:heat-pipe-joules", 18);
         settings.values.put("technicalcore:heat-pipe-watts", 19);
@@ -202,6 +203,8 @@ class OwnBlocksTest {
         assertThat(lists.tanks().find("technicalcore:tank")).contains(TankType.of(ContentKind.LIQUIDS, 15_000));
         assertThat(lists.sources().find("technicalcore:firebox"))
                 .contains(SourceType.heating(16, 600).capacity(1_000).fuelTank(10_000));
+        assertThat(lists.sources().find("technicalcore:high_heat_firebox"))
+                .contains(SourceType.heating(16, 1_600).capacity(1_000));
         SourceType lava = lists.sources().find("technicalcore:lava_collector").orElseThrow();
         assertThat(lava.watts()).isEqualTo(17);
         assertThat(lava.celsius()).isEqualTo(700);
@@ -218,6 +221,19 @@ class OwnBlocksTest {
                 .contains(ConverterType.expanding("sciencecore:steam", 1_000, 1_200, 24)
                         .kept(500));
         assertThat(lists.energyValue("sciencecore:steam")).isEqualTo(2_257);
+    }
+
+    @Test
+    void highHeatWattsOutOfRangeIsRefused() {
+        new OwnBlocks(lists, settings.api).setup(null);
+        @SuppressWarnings("unchecked")
+        SettingDefinition<Integer> watts =
+                (SettingDefinition<Integer>) settings.registered.get("technicalcore:high-heat-firebox-watts");
+        assertThat(watts).isNotNull();
+        assertThat(watts.type().validate(3_000).isSuccess()).isTrue();
+        assertThat(watts.type().validate(0).isFailure()).isTrue();
+        assertThat(watts.type().validate(-1).isFailure()).isTrue();
+        assertThat(watts.type().validate(1_000_000_001).isFailure()).isTrue();
     }
 
     /** What is in the buffer is lost when the block breaks. */
@@ -242,7 +258,7 @@ class OwnBlocksTest {
     @Test
     void everyValueASettingAllowsMakesAWorkingBlock() {
         new OwnBlocks(lists, settings.api).setup(null);
-        assertThat(settings.registered).hasSize(44);
+        assertThat(settings.registered).hasSize(45);
 
         for (boolean highest : new boolean[] {false, true}) {
             settings.registered.forEach((id, definition) -> settings.values.put(id, limit(definition, highest)));
@@ -252,7 +268,7 @@ class OwnBlocksTest {
             new OwnBlocks(fresh, settings.api).setup(null);
 
             assertThat(log.lines).as("highest: " + highest).isEmpty();
-            assertThat(fresh.sources().all()).hasSize(9);
+            assertThat(fresh.sources().all()).hasSize(10);
             assertThat(fresh.lines().all()).hasSize(4);
             assertThat(fresh.stores().all()).hasSize(2);
             assertThat(fresh.machines().all()).hasSize(3);

@@ -88,6 +88,9 @@ class PlacedBlocksTest {
     private static final String BATTERY = "test:battery";
     private static final String GENERATOR = "test:generator";
     private static final String FURNACE = "test:furnace";
+    private static final String HIGH_HEAT = "test:high_heat_firebox";
+    private static final String WATER = "sciencecore:water";
+    private static final String STEAM = "sciencecore:steam";
     private static final PlayerId PLAYER = PlayerId.of(new UUID(1, 2));
 
     private final RecordingLog log = new RecordingLog();
@@ -307,6 +310,274 @@ class PlacedBlocksTest {
         assertThat(blocks.readout(at(0)).orElseThrow().energy()).isEqualTo(full);
         var broken = blocks.remove(at(0)).orElseThrow();
         assertThat(broken.toString()).contains("3000");
+    }
+
+    @Test
+    void aHighHeatFireboxBurnsSolidFuelAndStopsAt1600C() {
+        heatParts(0);
+        Host highHeat = load(0, BlockKind.SOURCE, HIGH_HEAT, null);
+        load(1, BlockKind.LINE, "test:heatpipe", null);
+        highHeat.fuel = 100;
+
+        run(200_000);
+
+        assertThat(readout(1).celsius()).isEqualTo(1_600);
+        assertThat(readout(0).topCelsius()).isEqualTo(1_600);
+        int left = highHeat.fuel;
+        assertThat(left).isLessThan(100);
+
+        run(200_000);
+
+        assertThat(highHeat.fuel).isEqualTo(left);
+        assertThat(readout(1).celsius()).isEqualTo(1_600);
+    }
+
+    @Test
+    void aHighHeatFireboxTakesNoLiquidFuel() {
+        heatParts(0);
+        Host highHeat = load(0, BlockKind.SOURCE, HIGH_HEAT, null);
+        run(100);
+
+        assertThat(readout(0).tanks()).isEmpty();
+    }
+
+    @Test
+    void theOrdinaryFireboxStillStopsAtSixHundredC() {
+        heatParts(0);
+        lists.sources().add("test", "test:firebox_600", 0, () -> SourceType.heating(3_000, 600));
+        Host firebox = load(0, BlockKind.SOURCE, "test:firebox_600", null);
+        load(1, BlockKind.LINE, "test:heatpipe", null);
+        firebox.fuel = 100;
+
+        run(200_000);
+
+        assertThat(readout(1).celsius()).isEqualTo(600);
+        int left = firebox.fuel;
+        run(200_000);
+
+        assertThat(firebox.fuel).isEqualTo(left);
+        assertThat(readout(1).celsius()).isEqualTo(600);
+    }
+
+    private void sixteenHundredParts() {
+        heatParts(0);
+        lists.contentEnergies().add("test", STEAM, 0, () -> ContentEnergy.of(2_257));
+        lists.pipes().add("test", "test:gaspipe", 0, () -> PipeType.carrying(ContentKind.GASES, 1_000_000));
+        lists.lines().add("test", "test:reinforced_heatpipe", 0, () -> LineType.of(PowerKind.HEAT, 800, 40_000));
+        lists.converters()
+                .add(
+                        "test",
+                        "test:boiler",
+                        0,
+                        () -> ConverterType.boiling(WATER, STEAM, 3_000, 120, 1_000_000, 2_000)
+                                .kept(864));
+        lists.converters()
+                .add(
+                        "test",
+                        "test:engine",
+                        0,
+                        () -> ConverterType.expanding(STEAM, 1_000, 6_000, 10).kept(400));
+        lists.converters()
+                .add(
+                        "test",
+                        "test:turbine",
+                        0,
+                        () -> ConverterType.expanding(STEAM, 1_000, 1_200, 60).kept(500));
+        lists.converters().add("test", "test:heater", 0, () -> ConverterType.heating(2_000, 600));
+    }
+
+    private static SavedData boilerData(long water, long steam) {
+        return ConverterSave.FORMAT.write(new MachineBlock<>(
+                "test:boiler",
+                Access.NOBODY,
+                new ConverterSave(
+                        false,
+                        new ConverterData(0, 0),
+                        new TankData(WATER, water),
+                        steam == 0 ? TankData.EMPTY : new TankData(STEAM, steam, 2_257),
+                        0,
+                        0)));
+    }
+
+    private static SavedData turnerData(String type, long steam) {
+        return ConverterSave.FORMAT.write(new MachineBlock<>(
+                type,
+                Access.NOBODY,
+                new ConverterSave(
+                        false,
+                        new ConverterData(0, 0),
+                        TankData.EMPTY,
+                        steam == 0 ? TankData.EMPTY : new TankData(STEAM, steam, 2_257),
+                        0,
+                        0)));
+    }
+
+    private ConverterSave savedConverter(int x) {
+        SavedData data = blocks.unload(at(x));
+        return ConverterSave.FORMAT.read(data).value().value().data();
+    }
+
+    @Test
+    void aHeatPipeAndTheReinforcedHeatPipeReachSixteenHundred() {
+        sixteenHundredParts();
+        Host highHeat = load(0, BlockKind.SOURCE, HIGH_HEAT, null);
+        highHeat.fuel = 200;
+        load(1, BlockKind.LINE, "test:heatpipe", null);
+        load(2, BlockKind.LINE, "test:reinforced_heatpipe", null);
+
+        run(600_000);
+
+        assertThat(readout(1).celsius()).isEqualTo(1_600);
+        assertThat(readout(2).celsius()).isEqualTo(1_600);
+        int left = highHeat.fuel;
+        assertThat(left).isPositive();
+
+        run(600_000);
+
+        assertThat(readout(1).celsius()).isEqualTo(1_600);
+        assertThat(readout(2).celsius()).isEqualTo(1_600);
+        assertThat(highHeat.fuel).isEqualTo(left);
+    }
+
+    @Test
+    void aBoilerBoilsOnASixteenHundredDegreeLine() {
+        sixteenHundredParts();
+        Host highHeat = load(0, BlockKind.SOURCE, HIGH_HEAT, null);
+        highHeat.fuel = 100;
+        load(1, BlockKind.LINE, "test:heatpipe", heated(316_000));
+        load(2, BlockKind.CONVERTER, "test:boiler", boilerData(1_000, 0));
+
+        assertThat(readout(1).celsius()).isEqualTo(1_600);
+
+        run(100_000);
+
+        assertThat(readout(2).state()).isEqualTo(Readout.State.WORKING);
+        assertThat(savedConverter(2).gas().amount()).isPositive();
+    }
+
+    @Test
+    void aSteamEngineTurnsWithSteamFromASixteenHundredDegreeBoiler() {
+        sixteenHundredParts();
+        Host highHeat = load(0, BlockKind.SOURCE, HIGH_HEAT, null);
+        highHeat.fuel = 100;
+        load(1, BlockKind.LINE, "test:heatpipe", heated(316_000));
+        load(2, BlockKind.CONVERTER, "test:boiler", boilerData(2_000, 0));
+        PlacedBlocksTest.Host pipe = new PlacedBlocksTest.Host();
+        pipe.own.put(Face.WEST, at(2));
+        pipe.own.put(Face.EAST, at(4));
+        blocks.load(at(3), BlockKind.PIPE, "test:gaspipe", null, Face.UP, pipe);
+        blocks.setPipeFace(at(3), Face.WEST, PipeFace.of(FaceMode.PULL, Filter.NONE));
+        blocks.setPipeFace(at(3), Face.EAST, PipeFace.of(FaceMode.PUSH, Filter.NONE));
+        load(4, BlockKind.CONVERTER, "test:engine", turnerData("test:engine", 0));
+
+        assertThat(readout(1).celsius()).isEqualTo(1_600);
+
+        run(200_000);
+
+        assertThat(readout(4).state()).isEqualTo(Readout.State.TURNING);
+        assertThat(readout(2).state()).isEqualTo(Readout.State.WORKING);
+        ConverterSave engine = savedConverter(4);
+        assertThat(engine.gas().amount()).isPositive();
+        assertThat(savedConverter(2).gas().amount()).isGreaterThan(0);
+    }
+
+    @Test
+    void aTurbineTurnsWithSteamFromASixteenHundredDegreeBoiler() {
+        sixteenHundredParts();
+        Host highHeat = load(0, BlockKind.SOURCE, HIGH_HEAT, null);
+        highHeat.fuel = 100;
+        load(1, BlockKind.LINE, "test:heatpipe", heated(316_000));
+        load(2, BlockKind.CONVERTER, "test:boiler", boilerData(2_000, 0));
+        PlacedBlocksTest.Host pipe = new PlacedBlocksTest.Host();
+        pipe.own.put(Face.WEST, at(2));
+        pipe.own.put(Face.EAST, at(4));
+        blocks.load(at(3), BlockKind.PIPE, "test:gaspipe", null, Face.UP, pipe);
+        blocks.setPipeFace(at(3), Face.WEST, PipeFace.of(FaceMode.PULL, Filter.NONE));
+        blocks.setPipeFace(at(3), Face.EAST, PipeFace.of(FaceMode.PUSH, Filter.NONE));
+        load(4, BlockKind.CONVERTER, "test:turbine", turnerData("test:turbine", 0));
+
+        assertThat(readout(1).celsius()).isEqualTo(1_600);
+
+        run(200_000);
+
+        assertThat(readout(4).state()).isEqualTo(Readout.State.TURNING);
+        assertThat(readout(2).state()).isEqualTo(Readout.State.WORKING);
+        ConverterSave turbine = savedConverter(4);
+        assertThat(turbine.gas().amount()).isPositive();
+        assertThat(savedConverter(2).gas().amount()).isGreaterThan(0);
+    }
+
+    @Test
+    void aSixteenHundredSourceAndASixHundredSourceShareOneLine() {
+        sixteenHundredParts();
+        lists.sources().add("test", "test:firebox_600", 0, () -> SourceType.heating(3_000, 600));
+        Host highHeat = load(0, BlockKind.SOURCE, HIGH_HEAT, null);
+        highHeat.fuel = 100;
+        Host firebox = load(2, BlockKind.SOURCE, "test:firebox_600", null);
+        firebox.fuel = 100;
+        load(1, BlockKind.LINE, "test:heatpipe", null);
+
+        run(200_000);
+
+        assertThat(readout(1).celsius()).isEqualTo(1_600);
+        assertThat(highHeat.fuel).isLessThan(100);
+        assertThat(firebox.fuel).isLessThan(100);
+    }
+
+    @Test
+    void aHeatRecipeMachineBakesOnASixteenHundredDegreeLine() {
+        sixteenHundredParts();
+        lists.machines().add("test", "test:heat_machine", 0, () -> heatMachine().power(PowerKind.HEAT));
+        lists.recipes().add("test", "test:bake", 0, () -> bake(1_000).needsHeat(100));
+        Host highHeat = load(0, BlockKind.SOURCE, HIGH_HEAT, null);
+        highHeat.fuel = 100;
+        load(1, BlockKind.LINE, "test:heatpipe", heated(316_000));
+        PlacedBlocksTest.Host kiln = new PlacedBlocksTest.Host();
+        kiln.inputs.add("dirt");
+        Map<String, Object> values = new HashMap<>(Map.of("Type", "test:heat_machine", "Private", false));
+        values.putAll(Map.of("Tier", 1, "Upgrades", List.of(), "PaidForTier", List.of()));
+        values.put("Energy", 0L);
+        blocks.load(at(2), BlockKind.MACHINE, "test:heat_machine", new SavedData(6, values), Face.UP, kiln);
+
+        assertThat(readout(1).celsius()).isEqualTo(1_600);
+
+        run(10_000);
+
+        assertThat(kiln.outputs).containsExactly("bar");
+    }
+
+    @Test
+    void anElectricHeaterOnASixteenHundredDegreeLineAddsAndTakesNoHeat() {
+        sixteenHundredParts();
+        lists.converters().add("test", "test:heater", 0, () -> ConverterType.heating(2_000, 600));
+        Host highHeat = load(0, BlockKind.SOURCE, HIGH_HEAT, null);
+        highHeat.fuel = 100;
+        load(1, BlockKind.LINE, "test:heatpipe", heated(316_000));
+        load(2, BlockKind.CONVERTER, "test:heater", null);
+        load(3, BlockKind.LINE, CABLE, null);
+        load(4, BlockKind.STORE, BATTERY, chargedBattery(50_000));
+
+        long before = energyAt(1);
+        assertThat(before).isEqualTo(316_000);
+        long charged = energyAt(4);
+
+        run(100_000);
+
+        assertThat(energyAt(1)).isEqualTo(316_000);
+        assertThat(energyAt(2)).isEqualTo(1_000);
+        assertThat(energyAt(1) + energyAt(2) + energyAt(3) + energyAt(4)).isEqualTo(before + charged);
+    }
+
+    private static MachineType heatMachine() {
+        return MachineType.of("Kiln", List.of(MachineType.Tier.of(10_000, 500, Map.of())), 2);
+    }
+
+    private static RecipeType bake(long joules) {
+        return RecipeType.of(
+                "Kiln",
+                joules,
+                List.of(new RecipeType.Ingredient("dirt", 1)),
+                List.of(new RecipeType.Result("bar", 1, 1_000)));
     }
 
     @Test
@@ -677,6 +948,7 @@ class PlacedBlocksTest {
                         0,
                         () -> LineType.of(PowerKind.HEAT, 200, 10_000).loses(milliwattsLost));
         lists.sources().add("test", "test:firebox", 0, () -> SourceType.heating(3_000, 100));
+        lists.sources().add("test", HIGH_HEAT, 0, () -> SourceType.heating(3_000, 1_600));
         lists.sources()
                 .add("test", "test:lava", 0, () -> SourceType.heating(500, 700).rule(view -> Share.FULL));
     }

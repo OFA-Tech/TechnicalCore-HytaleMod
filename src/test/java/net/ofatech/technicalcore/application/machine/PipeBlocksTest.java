@@ -509,6 +509,25 @@ class PipeBlocksTest {
         }
     }
 
+    @Test
+    void aPipeCannotPushALiquidIntoAHighHeatSource() {
+        var barrel = new net.ofatech.technicalcore.domain.liquid.Tank(
+                ContentKind.LIQUIDS, 1_000, new net.ofatech.technicalcore.domain.liquid.TankData("test:oil", 100));
+        new OwnBlocks(lists, new net.ofatech.technicalcore.fakes.FakeSettings().api).setup(null);
+        Host firebox = new Host();
+        blocks.load(at(3), BlockKind.SOURCE, "technicalcore:high_heat_firebox", null, Face.UP, firebox);
+        Host first = load(1, null);
+        first.beside.put(Face.WEST, barrel);
+        load(2, null).own.put(Face.EAST, at(3));
+        assertThat(blocks.setPipeFace(at(1), Face.WEST, PULL)).isTrue();
+        assertThat(blocks.setPipeFace(at(2), Face.EAST, PUSH)).isTrue();
+
+        run(3_000);
+
+        assertThat(barrel.data().amount()).isEqualTo(100);
+        assertThat(blocks.readout(at(3)).orElseThrow().tanks()).isEmpty();
+    }
+
     /** @return the host of the first pipe */
     private Host pipes() {
         Host first = load(1, null);

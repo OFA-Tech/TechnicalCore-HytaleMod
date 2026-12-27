@@ -20,6 +20,7 @@ import net.ofatech.technicalcore.domain.machine.BlockKind;
 import net.ofatech.technicalcore.fakes.FakeClashes;
 import net.ofatech.technicalcore.fakes.FakeSettings;
 import net.ofatech.technicalcore.fakes.RecordingLog;
+import org.bson.BsonArray;
 import org.bson.BsonDocument;
 import org.junit.jupiter.api.Test;
 
@@ -74,6 +75,7 @@ class BlockFilesTest {
                         "TechnicalCore_Generator",
                         "TechnicalCore_Hand_Crank",
                         "TechnicalCore_Heat_Pipe",
+                        "TechnicalCore_High_Heat_Firebox",
                         "TechnicalCore_Lava_Collector",
                         "TechnicalCore_Pipe",
                         "TechnicalCore_Radiation_Medicine",
@@ -97,6 +99,18 @@ class BlockFilesTest {
                         "TechnicalCore_Water_Wheel",
                         "TechnicalCore_Windmill",
                         "TechnicalCore_Wrench");
+    }
+
+    @Test
+    void aHighHeatFireboxCostsOneFireboxAndSixIronBars() {
+        BsonDocument recipe = items.get("TechnicalCore_High_Heat_Firebox").getDocument("Recipe");
+        BsonArray input = recipe.getArray("Input");
+        assertThat(input).hasSize(2);
+        assertThat(input.get(0).asDocument().getString("ItemId").getValue()).isEqualTo("TechnicalCore_Firebox");
+        assertThat(input.get(0).asDocument().getInt32("Quantity").getValue()).isEqualTo(1);
+        assertThat(input.get(1).asDocument().getString("ItemId").getValue()).isEqualTo("Ingredient_Bar_Iron");
+        assertThat(input.get(1).asDocument().getInt32("Quantity").getValue()).isEqualTo(6);
+        assertThat(recipe.getInt32("OutputQuantity").getValue()).isEqualTo(1);
     }
 
     @Test

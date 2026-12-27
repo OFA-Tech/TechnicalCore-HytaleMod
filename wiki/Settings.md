@@ -28,6 +28,7 @@ column says otherwise, a change works **after the next restart**.
 | Tank: liquid it holds (L) | `tank-litres` | 16,000 | After a restart |
 | Pipes: may take items out of chests | `pipe-pulls-from-chests` | on | At once |
 | Firebox: heat it makes (W) | `firebox-watts` | 3,000 | After a restart |
+| High-Heat Firebox: heat it makes (W) | `high-heat-firebox-watts` | 3,000 | After a restart |
 | Lava collector: heat it makes (W) | `lava-collector-watts` | 500 | After a restart |
 | Heat pipe: joules for one degree | `heat-pipe-joules` | 200 | After a restart |
 | Heat pipe: heat it carries (W) | `heat-pipe-watts` | 10,000 | After a restart |

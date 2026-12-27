@@ -289,6 +289,18 @@
     },
     "version": 2
   },
+  "technicalcore:high_heat_firebox": {
+    "values": {
+      "BurnMillis": 700,
+      "Energy": 320,
+      "Millijoules": 5,
+      "Owner": "00000000-0000-0001-0000-000000000002",
+      "Power": "technicalcore:heat",
+      "Private": true,
+      "Type": "technicalcore:high_heat_firebox"
+    },
+    "version": 5
+  },
   "technicalcore:lava_collector": {
     "values": {
       "BurnMillis": 700,
