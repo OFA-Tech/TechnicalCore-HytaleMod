@@ -1,5 +1,7 @@
 # Changelog
 
+## Unreleased
+
 ## 0.1.0 - 2026-12-27
 
 The first release of TechnicalCore, a **beta**: power, pipes and machines for Hytale, made so that machines from
