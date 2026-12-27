@@ -197,6 +197,22 @@ class MachinePageTest {
         assertThat(screen.smeltLine(melting("test:press", 10_000, 22_433))).isNull();
     }
 
+    /** The known limit wiki/Machines.md states: the real heat is worked out with today's pace. */
+    @Test
+    void aBarAlreadyMeltingShowsItsRealHeatWithTheNewPace() {
+        var lists = new AddonLists(new FakeClashes(), new RecordingLog());
+        lists.smelting("technicalcore:smelter", 60, List.of());
+        var screen = new MachinePage(null, null, lists, materials, null, null, null, null, null);
+
+        // Started at pace 30, so its real heat is 673 kJ; at pace 60 the page says 1,346.
+        FormattedMessage line = screen.smeltLine(melting("technicalcore:smelter", 10_000, 22_433))
+                .getFormattedMessage();
+
+        assertThat(line.params.get("heat")).hasToString(param(1346L).toString());
+        assertThat(line.params.get("pace")).hasToString(param(60).toString());
+        assertThat(line.params.get("needed")).hasToString(param(22433L).toString());
+    }
+
     @Test
     void theSmelterPageNamesWhatItCannotMelt() {
         var lists = new AddonLists(new FakeClashes(), new RecordingLog());

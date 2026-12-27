@@ -794,6 +794,39 @@ class SmelterTest {
     }
 
     @Test
+    void aValueChangedDuringShutdownLeavesTheMeltingBarItsStartingHeatInTheSave() {
+        lists = new AddonLists(clashes, log);
+        Map<String, Double> warm = new HashMap<>(onlyCopper());
+        List<java.util.function.Consumer<String>> watching = new ArrayList<>();
+        OwnBlocks own = new OwnBlocks(lists, new FakeSettings().api, watched(warm, watching));
+        own.setup(context());
+        blocks = fresh();
+        Host firebox = load(0, BlockKind.SOURCE, HIGH_HEAT, null);
+        firebox.fuel = 100;
+        load(1, BlockKind.LINE, HEAT_PIPE, heated(316_000));
+        Host smelter = load(2, BlockKind.MACHINE, SMELTER, smelterData());
+        smelter.inputs.add(COPPER_ORE);
+        run(500);
+        long paid = paidJoules(2);
+        var alreadyRunning = watching.getFirst();
+
+        own.shutdown();
+        warm.put("copper", 1_000.0);
+        alreadyRunning.accept("sciencecore:copper");
+        blocks.saveAll();
+
+        own.setup(context());
+        blocks = fresh();
+        load(1, BlockKind.LINE, HEAT_PIPE, heated(316_000));
+        Host after = load(2, BlockKind.MACHINE, SMELTER, smelter.saved);
+        assertThat(jobJoules(2)).isEqualTo(COPPER_JOULES);
+        assertThat(paidJoules(2)).isEqualTo(paid);
+        run(10_000);
+
+        assertThat(after.outputs).containsExactly(COPPER_BAR);
+    }
+
+    @Test
     void aValueThatDisappearsTakesItsRecipesWithIt() {
         lists = new AddonLists(clashes, log);
         Map<String, Double> warm = new HashMap<>(onlyCopper());
