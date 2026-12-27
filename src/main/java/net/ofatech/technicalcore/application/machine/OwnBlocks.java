@@ -11,6 +11,7 @@ import net.ofatech.controlcore.api.SettingsApi;
 import net.ofatech.controlcore.domain.model.settings.SettingDefinition;
 import net.ofatech.controlcore.domain.model.settings.SettingType;
 import net.ofatech.controlcore.domain.model.text.Text;
+import net.ofatech.sciencecore.domain.science.Unit;
 import net.ofatech.technicalcore.application.addon.AddonLists;
 import net.ofatech.technicalcore.application.component.FeatureModule;
 import net.ofatech.technicalcore.application.component.ModuleContext;
@@ -473,7 +474,7 @@ public final class OwnBlocks implements FeatureModule {
             log.warn("Smelter: " + id + " has no usable heat values in ScienceCore, so it cannot be smelted");
         } else {
             long joules = Math.max(1, Math.round((warm + melt) * 1000.0 / pace));
-            int needsCelsius = (int) Math.round(kelvin - 273.15);
+            int needsCelsius = (int) Math.round(Unit.CELSIUS.fromSi(kelvin));
             String bar = "Ingredient_Bar_" + metal;
             String name = metal.toLowerCase(Locale.ROOT);
             made.add(recipe(name + "_bar", "TechnicalCore_Smelter", joules, needsCelsius, bar, 1, "Ore_" + metal));

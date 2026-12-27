@@ -26,7 +26,7 @@ infrastructure  implementations of ports
 |---|---|
 | `domain` | JDK only |
 | `api` | `domain`, ControlCore's `api` and `domain` |
-| `application` | `domain`, `api`, ControlCore's `api` and `domain`, AutoService annotations |
+| `application` | `domain`, `api`, ControlCore's `api` and `domain`, ScienceCore's `domain.science`, AutoService annotations |
 | `infrastructure.system`, `.persistence` | `domain`, Gson |
 | `infrastructure.platforms.hytale` | everything, `com.hypixel..` |
 | `infrastructure.platforms.<mod>` | everything, `com.hypixel..`, that mod's packages |
@@ -78,7 +78,7 @@ green and run CI on every pull request.
 
 1. `domain` depends on nothing but the JDK.
 2. `api` depends only on `domain` and ControlCore's `api` and `domain`.
-3. `application` depends only on `domain`, `api` and ControlCore's `api` and `domain`.
+3. `application` depends only on `domain`, `api`, ControlCore's `api` and `domain`, and ScienceCore's `domain.science` (units, constants and formulas).
 4. `infrastructure.system` and `.persistence` depend only on `domain` (and Gson).
 5. `com.hypixel..` is used only in `infrastructure.platforms..` and `Main`.
 6. A mod's packages are used only in its own `infrastructure.platforms.<mod>` folder.

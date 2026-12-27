@@ -42,6 +42,9 @@ class ArchitectureTest {
     private static final String MAIN = ROOT + ".Main";
     private static final String CC_DOMAIN = "net.ofatech.controlcore.domain..";
     private static final String CC_API = "net.ofatech.controlcore.api..";
+    /** ScienceCore's units, constants and formulas: pure calculations, so the application may call them. */
+    private static final String SC_SCIENCE = "net.ofatech.sciencecore.domain.science..";
+
     private static final String BLOCKS = PLATFORMS.replace("..", "") + ".hytale.block";
     private static final String AUTO_SERVICE = "com.google.auto.service.AutoService";
 
@@ -81,7 +84,16 @@ class ArchitectureTest {
             .resideInAPackage(APPLICATION)
             .should()
             .onlyDependOnClassesThat()
-            .resideInAnyPackage("java..", API, DOMAIN, APPLICATION, CC_DOMAIN, CC_API, "com.google.auto.service..");
+            .resideInAnyPackage(
+                    "java..",
+                    "java..",
+                    API,
+                    DOMAIN,
+                    APPLICATION,
+                    CC_DOMAIN,
+                    CC_API,
+                    SC_SCIENCE,
+                    "com.google.auto.service..");
 
     @ArchTest
     static final ArchRule systemAndPersistenceDependOnlyOnDomain = classes()
