@@ -4,6 +4,8 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 import net.ofatech.technicalcore.domain.energy.Device;
 import net.ofatech.technicalcore.domain.energy.Shares;
 import net.ofatech.technicalcore.domain.line.BlockPos;
@@ -21,6 +23,8 @@ public final class ShaftGrid {
     /** shortcut: a longer tick counts as this long, because more would overflow; split the step if that matters. */
     private static final int MAX_MILLIS = 5_000;
 
+    private static final long OVERLOAD_MILLIS = 10_000;
+
     private static final class Attached<D extends Device> {
         private final D device;
         private final long force;
@@ -36,6 +40,11 @@ public final class ShaftGrid {
     private final ShaftLines lines = new ShaftLines();
     private final Map<BlockPos, Attached<Motor>> motors = new HashMap<>();
     private final Map<BlockPos, Attached<Device>> machines = new HashMap<>();
+
+    private final Map<BlockPos, Fuse> fuses = new HashMap<>();
+
+    /** How often a fuse was chosen for, for tests: it walks the whole line once per fuse. */
+    int picks;
 
     /** Read the lines here. Change them only through this grid. */
     public ShaftLines lines() {
@@ -62,10 +71,16 @@ public final class ShaftGrid {
         machines.put(pos, new Attached<>(machine, force));
     }
 
+    /** Makes the part here a closed fuse. */
+    public void addFuse(BlockPos pos, Fuse fuse) {
+        fuses.put(pos, fuse);
+    }
+
     public void remove(BlockPos pos) {
         lines.remove(pos);
         motors.remove(pos);
         machines.remove(pos);
+        fuses.remove(pos);
     }
 
     /**
@@ -84,12 +99,32 @@ public final class ShaftGrid {
             }
             try {
                 step(line, counted);
+                openFuse(line, now);
             } catch (RuntimeException | LinkageError e) {
                 lines.pause(line, e);
                 paused.add(line);
             }
         }
         return paused;
+    }
+
+    private void openFuse(Line line, long now) {
+        if (!lines.overloadedFor(line, OVERLOAD_MILLIS, now)) {
+            return;
+        }
+        Set<BlockPos> onLine =
+                fuses.keySet().stream().filter(line.members()::contains).collect(Collectors.toSet());
+        if (onLine.isEmpty()) {
+            return;
+        }
+        picks++;
+        FuseChoice.pick(lines, line, onLine).ifPresent(pick -> {
+            LineSpeed speed = lines.speed(line);
+            // Told first: a fuse that fails stays closed and pauses the line.
+            fuses.get(pick.fuse()).open(pick.kept(), speed.load(), speed.force());
+            fuses.remove(pick.fuse());
+            lines.setFaces(pick.fuse(), Part.end(pick.kept()).joints());
+        });
     }
 
     private void step(Line line, int millis) {

@@ -6,6 +6,7 @@ import java.util.Deque;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.line.Face;
 import net.ofatech.technicalcore.domain.line.Line;
@@ -30,7 +31,11 @@ record Gearing(Map<BlockPos, Turn> turns, BlockPos fastest, LineSpeed problem) {
 
     /** Walks the line once, from its first part. */
     static Gearing of(Line line, Lines lines, Map<BlockPos, Part> parts) {
-        BlockPos start = Collections.min(line.members());
+        return of(line.members(), lines, parts);
+    }
+
+    static Gearing of(Set<BlockPos> members, Lines lines, Map<BlockPos, Part> parts) {
+        BlockPos start = Collections.min(members);
         Map<BlockPos, Turn> turns = new HashMap<>(Map.of(start, new Turn(0, 1)));
         Deque<BlockPos> open = new ArrayDeque<>(List.of(start));
         while (!open.isEmpty()) {
@@ -40,6 +45,9 @@ record Gearing(Map<BlockPos, Turn> turns, BlockPos fastest, LineSpeed problem) {
                     continue;
                 }
                 BlockPos next = pos.next(face);
+                if (!members.contains(next)) {
+                    continue;
+                }
                 Turn turn = pass(turns.get(pos), parts.get(pos), face, parts.get(next));
                 Turn known = turns.putIfAbsent(next, turn);
                 if (known == null) {

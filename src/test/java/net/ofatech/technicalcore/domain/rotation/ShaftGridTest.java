@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Random;
 import net.ofatech.technicalcore.domain.energy.Device;
 import net.ofatech.technicalcore.domain.line.BlockPos;
+import net.ofatech.technicalcore.domain.line.Face;
 import net.ofatech.technicalcore.domain.line.Line;
 import net.ofatech.technicalcore.domain.rotation.LineSpeed.State;
 import net.ofatech.technicalcore.domain.rotation.Part.Axis;
@@ -162,6 +163,124 @@ class ShaftGridTest {
         wind.share(Share.FULL);
         steps(20, 50);
         assertThat(force()).as("the wind still waits").isEqualTo(30);
+    }
+
+    @Test
+    void aFuseOpensAfterTenSecondsOfOverloadAndNotBefore() {
+        TestFuse fuse = overloadedBehindAFuse();
+
+        steps(11, 1_000);
+        assertThat(fuse.opened).as("9 seconds").isEmpty();
+
+        steps(1, 1_000);
+        assertThat(fuse.opened).as("10 seconds").hasSize(1);
+    }
+
+    @Test
+    void anOpenedFuseIsToldOnceAndOnlyTheRestTurns() {
+        TestFuse fuse = overloadedBehindAFuse();
+
+        steps(60, 1_000);
+
+        assertThat(fuse.opened).containsExactly("WEST load 110 force 100");
+        assertThat(grid.lines().speedOf(at(1, 0))).isPositive();
+        assertThat(grid.lines().speedOf(at(3, 0))).isZero();
+    }
+
+    @Test
+    void aBreakInTheOverloadStartsTheTenSecondsAgain() {
+        TestMotor motor = motor(at(0, 0), 1, 100, 60, 1_000_000);
+        TestFuse fuse = behindAFuse();
+        steps(8, 1_000);
+
+        motor.buffer = 0;
+        steps(6, 1_000);
+        assertThat(grid.lines().speed(grid.lines().lineAt(at(0, 0))).state()).isEqualTo(State.NO_FORCE);
+        motor.buffer = 1_000_000;
+        steps(11, 1_000);
+        assertThat(fuse.opened).isEmpty();
+
+        steps(1, 1_000);
+        assertThat(fuse.opened).hasSize(1);
+    }
+
+    @Test
+    void aPausedLineOpensNoFuseAndCountsFromZeroAfterwards() {
+        TestFuse fuse = overloadedBehindAFuse();
+        steps(8, 1_000);
+
+        grid.lines().pause(grid.lines().lineAt(at(0, 0)), new IllegalStateException("broken addon"));
+        steps(20, 1_000);
+        assertThat(fuse.opened).isEmpty();
+        grid.lines().resume(grid.lines().lineAt(at(0, 0)));
+        steps(10, 1_000);
+        assertThat(fuse.opened).isEmpty();
+
+        steps(1, 1_000);
+        assertThat(fuse.opened).hasSize(1);
+    }
+
+    @Test
+    void whenNoFuseCanHelpTheLineIsLookedAtOnlyEveryTenSeconds() {
+        motor(at(0, 0), 1, 100, 60, 1_000_000);
+        TestFuse fuse = fuse(at(1, 0), Axis.X);
+        machine(at(2, 0), 150, 1_000_000);
+        motor(at(3, 0), 1, 40, 60, 1_000_000);
+
+        steps(32, 1_000);
+
+        assertThat(fuse.opened).isEmpty();
+        assertThat(grid.picks).isEqualTo(3);
+    }
+
+    @Test
+    void theSecondFuseOpensTenSecondsAfterTheFirst() {
+        motor(at(0, 0), 1, 100, 60, 1_000_000);
+        grid.add(at(1, 0), Part.gearbox());
+        machine(at(2, 0), 30, 1_000_000);
+        TestFuse up = fuse(at(1, 1), Axis.Y);
+        grid.add(at(1, 2), Part.shaft(Axis.Y));
+        grid.addMachine(at(1, 2), 80, new TestMachine(1_000_000));
+        TestFuse down = fuse(at(1, -1), Axis.Y);
+        grid.add(at(1, -2), Part.shaft(Axis.Y));
+        grid.addMachine(at(1, -2), 90, new TestMachine(1_000_000));
+
+        steps(12, 1_000);
+        assertThat(down.opened).hasSize(1);
+        assertThat(up.opened).isEmpty();
+
+        steps(10, 1_000);
+        assertThat(up.opened).isEmpty();
+        steps(1, 1_000);
+        assertThat(up.opened).hasSize(1);
+    }
+
+    private TestFuse overloadedBehindAFuse() {
+        motor(at(0, 0), 1, 100, 60, 1_000_000);
+        return behindAFuse();
+    }
+
+    private TestFuse behindAFuse() {
+        machine(at(1, 0), 60, 1_000_000);
+        TestFuse fuse = fuse(at(2, 0), Axis.X);
+        machine(at(3, 0), 50, 1_000_000);
+        return fuse;
+    }
+
+    private TestFuse fuse(BlockPos pos, Axis axis) {
+        TestFuse fuse = new TestFuse();
+        grid.add(pos, Part.shaft(axis));
+        grid.addFuse(pos, fuse);
+        return fuse;
+    }
+
+    private static final class TestFuse implements Fuse {
+        private final List<String> opened = new ArrayList<>();
+
+        @Override
+        public void open(Face kept, long load, long force) {
+            opened.add(kept + " load " + load + " force " + force);
+        }
     }
 
     private long force() {

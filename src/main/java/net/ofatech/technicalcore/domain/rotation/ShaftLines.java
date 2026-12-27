@@ -4,6 +4,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import net.ofatech.technicalcore.domain.guard.DomainException;
 import net.ofatech.technicalcore.domain.guard.Guard;
 import net.ofatech.technicalcore.domain.line.BlockPos;
@@ -40,7 +41,10 @@ public final class ShaftLines {
         private List<BlockPos> engines = List.of();
         private List<BlockPos> loads = List.of();
         private Throwable pausedBy;
+        private long overloadedSince = NOT_OVERLOADED;
     }
+
+    private static final long NOT_OVERLOADED = -1;
 
     /** Engines such as wind change all the time, so a line reads them only this often. Not for {@link #setForceByHand}. */
     static final long MILLIS_BETWEEN_READS = 5_000;
@@ -188,6 +192,25 @@ public final class ShaftLines {
 
     void pause(Line line, Throwable cause) {
         known.get(line).pausedBy = cause;
+        known.get(line).overloadedSince = NOT_OVERLOADED;
+    }
+
+    /**
+     * Counts how long the line has been overloaded without a break. A line that changed starts again.
+     *
+     * @return whether that reached the given time; the count then starts again
+     */
+    boolean overloadedFor(Line line, long millis, long now) {
+        Known state = known.get(line);
+        if (state.speed.state() != LineSpeed.State.OVERLOADED) {
+            state.overloadedSince = NOT_OVERLOADED;
+        } else if (state.overloadedSince == NOT_OVERLOADED) {
+            state.overloadedSince = now;
+        } else if (now - state.overloadedSince >= millis) {
+            state.overloadedSince = now;
+            return true;
+        }
+        return false;
     }
 
     /** @return the line's engines at the last update, in position order */
@@ -198,6 +221,23 @@ public final class ShaftLines {
     /** @return the line's loads at the last update, in position order */
     List<BlockPos> loads(Line line) {
         return known.get(line).loads;
+    }
+
+    Lines graph() {
+        return lines;
+    }
+
+    Gearing gearing(Line line) {
+        return known.get(line).gearing;
+    }
+
+    long loadOf(BlockPos pos) {
+        return loads.get(pos);
+    }
+
+    LineSpeed speedOf(Set<BlockPos> members) {
+        Gearing gearing = Gearing.of(members, lines, parts);
+        return choose(sorted(members, engines), sorted(members, loads), gearing);
     }
 
     /** @return whether the engine here turns the way its line does and is fast enough for it */
@@ -239,19 +279,26 @@ public final class ShaftLines {
     }
 
     private static List<BlockPos> sorted(Line line, Map<BlockPos, ?> of) {
-        return line.members().stream().filter(of::containsKey).sorted().toList();
+        return sorted(line.members(), of);
+    }
+
+    private static List<BlockPos> sorted(Set<BlockPos> members, Map<BlockPos, ?> of) {
+        return members.stream().filter(of::containsKey).sorted().toList();
     }
 
     private LineSpeed choose(Known state) {
-        Gearing gearing = state.gearing;
+        return choose(state.engines, state.loads, state.gearing);
+    }
+
+    private LineSpeed choose(List<BlockPos> lineEngines, List<BlockPos> lineLoads, Gearing gearing) {
         if (gearing.problem() != null) {
             return gearing.problem();
         }
         Map<BlockPos, Turn> turns = gearing.turns();
-        List<Pull> pulls = state.engines.stream()
+        List<Pull> pulls = lineEngines.stream()
                 .map(pos -> pull(pos, engines.get(pos), turns.get(pos)))
                 .toList();
-        long load = state.loads.stream()
+        long load = lineLoads.stream()
                 .mapToLong(pos -> loads.get(pos) << turns.get(pos).doublings())
                 .sum();
         BlockPos fastest = gearing.fastest();
