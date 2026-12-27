@@ -3536,6 +3536,11 @@ public final class PlacedBlocks<S> {
         return true;
     }
 
+    /** Why the set of this pulling face waits, or {@link PipeGrid.Waiting#NONE}. */
+    PipeGrid.Waiting pipeWaitingAt(BlockPos pos, Face face) {
+        return pipes.waitingAt(pos, face);
+    }
+
     /** A private pipe joins other pipes than an open one. */
     private void setAccess(BlockPos pos, Block<S> block, Access access) {
         boolean pipe = block.body instanceof PipeBody<S>;

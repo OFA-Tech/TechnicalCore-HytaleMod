@@ -37,6 +37,7 @@ import net.ofatech.technicalcore.domain.pipe.ContentKind;
 import net.ofatech.technicalcore.domain.pipe.FaceMode;
 import net.ofatech.technicalcore.domain.pipe.Filter;
 import net.ofatech.technicalcore.domain.pipe.PipeFace;
+import net.ofatech.technicalcore.domain.pipe.PipeGrid.Waiting;
 import net.ofatech.technicalcore.domain.pipe.Spread;
 import net.ofatech.technicalcore.domain.ports.system.Log;
 import net.ofatech.technicalcore.domain.result.Result;
@@ -50,6 +51,7 @@ final class PipePage extends InteractiveCustomUIPage<PipePage.Event> implements 
 
     private static final String LAYOUT = "Pages/TechnicalCore/Pipe.ui";
     private static final String ROW_LAYOUT = "Pages/TechnicalCore/PipeRow.ui";
+    private static final String WAIT_LAYOUT = "Pages/TechnicalCore/PipeWait.ui";
 
     private final MachineActions<ItemStack> actions;
     private final ChunkGrid grid;
@@ -64,9 +66,12 @@ final class PipePage extends InteractiveCustomUIPage<PipePage.Event> implements 
     private String chosen;
     /** What the amount field was last given, so a refresh leaves what the player types. */
     private String typed;
+    /** What the set amount field was last given, so a refresh leaves what the player types. */
+    private String typedSet;
 
     private final PlayerNames names;
     private boolean listing;
+    private List<Waiting> waits = List.of();
 
     PipePage(
             PlayerRef player,
@@ -107,8 +112,15 @@ final class PipePage extends InteractiveCustomUIPage<PipePage.Event> implements 
                 "#SetAmount",
                 EventData.of("Action", "SetAmount").append("@Amount", "#Amount.Value"),
                 false);
+        events.addEventBinding(
+                CustomUIEventBindingType.Activating,
+                "#SetAmountApply",
+                EventData.of("Action", "SetSetAmount").append("@Amount", "#SetAmountField.Value"),
+                false);
         view(ref, store).onSuccess(readout -> {
             draw(commands, events, readout);
+            drawWaits(
+                    commands, Stream.of(Face.values()).map(actions::pipeWaiting).toList());
             drawPeople(commands, events, visitor(ref, store));
         });
     }
@@ -197,6 +209,7 @@ final class PipePage extends InteractiveCustomUIPage<PipePage.Event> implements 
         chosenFace = face;
         chosen = entry;
         typed = null;
+        typedSet = null;
     }
 
     private static Face face(String name) {
@@ -264,9 +277,15 @@ final class PipePage extends InteractiveCustomUIPage<PipePage.Event> implements 
         }
         UICommandBuilder commands = new UICommandBuilder();
         UIEventBuilder events = new UIEventBuilder();
+        List<Waiting> waiting =
+                Stream.of(Face.values()).map(actions::pipeWaiting).toList();
         boolean changed = !now.value().equals(shown);
         if (changed) {
             draw(commands, events, now.value());
+        }
+        boolean waitsChanged = !waiting.equals(waits);
+        if (waitsChanged) {
+            drawWaits(commands, waiting);
         }
         if (info != null || changed) {
             drawPeople(commands, events, visitor(ref, store));
@@ -275,7 +294,7 @@ final class PipePage extends InteractiveCustomUIPage<PipePage.Event> implements 
             drawEntry(commands);
             commands.set("#Info.TextSpans", info);
         }
-        if (info != null || changed) {
+        if (info != null || changed || waitsChanged) {
             sendUpdate(commands, events, false);
         }
         return true;
@@ -301,6 +320,23 @@ final class PipePage extends InteractiveCustomUIPage<PipePage.Event> implements 
         drawEntry(commands);
     }
 
+    private void drawWaits(UICommandBuilder commands, List<Waiting> waiting) {
+        waits = waiting;
+        commands.clear("#Waits");
+        int row = 0;
+        for (Face face : Face.values()) {
+            Waiting why = waiting.get(face.ordinal());
+            if (why != Waiting.NONE) {
+                commands.append("#Waits", WAIT_LAYOUT);
+                commands.set(
+                        "#Waits[" + row++ + "].TextSpans",
+                        Message.translation("technicalcore.ui.pipeWaits")
+                                .param("face", Message.translation("technicalcore.ui.face." + face))
+                                .param("reason", waitingLine(why)));
+            }
+        }
+    }
+
     private void drawPeople(UICommandBuilder commands, UIEventBuilder events, Visitor visitor) {
         var rows = listing ? actions.trustList(visitor, names) : null;
         listing = rows != null && rows.isSuccess();
@@ -310,6 +346,7 @@ final class PipePage extends InteractiveCustomUIPage<PipePage.Event> implements 
         commands.set("#Trusted.Visible", shown.access().closed());
         if (listing) {
             commands.set("#Entry.Visible", false);
+            commands.set("#SetLine.Visible", false);
         }
     }
 
@@ -317,11 +354,13 @@ final class PipePage extends InteractiveCustomUIPage<PipePage.Event> implements 
         PipeFace setting = chosenFace == null ? null : shown.pipe().getOrDefault(chosenFace, PipeFace.CONNECT);
         boolean open = FilterEdit.entryOpen(setting, chosen);
         commands.set("#Entry.Visible", open);
+        commands.set("#SetLine.Visible", open && setApplies(setting, chosen));
         if (!open) {
             chosenFace = null;
             return;
         }
         boolean counts = !setting.filter().allBut();
+        boolean settable = setApplies(setting, chosen);
         commands.set(
                 "#EntryName.TextSpans",
                 Message.translation("technicalcore.ui.entry")
@@ -340,6 +379,30 @@ final class PipePage extends InteractiveCustomUIPage<PipePage.Event> implements 
             typed = amount;
             commands.set("#Amount.Value", amount);
         }
+        if (settable) {
+            String setAmount = Contents.shown(setting.filter().setAmount(chosen), perUnit(setting.filter(), chosen));
+            if (!setAmount.equals(typedSet)) {
+                typedSet = setAmount;
+                commands.set("#SetAmountField.Value", setAmount);
+            }
+        }
+    }
+
+    private boolean setApplies(PipeFace setting, String entry) {
+        return setting != null
+                && setting.mode() == FaceMode.PULL
+                && !setting.filter().allBut()
+                && setting.filter().kind(entry).isEmpty();
+    }
+
+    private Message waitingLine(Waiting waiting) {
+        return switch (waiting) {
+            case SHORT -> Message.translation("technicalcore.ui.pipeWaitsShort");
+            case NO_ROOM -> Message.translation("technicalcore.ui.pipeWaitsNoRoom");
+            case REFUSED -> Message.translation("technicalcore.ui.pipeWaitsRefused");
+            case RESTING -> Message.translation("technicalcore.ui.pipeWaitsResting");
+            case NONE -> Message.raw("");
+        };
     }
 
     private static void drawFace(

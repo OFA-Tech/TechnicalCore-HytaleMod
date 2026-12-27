@@ -9,6 +9,7 @@ import java.util.OptionalInt;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
+import net.ofatech.technicalcore.domain.guard.DomainException;
 import net.ofatech.technicalcore.domain.liquid.Bucket;
 import net.ofatech.technicalcore.domain.liquid.Contents;
 import net.ofatech.technicalcore.domain.pipe.ContentKind;
@@ -62,7 +63,7 @@ final class FilterEdit {
     }
 
     static boolean forEntry(String action) {
-        return action.startsWith("Entry") || action.equals("SetAmount");
+        return action.startsWith("Entry") || action.equals("SetAmount") || action.equals("SetSetAmount");
     }
 
     /** @return what is now in the place the chosen entry had */
@@ -110,6 +111,18 @@ final class FilterEdit {
                 yield amount.isPresent()
                         ? Result.success(seen.withFilter(filter.withAmount(entry, amount.getAsInt())))
                         : Result.failure(Error.conflict("Machine.NotAnAmount", "This is not an amount"));
+            }
+            case "SetSetAmount" -> {
+                OptionalInt amount = amount(typed, perUnit(filter, entry, kinds));
+                if (amount.isEmpty()) {
+                    yield Result.failure(Error.conflict("Machine.NotAnAmount", "This is not an amount"));
+                }
+                try {
+                    yield Result.success(seen.withFilter(filter.withSetAmount(entry, amount.getAsInt())));
+                } catch (DomainException e) {
+                    // A set total above MAX_SET_TOTAL is refused, the old value stays and nothing throws.
+                    yield Result.failure(Error.conflict("Machine.SetTooMuch", "A set holds at most 256 items"));
+                }
             }
             case "AllBut" -> Result.success(seen.withFilter(filter.withAllBut(!filter.allBut())));
             case "Remove" -> {

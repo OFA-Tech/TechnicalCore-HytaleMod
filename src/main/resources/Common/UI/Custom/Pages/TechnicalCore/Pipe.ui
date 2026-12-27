@@ -27,6 +27,10 @@ $C.@PageOverlay {
         Anchor: (Height: 22, Bottom: 4);
       }
 
+      Group #Waits {
+        LayoutMode: Top;
+      }
+
       Label {
         Text: %technicalcore.ui.filterHelp;
         Style: (...$C.@DefaultLabelStyle, FontSize: 13, Wrap: true);
@@ -71,6 +75,24 @@ $C.@PageOverlay {
         }
 
         $C.@SmallSecondaryTextButton #EntryRemove { @Text = %technicalcore.ui.entryRemove; }
+      }
+
+      Group #SetLine {
+        LayoutMode: Left;
+        Anchor: (Height: 44);
+        Visible: false;
+
+        Label #SetAmountHelp {
+          Text: %technicalcore.ui.setSize;
+          Style: (...$C.@DefaultLabelStyle, FontSize: 13, VerticalAlignment: Center);
+          Anchor: (Width: 420);
+        }
+
+        $C.@TextField #SetAmountField {
+          Anchor: (Width: 120, Height: 38);
+        }
+
+        $C.@SmallSecondaryTextButton #SetAmountApply { @Text = %technicalcore.ui.setAmount; }
       }
 
       Group {

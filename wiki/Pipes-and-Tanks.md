@@ -24,6 +24,27 @@ its liquid to a filter.
   answer for pipes.
 - There is no gas tank block yet. Gases move through pipes between blocks that other mods add.
 
+## Full sets
+
+A pulling side can give each of its named filter entries a **set amount**: the whole typed set is exported to one
+target, or nothing is. Positive set amounts on one pulling side are the lines of one set, for example 2 iron and
+1 coal. Blank or zero leaves an entry out of the set; with no set lines the pipe flows normally.
+
+- The whole set moves to one eligible target inventory, or nothing moves. Items already in the target never reduce
+  the typed amount, and a set larger than one stack still goes whole if the target has room for it.
+- One source inventory and one target inventory per set. Two chests, two faces or two owners are never pooled for
+  one set; other pulls can deliver their own sets after a fresh check.
+- While a set waits, the pipe's screen says why for that side. Resting after a large set is normal.
+- A set totals at most 256 items. The pipe page refuses a larger total and keeps the old value.
+- A set larger than the pull's rate still goes whole, then the face rests until the rate has caught up (16 items at
+  8 per second rests two seconds). The rest is kept in memory only; after a restart the face may start fresh.
+- Sets are items only, including full buckets counted as items. Liquid and gas routing is unchanged.
+- While a set is configured, the pulling face sends sets only. Unnumbered entries can still apply Leave to
+  overlapping items, but they do not send loose cargo. A tag entry may have a set amount; saved amounts are kept but
+  inactive in "All but these".
+- A dug-up pipe does not keep its set amounts. Like current pipe filters, set amounts are not carried on picked-up
+  pipes and are not copied by the wrench.
+
 ## Big Tank
 
 Make a 2×2×2 cube with the main block in the bottom corner and seven casings extending behind and to the right of

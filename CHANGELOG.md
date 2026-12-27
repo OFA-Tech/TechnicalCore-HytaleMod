@@ -57,6 +57,10 @@
 - Pipe filters take tags, resource types and amounts; a pushing side has a priority and a pulling side shares in turn,
   nearest or furthest first. All of it is on the pipe's screen. Pipe saves are new, so an older version refuses them.
   Not tested in the game yet.
+- A pulling pipe face can give each named filter entry a set amount: the whole typed set, total at most 256 items, is
+  exported to one target inventory, or nothing is. A set larger than the pull rate goes whole and the face then rests.
+  The page refuses a total above 256 and shows why a set waits; a picked-up pipe keeps no set amounts. Not tested in
+  the game yet.
 - Upgrades for energy, capacity, chance and jobs, next to the speed one, with their settings. The
   electric furnace now takes two upgrades. The chance upgrade has no crafting recipe yet.
 - Machines of many blocks, for other mods: a machine can need blocks around it, pauses while they are not all there, and

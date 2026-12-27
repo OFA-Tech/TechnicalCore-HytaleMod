@@ -19,6 +19,7 @@ import net.ofatech.technicalcore.domain.machine.SideMode;
 import net.ofatech.technicalcore.domain.model.PlayerId;
 import net.ofatech.technicalcore.domain.pipe.FaceMode;
 import net.ofatech.technicalcore.domain.pipe.PipeFace;
+import net.ofatech.technicalcore.domain.pipe.PipeGrid;
 import net.ofatech.technicalcore.domain.result.Error;
 import net.ofatech.technicalcore.domain.result.Result;
 import net.ofatech.technicalcore.domain.save.SavedData;
@@ -438,6 +439,11 @@ public final class MachineActions<S> {
             }
             return blocks.setPipeFace(pos, face, setting) ? Result.success() : off();
         });
+    }
+
+    /** Why the set of this pulling face waits, or {@link PipeGrid.Waiting#NONE}. */
+    public PipeGrid.Waiting pipeWaiting(Face face) {
+        return blocks.pipeWaitingAt(pos, face);
     }
 
     /** Pours one full bucket the player carries into a tank. */

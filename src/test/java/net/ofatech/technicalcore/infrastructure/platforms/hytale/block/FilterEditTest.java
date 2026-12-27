@@ -177,7 +177,7 @@ class FilterEditTest {
 
     @Test
     void anEntryButtonDoesNothingOnceItsEntryIsGone() {
-        for (String action : new String[] {"EntryKind", "EntryRemove", "SetAmount"}) {
+        for (String action : new String[] {"EntryKind", "EntryRemove", "SetAmount", "SetSetAmount"}) {
             assertThat(FilterEdit.gone(action, PUSH.filter(), "Wood"))
                     .as(action)
                     .isTrue();
@@ -232,5 +232,67 @@ class FilterEditTest {
         for (String wrong : new String[] {null, "-1", "1.5", "x", "1000000001", "1e999999999"}) {
             assertThat(FilterEdit.amount(wrong, 1)).as(wrong).isEmpty();
         }
+    }
+
+    private static PipeFace setSetAmount(PipeFace seen, String entry, String amount) {
+        return FilterEdit.changed(
+                        seen,
+                        "SetSetAmount",
+                        entry,
+                        null,
+                        amount,
+                        () -> null,
+                        item -> item,
+                        () -> List.of("Ore_Iron", "#Type=Ore"),
+                        id -> Optional.empty())
+                .orElse(null);
+    }
+
+    @Test
+    void theSetAmountButtonSetsTheSetAmountNotTheLeaveAmount() {
+        assertThat(setSetAmount(PUSH, "Ore_Iron", "5").filter().setAmount("Ore_Iron"))
+                .isEqualTo(5);
+        assertThat(setSetAmount(PUSH, "Ore_Iron", "5").filter().amount("Ore_Iron"))
+                .isZero();
+    }
+
+    @Test
+    void aSetTotalAboveTwoFiftySixIsRefusedAndTheOldValueStays() {
+        PipeFace seen = PUSH.withFilter(PUSH.filter().withSetAmount("Ore_Iron", 200));
+        assertThat(setSetAmount(seen, "Stone", "100")).isNull();
+        assertThat(seen.filter().setAmount("Ore_Iron")).isEqualTo(200);
+        assertThat(setSetAmount(seen, "Stone", "50").filter().setAmount("Stone"))
+                .isEqualTo(50);
+    }
+
+    @Test
+    void blankOrZeroTakesTheEntryOutOfTheSet() {
+        PipeFace seen = PUSH.withFilter(PUSH.filter().withSetAmount("Ore_Iron", 5));
+        assertThat(setSetAmount(seen, "Ore_Iron", "").filter().setAmount("Ore_Iron"))
+                .isZero();
+        assertThat(setSetAmount(seen, "Ore_Iron", "0").filter().setAmount("Ore_Iron"))
+                .isZero();
+    }
+
+    @Test
+    void nonNumbersAndNegativesAreRefusedLikeTheLeaveAmount() {
+        PipeFace seen = PUSH.withFilter(PUSH.filter().withSetAmount("Ore_Iron", 5));
+        for (String wrong : new String[] {"x", "-1", "1.5"}) {
+            assertThat(setSetAmount(seen, "Ore_Iron", wrong)).as(wrong).isNull();
+        }
+        assertThat(seen.filter().setAmount("Ore_Iron")).isEqualTo(5);
+    }
+
+    @Test
+    void aTagEntryCanHaveASetAmount() {
+        PipeFace tag = PipeFace.of(FaceMode.PULL, Filter.of(List.of("#Type=Ore"), false));
+        assertThat(setSetAmount(tag, "#Type=Ore", "7").filter().setAmount("#Type=Ore"))
+                .isEqualTo(7);
+    }
+
+    @Test
+    void anAllButFaceAnswersNoSetAmount() {
+        PipeFace allBut = PUSH.withFilter(PUSH.filter().withAllBut(true).withSetAmount("Ore_Iron", 5));
+        assertThat(allBut.filter().setAmount("Ore_Iron")).isZero();
     }
 }

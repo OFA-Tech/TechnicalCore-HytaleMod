@@ -135,6 +135,19 @@ The five steps under "Who can remove a private machine" below come first: a stra
 | 127 | Only an admin can discard a missing liquid, and only after confirming (not tried in game) | Remove the liquid's addon, then try as the owner, another player and an admin. Confirm as admin, click again, and check the actor, world, coordinates and loss in History. Try the action on a known liquid and exercise the existing bucket permissions | Note loss without confirmation, a second history entry, a healthy tank emptied, or changed bucket permissions |
 | 128 | A missing casing stops pipe filling by the next step; buckets always check fresh (not tried in game) | Feed a complete tank through multiple faces, forcibly remove one casing and immediately try a bucket. Check the amount on the next pipe attempt, then replace the casing | Note any liquid added while incomplete or a refusal once all casings return |
 
+### 4. Pipes send a full set or nothing (TC-173)
+
+Read in the 0.8.3 source, not run in game. Holds nothing in transit: a set moves from one source container to one target container at once, the whole typed set or nothing.
+
+| # | Guess | Steps | If it is wrong |
+|---|-------|-------|----------------|
+| 110 | One source and one target per set; two chests are never pooled (not tried in game) | Put half the set in each of two chests beside two pull sides. Nothing moves until one chest holds the whole set | Note a set made from both chests |
+| 129 | A set totals at most 256 items and the page refuses more (not tried in game) | On a pulling side, pick an entry and type set amounts adding to more than 256 | Note no message, a changed amount or a closed page |
+| 130 | A set larger than the pull rate goes whole, then the side rests (not tried in game) | Set 16 at 8 per second and keep the source full | Note part of a set, or no rest between sets |
+| 131 | A picked-up pipe keeps no set amounts (not tried in game) | Set amounts, break the pipe and place it again | Note amounts still there, or pipes that no longer stack |
+| 132 | A side with set amounts sends the whole set or nothing (not tried in game) | Name two entries with set amounts and add the items one piece at a time | Note any item moving before the set is complete |
+| 133 | The pipe page says why a set waits (not tried in game) | With the page open, try a short source, a full target, a private chest of another player and a set of 16. Check the Set amount line and the reason lines fit the window | Note a missing, stale or cut line, or a field on a pushing side |
+
 ### 5. Needs another mod or an addon
 
 `exampleaddon/` covers many of these. Rows 41, 43, 39, 35 and 5 could lose items or energy: do them first.
