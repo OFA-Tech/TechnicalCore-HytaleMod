@@ -4,8 +4,9 @@ package net.ofatech.technicalcore.domain.energy;
  * How strong the sun is in a world, compared with Earth. A mod that knows its places adds one to the list of sun
  * strengths; without one every world counts as 1.
  *
- * <p>The answer multiplies the daylight of the time of day, so night stays night. Daylight never goes above 1,000: a
- * strong sun makes a panel reach its rating earlier and keep it longer, but never give more than that.
+ * <p>The strength multiplies daylight, which comes from the time of day unless {@link #alwaysDay} is true for the
+ * world. The resulting sunlight never goes above 1,000. A strong sun can keep a panel at its rating longer, and
+ * a strength of 0 gives no sunlight even in an always-day world.
  *
  * <p>If several entries are in the list, only the first one by priority, then mod id, is asked.
  */
@@ -21,4 +22,15 @@ public interface SunStrength {
      *     answer that takes more than 10 ms counts as 1 and is logged once.
      */
     double of(String world);
+
+    /**
+     * Asked and cached alongside {@link #of} for the same world and entry. An error or an answer that takes more than
+     * 10 ms counts as false and is logged once. Each answer falls back independently.
+     *
+     * @param world the world's name
+     * @return whether daylight is always 1,000 before strength is applied; defaults to false
+     */
+    default boolean alwaysDay(String world) {
+        return false;
+    }
 }

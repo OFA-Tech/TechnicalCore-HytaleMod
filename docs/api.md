@@ -257,9 +257,15 @@ api.sunStrengths().add("mymod", "mymod:planets", 0, () -> world -> world.equals(
 ```
 
 - 1 is Earth, and every world is 1 while no mod says otherwise. The first entry by priority, then mod id, is asked.
-- It is asked for a world at most once a second. An answer outside 0 to 100, an error or more than 10 ms counts as 1.
-- `around().sunlight()` is the daylight times this, never above 1,000, so a panel never gives more than its rating.
-  Night stays night. `around().daylight()` stays the time of day alone.
+- For open space or a space station where the sun never sets, register a `SunStrength` that overrides
+  `alwaysDay(String world)` as well as `of(String world)`. `alwaysDay` defaults to false, so the lambda above still works.
+- Both answers come from the same entry and are cached together per world for one second or until the lists change.
+  An error or a call longer than 10 ms falls back to 1 for `of` and false for `alwaysDay`, with a warning. An `of`
+  answer outside 0 to 100 also falls back to 1. The other answer is still used; `alwaysDay` failures are logged once
+  per entry until it changes.
+- `around().daylight()` is 1,000 in an always-day world and otherwise follows the time of day. `around().sunlight()`
+  is that daylight times the strength, capped at 1,000. A strength of 0 gives no sunlight even in an always-day
+  world. `around().openSky()` is unchanged: our panels still need clear sky above them.
 
 ## A converter with your own code
 

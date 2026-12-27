@@ -5589,7 +5589,7 @@ public final class PlacedBlocks<S> {
         return new BlockView(
                 address(pos),
                 access(pos).owner(),
-                new CallSurroundings(host.around(), lists.sunStrength(world, nanos)),
+                new CallSurroundings(host.around(), lists.sunlight(world, nanos)),
                 host.items(),
                 tier,
                 Map.copyOf(upgrades),

@@ -23,6 +23,10 @@
 Place blocks next to each other, or join them with cables. A line with more power than its weakest cable can carry
 is limited to it.
 
+If another mod marks a world as always-day, such as open space or a space station, its clock does not stop solar
+panels. They still need clear sky above them and follow that world's sun strength. At 43% strength a 200 W panel
+gives 86 W; during an eclipse (zero strength) it gives nothing.
+
 The furnace has two upgrade slots. Tier 2 costs 5 copper bars and 5 iron bars.
 
 A running job keeps the price and chances it started with when an upgrade comes out. After a capacity upgrade

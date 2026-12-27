@@ -14,7 +14,7 @@ public interface Surroundings {
      */
     record Liquid(String id, boolean flowing) {}
 
-    /** @return the light of the sun from the time of day alone, 0 to 1,000 */
+    /** @return daylight from the time of day, 0 to 1,000, or 1,000 in a world marked always-day by a mod */
     int daylight();
 
     /**

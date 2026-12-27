@@ -85,7 +85,9 @@ public final class AddonLists {
     private final Map<String, Sun> suns = new ConcurrentHashMap<>();
 
     /** @param at the {@link #changes} the sun was asked at */
-    private record Sun(long at, long asked, double strength) {}
+    private record Sun(long at, long asked, Sunlight light) {}
+
+    public record Sunlight(double strength, boolean alwaysDay) {}
 
     /** @param at the {@link #changes} this order was made at */
     private record Ranked(long at, List<Map.Entry<String, FuelType>> fuels) {}
@@ -330,9 +332,9 @@ public final class AddonLists {
 
     /**
      * @param nanos a clock that never goes back
-     * @return how strong the sun of a world is, Earth being 1; asked again after a second or a change of the lists
+     * @return the world's sun answers, asked again after a second or a change of the lists
      */
-    public double sunStrength(String world, LongSupplier nanos) {
+    public Sunlight sunlight(String world, LongSupplier nanos) {
         long at = changes.get();
         long now = nanos.getAsLong();
         Sun last = suns.get(world);
@@ -341,21 +343,21 @@ public final class AddonLists {
             last = new Sun(at, now, askSun(world, nanos));
             suns.put(world, last);
         }
-        return last.strength();
+        return last.light();
     }
 
-    private double askSun(String world, LongSupplier nanos) {
+    private Sunlight askSun(String world, LongSupplier nanos) {
         List<Map.Entry<String, SunStrength>> ranked = ((AddonListService<SunStrength>) sunStrengths).ranked();
         if (ranked.isEmpty()) {
-            return 1;
+            return new Sunlight(1, false);
         }
-        String id = ranked.getFirst().getKey();
-        return attempt("sunStrengths", id, () -> {
+        Map.Entry<String, SunStrength> first = ranked.getFirst();
+        String id = first.getKey();
+        SunStrength sun = first.getValue();
+        double strength = attempt("sunStrengths", id, () -> {
                     long start = nanos.getAsLong();
-                    double answer = ranked.getFirst().getValue().of(world);
-                    if (nanos.getAsLong() - start > 10_000_000) {
-                        throw new DomainException("Too slow: its answer took more than 10 ms");
-                    }
+                    double answer = sun.of(world);
+                    checkSunTime(nanos.getAsLong() - start);
                     // Said this way round, so that not a number fails too.
                     if (!(answer >= 0 && answer <= 100)) {
                         throw new DomainException("Its answer must be 0 to 100");
@@ -363,6 +365,29 @@ public final class AddonLists {
                     return answer;
                 })
                 .orElse(1.0);
+        boolean alwaysDay = false;
+        try {
+            long start = nanos.getAsLong();
+            boolean answer = sun.alwaysDay(world);
+            checkSunTime(nanos.getAsLong() - start);
+            alwaysDay = answer;
+        } catch (RuntimeException | Error e) {
+            RuleCalls.rethrowIfTheMachines(e);
+            String message = String.valueOf(e.getMessage());
+            warnOnce(
+                    "sunStrengths",
+                    id,
+                    "alwaysDay",
+                    "Skipped sunStrengths " + id + " alwaysDay: "
+                            + message.substring(0, Math.min(message.length(), 200)));
+        }
+        return new Sunlight(strength, alwaysDay);
+    }
+
+    private static void checkSunTime(long elapsed) {
+        if (elapsed > 10_000_000) {
+            throw new DomainException("Too slow: its answer took more than 10 ms");
+        }
     }
 
     public AddonList<ContentKind> contentKinds() {

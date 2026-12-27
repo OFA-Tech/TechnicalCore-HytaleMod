@@ -8,6 +8,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Predicate;
+import java.util.function.ToDoubleFunction;
 import net.ofatech.technicalcore.application.addon.AddonLists;
 import net.ofatech.technicalcore.application.event.DomainEventBus;
 import net.ofatech.technicalcore.application.machine.PlacedBlocksTest.Host;
@@ -30,6 +33,9 @@ import net.ofatech.technicalcore.domain.save.SavedData;
 import net.ofatech.technicalcore.fakes.FakeClashes;
 import net.ofatech.technicalcore.fakes.RecordingLog;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class SourceRuleTest {
 
@@ -43,6 +49,7 @@ class SourceRuleTest {
             new PlacedBlocks<>("world", "", lists, new TextItems(), new DomainEventBus(log), log, () -> nanos);
 
     private int daylight = 1_000;
+    private boolean openSky = true;
     private int asked;
     private BlockView seen;
     private int light;
@@ -183,6 +190,172 @@ class SourceRuleTest {
     void nightStaysNightUnderAnySun() {
         daylight = 0;
         assertThat(lightUnder(world -> 6.7)).isZero();
+    }
+
+    @ParameterizedTest
+    @CsvSource({"1, 200", "0.43, 86", "6.7, 200"})
+    void aPanelAtMidnightInAnAlwaysDayWorldGivesPower(double strength, long watts) {
+        daylight = 0;
+        lists.sunStrengths().add("test", "test:space", 0, () -> new PlanetSun(world -> strength, world -> true));
+        panel(OwnRules::sun);
+        load(0, PANEL, null);
+
+        run(1_000);
+
+        assertThat(readout(0).energy()).isEqualTo(watts);
+        assertThat(readout(0).watts()).isEqualTo(watts);
+    }
+
+    @Test
+    void anEclipseInAnAlwaysDayWorldIsNotNight() {
+        daylight = 0;
+        lists.sunStrengths().add("test", "test:space", 0, () -> new PlanetSun(world -> 0, world -> true));
+        panel(OwnRules::sun);
+        load(0, PANEL, null);
+
+        run(1_000);
+
+        assertThat(readout(0).energy()).isZero();
+        assertThat(readout(0).reason()).isEqualTo("technicalcore.reason.no_sunlight");
+    }
+
+    @Test
+    void aWorldKeepsItsNightWithoutAnEntryOrWithTheDefault() throws NoSuchMethodException {
+        daylight = 0;
+        panel(OwnRules::sun);
+        load(0, PANEL, null);
+        run(1_000);
+        assertThat(readout(0).reason()).isEqualTo("technicalcore.reason.night");
+
+        SunStrength ordinarySun = world -> 6.7;
+        lists.sunStrengths().add("test", "test:ordinary", 0, () -> ordinarySun);
+        run(5_000);
+        assertThat(readout(0).reason()).isEqualTo("technicalcore.reason.night");
+        assertThat(SunStrength.class.getMethod("alwaysDay", String.class).isDefault())
+                .isTrue();
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void badAlwaysDayAnswersAreLoggedOnceAndStrengthStillApplies(boolean slow) {
+        daylight = 0;
+        panel(OwnRules::sun);
+        lists.sunStrengths()
+                .add(
+                        "test",
+                        "test:space",
+                        0,
+                        () -> new PlanetSun(world -> 0.43, world -> {
+                            if (slow) {
+                                nanos += 11_000_000;
+                                return true;
+                            }
+                            throw new AssertionError("broken alwaysDay");
+                        }));
+        load(0, PANEL, null);
+        run(1_000);
+        assertThat(readout(0).reason()).isEqualTo("technicalcore.reason.night");
+
+        daylight = 1_000;
+        nanos += 1_000_000_000;
+        run(5_000);
+
+        assertThat(readout(0).watts()).isEqualTo(86);
+        assertThat(log.lines).filteredOn(line -> line.contains("test:space")).hasSize(1);
+        assertThat(log.contains(slow ? "10 ms" : "broken alwaysDay")).isTrue();
+    }
+
+    @Test
+    void aBrokenStrengthDoesNotStopAlwaysDay() {
+        daylight = 0;
+        assertThat(lightUnder(new PlanetSun(
+                        world -> {
+                            throw new AssertionError("broken strength");
+                        },
+                        world -> true)))
+                .isEqualTo(1_000);
+        assertThat(seenDaylight).isEqualTo(1_000);
+        assertThat(log.lines)
+                .filteredOn(line -> line.contains("broken strength"))
+                .hasSize(1);
+    }
+
+    @Test
+    void aRoofStopsAPanelEvenInAnAlwaysDayWorld() {
+        daylight = 0;
+        openSky = false;
+        lists.sunStrengths().add("test", "test:space", 0, () -> new PlanetSun(world -> 1, world -> true));
+        panel(OwnRules::sun);
+        load(0, PANEL, null);
+        run(1_000);
+        assertThat(readout(0).energy()).isZero();
+        assertThat(readout(0).reason()).isEqualTo("technicalcore.reason.no_sky");
+
+        openSky = true;
+        run(5_000);
+        assertThat(readout(0).watts()).isEqualTo(200);
+    }
+
+    @Test
+    void theTwoSunAnswersRefreshTogetherAfterOneSecond() {
+        daylight = 0;
+        AtomicBoolean alwaysDay = new AtomicBoolean(false);
+        List<String> calls = new ArrayList<>();
+        assertThat(lightUnder(new PlanetSun(
+                        world -> {
+                            calls.add("strength");
+                            return alwaysDay.get() ? 0.43 : 1;
+                        },
+                        world -> {
+                            calls.add("alwaysDay");
+                            return alwaysDay.get();
+                        })))
+                .isZero();
+
+        alwaysDay.set(true);
+        nanos = 999_999_999;
+        load(2, PANEL, null);
+        run(50);
+        assertThat(light).isZero();
+        assertThat(calls).containsExactlyInAnyOrder("strength", "alwaysDay");
+
+        nanos = 1_000_000_000;
+        load(4, PANEL, null);
+        run(50);
+        assertThat(light).isEqualTo(430);
+        assertThat(calls).containsExactlyInAnyOrder("strength", "alwaysDay", "strength", "alwaysDay");
+    }
+
+    @Test
+    void worldsKeepSeparateCachedSunAnswers() {
+        daylight = 0;
+        PlacedBlocks<String> station =
+                new PlacedBlocks<>("station", "", lists, new TextItems(), new DomainEventBus(log), log, () -> nanos);
+        lists.sunStrengths().add("test", "test:space", 0, () -> new PlanetSun(world -> 0.43, "station"::equals));
+        panel(OwnRules::sun);
+        load(station, 0, PANEL, null);
+        load(0, PANEL, null);
+
+        station.step(50);
+        run(50);
+
+        assertThat(station.readout(at(0)).orElseThrow().watts()).isEqualTo(86);
+        assertThat(readout(0).reason()).isEqualTo("technicalcore.reason.night");
+    }
+
+    @Test
+    void onlyTheHighestPriorityEntrySuppliesBothAnswers() {
+        daylight = 0;
+        lists.sunStrengths().add("test", "test:low", 0, () -> new PlanetSun(world -> 0.43, world -> true));
+        Subscription high = lists.sunStrengths().add("test", "test:high", 5, () -> world -> 1);
+        panel(OwnRules::sun);
+        load(0, PANEL, null);
+        run(1_000);
+        assertThat(readout(0).reason()).isEqualTo("technicalcore.reason.night");
+
+        high.close();
+        run(5_000);
+        assertThat(readout(0).watts()).isEqualTo(86);
     }
 
     @Test
@@ -398,6 +571,10 @@ class SourceRuleTest {
     }
 
     private void load(int x, String type, SavedData saved) {
+        load(blocks, x, type, saved);
+    }
+
+    private void load(PlacedBlocks<String> world, int x, String type, SavedData saved) {
         Host host = new Host();
         host.around = new Surroundings() {
             @Override
@@ -407,7 +584,7 @@ class SourceRuleTest {
 
             @Override
             public boolean openSky() {
-                return true;
+                return openSky;
             }
 
             @Override
@@ -420,7 +597,7 @@ class SourceRuleTest {
                 return Optional.empty();
             }
         };
-        blocks.load(at(x), BlockKind.SOURCE, type, saved, Face.EAST, host);
+        world.load(at(x), BlockKind.SOURCE, type, saved, Face.EAST, host);
     }
 
     private Readout readout(int x) {
@@ -439,5 +616,17 @@ class SourceRuleTest {
 
     private static BlockPos at(int x) {
         return new BlockPos(x, 0, 0);
+    }
+
+    private record PlanetSun(ToDoubleFunction<String> strength, Predicate<String> day) implements SunStrength {
+        @Override
+        public double of(String world) {
+            return strength.applyAsDouble(world);
+        }
+
+        @Override
+        public boolean alwaysDay(String world) {
+            return day.test(world);
+        }
     }
 }

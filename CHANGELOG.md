@@ -4,6 +4,8 @@
 
 ### Added
 
+- World mods can mark open space and space stations as always-day through `SunStrength.alwaysDay`. Solar panels
+  there ignore night on the clock, but still need clear sky and give nothing at zero sun strength. Not tested in game.
 - A sorter moves items from chests touching it to chests within 8 blocks that already hold the same item, with no
   power. A chest touching a sorter never receives, and both chests must be where its owner may build. Not tested in
   the game yet.

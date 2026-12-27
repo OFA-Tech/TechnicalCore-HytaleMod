@@ -1,6 +1,7 @@
 package net.ofatech.technicalcore.application.machine;
 
 import java.util.Optional;
+import net.ofatech.technicalcore.application.addon.AddonLists.Sunlight;
 import net.ofatech.technicalcore.domain.line.Face;
 import net.ofatech.technicalcore.domain.machine.Surroundings;
 import net.ofatech.technicalcore.domain.rule.BlockView;
@@ -9,12 +10,11 @@ import net.ofatech.technicalcore.domain.rule.BlockView;
 final class CallSurroundings implements Surroundings {
 
     private final Surroundings of;
-    private final double sun;
+    private final Sunlight sun;
     private final Thread during = Thread.currentThread();
     private volatile boolean over;
 
-    /** @param sun how strong the sun is here, Earth being 1 */
-    CallSurroundings(Surroundings of, double sun) {
+    CallSurroundings(Surroundings of, Sunlight sun) {
         this.of = of;
         this.sun = sun;
     }
@@ -34,12 +34,13 @@ final class CallSurroundings implements Surroundings {
 
     @Override
     public int daylight() {
-        return open().daylight();
+        Surroundings around = open();
+        return sun.alwaysDay() ? 1_000 : around.daylight();
     }
 
     @Override
     public int sunlight() {
-        return (int) Math.min(1_000, Math.round(open().daylight() * sun));
+        return (int) Math.min(1_000, Math.round(daylight() * sun.strength()));
     }
 
     @Override
