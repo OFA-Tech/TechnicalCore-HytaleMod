@@ -34,6 +34,30 @@ class PipeSlotsTest {
     private final Items items = new Items();
 
     @Test
+    void aSetThatFitsMovesTheWholeTypedSet() {
+        Box box = new Box(null, null, null);
+        PipeSlots<Stack> machine = machine(box, recipe("alloy", only("iron"), only("coal")));
+        Box chest = new Box(stack("iron", 10), stack("coal", 10));
+
+        assertThat(chest(chest).moveAll(Map.of(0, 2L, 1, 1L), machine)).isTrue();
+
+        assertThat(box.slots).containsExactly(stack("iron", 2), stack("coal", 1), null);
+        assertThat(chest.slots).containsExactly(stack("iron", 8), stack("coal", 9));
+    }
+
+    @Test
+    void aSetWithOnePieceShortMovesNothingAtAll() {
+        Box box = new Box(null, null, null);
+        PipeSlots<Stack> machine = machine(box, recipe("alloy", only("iron"), only("coal")));
+        Box chest = new Box(stack("iron", 2), stack("coal", 0));
+
+        assertThat(chest(chest).moveAll(Map.of(0, 2L, 1, 1L), machine)).isFalse();
+
+        assertThat(box.slots).containsExactly(null, null, null);
+        assertThat(chest.slots).containsExactly(stack("iron", 2), stack("coal", 0));
+    }
+
+    @Test
     void twoItemsThatServeTheSameIngredientNeverFillBothSlots() {
         Box box = new Box(null, null, null);
         PipeSlots<Stack> machine = machine(box, recipe("alloy", bar(), only("coal")));
@@ -946,5 +970,130 @@ class PipeSlotsTest {
         assertThat(chest.count("iron", false, 7)).isEqualTo(7);
         assertThat(chest.offeredMatches(1, "coal")).isTrue();
         assertThat(chest.offeredMatches(1, "iron")).isFalse();
+    }
+
+    @Test
+    void theSecondItemIsRefusedByEveryTargetSlotMoveAllIsFalseAndNothingChanges() {
+        Box chest = new Box(stack("iron", 2), stack("coal", 1));
+        Box target = new Box(null, null);
+        target.locked.add(1); // the second target slot refuses coal
+
+        assertThat(chest(chest).moveAll(Map.of(0, 2L, 1, 1L), chest(target))).isFalse();
+
+        assertThat(chest.slots).containsExactly(stack("iron", 2), stack("coal", 1));
+        assertThat(target.slots).containsExactly(null, null);
+    }
+
+    @Test
+    void aTargetSlotThatTakesOnlyPartOfAStepPutsEverythingBack() {
+        Box chest = new Box(stack("iron", 5));
+        Box target = new Box(stack("iron", 8)); // room for only 2
+
+        assertThat(chest(chest).moveAll(Map.of(0, 5L), chest(target))).isFalse();
+
+        assertThat(chest.slots).containsExactly(stack("iron", 5));
+        assertThat(target.slots).containsExactly(stack("iron", 8));
+    }
+
+    @Test
+    void aFurnaceWhoseFuelSlotRefusesOreTakesTheSetThroughTheInputs() {
+        Box furnaceBox = new Box(null, null, null, null);
+        furnaceBox.locked.add(0); // the fuel slot takes no ore
+        PipeSlots<Stack> furnace = PipeSlots.furnace(items, furnaceBox, 1, 2, 4);
+        Box chest = new Box(stack("ore", 3), stack("coal", 2));
+
+        assertThat(chest(chest).moveAll(Map.of(0, 3L, 1, 2L), furnace)).isTrue();
+
+        assertThat(chest.slots).containsExactly(null, null);
+        assertThat(furnaceBox.slots).containsExactly(null, stack("ore", 3), stack("coal", 2), null);
+    }
+
+    @Test
+    void aMachineAsSourceCountsSlotNumbersFromItsFirstOutput() {
+        Box machineBox = new Box(null, null, stack("iron", 5));
+        PipeSlots<Stack> machine = machine(machineBox, recipe("plate", only("iron", 1)));
+        Box chest = new Box((Stack) null);
+
+        assertThat(machine.moveAll(Map.of(0, 5L), chest(chest))).isTrue();
+
+        assertThat(machineBox.slots).containsExactly(null, null, null);
+        assertThat(chest.slots).containsExactly(stack("iron", 5));
+    }
+
+    @Test
+    void twentyOreIntoAnEmptyChestWithStacksOfTenFillsTwoSlots() {
+        Box chest = new Box(stack("ore", 20));
+        Box target = new Box((Stack) null, (Stack) null);
+
+        assertThat(chest(chest).moveAll(Map.of(0, 20L), chest(target))).isTrue();
+
+        assertThat(chest.slots).containsExactly((Stack) null);
+        assertThat(target.slots).containsExactly(stack("ore", 10), stack("ore", 10));
+    }
+
+    @Test
+    void theSameIdWithDifferentDataMovesIntoAChestButNotIntoAMachine() {
+        Box chest = new Box(stack("cell#full", 1), stack("cell", 1));
+        Box machineBox = new Box(null, null);
+        PipeSlots<Stack> machine = machine(machineBox, recipe("cell", only("cell")));
+        Box targetChest = new Box((Stack) null, (Stack) null);
+
+        assertThat(chest(chest).moveAll(Map.of(0, 1L, 1, 1L), machine)).isFalse();
+        assertThat(chest.slots).containsExactly(stack("cell#full", 1), stack("cell", 1));
+        assertThat(machineBox.slots).containsExactly(null, null);
+
+        assertThat(chest(chest).moveAll(Map.of(0, 1L, 1, 1L), chest(targetChest)))
+                .isTrue();
+        assertThat(chest.slots).containsExactly(null, null);
+        assertThat(targetChest.slots).containsExactly(stack("cell#full", 1), stack("cell", 1));
+    }
+
+    @Test
+    void aStepTheGameDoesOnlyPartOfIsPutBackToo() {
+        Box chest = new Box(stack("iron", 5));
+        chest.limits = new Limited(Map.of("iron", 3)); // the game moves only 3 of the planned 5
+        Box target = new Box((Stack) null);
+
+        assertThat(chest(chest).moveAll(Map.of(0, 5L), chest(target))).isFalse();
+
+        assertThat(chest.slots).containsExactly(stack("iron", 5));
+        assertThat(target.slots).containsExactly((Stack) null);
+    }
+
+    @Test
+    void aSetNeverOpensASecondInputSlotForAnItem() {
+        Box chest = new Box(stack("iron", 2));
+        Box machineBox = new Box(stack("iron", 10), null, null);
+        PipeSlots<Stack> machine = PipeSlots.machine(items, machineBox, 2, 3, stack -> true);
+
+        assertThat(chest(chest).moveAll(Map.of(0, 2L), machine)).isFalse();
+
+        assertThat(chest.slots).containsExactly(stack("iron", 2));
+        assertThat(machineBox.slots).containsExactly(stack("iron", 10), null, null);
+    }
+
+    @Test
+    void anItemTheMachineDoesNotAcceptMovesNothing() {
+        Box chest = new Box(stack("dirt", 1));
+        Box machineBox = new Box(null, null, null);
+        PipeSlots<Stack> machine =
+                PipeSlots.machine(items, machineBox, 2, 3, stack -> !stack.id().equals("dirt"));
+
+        assertThat(chest(chest).moveAll(Map.of(0, 1L), machine)).isFalse();
+
+        assertThat(chest.slots).containsExactly(stack("dirt", 1));
+        assertThat(machineBox.slots).containsExactly(null, null, null);
+    }
+
+    @Test
+    void anItemTheMachinesStartsRuleRefusesMovesNothing() {
+        Box chest = new Box(stack("iron", 1));
+        Box machineBox = new Box(null, null, null);
+        PipeSlots<Stack> machine = machine(machineBox, recipe("plate", only("coal", 1)));
+
+        assertThat(chest(chest).moveAll(Map.of(0, 1L), machine)).isFalse();
+
+        assertThat(chest.slots).containsExactly(stack("iron", 1));
+        assertThat(machineBox.slots).containsExactly(null, null, null);
     }
 }

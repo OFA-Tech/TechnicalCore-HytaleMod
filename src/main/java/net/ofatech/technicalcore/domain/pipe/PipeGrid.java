@@ -2,6 +2,7 @@ package net.ofatech.technicalcore.domain.pipe;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashMap;
@@ -17,6 +18,7 @@ import java.util.Queue;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.function.BiPredicate;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
@@ -56,6 +58,32 @@ public final class PipeGrid {
         }
     }
 
+    /** Why the set of a pulling face was not sent at its last try. */
+    public enum Waiting {
+        NONE,
+        /** The source does not hold the whole set. */
+        SHORT,
+        /** No target takes all of it. */
+        NO_ROOM,
+        /** The pipe may not use the source, or any target. */
+        REFUSED,
+        /** The set was larger than the rate, which is catching up. */
+        RESTING
+    }
+
+    /** @return why the set of this face waits; NONE also for a face without a set */
+    public Waiting waitingAt(BlockPos pipe, Face face) {
+        Pipe there = pipes.get(pipe);
+        if (there == null) {
+            return Waiting.NONE;
+        }
+        return there.pulls.stream()
+                .filter(pull -> pull.port.face == face && pull.cargo.equals(ContentKind.ITEMS))
+                .map(pull -> pull.restUntil > clock ? Waiting.RESTING : pull.waiting)
+                .findFirst()
+                .orElse(Waiting.NONE);
+    }
+
     /** How many pairs of slot and target one try looks at, so that a huge storage room cannot slow down a step. */
     static final int LOOKS_PER_TRY = 64;
 
@@ -80,6 +108,10 @@ public final class PipeGrid {
         private final String cargo;
 
         private long nextTry;
+        /** After a set larger than the rate. Kept in memory only. */
+        private long restUntil;
+
+        private Waiting waiting = Waiting.NONE;
         private int wait = MILLIS_PER_TRY;
         /** Where the next look goes on: the slot, and how many of its targets were already tried. */
         private int slot;
@@ -256,7 +288,7 @@ public final class PipeGrid {
             }
             try {
                 for (Pull pull : state.pulls) {
-                    if (clock >= pull.nextTry) {
+                    if (clock >= pull.nextTry && clock >= pull.restUntil) {
                         attempt(state, pull, neighbours);
                     }
                 }
@@ -441,6 +473,12 @@ public final class PipeGrid {
             // Now, so that a short line has its order at once.
             walk();
         }
+        if (pull.cargo.equals(ContentKind.ITEMS)
+                && pull.port.filter().ids().stream()
+                        .anyMatch(e -> pull.port.filter().setAmount(e) > 0)) {
+            attemptSet(line, pull, neighbours, source, slots, find);
+            return;
+        }
         for (int looks = 0; looks < LOOKS_PER_TRY && left > 0 && pull.slotsDone < slots; looks++) {
             if (pull.slot >= slots) {
                 pull.slot = 0;
@@ -499,6 +537,143 @@ public final class PipeGrid {
             }
         }
         plan(pull, left < most, slots);
+    }
+
+    /** The whole set of the pulling face to one target, or nothing. */
+    private void attemptSet(
+            Known line,
+            Pull pull,
+            Neighbours neighbours,
+            Container source,
+            int slots,
+            Function<Port, Optional<Container>> find) {
+        if (slots == 0) {
+            retry(pull, source == null ? Waiting.REFUSED : Waiting.SHORT, true);
+            return;
+        }
+        Filter filter = pull.port.filter();
+        List<String> entries =
+                filter.ids().stream().filter(e -> filter.setAmount(e) > 0).toList();
+        long[] wanted = entries.stream().mapToLong(filter::setAmount).toArray();
+        long total = Arrays.stream(wanted).sum();
+        String[] ids = new String[slots];
+        long[] held = new long[slots];
+        for (int i = 0; i < slots; i++) {
+            int slot = i;
+            ids[slot] = guarded(neighbours, pull.port, () -> source.offered(slot), null);
+            held[slot] = ids[slot] == null ? 0 : guarded(neighbours, pull.port, () -> source.held(slot), 0L);
+        }
+        BiPredicate<Integer, String> matches = (slot, entry) -> ids[slot] != null
+                && (entry.startsWith("#")
+                        ? guarded(neighbours, pull.port, () -> source.offeredMatches(slot, entry), false)
+                        : entry.equals(ids[slot]));
+        boolean[][] fits = new boolean[wanted.length][slots];
+        List<Integer> candidates = new ArrayList<>();
+        for (int slot = 0; slot < slots; slot++) {
+            for (int entry = 0; entry < wanted.length; entry++) {
+                fits[entry][slot] = matches.test(slot, entries.get(entry));
+                if (fits[entry][slot] && !candidates.contains(slot)) {
+                    candidates.add(slot);
+                }
+            }
+        }
+        Supplier<List<SetPick.Limit>> leave = () -> limits(neighbours, pull.port, source, false, total, slots, matches);
+        if (SetPick.pick(wanted, held, fits, leave.get()) == null) {
+            retry(pull, Waiting.SHORT, true);
+            return;
+        }
+        String key = pull.cargo + " set "
+                + candidates.stream().map(slot -> ids[slot]).distinct().sorted().toList();
+        List<Targets> groups = groups(line, key, e -> candidates.stream().anyMatch(slot -> matches.test(slot, e)));
+        boolean tried = false;
+        boolean reached = false;
+        for (int looks = 0; looks < LOOKS_PER_TRY; looks++) {
+            int index = pull.target;
+            int group = 0;
+            while (group < groups.size() && index >= groups.get(group).ports.size()) {
+                index -= groups.get(group++).ports.size();
+            }
+            if (group == groups.size()) {
+                break;
+            }
+            Targets targets = groups.get(group);
+            List<Port> fixed = ordered(pull, targets);
+            Port port = fixed.isEmpty() ? targets.get(index) : fixed.get(index);
+            pull.target++;
+            tried = true;
+            Optional<Container> target = find.apply(port);
+            if (target.isEmpty()) {
+                continue;
+            }
+            reached = true;
+            long[] accepted = new long[slots];
+            for (int i : candidates) {
+                int slot = i;
+                accepted[slot] = port.filter().accepts(e -> matches.test(slot, e)) ? held[slot] : 0;
+            }
+            try {
+                List<SetPick.Limit> limits = leave.get();
+                limits.addAll(limits(neighbours, port, target.get(), true, total, slots, matches));
+                Map<Integer, Long> take = SetPick.pick(wanted, accepted, fits, limits);
+                if (take != null && source.moveAll(take, target.get())) {
+                    if (fixed.isEmpty()) {
+                        targets.served(index);
+                    }
+                    long most = pull.rate.perSecond(pull.cargo);
+                    if (total > most) {
+                        pull.restUntil = clock + (total * MILLIS_PER_TRY + most - 1) / most;
+                    }
+                    pull.target = 0;
+                    pull.waiting = Waiting.NONE;
+                    plan(pull, true, slots);
+                    return;
+                }
+            } catch (RuntimeException | LinkageError | StackOverflowError | AssertionError e) {
+                if (!neighbours.failed(port.pos, port.face, e)
+                        && !neighbours.failed(pull.port.pos, pull.port.face, e)) {
+                    throw e;
+                }
+            }
+        }
+        boolean allTried =
+                pull.target >= groups.stream().mapToInt(g -> g.ports.size()).sum();
+        if (allTried) {
+            pull.target = 0;
+        }
+        retry(pull, tried && !reached ? Waiting.REFUSED : Waiting.NO_ROOM, allTried);
+    }
+
+    /**
+     * The amounts of a face as limits on the source slots: what a pull face leaves behind, or what a push face fills
+     * its block up to.
+     */
+    private static List<SetPick.Limit> limits(
+            Neighbours neighbours,
+            Port port,
+            Container block,
+            boolean into,
+            long most,
+            int slots,
+            BiPredicate<Integer, String> matches) {
+        List<SetPick.Limit> limits = new ArrayList<>();
+        for (String entry : port.filter().ids()) {
+            if (port.filter().amount(entry) > 0) {
+                long free = allowed(most, neighbours, port, entry::equals, block, into);
+                boolean[] covered = new boolean[slots];
+                for (int slot = 0; slot < slots; slot++) {
+                    covered[slot] = matches.test(slot, entry);
+                }
+                limits.add(new SetPick.Limit(covered, free));
+            }
+        }
+        return limits;
+    }
+
+    /** Waits, for longer each time once every target was looked at. */
+    private void retry(Pull pull, Waiting why, boolean backOff) {
+        pull.waiting = why;
+        pull.slotsDone = 0;
+        plan(pull, false, backOff ? 0 : 1);
     }
 
     private static <T> T guarded(Neighbours neighbours, Port port, Supplier<T> call, T otherwise) {

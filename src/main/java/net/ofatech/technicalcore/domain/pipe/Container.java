@@ -1,5 +1,7 @@
 package net.ofatech.technicalcore.domain.pipe;
 
+import java.util.Map;
+
 /** A block a pipe can take from or put into. Valid only during the step it was found in. */
 public interface Container {
 
@@ -36,4 +38,22 @@ public interface Container {
      * @return how much was moved
      */
     long move(int slot, long most, Container into);
+
+    /** @return how many of what {@link #offered} names lie in that slot */
+    default long held(int slot) {
+        return 0;
+    }
+
+    /**
+     * Moves a whole set from one inventory into another, or nothing: every item it names has to be there in full and
+     * the target has to have room for all of it together, one slot per item id.
+     *
+     * @param take source slot to how many of that slot to take, by source slot
+     * @param into the one target inventory, never a second one for the same set
+     * @return true when the whole set moved, false when it could not fit at all (nothing then moved) or was refused
+     *     part way (also nothing left moved: the finished steps are put back)
+     */
+    default boolean moveAll(Map<Integer, Long> take, Container into) {
+        return false;
+    }
 }

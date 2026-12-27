@@ -1,7 +1,13 @@
 package net.ofatech.technicalcore.application.machine;
 
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import java.util.TreeMap;
 import java.util.function.BiPredicate;
 import java.util.function.Predicate;
 import java.util.stream.IntStream;
@@ -122,6 +128,11 @@ public final class PipeSlots<S> implements Container {
     }
 
     @Override
+    public long held(int slot) {
+        return held(box, firstOutput + slot);
+    }
+
+    @Override
     public boolean offeredMatches(int slot, String entry) {
         S stack = box.get(firstOutput + slot);
         return stack != null && items.matches(stack, entry);
@@ -148,6 +159,183 @@ public final class PipeSlots<S> implements Container {
         }
         long left = most - fill(from, most, to, false);
         return most - left + fill(from, left, to, true);
+    }
+
+    @Override
+    public boolean moveAll(Map<Integer, Long> take, Container into) {
+        @SuppressWarnings("unchecked") // the game has one kind of item stack, and a pipe never mixes cargo
+        PipeSlots<S> to = (PipeSlots<S>) into;
+        Set<Refused> refused = new HashSet<>();
+        // The same set always fills the same slots.
+        Map<Integer, Long> sorted = new TreeMap<>(take);
+        while (true) {
+            List<Step> steps = plan(sorted, to, refused);
+            if (steps == null) {
+                return false;
+            }
+            Step bad = run(steps, to);
+            if (bad == null) {
+                return true;
+            }
+            // Each round adds a new pair, so this ends.
+            refused.add(new Refused(bad.id, bad.target));
+        }
+    }
+
+    private record Step(String id, int from, int target, long amount) {}
+
+    private record Refused(String id, int target) {}
+
+    /** @return the step the game refused, after putting everything back, or null when all of it moved */
+    private Step run(List<Step> steps, PipeSlots<S> to) {
+        for (int i = 0; i < steps.size(); i++) {
+            Step step = steps.get(i);
+            long moved = shift(box, step.from, to.box, step.target, step.amount);
+            if (moved < step.amount) {
+                putBack(step, moved, to);
+                for (int j = i - 1; j >= 0; j--) {
+                    putBack(steps.get(j), steps.get(j).amount, to);
+                }
+                return step;
+            }
+        }
+        return null;
+    }
+
+    private void putBack(Step step, long amount, PipeSlots<S> to) {
+        if (amount > 0 && shift(to.box, step.target, box, step.from, amount) != amount) {
+            throw new IllegalStateException("could not undo a moved set");
+        }
+    }
+
+    private long shift(Box<S> a, int from, Box<S> b, int target, long amount) {
+        long before = held(a, from);
+        a.move(from, (int) amount, b, target);
+        return before - held(a, from);
+    }
+
+    private long held(Box<S> where, int slot) {
+        S stack = where.get(slot);
+        return stack == null ? 0 : items.count(stack);
+    }
+
+    /** Touches no slot. @return null when the whole set does not fit */
+    private List<Step> plan(Map<Integer, Long> take, PipeSlots<S> to, Set<Refused> refused) {
+        if (take.isEmpty()) {
+            return null;
+        }
+        for (Map.Entry<Integer, Long> entry : take.entrySet()) {
+            S stack = box.get(firstOutput + entry.getKey());
+            if (stack == null
+                    || entry.getValue() <= 0
+                    || items.count(stack) < entry.getValue()
+                    || !to.accepts.test(stack)) {
+                return null;
+            }
+        }
+        return to.oneSlotEach ? intoMachine(take, to, refused) : intoChest(take, to, refused);
+    }
+
+    /** Matching stacks first, then empty slots; an item may take several. */
+    private List<Step> intoChest(Map<Integer, Long> take, PipeSlots<S> to, Set<Refused> refused) {
+        List<S> there = new ArrayList<>();
+        long[] count = new long[to.inputs];
+        for (int t = 0; t < to.inputs; t++) {
+            there.add(to.box.get(t));
+            count[t] = held(to.box, t);
+        }
+        List<Step> steps = new ArrayList<>();
+        for (Map.Entry<Integer, Long> entry : take.entrySet()) {
+            int from = firstOutput + entry.getKey();
+            S stack = box.get(from);
+            String id = items.id(stack);
+            long left = entry.getValue();
+            for (boolean empty : new boolean[] {false, true}) {
+                for (int t = 0; t < to.inputs && left > 0; t++) {
+                    S lying = there.get(t);
+                    if (empty != (lying == null)
+                            || (lying != null && !items.same(stack, lying))
+                            || refused.contains(new Refused(id, t))) {
+                        continue;
+                    }
+                    long n = Math.min(left, items.maxCount(stack) - count[t]);
+                    if (n > 0) {
+                        there.set(t, stack);
+                        count[t] += n;
+                        steps.add(new Step(id, from, t, n));
+                        left -= n;
+                    }
+                }
+            }
+            if (left > 0) {
+                return null;
+            }
+        }
+        return steps;
+    }
+
+    /** One input slot for each item, trying every choice so that a set that fits is not refused. */
+    private List<Step> intoMachine(Map<Integer, Long> take, PipeSlots<S> to, Set<Refused> refused) {
+        Map<String, List<Integer>> groups = new LinkedHashMap<>();
+        for (int slot : take.keySet()) {
+            S stack = box.get(firstOutput + slot);
+            List<Integer> group = groups.computeIfAbsent(items.id(stack), id -> new ArrayList<>());
+            if (!group.isEmpty() && !items.same(stack, box.get(firstOutput + group.get(0)))) {
+                return null;
+            }
+            group.add(slot);
+        }
+        List<String> ids = new ArrayList<>(groups.keySet());
+        List<Integer> chosen = new ArrayList<>();
+        if (!place(take, groups, ids, chosen, to, refused)) {
+            return null;
+        }
+        List<Step> steps = new ArrayList<>();
+        for (int g = 0; g < ids.size(); g++) {
+            for (int slot : groups.get(ids.get(g))) {
+                steps.add(new Step(ids.get(g), firstOutput + slot, chosen.get(g), take.get(slot)));
+            }
+        }
+        return steps;
+    }
+
+    private boolean place(
+            Map<Integer, Long> take,
+            Map<String, List<Integer>> groups,
+            List<String> ids,
+            List<Integer> chosen,
+            PipeSlots<S> to,
+            Set<Refused> refused) {
+        if (chosen.size() == ids.size()) {
+            return true;
+        }
+        String id = ids.get(chosen.size());
+        S sample = box.get(firstOutput + groups.get(id).get(0));
+        long total = groups.get(id).stream().mapToLong(take::get).sum();
+        for (int t = 0; t < to.inputs; t++) {
+            S lying = to.box.get(t);
+            if (chosen.contains(t)
+                    || refused.contains(new Refused(id, t))
+                    || (lying != null && !items.same(sample, lying))
+                    || items.maxCount(sample) - held(to.box, t) < total) {
+                continue;
+            }
+            if (lying == null) {
+                List<S> present = new ArrayList<>(to.inputStacks());
+                for (int g = 0; g < chosen.size(); g++) {
+                    present.add(box.get(firstOutput + groups.get(ids.get(g)).get(0)));
+                }
+                if (to.hasInput(id, t) || !to.starts.test(sample, present)) {
+                    continue;
+                }
+            }
+            chosen.add(t);
+            if (place(take, groups, ids, chosen, to, refused)) {
+                return true;
+            }
+            chosen.remove(chosen.size() - 1);
+        }
+        return false;
     }
 
     /** @return whether the item already lies in another slot of the same group as the target */

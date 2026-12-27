@@ -103,6 +103,28 @@ class PipeGridTest {
         }
 
         @Override
+        public long held(int slot) {
+            return counts[slot];
+        }
+
+        @Override
+        public boolean moveAll(Map<Integer, Long> take, Container into) {
+            Chest target = (Chest) into;
+            String[] theirIds = target.ids.clone();
+            long[] theirs = target.counts.clone();
+            long[] mine = counts.clone();
+            for (var entry : take.entrySet()) {
+                if (move(entry.getKey(), entry.getValue(), target) != entry.getValue()) {
+                    System.arraycopy(theirIds, 0, target.ids, 0, theirIds.length);
+                    System.arraycopy(theirs, 0, target.counts, 0, theirs.length);
+                    System.arraycopy(mine, 0, counts, 0, mine.length);
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        @Override
         public long move(int slot, long most, Container into) {
             if (failure != null) {
                 throw failure;
@@ -911,6 +933,261 @@ class PipeGridTest {
         assertThat(grid.all())
                 .allSatisfy(line -> assertThat(grid.pausedBy(line)).isNull());
         assertThat(added.count("iron")).isGreaterThanOrEqualTo(64);
+    }
+
+    private static Filter set(int iron, int gold) {
+        return Filter.of(List.of("iron", "gold"), false)
+                .withSetAmount("iron", iron)
+                .withSetAmount("gold", gold);
+    }
+
+    private PipeGrid.Waiting waiting() {
+        return grid.waitingAt(at(1), Face.WEST);
+    }
+
+    @Test
+    void aSetOnePieceShortStaysUntilThePieceComes() {
+        Chest from = chest(at(0), 100).with(0, "iron", 2);
+        Chest to = chest(at(4), 100);
+        row(pull(set(2, 1)), push());
+
+        seconds(30);
+        assertThat(to.count("iron")).isZero();
+        assertThat(from.count("iron")).isEqualTo(2);
+        assertThat(waiting()).isEqualTo(PipeGrid.Waiting.SHORT);
+
+        from.with(1, "gold", 1);
+        seconds(10);
+        assertThat(to.count("iron")).isEqualTo(2);
+        assertThat(to.count("gold")).isEqualTo(1);
+        assertThat(waiting()).isEqualTo(PipeGrid.Waiting.SHORT);
+    }
+
+    @Test
+    void aSetIsGatheredFromSeveralSlots() {
+        Chest from = chest(at(0), 100).with(0, "iron", 1).with(1, "gold", 1).with(2, "iron", 1);
+        Chest to = chest(at(4), 100);
+        row(pull(set(2, 1)), push());
+
+        seconds(2);
+
+        assertThat(to.count("iron")).isEqualTo(2);
+        assertThat(from.count("iron")).isZero();
+    }
+
+    @Test
+    void onePieceNeverCountsForTwoEntries() {
+        Chest from = chest(at(0), 100).with(0, "iron", 1);
+        Chest to = chest(at(4), 100);
+        row(
+                pull(Filter.of(List.of("iron", "#Type=Ore"), false)
+                        .withSetAmount("iron", 1)
+                        .withSetAmount("#Type=Ore", 1)),
+                push());
+
+        seconds(10);
+
+        assertThat(from.count("iron")).isEqualTo(1);
+        assertThat(to.count("iron")).isZero();
+    }
+
+    @Test
+    void anEntryThatTookTheOnlyPieceOfAnotherGivesItBack() {
+        chest(at(0), 100).with(0, "iron", 1).with(1, "gold", 1);
+        Chest to = chest(at(4), 100);
+        row(
+                pull(Filter.of(List.of("#Type=Ore", "iron"), false)
+                        .withSetAmount("#Type=Ore", 1)
+                        .withSetAmount("iron", 1)),
+                push());
+
+        seconds(2);
+
+        assertThat(to.count("iron")).isEqualTo(1);
+        assertThat(to.count("gold")).isEqualTo(1);
+    }
+
+    @Test
+    void theLeaveAmountHoldsForTheWholeSet() {
+        Chest from = chest(at(0), 100).with(0, "iron", 5);
+        Chest to = chest(at(4), 100);
+        row(pull(Filter.of(List.of("iron"), false).withSetAmount("iron", 2).withAmount("iron", 2)), push());
+
+        seconds(30);
+
+        assertThat(from.count("iron")).isEqualTo(3);
+        assertThat(to.count("iron")).isEqualTo(2);
+    }
+
+    @Test
+    void theFillAmountHoldsForTheWholeSet() {
+        Chest from = chest(at(0), 100).with(0, "iron", 100);
+        Chest to = chest(at(4), 100);
+        row(
+                pull(Filter.of(List.of("iron"), false).withSetAmount("iron", 4)),
+                push(Filter.of(List.of("iron"), false).withAmount("iron", 6)));
+
+        seconds(30);
+
+        assertThat(to.count("iron")).isEqualTo(4);
+        assertThat(from.count("iron")).isEqualTo(96);
+        assertThat(waiting()).isEqualTo(PipeGrid.Waiting.NO_ROOM);
+    }
+
+    @Test
+    void aTargetWithoutRoomForAllIsSkipped() {
+        chest(at(0), 100).with(0, "iron", 3);
+        Chest first = chest(at(2).next(Face.DOWN), 1, 5).with(0, "iron", 3);
+        Chest second = chest(at(4), 100);
+        grid.add(at(1), RATE, Access.NOBODY, Map.of(Face.WEST, pull(set(3, 0))));
+        grid.add(at(2), RATE, Access.NOBODY, Map.of(Face.DOWN, push().withPriority(1)));
+        grid.add(at(3), RATE, Access.NOBODY, Map.of(Face.EAST, push()));
+
+        seconds(2);
+
+        assertThat(first.count("iron")).isEqualTo(3);
+        assertThat(second.count("iron")).isEqualTo(3);
+    }
+
+    @Test
+    void whereNoTargetCanTakeAllNothingMoves() {
+        Chest from = chest(at(0), 100).with(0, "iron", 2).with(1, "gold", 2);
+        Chest to = chest(at(4), 1, 100);
+        row(pull(set(2, 2)), push());
+
+        seconds(30);
+
+        assertThat(from.count("iron")).isEqualTo(2);
+        assertThat(from.count("gold")).isEqualTo(2);
+        assertThat(to.count("iron") + to.count("gold")).isZero();
+        assertThat(waiting()).isEqualTo(PipeGrid.Waiting.NO_ROOM);
+    }
+
+    @Test
+    void aTargetThatDoesNotAcceptOnePartGetsNothing() {
+        chest(at(0), 100).with(0, "iron", 2).with(1, "gold", 2);
+        Chest to = chest(at(4), 100);
+        row(pull(set(1, 1)), push(Filter.of(List.of("iron"), false)));
+
+        seconds(10);
+
+        assertThat(to.count("iron")).isZero();
+    }
+
+    @Test
+    void twoFacesOnOneChestSendWholeSetsOnly() {
+        Chest from = chest(at(0), 100).with(0, "iron", 7);
+        chests.put(at(1).next(Face.DOWN), from);
+        Chest to = chest(at(4), 100);
+        grid.add(at(1), RATE, Access.NOBODY, Map.of(Face.WEST, pull(set(3, 0)), Face.DOWN, pull(set(3, 0))));
+        grid.add(at(2), RATE, Access.NOBODY, Map.of());
+        grid.add(at(3), RATE, Access.NOBODY, Map.of(Face.EAST, push()));
+
+        seconds(30);
+
+        assertThat(from.count("iron")).isEqualTo(1);
+        assertThat(to.count("iron")).isEqualTo(6);
+    }
+
+    @Test
+    void twoChestsAreNeverPooledForOneSet() {
+        chest(at(0), 100).with(0, "iron", 2);
+        chest(at(1).next(Face.DOWN), 100).with(0, "gold", 1);
+        Chest to = chest(at(4), 100);
+        grid.add(at(1), RATE, Access.NOBODY, Map.of(Face.WEST, pull(set(2, 1)), Face.DOWN, pull(set(2, 1))));
+        grid.add(at(2), RATE, Access.NOBODY, Map.of());
+        grid.add(at(3), RATE, Access.NOBODY, Map.of(Face.EAST, push()));
+
+        seconds(30);
+
+        assertThat(to.count("iron") + to.count("gold")).isZero();
+    }
+
+    @Test
+    void aBlockThatIsGoneOrRefusedIsLeftAloneAndSaidSo() {
+        Chest from = chest(at(0), 100).with(0, "iron", 2);
+        row(pull(set(2, 0)), push());
+
+        seconds(10);
+        assertThat(from.count("iron")).isEqualTo(2);
+        assertThat(waiting()).isEqualTo(PipeGrid.Waiting.REFUSED);
+
+        Chest to = chest(at(4), 100);
+        chests.remove(at(0));
+        seconds(20);
+        assertThat(to.count("iron")).isZero();
+        assertThat(waiting()).isEqualTo(PipeGrid.Waiting.REFUSED);
+
+        chests.put(at(0), from);
+        seconds(10);
+        assertThat(to.count("iron")).isEqualTo(2);
+    }
+
+    @Test
+    void aSetLargerThanTheRateGoesWholeAndThenTheFaceRests() {
+        chest(at(0), 100).with(0, "iron", 100);
+        Chest to = chest(at(4), 100);
+        row(pull(set(16, 0)), push());
+
+        seconds(1);
+        assertThat(to.count("iron")).isEqualTo(16);
+        assertThat(waiting()).isEqualTo(PipeGrid.Waiting.RESTING);
+        seconds(1);
+        assertThat(to.count("iron")).isEqualTo(16);
+        seconds(1);
+        assertThat(to.count("iron")).isEqualTo(32);
+    }
+
+    @Test
+    void aChangeToTheLineDoesNotEndTheRest() {
+        chest(at(0), 1_000).with(0, "iron", 1_000);
+        Chest to = chest(at(4), 1_000);
+        row(pull(set(80, 0)), push());
+
+        for (int i = 0; i < 9; i++) {
+            seconds(1);
+            grid.add(at(2).next(Face.UP), RATE, Access.NOBODY, Map.of());
+            grid.step(50, this::find);
+            grid.remove(at(2).next(Face.UP));
+        }
+
+        assertThat(to.count("iron")).isEqualTo(80);
+    }
+
+    @Test
+    void aSetOfExactlyTheRateDoesNotRest() {
+        chest(at(0), 100).with(0, "iron", 100);
+        Chest to = chest(at(4), 100);
+        row(pull(set(8, 0)), push());
+
+        seconds(3);
+
+        assertThat(to.count("iron")).isEqualTo(24);
+    }
+
+    @Test
+    void allButTheseSendsAsUsualWhateverSetAmountsAreSaved() {
+        chest(at(0), 100).with(0, "stone", 5);
+        Chest to = chest(at(4), 100);
+        row(pull(set(9, 9).withAllBut(true)), push());
+
+        seconds(3);
+
+        assertThat(to.count("stone")).isEqualTo(5);
+    }
+
+    @Test
+    void setsTakeTurnsBetweenTargets() {
+        chest(at(0), 100).with(0, "iron", 16);
+        Chest up = chest(at(2).next(Face.UP), 100);
+        Chest down = chest(at(2).next(Face.DOWN), 100);
+        grid.add(at(1), RATE, Access.NOBODY, Map.of(Face.WEST, pull(set(4, 0))));
+        grid.add(at(2), RATE, Access.NOBODY, Map.of(Face.UP, push(), Face.DOWN, push()));
+
+        seconds(20);
+
+        assertThat(up.count("iron")).isEqualTo(8);
+        assertThat(down.count("iron")).isEqualTo(8);
     }
 
     private void row(PipeFace from, PipeFace to) {
