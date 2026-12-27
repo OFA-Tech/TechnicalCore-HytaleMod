@@ -1,6 +1,6 @@
 # Components
 
-> **Nothing is released, and no feature has been tried in the game.** What is described here is built and covered
+> **First beta: no feature has been tried in the game.** What is described here is built and covered
 > by automated tests only.
 
 Today the mod has three components: `OwnBlocks` (a `FeatureModule`: our blocks and their settings),

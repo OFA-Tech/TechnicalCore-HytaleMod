@@ -3,8 +3,8 @@
 **TechnicalCore** is a Hytale mod for power, machines and transport. It is also a base for other mods, so machines
 from different mods work together. It is built on [ControlCore](https://github.com/OFA-Tech/ControlCore-HytaleMod).
 
-> **In development. Not released, and not yet tested in game.** The rules are covered by automated tests, but nobody
-> has played with it. There is no download yet. Things may change or not work.
+> **First beta, and not yet tested in game.** The rules are covered by automated tests, but nobody has played with
+> it. Back up your world first. Things may change or not work.
 
 ## Where to start
 

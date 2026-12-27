@@ -9,6 +9,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
@@ -153,7 +154,10 @@ class WikiTest {
         Properties texts = lang();
         List<String> rows = new ArrayList<>();
         try (Stream<Path> files = Files.list(ITEMS)) {
-            for (Path file : files.sorted().toList()) {
+            // Path order ignores case on Windows only, so the order is said here.
+            for (Path file : files.sorted(Comparator.comparing(
+                            (Path path) -> path.getFileName().toString().toUpperCase(java.util.Locale.ROOT)))
+                    .toList()) {
                 String id = file.getFileName().toString().replace(".json", "");
                 JsonObject recipe = JsonParser.parseString(Files.readString(file))
                         .getAsJsonObject()
@@ -259,7 +263,7 @@ class WikiTest {
 
     @Test
     void theHomePageSaysWhereTheModStandsAndNoPageNamesLosAlamos() throws IOException {
-        assertThat(page("Home")).contains("Not released, and not yet tested in game");
+        assertThat(page("Home")).contains("First beta, and not yet tested in game");
         for (Path file : pages()) {
             assertThat(Files.readString(file).toLowerCase(java.util.Locale.ROOT))
                     .as(file.toString())

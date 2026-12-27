@@ -1,6 +1,6 @@
 # Architecture
 
-> **Nothing is released, and no feature has been tried in the game.** What is described here is built and covered
+> **First beta: no feature has been tried in the game.** What is described here is built and covered
 > by automated tests only.
 
 Goal: your features never import Hytale or another mod. Everything external is reached through an

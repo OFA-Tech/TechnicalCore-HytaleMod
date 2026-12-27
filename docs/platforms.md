@@ -1,6 +1,6 @@
 # Platforms
 
-> **Nothing is released, and no feature has been tried in the game.** What is described here is built and covered
+> **First beta: no feature has been tried in the game.** What is described here is built and covered
 > by automated tests only.
 
 `infrastructure/platforms/` contains one translation module per external system:
