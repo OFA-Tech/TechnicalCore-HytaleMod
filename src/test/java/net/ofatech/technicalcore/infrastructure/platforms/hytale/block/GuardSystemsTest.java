@@ -9,6 +9,7 @@ import net.ofatech.technicalcore.domain.machine.Access;
 import net.ofatech.technicalcore.domain.model.PlayerId;
 import net.ofatech.technicalcore.domain.ports.game.Permissions;
 import net.ofatech.technicalcore.domain.result.Error;
+import net.ofatech.technicalcore.fakes.RecordingLog;
 import org.junit.jupiter.api.Test;
 
 /** The rule our break, damage and place systems go by. The systems themselves need the game. */
@@ -76,5 +77,58 @@ class GuardSystemsTest {
 
         assertThat(refuses(open, stranger)).isFalse();
         assertThat(refuses(open, null)).isFalse();
+    }
+
+    @Test
+    void liquidRefusesAdminsActorlessDamageAndPlacementBeforeLearningThePlacer() {
+        List<String> placement = new ArrayList<>();
+        assertThat(GuardSystems.allowed(Access.NOBODY, admin, permissions, ADMIN, () -> false)
+                        .isFailure())
+                .isTrue();
+        assertThat(GuardSystems.allowed(Access.NOBODY, null, permissions, ADMIN, () -> false)
+                        .isFailure())
+                .isTrue();
+        GuardSystems.placing(
+                GuardSystems.allowed(Access.NOBODY, owner, permissions, ADMIN, () -> false)
+                        .isFailure(),
+                owner,
+                () -> placement.add("cancelled"),
+                player -> placement.add("learnt"));
+        assertThat(placement).containsExactly("cancelled");
+    }
+
+    @Test
+    void exceptionsReadingPossibleMainRefuseEvenAnAdmin() {
+        assertThat(GuardSystems.allowed(Access.NOBODY, admin, permissions, ADMIN, () -> {
+                            throw new IllegalStateException("unreadable main");
+                        })
+                        .isFailure())
+                .isTrue();
+    }
+
+    @Test
+    void failedTankReadsLogOncePerCauseWithoutRefusingOtherReads() {
+        var log = new RecordingLog();
+        var logger = GuardSystems.tankFailures(log);
+        assertThat(GuardSystems.tankAllows(
+                        () -> {
+                            throw new IllegalStateException("read failed at 42");
+                        },
+                        logger))
+                .isFalse();
+        assertThat(GuardSystems.tankAllows(
+                        () -> {
+                            throw new IllegalStateException("read failed at 56");
+                        },
+                        logger))
+                .isFalse();
+        assertThat(GuardSystems.tankAllows(
+                        () -> {
+                            throw new IllegalArgumentException("bad block data");
+                        },
+                        logger))
+                .isFalse();
+        assertThat(GuardSystems.tankAllows(() -> true, logger)).isTrue();
+        assertThat(log.lines).hasSize(2);
     }
 }

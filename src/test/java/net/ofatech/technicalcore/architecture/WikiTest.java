@@ -45,6 +45,7 @@ class WikiTest {
             Map.entry("Tool_Pickaxe_Iron", "Iron Pickaxe"),
             Map.entry("Bench_Furnace", "Furnace"),
             Map.entry("TechnicalCore_Firebox", "Firebox"),
+            Map.entry("TechnicalCore_Tank", "Tank"),
             Map.entry("Wood_Trunk", "Wood Trunk"),
             Map.entry("Rock_Stone_Cobble", "Cobblestone"),
             Map.entry("Ingredient_Bar_Bronze", "Bronze Bar"));

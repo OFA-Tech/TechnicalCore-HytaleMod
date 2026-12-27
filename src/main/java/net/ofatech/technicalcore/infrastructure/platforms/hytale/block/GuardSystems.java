@@ -8,6 +8,7 @@ import com.hypixel.hytale.component.Store;
 import com.hypixel.hytale.component.query.Query;
 import com.hypixel.hytale.component.system.EntityEventSystem;
 import com.hypixel.hytale.component.system.WorldEventSystem;
+import com.hypixel.hytale.server.core.asset.type.blocktype.config.BlockType;
 import com.hypixel.hytale.server.core.event.events.ecs.BreakBlockEvent;
 import com.hypixel.hytale.server.core.event.events.ecs.DamageBlockEvent;
 import com.hypixel.hytale.server.core.event.events.ecs.PlaceBlockEvent;
@@ -17,12 +18,16 @@ import com.hypixel.hytale.server.core.universe.Universe;
 import com.hypixel.hytale.server.core.universe.world.storage.ChunkGrid;
 import com.hypixel.hytale.server.core.universe.world.storage.ChunkStore;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiConsumer;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.machine.Access;
 import net.ofatech.technicalcore.domain.model.PlayerId;
 import net.ofatech.technicalcore.domain.ports.game.Permissions;
+import net.ofatech.technicalcore.domain.ports.system.Log;
 import net.ofatech.technicalcore.domain.result.Error;
 import net.ofatech.technicalcore.domain.result.Result;
 import net.ofatech.technicalcore.infrastructure.platforms.hytale.mapping.Messages;
@@ -35,6 +40,44 @@ final class GuardSystems {
 
     static Result<Void> allowed(Access access, PlayerId player, Permissions permissions, String adminPermission) {
         return access.breakBlock(player, player != null && permissions.has(player, adminPermission));
+    }
+
+    static Result<Void> allowed(
+            Access access, PlayerId player, Permissions permissions, String adminPermission, BooleanSupplier tank) {
+        return allowed(access, player, permissions, adminPermission, tank, error -> {});
+    }
+
+    static Result<Void> allowed(
+            Access access,
+            PlayerId player,
+            Permissions permissions,
+            String adminPermission,
+            BooleanSupplier tank,
+            Consumer<Throwable> failed) {
+        return tankAllows(tank, failed)
+                ? allowed(access, player, permissions, adminPermission)
+                : Result.failure(Error.conflict(
+                        "Machine.BigTankProtected", "Drain the big tank first, or wait for its area and data to load"));
+    }
+
+    static boolean tankAllows(BooleanSupplier tank, Consumer<Throwable> failed) {
+        try {
+            return tank.getAsBoolean();
+        } catch (Exception | LinkageError e) {
+            failed.accept(e);
+            return false;
+        }
+    }
+
+    static Consumer<Throwable> tankFailures(Log log) {
+        Set<String> seen = ConcurrentHashMap.newKeySet();
+        return error -> {
+            String cause = error.getClass().getName() + ": "
+                    + String.valueOf(error.getMessage()).replaceAll("\\d+", "#");
+            if (seen.add(cause)) {
+                log.error("Refused a block change: could not read the big tank protection", error);
+            }
+        };
     }
 
     /** @param tell only for a player who was refused */
@@ -55,12 +98,20 @@ final class GuardSystems {
     }
 
     /** Asks the rule of the block itself. */
-    record Guard(ResourceType<ChunkStore, WorldBlocks> worldBlocks, Permissions permissions, String adminPermission) {
+    record Guard(
+            ResourceType<ChunkStore, WorldBlocks> worldBlocks,
+            Permissions permissions,
+            String adminPermission,
+            Consumer<Throwable> failed) {
 
         /** @param player who does it, or null if it is no player */
         boolean refuses(Store<EntityStore> store, ChunkGrid grid, Vector3i at, PlayerId player) {
-            Result<Void> allowed =
-                    allowed(grid(store, grid).blocks().access(position(at)), player, permissions, adminPermission);
+            return refuses(grid(store, grid), position(at), player);
+        }
+
+        boolean refuses(WorldBlocks.Grid grid, BlockPos at, PlayerId player) {
+            Result<Void> allowed = allowed(
+                    grid.blocks().access(at), player, permissions, adminPermission, () -> mayChange(grid, at), failed);
             return GuardSystems.refuses(allowed, player, Guard::tell);
         }
 
@@ -79,6 +130,10 @@ final class GuardSystems {
                     .getResource(worldBlocks)
                     .grid(grid);
         }
+    }
+
+    static boolean mayChange(WorldBlocks.Grid grid, BlockPos at) {
+        return grid.blocks().bigTankMayChange(at, pos -> HytaleBlockChanger.tankCell(grid.chunks(), pos));
     }
 
     static final class Breaking extends EntityEventSystem<EntityStore, BreakBlockEvent> {
@@ -180,12 +235,21 @@ final class GuardSystems {
                 CommandBuffer<EntityStore> buffer,
                 PlaceBlockEvent event) {
             PlayerId player = player(chunk, index);
+            BlockPos target = position(event.getTargetBlock());
+            WorldBlocks.Grid grid = guard.grid(store, event.getChunkGrid());
+            var held = event.getItemInHand();
+            String id = held == null ? null : held.getItem().getBlockId();
+            var type = id == null ? null : BlockType.getAssetMap().getAsset(id);
+            boolean refused = guard.refuses(grid, target, player);
+            if (!refused && type != null) {
+                refused = HytaleBlockChanger.cells(
+                                target, type, event.getRotation().index())
+                        .stream()
+                        .filter(at -> !at.equals(target))
+                        .anyMatch(at -> guard.refuses(grid, at, player));
+            }
             GuardSystems.placing(
-                    guard.refuses(store, event.getChunkGrid(), event.getTargetBlock(), player),
-                    player,
-                    () -> event.setCancelled(true),
-                    placer ->
-                            guard.grid(store, event.getChunkGrid()).placing(position(event.getTargetBlock()), placer));
+                    refused, player, () -> event.setCancelled(true), placer -> grid.placing(target, placer));
         }
     }
 

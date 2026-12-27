@@ -2,6 +2,7 @@ package net.ofatech.technicalcore.domain.liquid;
 
 import java.util.List;
 import java.util.Map;
+import java.util.function.Predicate;
 import java.util.function.ToLongFunction;
 import net.ofatech.technicalcore.domain.guard.DomainException;
 import net.ofatech.technicalcore.domain.guard.Guard;
@@ -22,9 +23,13 @@ public record BigTankSave(TankData contents, long completed) {
 
     /** Creates the main's live store on load; a saved amount can exceed today's capacity. */
     public Tank tank(long capacity, ToLongFunction<String> energyValue) {
+        return tank(capacity, energyValue, content -> true);
+    }
+
+    public Tank tank(long capacity, ToLongFunction<String> energyValue, Predicate<String> takes) {
         Guard.inRange(capacity, 1, TankData.MOST, "capacity");
         long worth = contents.content() == null ? 0 : energyValue.applyAsLong(contents.content());
-        return new Tank(ContentKind.LIQUIDS, capacity, contents.priced(worth));
+        return new Tank(ContentKind.LIQUIDS, capacity, contents.priced(worth), takes);
     }
 
     private void write(Map<String, Object> values) {

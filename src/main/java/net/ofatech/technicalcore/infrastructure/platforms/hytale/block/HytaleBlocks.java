@@ -128,7 +128,9 @@ public final class HytaleBlocks {
         plugin.getCodecRegistry(Interaction.CODEC)
                 .register(WrenchInteraction.TYPE, WrenchInteraction.class, WrenchInteraction.CODEC);
 
-        var guard = new GuardSystems.Guard(worldBlocks, permissions, adminPermission);
+        var tankFailures = GuardSystems.tankFailures(log);
+        var guard = new GuardSystems.Guard(worldBlocks, permissions, adminPermission, tankFailures);
+        var tankChanges = HytaleBlockChanger.guardTanks(ControlCoreApi.get().blockChanges(), worldBlocks, tankFailures);
         var entities = plugin.getEntityStoreRegistry();
         entities.registerSystem(new GuardSystems.Breaking(guard));
         entities.registerSystem(new GuardSystems.Damaging(guard));
@@ -139,6 +141,7 @@ public final class HytaleBlocks {
         // Right before Hytale stops the worlds, which is the last moment a change is still saved.
         plugin.getEventRegistry().register((short) (ShutdownEvent.SHUTDOWN_WORLDS - 1), ShutdownEvent.class, event -> {
             claimEvents.close();
+            tankChanges.close();
             for (var world : Universe.get().getWorlds().values()) {
                 try {
                     CompletableFuture.runAsync(

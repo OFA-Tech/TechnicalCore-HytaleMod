@@ -1,0 +1,33 @@
+{
+  "TranslationProperties": {
+    "Name": "technicalcore.items.TechnicalCore_Big_Tank_Casing.name",
+    "Description": "technicalcore.items.TechnicalCore_Big_Tank_Casing.description"
+  },
+  "MaxStack": 50,
+  "Icon": "Icons/ItemsGenerated/Metal_Copper_Pipe_Chimney.png",
+  "Categories": ["Blocks.Metal"],
+  "PlayerAnimationsId": "Block",
+  "BlockType": {
+    "Material": "Solid",
+    "DrawType": "Model",
+    "Opacity": "Transparent",
+    "CustomModel": "Blocks/TechnicalCore/Big_Tank_Casing.blockymodel",
+    "CustomModelTexture": [{"Texture": "BlockTextures/Metal_Copper_Smooth.png", "Weight": 1}],
+    "HitboxType": "Full",
+    "Gathering": {"Breaking": {"GatherType": "Rocks", "DropList": "Empty"}},
+    "BlockParticleSetId": "Metal",
+    "BlockSoundSetId": "Metal",
+    "PhysicalMaterialId": "Metal",
+    "BlockEntity": {
+      "Components": {
+        "TechnicalCoreBlock": {"Kind": "BigTankCasing", "Type": "technicalcore:big_tank_casing"}
+      }
+    }
+  },
+  "Recipe": {
+    "Input": [{"ItemId": "Ingredient_Bar_Copper", "Quantity": 1}],
+    "OutputQuantity": 1,
+    "BenchRequirement": [{"Type": "Crafting", "Id": "Workbench", "Categories": ["Workbench_Crafting"]}],
+    "TimeSeconds": 1
+  }
+}

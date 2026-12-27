@@ -6,6 +6,8 @@ All are crafted at the Workbench. *Not yet tested in game.*
 |---|---|---|
 | Alloy Smelter | 2 Furnace, 6 Copper Bar, 2 Iron Bar | 1 |
 | Battery | 6 Copper Bar, 4 Iron Bar | 1 |
+| Big Tank | 1 Tank | 1 |
+| Big Tank Casing | 1 Copper Bar | 1 |
 | Block Breaker | 1 Iron Pickaxe, 4 Copper Bar, 4 Iron Bar | 1 |
 | Block Placer | 1 Iron Bar, 4 Copper Bar, 4 Iron Bar | 1 |
 | Boiler | 4 Copper Bar, 10 Iron Bar | 1 |
@@ -50,6 +52,9 @@ All are crafted at the Workbench. *Not yet tested in game.*
 | Wrench | 3 Iron Bar, 1 Stick | 1 |
 
 The Chance Upgrade has no recipe yet: no recipe of TechnicalCore leaves a result to chance.
+
+Craft the Big Tank from an empty, plain Tank. An empty Tank with saved settings also does not match the workbench
+ingredient (read in Hytale 0.8.3, not seen in game). The complete shape takes seven Big Tank Casings.
 
 ## Radiation Medicine
 

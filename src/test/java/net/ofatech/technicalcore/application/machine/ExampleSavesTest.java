@@ -126,6 +126,7 @@ class ExampleSavesTest {
     private static SavedData seed(BlockKind kind, String type) {
         String name = type.substring(type.indexOf(':') + 1);
         return switch (kind) {
+            case BIG_TANK, BIG_TANK_CASING -> null;
             case STORE, USER, DIGGER -> MachineFormats.BATTERY.write(new MachineBlock<>(type, OWNED, 1_234L));
             case SIGNAL ->
                 type.equals("technicalcore:stock_sensor")

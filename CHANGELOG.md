@@ -4,6 +4,8 @@
 
 ### Added
 
+- A 2×2×2 Big Tank holds one liquid with eight times the ordinary tank capacity, up to the save limit. It fills only when complete and drains through the main block even when incomplete. Normal break, damage and placement guards refuse changes to filled tanks and their casings. The new blocks and recipes have not been tried in game.
+
 - World mods can mark open space and space stations as always-day through `SunStrength.alwaysDay`. Solar panels
   there ignore night on the clock, but still need clear sky and give nothing at zero sun strength. Not tested in game.
 - A sorter moves items from chests touching it to chests within 8 blocks that already hold the same item, with no

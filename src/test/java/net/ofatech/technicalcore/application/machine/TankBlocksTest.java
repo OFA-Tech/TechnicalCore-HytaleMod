@@ -559,7 +559,7 @@ class TankBlocksTest {
         }
     }
 
-    private static final class Pocket implements Purse<String> {
+    static final class Pocket implements Purse<String> {
         private final List<String> items = new ArrayList<>();
 
         @Override

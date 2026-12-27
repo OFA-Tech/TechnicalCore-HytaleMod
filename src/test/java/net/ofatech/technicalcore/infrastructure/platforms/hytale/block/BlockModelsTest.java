@@ -22,6 +22,8 @@ class BlockModelsTest {
 
     /** What we use of Hytale's own files, each looked up in the 0.8.3 Assets.zip. A new one is looked up first. */
     private static final Set<String> HYTALE = Set.of(
+            "Icons/ItemsGenerated/Metal_Zinc_Pipe_Large_Mouthpiece.png",
+            "Icons/ItemsGenerated/Metal_Copper_Pipe_Chimney.png",
             "Icons/ItemsGenerated/Rubble_Aqua.png",
             "Icons/ItemsGenerated/Rubble_Basalt.png",
             "Icons/ItemsGenerated/Rubble_Calcite.png",

@@ -1,23 +1,29 @@
 package net.ofatech.technicalcore.infrastructure.platforms.hytale.block;
 
+import com.hypixel.hytale.component.ResourceType;
 import com.hypixel.hytale.math.util.ChunkUtil;
 import com.hypixel.hytale.server.core.asset.type.blockhitbox.BlockBoundingBoxes;
 import com.hypixel.hytale.server.core.asset.type.blocktype.config.BlockType;
 import com.hypixel.hytale.server.core.asset.type.item.config.Item;
 import com.hypixel.hytale.server.core.inventory.ItemStack;
+import com.hypixel.hytale.server.core.universe.Universe;
 import com.hypixel.hytale.server.core.universe.world.World;
 import com.hypixel.hytale.server.core.universe.world.chunk.section.BlockComponentSection;
 import com.hypixel.hytale.server.core.universe.world.chunk.section.BlockSection;
 import com.hypixel.hytale.server.core.universe.world.storage.ChunkGrid;
+import com.hypixel.hytale.server.core.universe.world.storage.ChunkStore;
 import com.hypixel.hytale.server.core.util.FillerBlockUtil;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Consumer;
 import net.ofatech.controlcore.api.BlockBreak;
 import net.ofatech.controlcore.api.BlockChangesApi;
 import net.ofatech.controlcore.api.ClaimsApi;
+import net.ofatech.controlcore.domain.event.Subscription;
 import net.ofatech.controlcore.domain.model.block.BlockActor;
+import net.ofatech.controlcore.domain.model.block.BlockChange;
 import net.ofatech.controlcore.domain.model.block.BlockDrop;
 import net.ofatech.controlcore.domain.model.block.BlockSpot;
 import net.ofatech.controlcore.domain.model.claim.ChunkSpot;
@@ -35,6 +41,67 @@ import net.ofatech.technicalcore.domain.structure.Site;
  * Our only way to change a block of the world. Every change goes through ControlCore, which asks claims and other mods.
  */
 final class HytaleBlockChanger implements BlockChanger<ItemStack> {
+
+    static Subscription guardTanks(
+            BlockChangesApi changes, ResourceType<ChunkStore, WorldBlocks> worldBlocks, Consumer<Throwable> failed) {
+        return changes.guard("technicalcore", change -> {
+            if (change.kind() == BlockChange.Kind.BREAK && !isTankPart(change.blockId())) {
+                return true;
+            }
+            return GuardSystems.tankAllows(
+                    () -> {
+                        World world = Universe.get().getWorld(change.at().world());
+                        if (world == null || !world.isInThread()) {
+                            throw new IllegalStateException("The block change has no readable world thread");
+                        }
+                        var chunks = world.getChunkStore();
+                        return allowsTankChange(
+                                        chunks, worldBlocks, change.at(), change.kind() == BlockChange.Kind.BREAK)
+                                && change.cells().stream()
+                                        .filter(cell -> !cell.equals(change.at()))
+                                        .allMatch(cell -> allowsTankChange(chunks, worldBlocks, cell, false));
+                    },
+                    failed);
+        });
+    }
+
+    private static boolean allowsTankChange(
+            ChunkStore chunks, ResourceType<ChunkStore, WorldBlocks> worldBlocks, BlockSpot spot, boolean knownTank) {
+        BlockPos at = new BlockPos(spot.x(), spot.y(), spot.z());
+        Site.Cell cell = tankCell(chunks, at);
+        if (cell == null) {
+            return !knownTank;
+        }
+        if (!isTankPart(cell.block())) {
+            return true;
+        }
+        var blocks = chunks.getStore().getResource(worldBlocks).grid(chunks).blocks();
+        return blocks.bigTankMayChange(at, pos -> pos.equals(at) ? cell : tankCell(chunks, pos));
+    }
+
+    private static boolean isTankPart(String id) {
+        return "TechnicalCore_Big_Tank".equals(id) || "TechnicalCore_Big_Tank_Casing".equals(id);
+    }
+
+    static Site.Cell tankCell(ChunkGrid grid, BlockPos at) {
+        if (!grid.canContainSection(
+                ChunkUtil.chunkCoordinate(at.x()),
+                ChunkUtil.chunkCoordinate(at.y()),
+                ChunkUtil.chunkCoordinate(at.z()))) {
+            return new Site.Cell(Pattern.AIR, at, Set.of(at));
+        }
+        BlockSection section = BlockContainer.section(grid, at);
+        if (section == null) {
+            return null;
+        }
+        int index = section.get(at.x(), at.y(), at.z());
+        BlockType type =
+                index == BlockType.EMPTY_ID ? null : BlockType.getAssetMap().getAsset(index);
+        if (type == null && index != BlockType.EMPTY_ID) {
+            return null;
+        }
+        return new Site.Cell(type == null ? Pattern.AIR : type.getId(), at, Set.of(at));
+    }
 
     private final World world;
     private final BlockChangesApi changes;
@@ -289,7 +356,7 @@ final class HytaleBlockChanger implements BlockChanger<ItemStack> {
         return BlockType.getAssetMap().getAsset(section.get(at.x(), at.y(), at.z()));
     }
 
-    private static Set<BlockPos> cells(BlockPos at, BlockType type, int rotation) {
+    static Set<BlockPos> cells(BlockPos at, BlockType type, int rotation) {
         BlockBoundingBoxes boxes = BlockBoundingBoxes.getAssetMap().getAsset(type.getHitboxTypeIndex());
         if (boxes == null) {
             return Set.of(at);

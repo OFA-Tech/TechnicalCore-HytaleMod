@@ -37,6 +37,7 @@ import net.ofatech.technicalcore.domain.signal.SignalType;
 /** The blocks we ship. They use the same lists as any addon. The storage crate has no rules, so it needs no entry. */
 @AutoService(FeatureModule.class)
 public final class OwnBlocks implements FeatureModule {
+    static final String TANK = "technicalcore:tank";
 
     public static final String MOD = "technicalcore";
 
@@ -356,8 +357,7 @@ public final class OwnBlocks implements FeatureModule {
         added.add(content(ContentKind.ITEMS, "items", "", 1));
         added.add(content(ContentKind.LIQUIDS, "liquids", "L", 1_000));
         added.add(content(ContentKind.GASES, "gases", "kg", 1_000));
-        added.add(
-                lists.tanks().add(MOD, MOD + ":tank", 0, () -> TankType.of(ContentKind.LIQUIDS, tankLitres * 1_000L)));
+        added.add(lists.tanks().add(MOD, TANK, 0, () -> TankType.of(ContentKind.LIQUIDS, tankLitres * 1_000L)));
         added.add(lists.upgrades()
                 .add(MOD, MOD + ":speed", 0, () -> UpgradeType.of("TechnicalCore_Upgrade_Speed", speedPercent)));
         added.add(upgrade("energy", "Energy", UpgradeType.ENERGY, -energyPercent));

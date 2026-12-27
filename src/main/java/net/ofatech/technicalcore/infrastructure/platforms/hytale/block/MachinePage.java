@@ -789,7 +789,7 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
 
     /** A tank shows its liquid in place of energy, a boiler and a steam engine show theirs below it. */
     private void drawContents(UICommandBuilder commands, Readout now) {
-        boolean tank = now.kind() == BlockKind.TANK && now.contents() != null;
+        boolean tank = (now.kind() == BlockKind.TANK || now.kind() == BlockKind.BIG_TANK) && now.contents() != null;
         for (String energy : List.of("#Energy", "#Power")) {
             commands.set(energy + ".Visible", !tank);
         }

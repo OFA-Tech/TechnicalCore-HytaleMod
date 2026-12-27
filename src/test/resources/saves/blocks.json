@@ -1,4 +1,23 @@
 {
+  "technicalcore:big_tank": {
+    "values": {
+      "Amount": 4000,
+      "Completed": 1234,
+      "Content": "sciencecore:water",
+      "Owner": "00000000-0000-0001-0000-000000000002",
+      "Private": false,
+      "Type": "technicalcore:big_tank"
+    },
+    "version": 1
+  },
+  "technicalcore:big_tank_casing": {
+    "values": {
+      "Owner": "00000000-0000-0001-0000-000000000002",
+      "Private": false,
+      "Type": "technicalcore:big_tank_casing"
+    },
+    "version": 1
+  },
   "technicalcore:alloy_smelter": {
     "values": {
       "Energy": 900,

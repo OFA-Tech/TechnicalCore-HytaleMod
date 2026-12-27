@@ -53,6 +53,7 @@ class HoldingBlocksTest {
      * A pipe moves within one step. */
     private static final List<String> HOLDS_NOTHING = List.of(
             "battery",
+            "big_tank_casing",
             "cable",
             "collector",
             "converter",
@@ -128,6 +129,8 @@ class HoldingBlocksTest {
                     .toList();
             List<String> listed = new ArrayList<>(HOLDS_NOTHING);
             Stream.of(Holder.values()).forEach(holder -> listed.add(holder.name()));
+            // BigTankBlocksTest checks its guarded removal and reload; the filled drop is deferred.
+            listed.add("big_tank");
 
             assertThat(ours).containsExactlyInAnyOrderElementsOf(listed);
         }

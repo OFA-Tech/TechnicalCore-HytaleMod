@@ -68,7 +68,7 @@ public record Pattern(List<Part> parts) implements Shape {
         return found.check();
     }
 
-    private static BlockPos place(BlockPos main, Face facing, Offset at) {
+    public static BlockPos place(BlockPos main, Face facing, Offset at) {
         return new BlockPos(
                 main.x() + at.right() * facing.z() - at.back() * facing.x(),
                 main.y() + at.up(),

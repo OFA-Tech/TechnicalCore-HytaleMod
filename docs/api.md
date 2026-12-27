@@ -562,6 +562,24 @@ api.pipes().add("mymod", "mymod:gas_pipe", 0, () -> PipeType.carrying(ContentKin
   container of another. Ours moves items, liquids and gases.
 - Buckets work only with liquid tanks.
 
+### Big Tank
+
+`technicalcore:big_tank` (`TechnicalCore_Big_Tank`) stores one liquid in its main block. It takes seven
+`technicalcore:big_tank_casing` (`TechnicalCore_Big_Tank_Casing`) blocks placed by the main's owner. The fixed
+2×2×2 pattern turns with the main; it checks the owner's build rights and does not load chunks. Filling requires
+a complete shape. Pipes and buckets can drain through the loaded main even when the shape is incomplete, subject
+to the usual tank use rights. All main faces share a single store, set to eight ordinary tank capacities up to
+`TankData.MOST`. Casings have no inventory, screen or port. Ordinary tank saves and items are unchanged.
+
+Supported break, damage and placement guards refuse to change the main or a casing needed by a possible tank
+with liquid. An unreadable possible main also causes refusal, including for admins. This is checked against live
+amounts regardless of the shape's current state or which positions it holds. Hytale 0.8.3's actorless damage
+(including the explosion path) and metadata-sensitive recipe matching were read in code and checked against the
+installed jar where applicable; they have not been seen in game. Direct block writes can bypass the guards.
+ControlCore asks before a break is prepared and does not ask again at finish, as read in ControlCore 0.27.
+ControlCore 0.27 also refuses machine breaks of stateful blocks before calling guards, even if the tank is empty.
+Confirmed admin emptying of unreadable tanks and the filled-item drop for forced removals are pending.
+
 ### Energy in a content
 
 A content that carries energy, such as steam, has one value in joules for each counted unit:

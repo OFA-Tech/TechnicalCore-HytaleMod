@@ -23,5 +23,7 @@ public enum BlockKind {
     COLLECTOR,
 
     /** A block that moves items from touching chests to nearby chests holding the same item, with no power. */
-    SORTER
+    SORTER,
+    BIG_TANK,
+    BIG_TANK_CASING
 }

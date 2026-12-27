@@ -23,3 +23,12 @@ its liquid to a filter.
 - Chests have no owner. A pipe at the edge of protected land can empty one inside it if your protection mod does not
   answer for pipes.
 - There is no gas tank block yet. Gases move through pipes between blocks that other mods add.
+
+## Big Tank
+
+Make a 2×2×2 cube with the main block in the bottom corner and seven casings extending behind and to the right of
+its front. The same player must place them all. The main is the only screen, bucket and pipe connection; by default
+it holds 128,000 L of one liquid. Adjacent tanks do not merge.
+
+The main can still drain an incomplete tank, but will only accept liquid when the cube is complete. Drain the tank
+before breaking any of its blocks. At a chunk edge, a casing may be protected until the possible main loads.

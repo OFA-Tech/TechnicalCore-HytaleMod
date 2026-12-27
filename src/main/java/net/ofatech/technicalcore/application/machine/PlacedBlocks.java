@@ -51,6 +51,8 @@ import net.ofatech.technicalcore.domain.guard.DomainException;
 import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.line.Face;
 import net.ofatech.technicalcore.domain.line.Line;
+import net.ofatech.technicalcore.domain.liquid.BigTankBreak;
+import net.ofatech.technicalcore.domain.liquid.BigTankSave;
 import net.ofatech.technicalcore.domain.liquid.Bucket;
 import net.ofatech.technicalcore.domain.liquid.ContentAmount;
 import net.ofatech.technicalcore.domain.liquid.Contents;
@@ -138,6 +140,7 @@ import net.ofatech.technicalcore.domain.signal.Wiring;
 import net.ofatech.technicalcore.domain.structure.Check;
 import net.ofatech.technicalcore.domain.structure.Ground;
 import net.ofatech.technicalcore.domain.structure.Holdings;
+import net.ofatech.technicalcore.domain.structure.Offset;
 import net.ofatech.technicalcore.domain.structure.Pattern;
 import net.ofatech.technicalcore.domain.structure.Shape;
 import net.ofatech.technicalcore.domain.structure.Site;
@@ -1358,6 +1361,167 @@ public final class PlacedBlocks<S> {
     }
 
     private long ticks;
+
+    private static final String BIG_TANK_ASSET = "TechnicalCore_Big_Tank";
+    private static final String CASING_ASSET = "TechnicalCore_Big_Tank_Casing";
+    private static final Pattern BIG_TANK_SHAPE = new Pattern(List.of(
+            casingAt(1, 0, 0),
+            casingAt(0, 0, 1),
+            casingAt(1, 0, 1),
+            casingAt(0, 1, 0),
+            casingAt(1, 1, 0),
+            casingAt(0, 1, 1),
+            casingAt(1, 1, 1)));
+    private static final SaveFormat<MachineBlock<Integer>> CASING_SAVE =
+            MachineFormats.unreleased(List.of(), (data, values) -> {}, values -> 0);
+    private static final BigTankSave EMPTY_BIG_TANK = new BigTankSave(TankData.EMPTY, 0);
+
+    private static net.ofatech.technicalcore.domain.structure.Part casingAt(int right, int up, int back) {
+        return new net.ofatech.technicalcore.domain.structure.Part(new Offset(right, up, back), Set.of(CASING_ASSET));
+    }
+
+    private static Face bigTankFacing(Block<?> main) {
+        return main.facing == null ? Face.WEST : main.facing;
+    }
+
+    private final class BigTankBody implements Body<S> {
+        private final BlockPos pos;
+        private final String type;
+        private final Tank tank;
+        private long since;
+
+        private BigTankBody(BlockPos pos, String type, BigTankSave saved, long ordinaryCapacity) {
+            this.pos = pos;
+            this.type = type;
+            this.since = saved.completed();
+            long capacity = Math.min(ordinaryCapacity, TankData.MOST / 8) * 8;
+            tank = saved.tank(capacity, lists::energyValue, liquid -> shape().state() == Check.State.COMPLETE);
+            holdings.seen(since);
+        }
+
+        private Check shape() {
+            Block<S> main = blocks.get(pos);
+            Ground ground = main.host.ground();
+            if (ground == null) {
+                return new Check(Check.State.CANNOT_TELL, Set.of(), List.of(), List.of(pos));
+            }
+            PlayerId owner = main.access.owner();
+            Site site = site(ground, owner, pos, since);
+            return BIG_TANK_SHAPE.check(pos, bigTankFacing(main), new Site() {
+                @Override
+                public Cell cell(BlockPos at) {
+                    Cell cell = site.cell(at);
+                    if (cell == null || !CASING_ASSET.equals(cell.block())) {
+                        return cell;
+                    }
+                    Block<S> casing = blocks.get(at);
+                    if (casing == null) {
+                        return null;
+                    }
+                    return casing.body instanceof TankCasing<?> && owner != null && owner.equals(casing.access.owner())
+                            ? cell
+                            : new Cell(Pattern.AIR, at, Set.of(at));
+                }
+
+                @Override
+                public boolean taken(BlockPos at) {
+                    return site.taken(at);
+                }
+
+                @Override
+                public Land land(BlockPos at) {
+                    return site.land(at);
+                }
+            });
+        }
+
+        @Override
+        public boolean step(Step step) {
+            long before = since;
+            settle(shape());
+            return before != since;
+        }
+
+        private void settle(Check checked) {
+            since = holdings.settle(pos, since, checked, System.currentTimeMillis());
+        }
+
+        @Override
+        public Container beside(FaceMode mode, Container found) {
+            return tank;
+        }
+
+        @Override
+        public Tank bucketTank() {
+            return tank;
+        }
+
+        @Override
+        public Readout readout(Access access, Set<Face> closed) {
+            Check shape = shape();
+            String reason = switch (shape.state()) {
+                case COMPLETE -> "";
+                case NOT_COMPLETE -> "technicalcore.ui.bigTankIncomplete";
+                case CANNOT_TELL -> "technicalcore.ui.bigTankUnknown";
+            };
+            return Readout.simple(
+                            BlockKind.BIG_TANK,
+                            type,
+                            access,
+                            closed,
+                            shape.state() == Check.State.COMPLETE ? Readout.State.READY : Readout.State.IDLE,
+                            0,
+                            0,
+                            0)
+                    .withReason(reason)
+                    .withContents(contents(tank.cargo(), tank.data(), tank.capacity()))
+                    .withWrong(shape.wrong());
+        }
+
+        @Override
+        public SavedData data(Access access, Set<Face> closed) {
+            return BigTankSave.FORMAT.write(
+                    new MachineBlock<>(type, access, closed, new BigTankSave(tank.data(), since)));
+        }
+
+        @Override
+        public Removed<S> breakUp(BlockPos pos) {
+            // The dedicated filled-item handoff on forced removal is a separate step.
+            return new Removed<>(List.of(), Optional.empty(), 0);
+        }
+
+        @Override
+        public boolean empty() {
+            return tank.data().amount() == 0;
+        }
+    }
+
+    private record TankCasing<S>(String type) implements Body<S> {
+        @Override
+        public Container beside(FaceMode mode, Container found) {
+            return null;
+        }
+
+        @Override
+        public SavedData data(Access access, Set<Face> closed) {
+            return CASING_SAVE.write(new MachineBlock<>(type, access, 0));
+        }
+
+        @Override
+        public Readout readout(Access access, Set<Face> closed) {
+            return Readout.simple(BlockKind.BIG_TANK_CASING, type, access, closed, Readout.State.READY, 0, 0, 0);
+        }
+
+        @Override
+        public Removed<S> breakUp(BlockPos pos) {
+            return new Removed<>(List.of(), Optional.empty(), 0);
+        }
+
+        @Override
+        public boolean empty() {
+            return true;
+        }
+    }
 
     /** See {@code MachineBody.hold}. */
     private static final int HOLD_MILLIS = 60_000;
@@ -2899,6 +3063,8 @@ public final class PlacedBlocks<S> {
                     case CONVERTER -> converter(pos, type, saved, facing, host);
                     case PIPE -> pipe(pos, type, saved, host);
                     case TANK -> tank(pos, type, saved, host);
+                    case BIG_TANK -> bigTank(pos, type, saved, host);
+                    case BIG_TANK_CASING -> tankCasing(pos, type, saved, host);
                     case USER -> user(pos, type, saved, host);
                     case DIGGER -> digger(pos, type, saved, host);
                     case SIGNAL -> signalBlock(pos, type, saved, host);
@@ -2934,6 +3100,7 @@ public final class PlacedBlocks<S> {
                 || kind == BlockKind.USER
                 || kind == BlockKind.DIGGER
                 || kind == BlockKind.COLLECTOR
+                || kind == BlockKind.BIG_TANK
                 || kind == BlockKind.SORTER) {
             working.put(pos, block);
         }
@@ -3017,6 +3184,9 @@ public final class PlacedBlocks<S> {
     }
 
     private Object entryOf(BlockKind kind, String type) {
+        if (kind == BlockKind.BIG_TANK) {
+            return lists.tanks().find(OwnBlocks.TANK).orElse(null);
+        }
         AddonList<?> list = switch (kind) {
             case LINE -> lists.lines();
             case STORE -> lists.stores();
@@ -3028,7 +3198,7 @@ public final class PlacedBlocks<S> {
             case CONVERTER -> lists.converters();
             case PIPE -> lists.pipes();
             case TANK -> lists.tanks();
-            case SHAFT, SMALL_GEAR, LARGE_GEAR, GEARBOX, COLLECTOR, SORTER -> null;
+            case BIG_TANK, BIG_TANK_CASING, SHAFT, SMALL_GEAR, LARGE_GEAR, GEARBOX, COLLECTOR, SORTER -> null;
         };
         return list == null ? null : list.find(type).orElse(null);
     }
@@ -3440,6 +3610,56 @@ public final class PlacedBlocks<S> {
         return block == null ? Access.NOBODY : block.access;
     }
 
+    public boolean bigTankMayChange(BlockPos at, Function<BlockPos, Site.Cell> cell) {
+        Block<S> target = blocks.get(at);
+        Site.Cell standing = cell.apply(at);
+        if (standing == null) {
+            return target == null || (target.kind != BlockKind.BIG_TANK && target.kind != BlockKind.BIG_TANK_CASING);
+        }
+        if (BIG_TANK_ASSET.equals(standing.block())) {
+            return BigTankBreak.allows(List.of(at), main -> readBigTank(main, at, target, standing));
+        }
+        if (!CASING_ASSET.equals(standing.block())) {
+            return true;
+        }
+        Set<BlockPos> candidates = new LinkedHashSet<>();
+        for (Face facing : List.of(Face.NORTH, Face.EAST, Face.SOUTH, Face.WEST)) {
+            for (var part : BIG_TANK_SHAPE.parts()) {
+                Offset offset = part.at();
+                candidates.add(Pattern.place(at, facing, new Offset(-offset.right(), -offset.up(), -offset.back())));
+            }
+        }
+        return BigTankBreak.allows(List.copyOf(candidates), main -> readBigTank(main, at, target, cell.apply(main)));
+    }
+
+    private Result<Optional<Tank>> readBigTank(BlockPos main, BlockPos target, Block<S> casing, Site.Cell standing) {
+        if (standing == null) {
+            return Result.failure(Error.conflict("Machine.BigTankUnknown", "Wait for the big tank's area and data"));
+        }
+        if (!BIG_TANK_ASSET.equals(standing.block()) || !main.equals(standing.origin())) {
+            return Result.success(Optional.empty());
+        }
+        Block<S> block = blocks.get(main);
+        if (block == null || !(block.body instanceof BigTankBody tank)) {
+            return Result.failure(Error.conflict("Machine.BigTankUnknown", "Wait for the big tank's area and data"));
+        }
+        if (!main.equals(target)) {
+            Face facing = bigTankFacing(block);
+            if (facing.y() != 0
+                    || BIG_TANK_SHAPE.parts().stream()
+                            .noneMatch(part ->
+                                    Pattern.place(main, facing, part.at()).equals(target))) {
+                return Result.success(Optional.empty());
+            }
+            if (casing != null
+                    && casing.body instanceof TankCasing<?>
+                    && (casing.access.owner() == null || !casing.access.owner().equals(block.access.owner()))) {
+                return Result.success(Optional.empty());
+            }
+        }
+        return Result.success(Optional.of(tank.tank));
+    }
+
     /** @return something that is the same as long as it is the same block, or null if there is none */
     Object identity(BlockPos pos) {
         Block<S> block = blocks.get(pos);
@@ -3710,6 +3930,19 @@ public final class PlacedBlocks<S> {
     }
 
     Result<Void> emptyBucket(BlockPos pos, List<Bucket> buckets, MachineActions.Purse<S> purse) {
+        Block<S> block = blocks.get(pos);
+        BigTankBody big = block != null && block.body instanceof BigTankBody body ? body : null;
+        Check shape = big == null ? null : big.shape();
+        if (shape != null) {
+            if (shape.state() == Check.State.CANNOT_TELL) {
+                return Result.failure(
+                        Error.conflict("Machine.BigTankUnknown", "Wait for the big tank's area and data"));
+            }
+            if (shape.state() == Check.State.NOT_COMPLETE) {
+                return Result.failure(
+                        Error.conflict("Machine.BigTankIncomplete", "Complete the big tank before filling it"));
+            }
+        }
         return withTank(pos, tank -> {
             if (tank.room() < Bucket.MILLILITRES) {
                 return Result.failure(Error.conflict("Machine.TankFull", "There is no room for a bucket"));
@@ -3725,6 +3958,9 @@ public final class PlacedBlocks<S> {
                         && tank.accepts(bucket.liquid())
                         && purse.take(Map.of(bucket.full(), 1)).isPresent()) {
                     tank.fill(bucket.liquid(), Bucket.MILLILITRES);
+                    if (big != null) {
+                        big.settle(shape);
+                    }
                     purse.giveNew(bucket.empty());
                     return Result.success();
                 }
@@ -3789,7 +4025,10 @@ public final class PlacedBlocks<S> {
 
     private static boolean facesChange(Block<?> block) {
         return !(block.body instanceof Off<?>)
-                && (block.kind == BlockKind.LINE || block.kind == BlockKind.TANK || block.body.device() != null);
+                && (block.kind == BlockKind.LINE
+                        || block.kind == BlockKind.TANK
+                        || block.kind == BlockKind.BIG_TANK
+                        || block.body.device() != null);
     }
 
     /** @return whether there is a block here whose faces can change */
@@ -5731,6 +5970,25 @@ public final class PlacedBlocks<S> {
                                         .priced(lists.energyValue(
                                                 data.get().data().content()))));
         return new Block<>(BlockKind.TANK, type, host, body, accessOf(data), closedOf(data), saved);
+    }
+
+    private Block<S> bigTank(BlockPos pos, String type, SavedData saved, BlockHost<S> host) {
+        BlockKind kind = BlockKind.BIG_TANK;
+        Optional<MachineBlock<BigTankSave>> data = read(pos, kind, type, BigTankSave.FORMAT, saved, EMPTY_BIG_TANK);
+        Optional<TankType> entry = lists.tanks().find(OwnBlocks.TANK);
+        Body<S> body = entry.isEmpty() || data.isEmpty()
+                ? new Off<>(kind, type, saved, why(entry), blank(BigTankSave.FORMAT, type, EMPTY_BIG_TANK))
+                : new BigTankBody(pos, type, data.get().data(), entry.get().amount());
+        return new Block<>(kind, type, host, body, accessOf(data), closedOf(data), saved);
+    }
+
+    private Block<S> tankCasing(BlockPos pos, String type, SavedData saved, BlockHost<S> host) {
+        BlockKind kind = BlockKind.BIG_TANK_CASING;
+        Optional<MachineBlock<Integer>> data = read(pos, kind, type, CASING_SAVE, saved, 0);
+        Body<S> body = data.isEmpty()
+                ? new Off<>(kind, type, saved, Readout.State.UNREADABLE, blank(CASING_SAVE, type, 0))
+                : new TankCasing<>(type);
+        return new Block<>(kind, type, host, body, accessOf(data), Set.of(), saved);
     }
 
     /** A machine without its addon still gives back what is inside it, so it is not simply off. */

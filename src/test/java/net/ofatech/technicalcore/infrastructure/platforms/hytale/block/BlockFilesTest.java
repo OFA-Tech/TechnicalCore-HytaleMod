@@ -3,6 +3,8 @@ package net.ofatech.technicalcore.infrastructure.platforms.hytale.block;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.hypixel.hytale.codec.ExtraInfo;
+import com.hypixel.hytale.server.core.inventory.ItemStack;
+import com.hypixel.hytale.server.core.inventory.MaterialQuantity;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -49,6 +51,8 @@ class BlockFilesTest {
                 .containsExactly(
                         "TechnicalCore_Alloy_Smelter",
                         "TechnicalCore_Battery",
+                        "TechnicalCore_Big_Tank",
+                        "TechnicalCore_Big_Tank_Casing",
                         "TechnicalCore_Block_Breaker",
                         "TechnicalCore_Block_Placer",
                         "TechnicalCore_Boiler",
@@ -105,6 +109,29 @@ class BlockFilesTest {
     }
 
     @Test
+    void theBigTankRecipeMatchesAPlainTankAndRejectsATankWithBlockMetadata() {
+        assertThat(items).containsKey("TechnicalCore_Big_Tank");
+        BsonDocument input = items.get("TechnicalCore_Big_Tank")
+                .getDocument("Recipe")
+                .getArray("Input")
+                .getFirst()
+                .asDocument();
+        assertThat(input.getString("ItemId").getValue()).isEqualTo("TechnicalCore_Tank");
+        assertThat(input.getInt32("Quantity").getValue()).isOne();
+        assertThat(input).doesNotContainKey("Metadata");
+        MaterialQuantity ingredient = MaterialQuantity.CODEC.decode(input, new ExtraInfo());
+        assertThat(ingredient.getMetadata()).isNull();
+        // The codec creates stacks without loading the item asset registry; CraftingManager matches with the same
+        // server ItemStack predicate when it counts and removes these ingredient stacks.
+        ItemStack plain =
+                ItemStack.CODEC.decode(BsonDocument.parse("{\"Id\":\"TechnicalCore_Tank\"}"), new ExtraInfo());
+        ItemStack full = ItemStack.CODEC.decode(
+                BsonDocument.parse("{\"Id\":\"TechnicalCore_Tank\",\"Metadata\":{\"Saved\":{\"Amount\":1}}}"),
+                new ExtraInfo());
+        assertThat(ItemStack.isEquivalentType(plain, full)).isFalse();
+    }
+
+    @Test
     void aHighHeatFireboxCostsOneFireboxAndSixIronBars() {
         BsonDocument recipe = items.get("TechnicalCore_High_Heat_Firebox").getDocument("Recipe");
         BsonArray input = recipe.getArray("Input");
@@ -153,6 +180,10 @@ class BlockFilesTest {
                 assertThat(block.type()).as(id).isEqualTo("technicalcore:collector");
             } else if (block.kind() == BlockKind.SORTER) {
                 assertThat(block.type()).as(id).isEqualTo("technicalcore:sorter");
+            } else if (block.kind() == BlockKind.BIG_TANK || block.kind() == BlockKind.BIG_TANK_CASING) {
+                assertThat(block.type())
+                        .as(id)
+                        .isEqualTo("technicalcore:" + block.kind().name().toLowerCase(java.util.Locale.ROOT));
             } else if (PARTS.contains(block.kind())) {
                 assertThat(block.type()).as(id).startsWith("technicalcore:");
             } else {
@@ -182,7 +213,9 @@ class BlockFilesTest {
     void everyBlockOfOursExceptTheCableOpensOurPage() {
         own().forEach((id, block) -> {
             BsonDocument interactions = blockType(id).getDocument("Interactions", new BsonDocument());
-            if (id.equals("TechnicalCore_Cable") || id.equals("TechnicalCore_Reinforced_Cable")) {
+            if (id.equals("TechnicalCore_Cable")
+                    || id.equals("TechnicalCore_Reinforced_Cable")
+                    || block.kind() == BlockKind.BIG_TANK_CASING) {
                 assertThat(interactions).as(id).isEmpty();
                 return;
             }

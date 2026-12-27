@@ -1,0 +1,40 @@
+{
+  "TranslationProperties": {
+    "Name": "technicalcore.items.TechnicalCore_Big_Tank.name",
+    "Description": "technicalcore.items.TechnicalCore_Big_Tank.description"
+  },
+  "MaxStack": 50,
+  "Icon": "Icons/ItemsGenerated/Metal_Zinc_Pipe_Large_Mouthpiece.png",
+  "Categories": ["Blocks.Metal"],
+  "PlayerAnimationsId": "Block",
+  "BlockType": {
+    "Material": "Solid",
+    "DrawType": "Model",
+    "Opacity": "Transparent",
+    "CustomModel": "Blocks/TechnicalCore/Big_Tank.blockymodel",
+    "CustomModelTexture": [{"Texture": "BlockTextures/Metal_Zinc_Smooth.png", "Weight": 1}],
+    "HitboxType": "Full",
+    "VariantRotation": "NESW",
+    "InteractionHint": "server.interactionHints.openDoor",
+    "Interactions": {
+      "Use": {
+        "Interactions": [{"Type": "OpenCustomUI", "Page": {"Id": "TechnicalCore_Machine"}}]
+      }
+    },
+    "Gathering": {"Breaking": {"GatherType": "Rocks", "DropList": "Empty"}},
+    "BlockParticleSetId": "Metal",
+    "BlockSoundSetId": "Metal",
+    "PhysicalMaterialId": "Metal",
+    "BlockEntity": {
+      "Components": {
+        "TechnicalCoreBlock": {"Kind": "BigTank", "Type": "technicalcore:big_tank"}
+      }
+    }
+  },
+  "Recipe": {
+    "Input": [{"ItemId": "TechnicalCore_Tank", "Quantity": 1}],
+    "OutputQuantity": 1,
+    "BenchRequirement": [{"Type": "Crafting", "Id": "Workbench", "Categories": ["Workbench_Crafting"]}],
+    "TimeSeconds": 3
+  }
+}

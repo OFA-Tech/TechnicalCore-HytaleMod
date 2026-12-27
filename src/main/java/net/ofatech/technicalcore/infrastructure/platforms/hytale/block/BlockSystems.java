@@ -40,6 +40,7 @@ import net.ofatech.technicalcore.application.addon.AddonLists;
 import net.ofatech.technicalcore.application.machine.PlacedBlocks;
 import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.line.Face;
+import net.ofatech.technicalcore.domain.machine.BlockKind;
 import net.ofatech.technicalcore.domain.model.PlayerId;
 import net.ofatech.technicalcore.domain.ports.system.Log;
 import net.ofatech.technicalcore.domain.save.SavedData;
@@ -54,7 +55,10 @@ final class BlockSystems {
 
     /** @return where the top of a block points after this rotation */
     static Face facing(RotationTuple rotation) {
-        Vector3i top = new Vector3i(0, 1, 0);
+        return facing(rotation, new Vector3i(0, 1, 0));
+    }
+
+    private static Face facing(RotationTuple rotation, Vector3i top) {
         rotation.applyRotationTo(top);
         for (Face face : Face.values()) {
             if (face.x() == top.x && face.y() == top.y && face.z() == top.z) {
@@ -133,7 +137,9 @@ final class BlockSystems {
                             block.kind(),
                             block.type(),
                             block.saved(),
-                            facing(blocks.getRotation(at.x, at.y, at.z)),
+                            block.kind() == BlockKind.BIG_TANK
+                                    ? facing(blocks.getRotation(at.x, at.y, at.z), new Vector3i(-1, 0, 0))
+                                    : facing(blocks.getRotation(at.x, at.y, at.z)),
                             new HytaleBlockHost(
                                     block,
                                     ref,
