@@ -28,10 +28,13 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import net.ofatech.controlcore.api.ControlCoreApi;
 import net.ofatech.controlcore.api.FrequenciesApi;
+import net.ofatech.controlcore.domain.model.text.Text;
 import net.ofatech.sciencecore.api.MaterialsApi;
 import net.ofatech.technicalcore.application.addon.AddonLists;
 import net.ofatech.technicalcore.application.machine.MachineActions;
@@ -106,7 +109,9 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
             Wiring wiring,
             FormattedMessage source,
             List<SwitchChoice> choices,
-            List<TrustList.Row> people) {}
+            List<TrustList.Row> people,
+            boolean canDiscardBigTank,
+            boolean confirmingBigTankDiscard) {}
 
     /** How many switches, and how many frequencies, the list names; switches nearest first. */
     private static final int MOST_SWITCHES = 50;
@@ -174,6 +179,9 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
         click(events, "#SendFrequency", "Source", "");
         click(events, "#EmptyBucket", "EmptyBucket", "");
         click(events, "#FillBucket", "FillBucket", "");
+        click(events, "#DiscardBigTank", "DiscardBigTank", "");
+        click(events, "#ConfirmBigTankDiscard", "ConfirmBigTankDiscard", "");
+        click(events, "#CancelBigTankDiscard", "CancelBigTankDiscard", "");
         if (subject.actions().isStockSensor()) {
             events.addEventBinding(
                     CustomUIEventBindingType.Activating,
@@ -315,11 +323,40 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
             }
             case "EmptyBucket" -> actions.emptyBucket(visitor, Buckets.all(), purse);
             case "FillBucket" -> actions.fillBucket(visitor, Buckets.all(), purse);
+            case "DiscardBigTank" -> actions.prepareBigTankDiscard(visitor, this::knownMaterial);
+            case "ConfirmBigTankDiscard" ->
+                actions.confirmBigTankDiscard(
+                        visitor, this::knownMaterial, loss -> recordBigTankDiscard(visitor, loss));
+            case "CancelBigTankDiscard" -> {
+                actions.cancelBigTankDiscard();
+                yield Result.success();
+            }
             case "AddUpgrade" -> actions.addUpgrade(visitor, carriedUpgrade(purse), purse);
             case "RemoveUpgrade" -> actions.removeUpgrade(visitor, number(event.value), purse);
             case "Drop", "Quick" -> actions.view(visitor).flatMap(ok -> move(event, purse));
             default -> Result.success();
         };
+    }
+
+    private boolean knownMaterial(String id) {
+        return materials.find(id).isPresent();
+    }
+
+    private boolean recordBigTankDiscard(Visitor visitor, String loss) {
+        BlockPos at = subject.pos();
+        String target = subject.grid().getWorld().getName() + ":" + at.x() + "," + at.y() + "," + at.z();
+        return ControlCoreApi.get()
+                .history()
+                .record(
+                        "OFATech:TechnicalCore",
+                        Optional.of(net.ofatech.controlcore.domain.model.PlayerId.of(
+                                visitor.player().value())),
+                        target,
+                        Text.key("technicalcore.history.bigTankDiscard", "Discarded invalid big tank data"),
+                        loss,
+                        "0 mL",
+                        true)
+                .isSuccess();
     }
 
     private Result<Void> move(Event event, HytalePurse purse) {
@@ -480,6 +517,8 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
             choices = current.isSuccess() ? current.value() : null;
         }
         List<ItemStack> block = subject.container() == null ? List.of() : stacks(subject.container());
+        boolean canDiscard = subject.actions().canDiscardBigTank(visitor, this::knownMaterial);
+        boolean confirming = canDiscard && subject.actions().bigTankDiscardPending(visitor, this::knownMaterial);
         Shown next = new Shown(
                 now,
                 block,
@@ -487,12 +526,16 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
                 wiring,
                 source == null ? null : source.getFormattedMessage(),
                 choices,
-                people);
+                people,
+                canDiscard,
+                confirming);
         Shown before = shown;
         if (next.equals(before)) {
             return false;
         }
         shown = next;
+        commands.set("#DiscardBigTank.Visible", canDiscard && !confirming);
+        commands.set("#BigTankDiscardConfirmation.Visible", confirming);
         if (before == null || !before.readout().equals(now)) {
             drawReadout(commands, now);
         }

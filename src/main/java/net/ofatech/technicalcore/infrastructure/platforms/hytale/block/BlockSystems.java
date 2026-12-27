@@ -23,6 +23,7 @@ import com.hypixel.hytale.server.core.inventory.ItemStack;
 import com.hypixel.hytale.server.core.modules.block.BlockModule;
 import com.hypixel.hytale.server.core.modules.block.BlockReplaceEvent;
 import com.hypixel.hytale.server.core.modules.entity.item.ItemComponent;
+import com.hypixel.hytale.server.core.universe.world.World;
 import com.hypixel.hytale.server.core.universe.world.chunk.section.BlockComponentSection;
 import com.hypixel.hytale.server.core.universe.world.chunk.section.BlockSection;
 import com.hypixel.hytale.server.core.universe.world.events.ecs.SectionUnloadEvent;
@@ -40,7 +41,9 @@ import net.ofatech.technicalcore.application.addon.AddonLists;
 import net.ofatech.technicalcore.application.machine.PlacedBlocks;
 import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.line.Face;
+import net.ofatech.technicalcore.domain.liquid.BigTankSave;
 import net.ofatech.technicalcore.domain.machine.BlockKind;
+import net.ofatech.technicalcore.domain.machine.MachineItems;
 import net.ofatech.technicalcore.domain.model.PlayerId;
 import net.ofatech.technicalcore.domain.ports.system.Log;
 import net.ofatech.technicalcore.domain.save.SavedData;
@@ -167,11 +170,11 @@ final class BlockSystems {
                 return;
             }
             PlacedBlocks<ItemStack> blocks = place.grid().blocks();
+            OwnBlock block = buffer.getComponent(ref, type);
             if (reason != RemoveReason.UNLOAD) {
-                blocks.remove(place.pos()).ifPresent(removed -> drop(store, place, removed));
+                blocks.remove(place.pos()).ifPresent(removed -> drop(store, place, removed, block));
                 return;
             }
-            OwnBlock block = buffer.getComponent(ref, type);
             SavedData data = blocks.unload(place.pos());
             if (!Objects.equals(data, block.saved())) {
                 block.save(data);
@@ -180,7 +183,8 @@ final class BlockSystems {
             }
         }
 
-        private void drop(Store<ChunkStore> store, Live place, PlacedBlocks.Removed<ItemStack> removed) {
+        private void drop(
+                Store<ChunkStore> store, Live place, PlacedBlocks.Removed<ItemStack> removed, OwnBlock block) {
             List<ItemStack> drops = new ArrayList<>(removed.drops());
             Item item = place.blockType() == null ? null : place.blockType().getItem();
             if (item == null) {
@@ -188,33 +192,42 @@ final class BlockSystems {
             } else {
                 ItemStack stack = new ItemStack(item.getId(), 1);
                 drops.add(removed.item()
-                        .map(data -> withData(stack, place.blockType(), data))
+                        .map(data -> withData(stack, place.blockType(), type, data, block))
                         .orElse(stack));
             }
-            if (drops.isEmpty()) {
-                return;
-            }
-            var world = store.getExternalData().getWorld();
-            BlockPos pos = place.pos();
-            // The entity store may be in use right now, so this waits its turn, as Hytale's own containers do.
-            world.execute(() -> {
-                var entities = world.getEntityStore().getStore();
-                entities.addEntities(
-                        ItemComponent.generateItemDrops(
-                                entities,
-                                drops,
-                                new Vector3d(pos.x() + 0.5, pos.y(), pos.z() + 0.5),
-                                Rotation3f.IDENTITY),
-                        AddReason.SPAWN);
-            });
+            dropAt(store.getExternalData().getWorld(), place.pos(), drops);
         }
+    }
 
-        /** Hytale replaces all data of the placed block with this, so it starts from the block's normal parts. */
-        private ItemStack withData(ItemStack stack, BlockType blockType, SavedData data) {
-            Holder<ChunkStore> holder = blockType.getBlockEntity().clone();
-            holder.getComponent(type).save(data);
-            return stack.withMetadata(ItemStack.Metadata.BLOCK_HOLDER, ChunkStore.REGISTRY.serialize(holder));
+    /** Hytale replaces all data of the placed block with this, so it starts from the block's normal parts. */
+    private static ItemStack withData(
+            ItemStack stack,
+            BlockType blockType,
+            ComponentType<ChunkStore, OwnBlock> type,
+            SavedData data,
+            OwnBlock old) {
+        Holder<ChunkStore> holder = blockType.getBlockEntity().clone();
+        OwnBlock item = holder.getComponent(type);
+        if (old != null && old.kind() == BlockKind.BIG_TANK && data.equals(old.saved())) {
+            old.copyRawSaveTo(item);
+        } else {
+            item.save(data);
         }
+        return stack.withMetadata(ItemStack.Metadata.BLOCK_HOLDER, ChunkStore.REGISTRY.serialize(holder));
+    }
+
+    private static void dropAt(World world, BlockPos pos, List<ItemStack> drops) {
+        if (drops.isEmpty()) {
+            return;
+        }
+        // The entity store may be in use right now, so this waits its turn, as Hytale's own containers do.
+        world.execute(() -> {
+            var entities = world.getEntityStore().getStore();
+            entities.addEntities(
+                    ItemComponent.generateItemDrops(
+                            entities, drops, new Vector3d(pos.x() + 0.5, pos.y(), pos.z() + 0.5), Rotation3f.IDENTITY),
+                    AddReason.SPAWN);
+        });
     }
 
     /**
@@ -296,7 +309,11 @@ final class BlockSystems {
             if (place == null || next == null) {
                 return;
             }
-            next.save(place.grid().blocks().replace(place.pos(), next.kind(), next.type(), next.saved()));
+            SavedData saved = next.saved();
+            SavedData carried = place.grid().blocks().replace(place.pos(), next.kind(), next.type(), saved);
+            if (next.kind() != BlockKind.BIG_TANK || !Objects.equals(saved, carried)) {
+                next.save(carried);
+            }
         }
     }
 
@@ -307,10 +324,12 @@ final class BlockSystems {
     static final class ReplacedStored extends EntityHolderEventSystem<ChunkStore, BlockReplaceEvent> {
 
         private final ComponentType<ChunkStore, OwnBlock> type;
+        private final Log log;
 
-        ReplacedStored(ComponentType<ChunkStore, OwnBlock> type) {
+        ReplacedStored(ComponentType<ChunkStore, OwnBlock> type, Log log) {
             super(BlockReplaceEvent.class);
             this.type = type;
+            this.log = log;
         }
 
         @Override
@@ -326,6 +345,12 @@ final class BlockSystems {
                 BlockReplaceEvent event) {
             OwnBlock old = holder.getComponent(type);
             OwnBlock next = event.getNewEntity().getComponent(type);
+            if (old.kind() == BlockKind.BIG_TANK) {
+                if (old.claimStoredBigTankDrop(next)) {
+                    dropStoredBigTank(old, store, event);
+                }
+                return;
+            }
             if (next != null && old.kind() == next.kind() && Objects.equals(old.type(), next.type())) {
                 boolean fresh = next.saved() == null;
                 next.save(PlacedBlocks.carry(next.kind(), old.saved(), next.saved()));
@@ -333,6 +358,30 @@ final class BlockSystems {
                     old.save(null);
                 }
             }
+        }
+
+        private void dropStoredBigTank(OwnBlock old, Store<ChunkStore> store, BlockReplaceEvent event) {
+            BlockPos at = new BlockPos(event.getSelfX(), event.getSelfY(), event.getSelfZ());
+            BlockType block = BlockType.getAssetMap().getAsset("TechnicalCore_Big_Tank");
+            Item item = block == null ? null : block.getItem();
+            if (item == null) {
+                log.warn("The stored big tank at " + at + " has no item to carry its data");
+                return;
+            }
+            SavedData saved = old.saved();
+            if (saved != null) {
+                var loaded = BigTankSave.FORMAT.read(saved).value();
+                if (loaded.isSuccess()) {
+                    saved = MachineItems.bigTank(
+                                    old.type(), loaded.value().data().contents())
+                            .orElse(null);
+                }
+            }
+            ItemStack stack = new ItemStack(item.getId(), 1);
+            dropAt(
+                    store.getExternalData().getWorld(),
+                    at,
+                    List.of(saved == null ? stack : withData(stack, block, type, saved, old)));
         }
     }
 

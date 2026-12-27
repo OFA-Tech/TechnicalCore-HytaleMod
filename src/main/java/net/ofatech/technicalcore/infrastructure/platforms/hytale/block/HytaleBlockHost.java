@@ -27,6 +27,7 @@ import com.hypixel.hytale.server.core.universe.world.chunk.section.BlockSection;
 import com.hypixel.hytale.server.core.universe.world.storage.ChunkGrid;
 import com.hypixel.hytale.server.core.universe.world.storage.ChunkStore;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -107,6 +108,16 @@ final class HytaleBlockHost implements BlockHost<ItemStack> {
         var info = ref.getStore().getComponent(ref, BlockModule.BlockStateInfo.getComponentType());
         if (info != null) {
             info.markNeedsSaving();
+        }
+    }
+
+    @Override
+    public boolean keepUnreadableBigTankSave() {
+        try {
+            block.keepBigTankSave(grid.getWorld().getSavePath(), pos);
+            return true;
+        } catch (IOException e) {
+            return false;
         }
     }
 

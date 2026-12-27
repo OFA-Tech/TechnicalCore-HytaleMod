@@ -170,7 +170,7 @@ public final class PlacedBlocks<S> {
         private final BlockKind kind;
         private final String type;
         private final BlockHost<S> host;
-        private final Body<S> body;
+        private Body<S> body;
         private Access access;
         /** The lines its device or cable is on. */
         private PowerGrid grid;
@@ -1361,6 +1361,8 @@ public final class PlacedBlocks<S> {
     }
 
     private long ticks;
+    private long bigTankLayoutChanges;
+    private boolean steppingPipes;
 
     private static final String BIG_TANK_ASSET = "TechnicalCore_Big_Tank";
     private static final String CASING_ASSET = "TechnicalCore_Big_Tank_Casing";
@@ -1389,13 +1391,17 @@ public final class PlacedBlocks<S> {
         private final String type;
         private final Tank tank;
         private long since;
+        private Check pipeShape;
+        private long shapeTick;
+        private long shapeLayout;
+        private long shapeClaims;
 
         private BigTankBody(BlockPos pos, String type, BigTankSave saved, long ordinaryCapacity) {
             this.pos = pos;
             this.type = type;
             this.since = saved.completed();
             long capacity = Math.min(ordinaryCapacity, TankData.MOST / 8) * 8;
-            tank = saved.tank(capacity, lists::energyValue, liquid -> shape().state() == Check.State.COMPLETE);
+            tank = saved.tank(capacity, lists::energyValue, liquid -> mayFill());
             holdings.seen(since);
         }
 
@@ -1438,8 +1444,27 @@ public final class PlacedBlocks<S> {
         @Override
         public boolean step(Step step) {
             long before = since;
-            settle(shape());
+            Check checked = shape();
+            settle(checked);
+            var ground = blocks.get(pos).host.ground();
+            shapeClaims = ground == null ? 0 : ground.claimChanges();
+            shapeLayout = bigTankLayoutChanges;
+            shapeTick = ticks;
+            pipeShape = checked;
             return before != since;
+        }
+
+        private boolean mayFill() {
+            if (!steppingPipes) {
+                return shape().state() == Check.State.COMPLETE;
+            }
+            // During this pipe pass, refuse changed layouts and recheck parts that another main may have claimed.
+            return pipeShape != null
+                    && shapeTick == ticks
+                    && shapeLayout == bigTankLayoutChanges
+                    && pipeShape.state() == Check.State.COMPLETE
+                    && shapeClaims == blocks.get(pos).host.ground().claimChanges()
+                    && pipeShape.positions().stream().noneMatch(at -> holdings.taken(at, pos, since));
         }
 
         private void settle(Check checked) {
@@ -1486,8 +1511,7 @@ public final class PlacedBlocks<S> {
 
         @Override
         public Removed<S> breakUp(BlockPos pos) {
-            // The dedicated filled-item handoff on forced removal is a separate step.
-            return new Removed<>(List.of(), Optional.empty(), 0);
+            return new Removed<>(List.of(), MachineItems.bigTank(type, tank.data()), 0);
         }
 
         @Override
@@ -3042,7 +3066,7 @@ public final class PlacedBlocks<S> {
         Object entry = entryOf(kind, type);
         String power = powerOf(entry);
         // The item of an empty block holds only its list: the block starts new and takes the list over.
-        Access listed = MachineFormats.onlyItemData(saved) ? MachineFormats.access(saved.values(), false) : null;
+        Access listed = onlyItemData(kind, saved) ? MachineFormats.access(saved.values(), false) : null;
         if (listed != null) {
             saved = null;
         }
@@ -3090,6 +3114,7 @@ public final class PlacedBlocks<S> {
             block.grid = grid;
         }
         blocks.put(pos, block);
+        tankLayoutChanged(kind);
         attach(pos, block);
         if (kind == BlockKind.SIGNAL) {
             registerSender(pos, block);
@@ -3517,6 +3542,9 @@ public final class PlacedBlocks<S> {
         if (pipe) {
             detach(pos, block);
         }
+        if (!Objects.equals(block.access.owner(), access.owner())) {
+            tankLayoutChanged(block.kind);
+        }
         block.access = access;
         if (pipe) {
             attach(pos, block);
@@ -3608,6 +3636,56 @@ public final class PlacedBlocks<S> {
     public Access access(BlockPos pos) {
         Block<S> block = blocks.get(pos);
         return block == null ? Access.NOBODY : block.access;
+    }
+
+    Optional<SavedData> bigTankDiscardCandidate(BlockPos pos, Predicate<String> known) {
+        Block<S> block = blocks.get(pos);
+        if (block == null || block.kind != BlockKind.BIG_TANK) {
+            return Optional.empty();
+        }
+        if (block.body instanceof BigTankBody tank) {
+            String liquid = tank.tank.data().content();
+            return liquid != null && !known.test(liquid)
+                    ? Optional.of(tank.data(block.access, block.closed))
+                    : Optional.empty();
+        }
+        return block.body instanceof Off<S> off
+                        && off.why() == Readout.State.UNREADABLE
+                        && lists.tanks().find(OwnBlocks.TANK).isPresent()
+                ? Optional.ofNullable(off.untouched())
+                : Optional.empty();
+    }
+
+    Result<Void> discardBigTank(BlockPos pos, Predicate<String> history) {
+        Block<S> block = blocks.get(pos);
+        BigTankBody tank = block.body instanceof BigTankBody big ? big : null;
+        String loss;
+        if (tank == null) {
+            if (!block.host.keepUnreadableBigTankSave()) {
+                return Result.failure(Error.unavailable(
+                        "Machine.BigTankDiscardBackup", "Could not keep a copy of the save; nothing was discarded"));
+            }
+            loss = "unreadable save v" + block.lastSaved.version();
+        } else {
+            TankData contents = tank.tank.data();
+            loss = contents.content() + ": " + contents.amount() + " mL, " + contents.worth() + " J/L";
+        }
+        var cleared = new BigTankSave(TankData.EMPTY, tank == null ? 0 : tank.since);
+        SavedData next = BigTankSave.FORMAT.write(new MachineBlock<>(block.type, block.access, block.closed, cleared));
+        if (!history.test(loss)) {
+            return Result.failure(Error.unavailable(
+                    "Machine.BigTankDiscardHistory", "History refused the entry; nothing was discarded"));
+        }
+        block.host.save(next);
+        block.lastSaved = next;
+        if (tank == null) {
+            long capacity = lists.tanks().find(OwnBlocks.TANK).orElseThrow().amount();
+            block.body = new BigTankBody(pos, block.type, cleared, capacity);
+            block.memory = null;
+        } else {
+            tank.tank.restore(TankData.EMPTY);
+        }
+        return Result.success();
     }
 
     public boolean bigTankMayChange(BlockPos at, Function<BlockPos, Site.Cell> cell) {
@@ -4379,6 +4457,7 @@ public final class PlacedBlocks<S> {
     }
 
     private void takeOut(BlockPos pos, Block<S> block) {
+        tankLayoutChanged(block.kind);
         unregisterSender(pos, block);
         holdings.release(pos);
         working.remove(pos);
@@ -4397,6 +4476,7 @@ public final class PlacedBlocks<S> {
         if (block == null) {
             return Optional.empty();
         }
+        tankLayoutChanged(block.kind);
         unregisterSender(pos, block);
         working.remove(pos);
         sensors.remove(pos);
@@ -4435,7 +4515,10 @@ public final class PlacedBlocks<S> {
         if (old == null || old.kind != kind || !old.type.equals(type)) {
             return next;
         }
-        if (MachineFormats.onlyItemData(next)) {
+        if (kind == BlockKind.BIG_TANK && !old.body.empty()) {
+            return next;
+        }
+        if (onlyItemData(kind, next)) {
             Access listed = MachineFormats.access(next.values(), false);
             if (Objects.equals(listed.owner(), old.access.owner())) {
                 old.access = old.access.withTrusted(listed.trusted());
@@ -4477,11 +4560,27 @@ public final class PlacedBlocks<S> {
             case SOURCE ->
                 MachineItems.placed(MachineFormats.GENERATOR, next, owner).saved();
             case TANK -> MachineItems.placed(TankData.FORMAT, next, owner).saved();
+            case BIG_TANK ->
+                MachineItems.placed(BigTankSave.FORMAT, next, owner).saved();
             case CONVERTER ->
                 MachineItems.placed(ConverterSave.FORMAT, next, owner).saved();
             case PIPE -> MachineItems.placed(PipeSave.FORMAT, next, owner).saved();
             default -> next;
         };
+    }
+
+    private static boolean onlyItemData(BlockKind kind, SavedData saved) {
+        return MachineFormats.onlyItemData(saved)
+                && (kind != BlockKind.BIG_TANK
+                        || (saved.version() == 1
+                                && Set.of("Owner", "Trusted", "Setup")
+                                        .containsAll(saved.values().keySet())));
+    }
+
+    private void tankLayoutChanged(BlockKind kind) {
+        if (kind == BlockKind.BIG_TANK || kind == BlockKind.BIG_TANK_CASING) {
+            bigTankLayoutChanges++;
+        }
     }
 
     private Setup setupOf(BlockPos pos, Block<S> block) {
@@ -4682,22 +4781,7 @@ public final class PlacedBlocks<S> {
                 return now != null && shafts.lines().pausedBy(now) != null;
             });
         }
-        for (Line line : pipes.step(millis, new PipeGrid.Neighbours() {
-            @Override
-            public boolean failed(BlockPos pos, Face face, Throwable error) {
-                return foreignFailed(pos, face, error);
-            }
-
-            @Override
-            public Container find(BlockPos pos, Face face) {
-                return beside(pos, face, ContentKind.ITEMS);
-            }
-
-            @Override
-            public Container find(BlockPos pos, Face face, String cargo) {
-                return beside(pos, face, cargo);
-            }
-        })) {
+        for (Line line : stepPipes(millis)) {
             paused(line, pipes.pausedBy(line), pos -> {
                 Line now = pipes.lineAt(pos);
                 return now != null && pipes.pausedBy(now) != null;
@@ -4713,6 +4797,30 @@ public final class PlacedBlocks<S> {
         List<BlockEvent> news = List.copyOf(happened);
         happened.clear();
         news.forEach(events::publish);
+    }
+
+    private List<Line> stepPipes(int millis) {
+        steppingPipes = true;
+        try {
+            return pipes.step(millis, new PipeGrid.Neighbours() {
+                @Override
+                public boolean failed(BlockPos pos, Face face, Throwable error) {
+                    return foreignFailed(pos, face, error);
+                }
+
+                @Override
+                public Container find(BlockPos pos, Face face) {
+                    return beside(pos, face, ContentKind.ITEMS);
+                }
+
+                @Override
+                public Container find(BlockPos pos, Face face, String cargo) {
+                    return beside(pos, face, cargo);
+                }
+            });
+        } finally {
+            steppingPipes = false;
+        }
     }
 
     private void stepBlocks(Map<BlockPos, Block<S>> running) {

@@ -578,7 +578,20 @@ amounts regardless of the shape's current state or which positions it holds. Hyt
 installed jar where applicable; they have not been seen in game. Direct block writes can bypass the guards.
 ControlCore asks before a break is prepared and does not ask again at finish, as read in ControlCore 0.27.
 ControlCore 0.27 also refuses machine breaks of stateful blocks before calling guards, even if the tank is empty.
-Confirmed admin emptying of unreadable tanks and the filled-item drop for forced removals are pending.
+An admin can open a main with unreadable data or an unregistered liquid and choose **Discard invalid contents**
+then **Confirm emptying**. The action checks the live block and eligibility again and records the actor, world,
+coordinates and discarded data in ControlCore History. An unreadable save is copied as BSON Extended JSON to
+`technicalcore-big-tank-backups/` under the world's save folder before any change. If the copy or history entry
+fails, the tank stays as it was. Unreadable contents and old access settings cannot be inferred; after emptying
+such a save the tank remains private with no owner and an admin can remove it.
+
+Observed forced removal of a main hands off one tank item. Its data carries the liquid, or carries unreadable data
+unchanged, and a casing never carries the main's liquid. Chunk unload does not drop an item. A removal Hytale does
+not report cannot hand anything off; this includes removal to air of a stored, non-ticking holder in the Hytale
+0.8.3 source, not seen in game. There is no extra guarantee across a hard crash. A filled item restores the same
+liquid with unchanged prices; the normal load rule below still applies if its energy value changed. Neither Big
+Tank recipe takes a filled main, and Hytale keeps differently tagged items in separate stacks (matching and stacking
+read in Hytale 0.8.3 code, not seen in game).
 
 ### Energy in a content
 

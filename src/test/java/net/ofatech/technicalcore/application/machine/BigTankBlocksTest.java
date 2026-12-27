@@ -2,12 +2,14 @@ package net.ofatech.technicalcore.application.machine;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
 import net.ofatech.technicalcore.application.addon.AddonLists;
 import net.ofatech.technicalcore.application.event.DomainEventBus;
 import net.ofatech.technicalcore.domain.line.BlockPos;
@@ -265,6 +267,261 @@ class BigTankBlocksTest {
     }
 
     @Test
+    void forcedRemovalHandsOffOneFilledItemAndPlacementRestoresIt() {
+        capacity(16_000_000);
+        var liquid = new TankData("test:fuel", 123, 17);
+        main(BigTankSave.FORMAT.write(new MachineBlock<>(MAIN, new Access(OWNER, false), new BigTankSave(liquid, 42))));
+        SavedData item = blocks.remove(START).orElseThrow().item().orElseThrow();
+        assertThat(blocks.remove(START)).isEmpty();
+        var restarted =
+                new PlacedBlocks<>("world", "", lists, new PlacedBlocksTest.TextItems(), new DomainEventBus(log), log);
+        assertThat(restarted.remove(START)).isEmpty();
+        restarted.load(START, BlockKind.BIG_TANK, MAIN, null, Face.WEST, new PlacedBlocksTest.Host());
+        restarted.own(START, OTHER);
+        SavedData placed = restarted.replace(START, BlockKind.BIG_TANK, MAIN, item);
+        restarted.load(START, BlockKind.BIG_TANK, MAIN, placed, Face.WEST, new PlacedBlocksTest.Host());
+        assertThat(restarted.access(START).owner()).isEqualTo(OTHER);
+        var restored =
+                BigTankSave.FORMAT.read(restarted.unload(START)).value().value().data();
+        assertThat(restored.contents()).isEqualTo(liquid);
+        assertThat(restored.completed()).isZero();
+    }
+
+    @Test
+    void plainDropsAndUnloadingDoNotHandOffLiquid() {
+        capacity(16_000_000);
+        main(save(0));
+        casing(PART, OWNER);
+        assertThat(blocks.remove(PART).orElseThrow().item()).isEmpty();
+        assertThat(blocks.remove(START).orElseThrow().item()).isEmpty();
+        main(save(1));
+        assertThat(BigTankSave.FORMAT
+                        .read(blocks.unload(START))
+                        .value()
+                        .value()
+                        .data()
+                        .contents()
+                        .amount())
+                .isOne();
+        assertThat(blocks.remove(START)).isEmpty();
+    }
+
+    @Test
+    void forcedRemovalAndReplantingKeepUnreadableDataEvenWithoutATypeField() {
+        capacity(16_000_000);
+        var newer = new SavedData(22, Map.of("Amount", 123L, "Trusted", List.of()));
+        main(newer);
+        SavedData item = blocks.remove(START).orElseThrow().item().orElseThrow();
+        assertThat(item).isEqualTo(newer);
+        assertThat(blocks.remove(START)).isEmpty();
+        main(null);
+        SavedData placed = blocks.replace(START, BlockKind.BIG_TANK, MAIN, item);
+        assertThat(placed).isEqualTo(newer);
+        main(placed);
+        assertThat(blocks.bigTankMayChange(START, world::cell)).isFalse();
+        assertThat(blocks.unload(START)).isEqualTo(newer);
+    }
+
+    @Test
+    void missingLiquidDiscardNeedsAnAdminAndConfirmationAndLeavesCasingUntouched() {
+        capacity(16_000_000);
+        main(save(123));
+        casing(PART, OWNER);
+        var actions = new MachineActions<>(blocks, START);
+        var stranger = new MachineActions.Visitor(OTHER, false, 1, 5);
+        var owner = new MachineActions.Visitor(OWNER, false, 1, 5);
+        var admin = new MachineActions.Visitor(OTHER, true, 1, 5);
+        var history = new ArrayList<String>();
+        SavedData casingSave = blocks.unload(PART);
+        load(PART, false, casingSave, null);
+
+        assertThat(actions.prepareBigTankDiscard(stranger, id -> false).isFailure())
+                .isTrue();
+        assertThat(actions.prepareBigTankDiscard(owner, id -> false).isFailure())
+                .isTrue();
+        assertThat(actions.confirmBigTankDiscard(admin, id -> false, history::add)
+                        .isFailure())
+                .isTrue();
+        assertThat(actions.prepareBigTankDiscard(admin, id -> false).isSuccess())
+                .isTrue();
+        assertThat(actions.confirmBigTankDiscard(owner, id -> false, history::add)
+                        .isFailure())
+                .isTrue();
+        assertThat(history).isEmpty();
+        assertThat(readout().contents().amount()).isEqualTo(123);
+        assertThat(blocks.bigTankMayChange(PART, world::cell)).isFalse();
+
+        assertThat(actions.prepareBigTankDiscard(admin, id -> false).isSuccess())
+                .isTrue();
+        assertThat(actions.confirmBigTankDiscard(admin, id -> false, history::add)
+                        .isSuccess())
+                .isTrue();
+        assertThat(actions.confirmBigTankDiscard(admin, id -> false, history::add)
+                        .isFailure())
+                .isTrue();
+        assertThat(history).containsExactly("sciencecore:water: 123 mL, 0 J/L");
+        assertThat(blocks.bigTankMayChange(PART, world::cell)).isTrue();
+        assertThat(blocks.unload(PART)).isEqualTo(casingSave);
+        SavedData emptied = blocks.unload(START);
+        main(emptied);
+        assertThat(blocks.bigTankMayChange(START, world::cell)).isTrue();
+        assertThat(readout().contents().amount()).isZero();
+        assertThat(blocks.access(START).owner()).isEqualTo(OWNER);
+    }
+
+    @Test
+    void aHealthyTankCannotBeDiscardedEvenIfItsLiquidWasMissingAtTheFirstClick() {
+        capacity(16_000_000);
+        main(save(123));
+        var actions = new MachineActions<>(blocks, START);
+        var admin = new MachineActions.Visitor(OTHER, true, 1, 5);
+        var history = new ArrayList<String>();
+        assertThat(actions.prepareBigTankDiscard(admin, "sciencecore:water"::equals)
+                        .isFailure())
+                .isTrue();
+        assertThat(actions.prepareBigTankDiscard(admin, id -> false).isSuccess())
+                .isTrue();
+        assertThat(actions.confirmBigTankDiscard(admin, "sciencecore:water"::equals, history::add)
+                        .isFailure())
+                .isTrue();
+        assertThat(history).isEmpty();
+        assertThat(readout().contents().amount()).isEqualTo(123);
+    }
+
+    @Test
+    void damagedAndNewerSavesStayIntactUntilAnAdminConfirmsWithWorkingHistory() {
+        capacity(16_000_000);
+        SavedData old = save(123);
+        for (SavedData unreadable : List.of(old.with("Amount", "broken"), new SavedData(22, old.values()))) {
+            main(unreadable);
+            assertThat(blocks.unload(START)).isEqualTo(unreadable);
+            main(unreadable);
+            var actions = new MachineActions<>(blocks, START);
+            var admin = new MachineActions.Visitor(OTHER, true, 1, 5);
+            var history = new ArrayList<String>();
+            assertThat(actions.view(admin).isSuccess()).isTrue();
+            world.backupWorks = false;
+            assertThat(actions.prepareBigTankDiscard(admin, id -> true).isSuccess())
+                    .isTrue();
+            assertThat(actions.confirmBigTankDiscard(admin, id -> true, history::add)
+                            .isFailure())
+                    .isTrue();
+            assertThat(history).isEmpty();
+            assertThat(blocks.unload(START)).isEqualTo(unreadable);
+            main(unreadable);
+            actions = new MachineActions<>(blocks, START);
+            world.backupWorks = true;
+            assertThat(actions.prepareBigTankDiscard(admin, id -> true).isSuccess())
+                    .isTrue();
+            assertThat(actions.confirmBigTankDiscard(admin, id -> true, entry -> false)
+                            .isFailure())
+                    .isTrue();
+            assertThat(blocks.bigTankMayChange(START, world::cell)).isFalse();
+            assertThat(actions.prepareBigTankDiscard(admin, id -> true).isSuccess())
+                    .isTrue();
+            assertThat(actions.confirmBigTankDiscard(admin, id -> true, history::add)
+                            .isSuccess())
+                    .isTrue();
+            assertThat(history).containsExactly("unreadable save v" + unreadable.version());
+            assertThat(world.backups).contains(unreadable);
+            assertThat(blocks.bigTankMayChange(START, world::cell)).isTrue();
+            SavedData emptied = blocks.unload(START);
+            assertThat(emptied.version()).isEqualTo(old.version());
+            main(emptied);
+            assertThat(blocks.bigTankMayChange(START, world::cell)).isTrue();
+            assertThat(readout().contents().amount()).isZero();
+            blocks.unload(START);
+        }
+    }
+
+    @Test
+    void sixFeedingPipesReadTheShapeOnlyOnceInOneStepAndBucketsCheckFresh() {
+        capacity(16_000_000);
+        main(null);
+        shape();
+        for (int i = 0; i < 6; i++) {
+            BlockPos feeder = new BlockPos(i * 2, 20, 0);
+            BlockPos source = new BlockPos(i * 2, 21, 0);
+            blocks.load(
+                    source,
+                    BlockKind.TANK,
+                    OwnBlocks.TANK,
+                    TankData.FORMAT.write(new MachineBlock<>(
+                            OwnBlocks.TANK, Access.NOBODY, new TankData("sciencecore:water", 16_000_000))),
+                    null,
+                    new PlacedBlocksTest.Host());
+            var host = pipe(feeder);
+            host.own.put(Face.UP, source);
+            host.own.put(Face.SOUTH, START);
+            blocks.setPipeFace(feeder, Face.UP, PipeFace.of(FaceMode.PULL, Filter.NONE));
+            blocks.setPipeFace(feeder, Face.SOUTH, PipeFace.of(FaceMode.PUSH, Filter.NONE));
+        }
+        blocks.step(1_000);
+        blocks.step(1_000);
+        long before = readout().contents().amount();
+        world.shapeChecks = 0;
+        blocks.step(1_000);
+        int completeChecks = world.shapeChecks;
+        long filled = readout().contents().amount();
+        assertThat(filled).isEqualTo(before + 6_000_000);
+
+        world.cells.remove(PART);
+        var pocket = new TankBlocksTest.Pocket();
+        pocket.giveNew("water");
+        assertThat(blocks.emptyBucket(START, List.of(new Bucket("bucket", "water", "sciencecore:water")), pocket)
+                        .isFailure())
+                .isTrue();
+        world.shapeChecks = 0;
+        blocks.step(1_000);
+        int incompleteChecks = world.shapeChecks;
+        assertThat(readout().contents().amount()).isEqualTo(filled);
+        assertThat(List.of(completeChecks, incompleteChecks)).containsExactly(1, 1);
+    }
+
+    @Test
+    void aCasingRemovedDuringThePipePassStopsTheFillInThatSameStep() {
+        capacity(16_000_000);
+        main(null);
+        shape();
+        lists.pipes().add("test", "test:pipe", 0, () -> PipeType.carrying(ContentKind.LIQUIDS, 1_000_000));
+        BlockPos feeder = new BlockPos(0, 20, 0);
+        BlockPos source = new BlockPos(0, 21, 0);
+        blocks.load(
+                source,
+                BlockKind.TANK,
+                OwnBlocks.TANK,
+                TankData.FORMAT.write(new MachineBlock<>(
+                        OwnBlocks.TANK, Access.NOBODY, new TankData("sciencecore:water", 16_000_000))),
+                null,
+                new PlacedBlocksTest.Host());
+        boolean[] breaking = {false};
+        var host = new PlacedBlocksTest.Host() {
+            @Override
+            public BlockHost.Neighbour beside(Face face, Function<BlockPos, BlockHost.Tanks> asked) {
+                if (breaking[0]) {
+                    world.cells.remove(PART);
+                    blocks.remove(PART);
+                }
+                return super.beside(face, asked);
+            }
+        };
+        blocks.load(feeder, BlockKind.PIPE, "test:pipe", null, null, host);
+        host.own.put(Face.UP, source);
+        host.own.put(Face.SOUTH, START);
+        blocks.setPipeFace(feeder, Face.UP, PipeFace.of(FaceMode.PULL, Filter.NONE));
+        blocks.setPipeFace(feeder, Face.SOUTH, PipeFace.of(FaceMode.PUSH, Filter.NONE));
+        blocks.step(1_000);
+        blocks.step(1_000);
+        long before = readout().contents().amount();
+        assertThat(before).isPositive();
+
+        breaking[0] = true;
+        blocks.step(1_000);
+
+        assertThat(readout().contents().amount()).isEqualTo(before);
+    }
+
+    @Test
     void anOldOrdinaryTankSaveAndFilledItemStillLoadIntoAnOrdinaryTank() {
         capacity(16_000_000);
         String type = "technicalcore:tank";
@@ -327,15 +584,24 @@ class BigTankBlocksTest {
         load(at, main, saved, owner, Face.WEST);
     }
 
-    private void load(BlockPos at, boolean main, SavedData saved, PlayerId owner, Face facing) {
+    private void load(BlockPos at, boolean main, SavedData loadedSave, PlayerId owner, Face facing) {
         world.cells.put(at, main ? MAIN_ASSET : CASING_ASSET);
         blocks.load(
                 at,
                 BlockKind.valueOf(main ? "BIG_TANK" : "BIG_TANK_CASING"),
                 main ? MAIN : CASING,
-                saved,
+                loadedSave,
                 facing,
                 new PlacedBlocksTest.Host() {
+                    @Override
+                    public boolean keepUnreadableBigTankSave() {
+                        if (!world.backupWorks) {
+                            return false;
+                        }
+                        world.backups.add(loadedSave);
+                        return true;
+                    }
+
                     @Override
                     public Ground ground() {
                         return world;
@@ -354,9 +620,15 @@ class BigTankBlocksTest {
     private static final class World implements Ground {
         private final Map<BlockPos, String> cells = new HashMap<>();
         private final Set<BlockPos> unloaded = new HashSet<>();
+        private final List<SavedData> backups = new ArrayList<>();
+        private boolean backupWorks = true;
+        private int shapeChecks;
 
         @Override
         public Site.Cell cell(BlockPos at) {
+            if (at.equals(PART)) {
+                shapeChecks++;
+            }
             return unloaded.contains(at) ? null : new Site.Cell(cells.getOrDefault(at, ""), at, Set.of(at));
         }
 

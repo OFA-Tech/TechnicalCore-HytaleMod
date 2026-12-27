@@ -71,6 +71,11 @@ public interface BlockHost<S> {
     /** Puts the data into the block, so the game saves it together with the items in its slots. */
     void save(SavedData data);
 
+    /** Keeps the raw data independently of the world block before an admin replaces an unreadable tank save. */
+    default boolean keepUnreadableBigTankSave() {
+        return false;
+    }
+
     /** Only asked of a machine. */
     Slots<S> slots();
 

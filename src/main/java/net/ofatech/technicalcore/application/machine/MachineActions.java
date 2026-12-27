@@ -21,6 +21,7 @@ import net.ofatech.technicalcore.domain.pipe.FaceMode;
 import net.ofatech.technicalcore.domain.pipe.PipeFace;
 import net.ofatech.technicalcore.domain.result.Error;
 import net.ofatech.technicalcore.domain.result.Result;
+import net.ofatech.technicalcore.domain.save.SavedData;
 import net.ofatech.technicalcore.domain.signal.Run;
 import net.ofatech.technicalcore.domain.signal.SignalSetting;
 import net.ofatech.technicalcore.domain.signal.StockReading;
@@ -60,6 +61,7 @@ public final class MachineActions<S> {
     private final PlacedBlocks<S> blocks;
     private final BlockPos pos;
     private final Object opened;
+    private SavedData discardConfirmedAgainst;
 
     public MachineActions(PlacedBlocks<S> blocks, BlockPos pos) {
         this.blocks = blocks;
@@ -446,6 +448,43 @@ public final class MachineActions<S> {
     /** Fills one empty bucket the player carries from a tank. */
     public Result<Void> fillBucket(Visitor visitor, List<Bucket> buckets, Purse<S> purse) {
         return change(visitor, () -> blocks.fillBucket(pos, buckets, purse));
+    }
+
+    public Result<Void> prepareBigTankDiscard(Visitor visitor, Predicate<String> known) {
+        discardConfirmedAgainst = bigTankDiscardCandidate(visitor, known).orElse(null);
+        return discardConfirmedAgainst != null ? Result.success() : cannotDiscardBigTank();
+    }
+
+    public void cancelBigTankDiscard() {
+        discardConfirmedAgainst = null;
+    }
+
+    public boolean bigTankDiscardPending(Visitor visitor, Predicate<String> known) {
+        return discardConfirmedAgainst != null
+                && bigTankDiscardCandidate(visitor, known)
+                        .filter(discardConfirmedAgainst::equals)
+                        .isPresent();
+    }
+
+    public boolean canDiscardBigTank(Visitor visitor, Predicate<String> known) {
+        return bigTankDiscardCandidate(visitor, known).isPresent();
+    }
+
+    public Result<Void> confirmBigTankDiscard(Visitor visitor, Predicate<String> known, Predicate<String> history) {
+        boolean confirmed = bigTankDiscardPending(visitor, known);
+        cancelBigTankDiscard();
+        return confirmed ? blocks.discardBigTank(pos, history) : cannotDiscardBigTank();
+    }
+
+    private Optional<SavedData> bigTankDiscardCandidate(Visitor visitor, Predicate<String> known) {
+        return visitor.admin() && here(visitor).isSuccess()
+                ? blocks.bigTankDiscardCandidate(pos, known)
+                : Optional.empty();
+    }
+
+    private static Result<Void> cannotDiscardBigTank() {
+        return Result.failure(Error.forbidden(
+                "Machine.BigTankDiscardRefused", "Only an admin can confirm discarding invalid big tank data"));
     }
 
     /** @param item id of an upgrade item the player carries */

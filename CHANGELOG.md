@@ -4,6 +4,9 @@
 
 ### Added
 
+- Admins can confirm emptying Big Tanks whose save is unreadable or whose liquid is no longer registered. Unreadable
+  saves are copied to the world folder first, and the action goes in ControlCore History. Forced removal the mod sees
+  drops a main with its contents, including unreadable data; chunk unload leaves it in place. Not tested in game.
 - A 2×2×2 Big Tank holds one liquid with eight times the ordinary tank capacity, up to the save limit. It fills only when complete and drains through the main block even when incomplete. Normal break, damage and placement guards refuse changes to filled tanks and their casings. The new blocks and recipes have not been tried in game.
 
 - World mods can mark open space and space stations as always-day through `SunStrength.alwaysDay`. Solar panels

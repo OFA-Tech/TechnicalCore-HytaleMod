@@ -3,6 +3,7 @@ package net.ofatech.technicalcore.domain.machine;
 import java.util.Optional;
 import java.util.Set;
 import net.ofatech.technicalcore.domain.line.Face;
+import net.ofatech.technicalcore.domain.liquid.BigTankSave;
 import net.ofatech.technicalcore.domain.liquid.TankData;
 import net.ofatech.technicalcore.domain.model.PlayerId;
 import net.ofatech.technicalcore.domain.rotation.ConverterSave;
@@ -35,6 +36,13 @@ public final class MachineItems {
         return data.equals(TankData.EMPTY)
                 ? Optional.empty()
                 : Optional.of(TankData.FORMAT.write(new MachineBlock<>(type, Access.NOBODY, data)));
+    }
+
+    public static Optional<SavedData> bigTank(String type, TankData contents) {
+        return contents.equals(TankData.EMPTY)
+                ? Optional.empty()
+                : Optional.of(BigTankSave.FORMAT.write(
+                        new MachineBlock<>(type, Access.NOBODY, new BigTankSave(contents, 0))));
     }
 
     /** @return the item of a converter that holds a liquid, a gas or heat */

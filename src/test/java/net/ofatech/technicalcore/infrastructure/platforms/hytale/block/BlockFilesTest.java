@@ -132,6 +132,30 @@ class BlockFilesTest {
     }
 
     @Test
+    void neitherBigTankRecipeCanSpendAFilledMainAndDifferentAmountsCannotStack() {
+        ItemStack filled = ItemStack.CODEC.decode(BsonDocument.parse("""
+                        {"Id":"TechnicalCore_Big_Tank","Metadata":{"BlockHolder":{"Saved":{"Amount":1}}}}
+                        """), new ExtraInfo());
+        ItemStack fuller = ItemStack.CODEC.decode(BsonDocument.parse("""
+                        {"Id":"TechnicalCore_Big_Tank","Metadata":{"BlockHolder":{"Saved":{"Amount":2}}}}
+                        """), new ExtraInfo());
+        ItemStack plain =
+                ItemStack.CODEC.decode(BsonDocument.parse("{\"Id\":\"TechnicalCore_Big_Tank\"}"), new ExtraInfo());
+        // Same quality, supplied explicitly so the isolated test does not need the game's asset registry.
+        assertThat(ItemStack.isStackableWith(filled.withQuality(0), fuller.withQuality(0)))
+                .isFalse();
+        assertThat(ItemStack.isStackableWith(filled.withQuality(0), plain.withQuality(0)))
+                .isFalse();
+        for (String crafted : List.of("TechnicalCore_Big_Tank", "TechnicalCore_Big_Tank_Casing")) {
+            for (var input : items.get(crafted).getDocument("Recipe").getArray("Input")) {
+                assertThat(input.asDocument()).containsKey("ItemId");
+                var id = input.asDocument().getString("ItemId");
+                assertThat(id.getValue()).isNotEqualTo(filled.getItemId());
+            }
+        }
+    }
+
+    @Test
     void aHighHeatFireboxCostsOneFireboxAndSixIronBars() {
         BsonDocument recipe = items.get("TechnicalCore_High_Heat_Firebox").getDocument("Recipe");
         BsonArray input = recipe.getArray("Input");

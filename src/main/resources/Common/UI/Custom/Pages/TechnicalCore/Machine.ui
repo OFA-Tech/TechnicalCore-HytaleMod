@@ -87,6 +87,29 @@ $C.@PageOverlay {
         $C.@SmallSecondaryTextButton #FillBucket { @Text = %technicalcore.ui.fillBucket; }
       }
 
+      $C.@SmallSecondaryTextButton #DiscardBigTank {
+        @Text = %technicalcore.ui.discardBigTank;
+        Visible: false;
+      }
+
+      Group #BigTankDiscardConfirmation {
+        LayoutMode: Top;
+        Visible: false;
+
+        Label {
+          Style: (...$C.@DefaultLabelStyle, FontSize: 13, Wrap: true);
+          Anchor: (Height: 36);
+          Text: %technicalcore.ui.bigTankDiscardWarning;
+        }
+
+        Group {
+          LayoutMode: Left;
+          Anchor: (Height: 40);
+          $C.@SmallSecondaryTextButton #ConfirmBigTankDiscard { @Text = %technicalcore.ui.confirmBigTankDiscard; }
+          $C.@SmallSecondaryTextButton #CancelBigTankDiscard { @Text = %technicalcore.ui.cancelBigTankDiscard; }
+        }
+      }
+
       Label #Turning {
         Style: @TextStyle;
         Anchor: (Height: 22);

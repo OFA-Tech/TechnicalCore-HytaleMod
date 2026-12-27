@@ -30,5 +30,15 @@ Make a 2×2×2 cube with the main block in the bottom corner and seven casings e
 its front. The same player must place them all. The main is the only screen, bucket and pipe connection; by default
 it holds 128,000 L of one liquid. Adjacent tanks do not merge.
 
+The big tank recipe takes only a plain empty tank. A picked-up tank with saved settings, such as closed sides, is refused (Hytale recipe matching read in code, not seen in game).
+
 The main can still drain an incomplete tank, but will only accept liquid when the cube is complete. Drain the tank
 before breaking any of its blocks. At a chunk edge, a casing may be protected until the possible main loads.
+
+If the liquid's mod is gone or the save cannot be read, an admin can open the main, choose **Discard invalid contents**
+and confirm. ControlCore History records the action. Unreadable saves are copied to `technicalcore-big-tank-backups/`
+in the world's save folder first. If the copy or history entry fails, nothing is discarded.
+
+A forced removal the mod sees drops the main as an item with its contents. A casing drops no liquid. Putting a filled
+main back restores its contents, subject to the usual energy repricing if the liquid's energy value changed. Forced
+removal, placement and item stacking have not been verified in game.
