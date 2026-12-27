@@ -152,4 +152,12 @@ class PipeFaceTest {
         assertThat(Filter.tagged("#=", item)).isFalse();
         assertThat(Filter.tagged("Metal", item)).isFalse();
     }
+
+    @Test
+    void addingAndRemovingAnEntryKeepsTheOtherSetAmounts() {
+        Filter filter = Filter.of(List.of("ore"), false).withSetAmount("ore", 5).with("coal");
+
+        assertThat(filter.setAmount("ore")).isEqualTo(5);
+        assertThat(filter.without("coal").setAmount("ore")).isEqualTo(5);
+    }
 }
