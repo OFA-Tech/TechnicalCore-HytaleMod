@@ -4,7 +4,7 @@ A Hytale framework for energy, machines, transport and moving builds: shared eng
 can work together. Built on [ControlCore](https://github.com/OFA-Tech/ControlCore-HytaleMod) and following its
 architecture.
 
-**Status: in development. Nothing is released, and no feature has been tried in the game.** Built and covered by
+**Status: 0.1.0, the first beta. No feature has been tried in the game.** Built and covered by
 automated tests: electric, turning, heat and steam power; item, liquid and gas pipes with filters, and a liquid tank;
 machines with sides, upgrades and recipes from other mods; a switch that starts and stops machines; a block breaker
 and placer; radiation medicine; and an API for other mods, which also lets them build machines of many blocks. Moving
@@ -12,14 +12,13 @@ builds, storage networks and automatic crafting are not built. The [wiki](https:
 
 - Hytale server **0.8.3** (`>=0.8.0 <0.9.0`), Java 25, Gradle 9.8.1 and
   [`com.azuredoom.hytale-tools`](https://github.com/AzureDoom/Hytale-Gradle-Plugin)
-- Needs ControlCore 0.27.0 or newer and ScienceCore 0.2.0 or newer on the server
+- Needs ControlCore 0.29.0 or newer and ScienceCore 0.2.0 or newer on the server
 
 ## Building
 
-The build takes ControlCore and ScienceCore from sibling checkouts at `../ControlCore-HytaleMod` (0.27.0 or later)
-and `../ScienceCore-HytaleMod` (0.2.0 or later). Where the folders `../ControlCore-HytaleMod-api-0.27` or
-`../ScienceCore-HytaleMod-api-0.2` exist (fixed copies on the owner's PC), they are taken instead. CI checks out the
-tags `v0.27.0` and `v0.2.0`, and neither exists yet.
+The build takes the released ControlCore and ScienceCore (`controlcore_version` and `sciencecore_version` in
+`gradle.properties`) from GitHub Packages, which asks for a login even to read a public package. Set the environment
+variables `GITHUB_ACTOR` to your GitHub name and `GITHUB_TOKEN` to a token with the `read:packages` right.
 
 ```bash
 ./gradlew build -Pstrict         # what CI runs: compile, test, architecture rules, warnings as errors
@@ -70,7 +69,7 @@ src/main/java/net/ofatech/technicalcore/
 2. Rename `## Unreleased` in `CHANGELOG.md` to `## X.Y.Z - <date>`; it becomes the release notes.
 3. First published version only: from then on the example saves (`src/test/resources/saves/blocks.json`) must load for
    ever, so they are never written anew.
-4. Check that the ControlCore and ScienceCore versions we require are tagged: CI builds against those tags.
+4. Check that the ControlCore and ScienceCore versions we require are published on GitHub Packages.
 5. Push the tag `vX.Y.Z`.
 
 `.github/workflows/release.yml` checks that the tag matches the version, builds with `-Pstrict`,

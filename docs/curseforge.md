@@ -1,7 +1,7 @@
 # CurseForge page
 
 - **Name:** Technical Core
-- **Summary (max 256):** Technology mod and framework: electric, turning, heat and steam power, pipes and machines that other mods can add to. In development.
+- **Summary (max 256):** Technology mod and framework: electric, turning, heat and steam power, pipes and machines that other mods can add to. Beta.
 - **Categories:** Library (main), Gameplay
 - **License:** MIT
 - **Source:** https://github.com/OFA-Tech/TechnicalCore-HytaleMod
@@ -12,7 +12,7 @@
 **TechnicalCore** brings power, pipes and machines to Hytale, and is built so that machines from different mods can
 work together.
 
-> **In development. Nothing is released and there is no download yet. Nothing below has been tried in the game:** it is
+> **First beta. Back up your world first. Nothing below has been tried in the game:** it is
 > built and checked by automated tests only. Its blocks use simple models made of Hytale's textures.
 
 ## What is built
@@ -38,7 +38,7 @@ work together.
 
 ## What it needs
 
-A server with [ControlCore](https://www.curseforge.com/hytale/mods/control-core) 0.27.0 or newer and ScienceCore 0.2.0
+A server with [ControlCore](https://www.curseforge.com/hytale/mods/control-core) 0.29.0 or newer and ScienceCore 0.2.0
 or newer. TechnicalCore does not load without them.
 
 ## Links

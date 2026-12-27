@@ -1,6 +1,18 @@
 # Changelog
 
-## Unreleased
+## 0.1.0 - 2026-12-27
+
+The first release of TechnicalCore, a **beta**: power, pipes and machines for Hytale, made so that machines from
+different mods can work together.
+
+- **Needs:** a Hytale 0.8.3 server (`>=0.8.0 <0.9.0`), Java 25,
+  [ControlCore](https://github.com/OFA-Tech/ControlCore-HytaleMod/releases) 0.29.0 or newer and
+  [ScienceCore](https://github.com/OFA-Tech/ScienceCore-HytaleMod/releases) 0.2.0 or newer.
+- **Not tried in the game.** Everything here is built and checked by automated tests only. Expect faults.
+- **Back up your world first**, then put the three jars in the server's `mods` folder.
+- More: [README](https://github.com/OFA-Tech/TechnicalCore-HytaleMod/blob/v0.1.0/README.md),
+  [what still has to be checked in the game](https://github.com/OFA-Tech/TechnicalCore-HytaleMod/blob/v0.1.0/docs/in-game-checks.md),
+  [the API for mod authors](https://github.com/OFA-Tech/TechnicalCore-HytaleMod/blob/v0.1.0/docs/api.md).
 
 ### Added
 

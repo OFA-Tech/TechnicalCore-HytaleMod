@@ -19,23 +19,35 @@ hytaleTools {
     modDescription = "Throwaway checks for the TechnicalCore design. Never ship it."
     mainClass = "net.ofatech.technicalcore.probe.ProbePlugin"
     modCredits = "CaioMBA"
-    manifestDependencies = "Hytale:AssetModule=*,OFATech:ControlCore=>=0.27.0,OFATech:ScienceCore=>=0.2.0"
+    manifestDependencies = "Hytale:AssetModule=*,OFATech:ControlCore=>=0.29.0,OFATech:ScienceCore=>=0.2.0"
     includesPack = true
     patchline = "release"
 }
 
 repositories {
     mavenCentral()
+    // GitHub Packages asks for a login even to read a public package (see README.md).
+    listOf("ControlCore", "ScienceCore").forEach { mod ->
+        maven {
+            name = "${mod}Releases"
+            url = uri("https://maven.pkg.github.com/OFA-Tech/$mod-HytaleMod")
+            credentials {
+                username = System.getenv("GITHUB_ACTOR")
+                password = System.getenv("GITHUB_TOKEN")
+            }
+            content { includeModule("net.ofatech", mod.lowercase()) }
+        }
+    }
 }
 
 dependencies {
-    compileOnly("net.ofatech:controlcore:0.27.0")
+    compileOnly("net.ofatech:controlcore:0.29.0")
     compileOnly("net.ofatech:sciencecore:0.2.0")
     compileOnly("com.google.auto.service:auto-service-annotations:1.1.1")
     compileOnly("com.google.code.gson:gson:2.14.0")
-    vineImplementation("net.ofatech:controlcore:0.27.0")
+    vineImplementation("net.ofatech:controlcore:0.29.0")
     vineImplementation("net.ofatech:sciencecore:0.2.0")
-    testImplementation("net.ofatech:controlcore:0.27.0")
+    testImplementation("net.ofatech:controlcore:0.29.0")
     testImplementation("net.ofatech:sciencecore:0.2.0")
     testImplementation(files(configurations.named("vineServerJar")))
     testImplementation(platform("org.junit:junit-bom:6.1.3"))
