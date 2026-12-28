@@ -45,7 +45,6 @@ final class ProbeCommands extends AbstractCommandCollection {
         requirePermission("technicalcore.probe");
         addSubCommand(new ReadBlock());
         addSubCommand(new WriteBlock());
-        addSubCommand(new UnloadMode());
         addSubCommand(new ChargedItem());
         addSubCommand(new HeldItem());
         addSubCommand(new Slots());
@@ -118,23 +117,6 @@ final class ProbeCommands extends AbstractCommandCollection {
                     .getComponent(ref, BlockModule.BlockStateInfo.getComponentType())
                     .markNeedsSaving();
             context.sendMessage(Message.raw("Wrote " + probe));
-        }
-    }
-
-    /** Check 2. */
-    private static final class UnloadMode extends AbstractWorldCommand {
-        private final RequiredArg<Boolean> cancel =
-                withRequiredArg("cancel", "Cancel one unload so the write can be saved", ArgTypes.BOOLEAN);
-
-        UnloadMode() {
-            super("unloadmode", "Choose how the write during unloading is done");
-        }
-
-        @Override
-        protected void execute(
-                @Nonnull CommandContext context, @Nonnull World world, @Nonnull Store<EntityStore> store) {
-            ProbeSystems.Unloading.cancelUnload = context.get(cancel);
-            context.sendMessage(Message.raw("Cancel one unload: " + ProbeSystems.Unloading.cancelUnload));
         }
     }
 

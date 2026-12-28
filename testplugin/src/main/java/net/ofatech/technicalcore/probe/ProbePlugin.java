@@ -28,7 +28,6 @@ public final class ProbePlugin extends JavaPlugin {
                 getChunkStoreRegistry().registerComponent(ProbeBlock.class, "TechnicalCoreProbe", ProbeBlock.CODEC);
         getChunkStoreRegistry().registerSystem(new ProbeSystems.Replaced());
         getChunkStoreRegistry().registerSystem(new ProbeSystems.ReplacedStored());
-        getChunkStoreRegistry().registerSystem(new ProbeSystems.Unloading());
         getChunkStoreRegistry().registerSystem(new ProbeCost());
         getEntityStoreRegistry().registerSystem(new ProbeSystems.DenyPlace());
         getEntityStoreRegistry().registerSystem(new ShipCommands.Sailing());

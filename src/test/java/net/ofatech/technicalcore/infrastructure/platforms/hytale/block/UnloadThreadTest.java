@@ -18,7 +18,8 @@ class UnloadThreadTest {
     @Test
     void nothingOfOursListensForASectionOrChunkUnload() throws IOException {
         Pattern events = Pattern.compile("\\b(Section|Chunk)UnloadEvent\\b");
-        try (Stream<Path> files = Files.walk(Path.of("src/main/java"))) {
+        try (Stream<Path> files =
+                Stream.concat(Files.walk(Path.of("src/main/java")), Files.walk(Path.of("testplugin/src/main/java")))) {
             assertThat(files.filter(file -> file.toString().endsWith(".java")).filter(file -> {
                         try {
                             return events.matcher(Files.readString(file)).find();

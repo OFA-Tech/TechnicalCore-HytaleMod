@@ -21,7 +21,6 @@ Only on a test server with the probe installed: **Ctrl+F**, **Mod Hub**, card **
 | `/tcprobe` | The Mod Hub card "TechnicalCore probe" | The card itself lists the checks |
 | `/tcprobe read <x y z> [--world]` | Card "TechnicalCore probe" | **Place** + Save, **World**, **Read block** |
 | `/tcprobe write <x y z> <energy> <burn> [--world]` | Same card | **Place** and **Write** + Save, **World**, **Write block** |
-| `/tcprobe unloadmode <cancel> [--world]` | Same card | **Cancel unload: on** / **off** |
 | `/tcprobe items` | Same card | **Give test items** |
 | `/tcprobe held` | Same card | **Show held item** |
 | `/tcprobe slots` | Same card | **Open slots** |

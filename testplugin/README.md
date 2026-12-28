@@ -34,7 +34,6 @@ Use a new test world. A player needs operator rights.
 | Check | Player in game | Console is enough |
 |---|---|---|
 | 1 Saved block data | | yes |
-| 2 Writes while unloading and stopping | | yes |
 | 3 Cable keeps its share when its shape changes | yes | |
 | 4 Cable joins a machine | yes | |
 | 5 Item slots in a custom screen | yes | |
@@ -88,26 +87,14 @@ ship engine are in `plans/designs/moving-blocks-t1.md`; the tests are T8 (look r
 
 ### 1. Block data survives unloading and a restart
 
-1. **Cancel unload: on**
-2. Place a `TCProbe_Battery` and note its position.
-3. **Place** = that position, **Write** = `1234 5678`, **Write block**.
-4. Go far away for two minutes, then **Read block**.
-5. Stop the server from its window, start again, **Read block**.
+1. Place a `TCProbe_Battery` and note its position.
+2. **Place** = that position, **Write** = `1234 5678`, **Write block**.
+3. Go far away for two minutes, then **Read block**.
+4. Stop the server from its window, start again, **Read block**.
 
-Expected: `energy=1234 burnMillis=5678` both times. `unloadMark` of 1 or more in step 4 proves the area really tried to unload. If it is 0, step 4 proved nothing: wait longer.
+Expected: `energy=1234 burnMillis=5678` both times.
 
-### 2. Writes at the last moment are saved
-
-Unloading, continuing from check 1:
-
-1. Note `unloadMark` after **Read block**, stay away two minutes, read again.
-2. **Cancel unload: off**, **Read block**, stay away two minutes, read again.
-
-Expected: with `true` the number is 1 higher after each unload. With `false` it stays the same, because Hytale removes the area right after the event. That would mean our code must cancel one unload to save.
-
-Stopping: note `stopMark`, stop the server from its window, start, **Read block**.
-
-Expected: `stopMark` is exactly 1 higher.
+Check 2 (a write while the area unloads) is gone: listening for that unload crashes the world.
 
 ### 3. A cable keeps its share when its shape changes
 

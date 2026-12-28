@@ -11,7 +11,6 @@ import com.hypixel.hytale.component.system.EntityHolderEventSystem;
 import com.hypixel.hytale.server.core.event.events.ecs.PlaceBlockEvent;
 import com.hypixel.hytale.server.core.modules.block.BlockReplaceEvent;
 import com.hypixel.hytale.server.core.universe.world.chunk.section.BlockComponentSection;
-import com.hypixel.hytale.server.core.universe.world.events.ecs.SectionUnloadEvent;
 import com.hypixel.hytale.server.core.universe.world.storage.ChunkStore;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
 import java.util.function.Predicate;
@@ -72,45 +71,6 @@ final class ProbeSystems {
         @Override
         public Query<ChunkStore> getQuery() {
             return ProbeBlock.type;
-        }
-    }
-
-    /**
-     * Check 2: writes at the last moment before an area leaves memory. Hytale removes the area right after this
-     * event, so the write needs one cancelled unload to be saved; {@link #cancelUnload} compares both ways.
-     */
-    static final class Unloading extends EntityEventSystem<ChunkStore, SectionUnloadEvent> {
-        static volatile boolean cancelUnload = true;
-
-        Unloading() {
-            super(SectionUnloadEvent.class);
-        }
-
-        @Override
-        public void handle(
-                int index,
-                @Nonnull ArchetypeChunk<ChunkStore> chunk,
-                @Nonnull Store<ChunkStore> store,
-                @Nonnull CommandBuffer<ChunkStore> buffer,
-                @Nonnull SectionUnloadEvent event) {
-            var blocks = chunk.getComponent(index, BlockComponentSection.getComponentType());
-            boolean wrote = forEachProbe(store, blocks, probe -> {
-                if (probe.unloadWritten) {
-                    return false;
-                }
-                probe.unloadWritten = true;
-                probe.unloadMark++;
-                return true;
-            });
-            if (wrote && cancelUnload) {
-                event.setResetKeepAlive(false);
-                event.setCancelled(true);
-            }
-        }
-
-        @Override
-        public Query<ChunkStore> getQuery() {
-            return BlockComponentSection.getComponentType();
         }
     }
 

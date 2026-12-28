@@ -122,8 +122,6 @@ final class ProbeScreen {
         Map<String, String> buttons = new LinkedHashMap<>();
         buttons.put("Read block", "tcprobe read {place}");
         buttons.put("Write block", "tcprobe write {place} {values}");
-        buttons.put("Cancel unload: on", "tcprobe unloadmode true");
-        buttons.put("Cancel unload: off", "tcprobe unloadmode false");
         buttons.put("Give test items", "tcprobe items");
         buttons.put("Show held item", "tcprobe held");
         buttons.put("Open slots", "tcprobe slots");
