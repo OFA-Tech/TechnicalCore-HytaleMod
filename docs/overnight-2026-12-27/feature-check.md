@@ -10,17 +10,17 @@ the lead.
 
 | Name | How to try it | Expected result | Automatic test | Test server | In game |
 |---|---|---|---|---|---|
-| `/tc-lines` | Run as an admin in chat | Opens the list of stopped lines and machines | none | not tested | |
+| `/tc-lines` | Run as an admin in chat | Opens the list of stopped lines and machines | LinesCommandTest.aPlayerGetsTheScreenAndTheConsoleGetsTheList (that a player is sent to the screen, not the screen itself) | not tested | |
 | `/tc-lines` on the console | Type it in the server console | Prints each stopped place, or that there are none | LinesCommandTest.theConsoleListNamesEachStoppedPlaceOrSaysThereAreNone (the printing) | not tested | |
 | `/tc-lines resume <id>` | Run with an id from the list | That place runs again; a wrong id says nothing is stopped there | LinesCommandTest.resumeRunsThePlaceNamedAndRefusesAnIdThatNamesNone | not tested | |
-| Mod Hub card: Lines and machines with a problem | Ctrl+F, Mod Hub, the card, Open the list | Only admins see it; it opens the list | none | not tested | |
+| Mod Hub card: Lines and machines with a problem | Ctrl+F, Mod Hub, the card, Open the list | Only admins see it; it opens the list | AdminPagesTest.theModHubCardOpensTheListForAnAdminOnly (the card's logic, not how ControlCore draws it) | not tested | |
 
 ## Screen buttons (28)
 
 | Name | How to try it | Expected result | Automatic test | Test server | In game |
 |---|---|---|---|---|---|
-| Lines: Resume | Press on a row | The place runs again and the row goes | none | not tested (needs a player) | |
-| Lines: Page back / forward | Press with more rows than one page | Shows the other page | none | not tested (needs a player) | |
+| Lines: Resume | Press on a row | The place runs again and the row goes | LinesPageButtonsTest.aRowsResumeButtonResumesItsPlace (the press; not that the row goes) | not tested (needs a player) | |
+| Lines: Page back / forward | Press with more rows than one page | Shows the other page | LinesPageButtonsTest.nextAndPreviousTurnThePage | not tested (needs a player) | |
 | Machine: Side buttons | Press a side | Cycles that side through off, in, out, both as the machine allows | MachinePageButtonsTest.theFaceButtonStepsThatSideOfTheChosenChannel | not tested (needs a player) | |
 | Machine: Channel | Press | Changes the channel | MachinePageButtonsTest.theChannelButtonMovesTheFaceButtonsToTheNextChannel | not tested (needs a player) | |
 | Machine: Private | Press as the owner | Toggles who may use the block | MachinePageButtonsTest.thePrivateButtonTogglesWhoMayUseTheBlock | not tested (needs a player) | |
@@ -32,21 +32,21 @@ the lead.
 | Machine: Run | Press | Cycles always, with signal, without signal, never | MachinePageButtonsTest.theRunButtonStepsToTheNextRunSetting | not tested (needs a player) | |
 | Machine: Signal source / frequency, then Pick | Press, then a row | Links the switch or frequency picked | MachinePageButtonsTest.everyButtonIsBound (the binding only, not Pick) | not tested (needs a player) | |
 | Machine: Send frequency (sender, receiver) | Press, then a row | Sets the frequency power goes over | MachinePageButtonsTest.everyButtonIsBound (the binding only) | not tested (needs a player) | |
-| Machine: Set stock thresholds | Type low and high, press | The sensor uses them | none | not tested (needs a player) | |
+| Machine: Set stock thresholds | Type low and high, press | The sensor uses them | MachinePageButtonsTest.theStockButtonSetsBothLimitsAndOnlyWhereThePlayerMayUseTheSensor (not that the open screen binds the button) | not tested (needs a player) | |
 | Machine: Fill my bucket | Press on a tank holding water or lava | The bucket fills, the tank goes down | MachinePageButtonsTest.everyButtonIsBound (the binding only) | not tested (needs a player) | |
 | Machine: Empty my bucket | Press with a full bucket | The tank goes up, the bucket empties | MachinePageButtonsTest.everyButtonIsBound (the binding only) | not tested (needs a player) | |
 | Machine: Discard big tank contents, Confirm, Cancel | Admin, on an unreadable big tank | Confirm empties it after keeping a copy; Cancel changes nothing | MachinePageButtonsTest.theTierAndDiscardButtonsReachTheirActions (Discard press; Confirm and Cancel binding only) | not tested (needs a player) | |
-| Machine: Add upgrade / Remove upgrade | Carry an upgrade, press; then remove | The upgrade moves into the machine and back | none | not tested (needs a player) | |
+| Machine: Add upgrade / Remove upgrade | Carry an upgrade, press; then remove | The upgrade moves into the machine and back | MachinePageButtonsTest.theUpgradeButtonsPutOneInAndTakeItOutAgain | not tested (needs a player) | |
 | Machine: Drag or double click item slots | Move items in and out | Items move; nothing is lost or copied | none | not tested (needs a player) | |
-| Pipe: Private, Trusted | Press | Same as on machines | none | not tested (needs a player) | |
-| Pipe: Mode (per side) | Press | Connects, pulls, pushes, closed | none | not tested (needs a player) | |
-| Pipe: Add held item | Hold an item, press | It joins that side's filter | none | not tested (needs a player) | |
-| Pipe: All but | Press | The filter turns into everything except | none | not tested (needs a player) | |
-| Pipe: Select / remove filter entry | Click, double click an entry | Selects it; double click removes it | none | not tested (needs a player) | |
-| Pipe: Up / Down (priority) | Press | Changes which push side is served first | none | not tested (needs a player) | |
-| Pipe: Spread | Press | In turn, nearest, furthest | none | not tested (needs a player) | |
-| Pipe: Set amount (leave / fill up to) | Type a number, press | The pipe keeps that amount | none | not tested (needs a player) | |
-| Pipe: Set the set amount | Type a number, press | The pipe moves whole sets; over 256 is refused | none | not tested (needs a player) | |
+| Pipe: Private, Trusted | Press | Same as on machines | PipePageButtonsTest.thePrivateAndTrustButtonsReachTheirActions | not tested (needs a player) | |
+| Pipe: Mode (per side) | Press | Connects, pulls, pushes, closed | PipePageButtonsTest.theModeButtonStepsTheFaceAndAsksBeforeTouchingTheBlockBeside | not tested (needs a player) | |
+| Pipe: Add held item | Hold an item, press | It joins that side's filter | PipePageButtonsTest.theFilterButtonsAddSelectSetAndRemove | not tested (needs a player) | |
+| Pipe: All but | Press | The filter turns into everything except | PipePageButtonsTest.theFilterButtonsAddSelectSetAndRemove | not tested (needs a player) | |
+| Pipe: Select / remove filter entry | Click, double click an entry | Selects it; double click removes it | PipePageButtonsTest.theFilterButtonsAddSelectSetAndRemove | not tested (needs a player) | |
+| Pipe: Up / Down (priority) | Press | Changes which push side is served first | PipePageButtonsTest.thePriorityAndSpreadButtonsChangeThem | not tested (needs a player) | |
+| Pipe: Spread | Press | In turn, nearest, furthest | PipePageButtonsTest.thePriorityAndSpreadButtonsChangeThem | not tested (needs a player) | |
+| Pipe: Set amount (leave / fill up to) | Type a number, press | The pipe keeps that amount | PipePageButtonsTest.theFilterButtonsAddSelectSetAndRemove | not tested (needs a player) | |
+| Pipe: Set the set amount | Type a number, press | The pipe moves whole sets; over 256 is refused | PipePageButtonsTest.theFilterButtonsAddSelectSetAndRemove (kept, and over 256 refused) | not tested (needs a player) | |
 
 ## Screen files (8)
 
