@@ -34,6 +34,19 @@ class LinesCommandTest {
     }
 
     @Test
+    void aPlayerGetsTheScreenAndTheConsoleGetsTheList() {
+        List<String> opened = new ArrayList<>();
+
+        LinesCommand.show("admin", List.of(), to -> opened.add(to), this::send);
+        assertThat(opened).containsExactly("admin");
+        assertThat(sent).isEmpty();
+
+        LinesCommand.show((String) null, List.of(), to -> opened.add(to), this::send);
+        assertThat(opened).hasSize(1);
+        assertThat(sent).containsExactly("technicalcore.ui.noProblems");
+    }
+
+    @Test
     void resumeRunsThePlaceNamedAndRefusesAnIdThatNamesNone() {
         List<BlockAddress> resumed = new ArrayList<>();
         var at = new BlockAddress("world", "", new BlockPos(1, 2, 3));

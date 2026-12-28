@@ -3,10 +3,16 @@ package net.ofatech.technicalcore.infrastructure.platforms.hytale.block;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.hypixel.hytale.codec.ExtraInfo;
+import com.hypixel.hytale.server.core.Message;
 import com.hypixel.hytale.server.core.inventory.ItemStack;
+import com.hypixel.hytale.server.core.inventory.container.EmptyItemContainer;
+import com.hypixel.hytale.server.core.inventory.container.ItemContainer;
+import com.hypixel.hytale.server.core.ui.builder.UICommandBuilder;
 import com.hypixel.hytale.server.core.ui.builder.UIEventBuilder;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Stream;
@@ -21,9 +27,14 @@ import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.line.Face;
 import net.ofatech.technicalcore.domain.machine.BlockKind;
 import net.ofatech.technicalcore.domain.machine.MachineType;
+import net.ofatech.technicalcore.domain.machine.UpgradeType;
 import net.ofatech.technicalcore.domain.model.PlayerId;
 import net.ofatech.technicalcore.domain.signal.Run;
+import net.ofatech.technicalcore.domain.signal.Signal;
+import net.ofatech.technicalcore.domain.signal.SignalType;
 import net.ofatech.technicalcore.domain.signal.Wiring;
+import net.ofatech.technicalcore.domain.structure.Ground;
+import net.ofatech.technicalcore.domain.structure.Site;
 import net.ofatech.technicalcore.fakes.FakeClashes;
 import net.ofatech.technicalcore.fakes.RecordingLog;
 import org.bson.BsonDocument;
@@ -164,5 +175,144 @@ class MachinePageButtonsTest {
                         .isSuccess())
                 .isTrue();
         assertThat(actions.signalSetting().value().run()).isEqualTo(Run.values()[1]);
+    }
+
+    private static final class TestBag implements BagPurse<String> {
+        boolean has;
+        final List<String> taken = new ArrayList<>();
+        final List<String> given = new ArrayList<>();
+
+        @Override
+        public ItemContainer bag() {
+            return EmptyItemContainer.INSTANCE;
+        }
+
+        @Override
+        public Optional<List<String>> take(Map<String, Integer> wanted) {
+            taken.addAll(wanted.keySet());
+            return has ? Optional.of(List.copyOf(wanted.keySet())) : Optional.empty();
+        }
+
+        @Override
+        public void give(String item) {
+            given.add(item);
+        }
+
+        @Override
+        public void giveNew(String item) {}
+    }
+
+    @Test
+    void theUpgradeButtonsPutOneInAndTakeItOutAgain() {
+        lists.upgrades().add("test", "test:speed", 0, () -> UpgradeType.of("test:speed", 100));
+        var drawn = new UIEventBuilder();
+        MachinePage.drawUpgrades(
+                new UICommandBuilder(), drawn, blocks.readout(POS).orElseThrow(), Message::raw);
+        assertThat(Stream.of(drawn.getEvents()).map(binding -> binding.data))
+                .anyMatch(data -> data.contains("AddUpgrade"));
+        var bag = new TestBag();
+        BagPurse<ItemStack> purse = (BagPurse) bag;
+        var add = new BsonDocument("Action", new BsonString("AddUpgrade"));
+        var remove = new BsonDocument("Action", new BsonString("RemoveUpgrade")).append("Value", new BsonString("0"));
+        page.shows(blocks.readout(POS).orElseThrow(), null);
+
+        assertThat(page.act(MachinePage.Event.CODEC.decode(add, new ExtraInfo()), NEAR_OWNER, purse)
+                        .isFailure())
+                .isTrue();
+        assertThat(bag.taken).containsExactly("test:speed");
+        bag.has = true;
+        page.act(MachinePage.Event.CODEC.decode(add, new ExtraInfo()), NEAR_OWNER, purse);
+        assertThat(blocks.readout(POS).orElseThrow().upgrades()).containsExactly("test:speed");
+        var full = new UIEventBuilder();
+        MachinePage.drawUpgrades(
+                new UICommandBuilder(), full, blocks.readout(POS).orElseThrow(), Message::raw);
+        assertThat(Stream.of(full.getEvents()).map(binding -> binding.data))
+                .anyMatch(data -> data.contains("RemoveUpgrade"));
+        page.act(MachinePage.Event.CODEC.decode(remove, new ExtraInfo()), NEAR_OWNER, purse);
+        assertThat(blocks.readout(POS).orElseThrow().upgrades()).isEmpty();
+        assertThat(bag.given).containsExactly("test:speed");
+        var bound = new UIEventBuilder();
+        MachinePage.drawUpgrades(
+                new UICommandBuilder(), bound, blocks.readout(POS).orElseThrow(), Message::raw);
+        assertThat(Stream.of(bound.getEvents()).map(binding -> binding.data)).isNotEmpty();
+    }
+
+    @Test
+    void theStockButtonSetsBothLimitsAndOnlyWhereThePlayerMayUseTheSensor() {
+        lists.signals().add("test", "test:sensor", 0, SignalType::stockSensor);
+        BlockPos at = new BlockPos(0, 0, -2);
+        blocks.load(at, BlockKind.SIGNAL, "test:sensor", null, Face.NORTH, new ClaimedHost());
+        blocks.own(at, OWNER);
+        var sensor = new MachineActions<>(blocks, at);
+        var screen = new MachinePage(
+                null,
+                new MachinePage.Subject((MachineActions<ItemStack>) (MachineActions) sensor, at, null, null, 0, null),
+                lists,
+                null,
+                null,
+                null,
+                null,
+                null,
+                log);
+        var stockButton = new UIEventBuilder();
+        MachinePage.bindStock(stockButton);
+        assertThat(Stream.of(stockButton.getEvents()).map(binding -> binding.selector + " " + binding.data))
+                .anyMatch(line -> line.startsWith("#SetStock ") && line.contains("\"SetStock\""));
+        var sent = MachinePage.Event.CODEC.decode(
+                new BsonDocument("Action", new BsonString("SetStock"))
+                        .append("@Low", new BsonString("3"))
+                        .append("@High", new BsonString("5")),
+                new ExtraInfo());
+
+        assertThat(screen.dispatch(sent, NEAR_OWNER, null, () -> false).isFailure())
+                .isTrue();
+        assertThat(sensor.stockSensor(NEAR_OWNER).value().high()).isZero();
+        assertThat(screen.dispatch(sent, NEAR_OWNER, null, () -> true).isSuccess())
+                .isTrue();
+        assertThat(sensor.stockSensor(NEAR_OWNER).value().low()).isEqualTo(3);
+        assertThat(sensor.stockSensor(NEAR_OWNER).value().high()).isEqualTo(5);
+    }
+
+    /** Ground where claims can be read and everyone may use a block. */
+    private static final class ClaimedHost extends Host {
+        @Override
+        public Ground ground() {
+            return new Ground() {
+                @Override
+                public Site.Cell cell(BlockPos at) {
+                    return null;
+                }
+
+                @Override
+                public long changes(BlockPos at) {
+                    return 0;
+                }
+
+                @Override
+                public long claimChanges() {
+                    return 0;
+                }
+
+                @Override
+                public Site.Land land(PlayerId owner, BlockPos at) {
+                    return Site.Land.ALLOWED;
+                }
+
+                @Override
+                public Site.Land use(PlayerId player, BlockPos at) {
+                    return Site.Land.ALLOWED;
+                }
+
+                @Override
+                public boolean claimsReadable() {
+                    return true;
+                }
+
+                @Override
+                public Signal signal(BlockPos at) {
+                    return Signal.UNKNOWN;
+                }
+            };
+        }
     }
 }

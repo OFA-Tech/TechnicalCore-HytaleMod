@@ -30,6 +30,7 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import net.ofatech.controlcore.api.ControlCoreApi;
@@ -155,6 +156,16 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
         this.log = log;
     }
 
+    static void bindStock(UIEventBuilder events) {
+        events.addEventBinding(
+                CustomUIEventBindingType.Activating,
+                "#SetStock",
+                EventData.of("Action", "SetStock")
+                        .append("@Low", "#StockLow.Value")
+                        .append("@High", "#StockHigh.Value"),
+                false);
+    }
+
     static void bindButtons(UIEventBuilder events) {
         for (Face face : Face.values()) {
             click(events, "#Face" + face, "Face", face.name());
@@ -193,13 +204,7 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
         commands.set("#Name.TextSpans", subject.item().getTranslationMessage());
         bindButtons(events);
         if (subject.actions().isStockSensor()) {
-            events.addEventBinding(
-                    CustomUIEventBindingType.Activating,
-                    "#SetStock",
-                    EventData.of("Action", "SetStock")
-                            .append("@Low", "#StockLow.Value")
-                            .append("@High", "#StockHigh.Value"),
-                    false);
+            bindStock(events);
         }
         for (String grid : List.of(BLOCK_GRID, BAG_GRID)) {
             events.addEventBinding(
@@ -247,9 +252,11 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
     @Override
     public void handleDataEvent(Ref<EntityStore> ref, Store<EntityStore> store, Event event) {
         try {
-            Result<Void> done = "SetStock".equals(event.action)
-                    ? setStock(event, ref, store)
-                    : act(event, visitor(ref, store), purse(ref, store));
+            Result<Void> done = dispatch(
+                    event,
+                    visitor(ref, store),
+                    purse(ref, store),
+                    () -> UseQuestion.mayUse(subject.grid(), subject.pos(), ref, store));
             // Everything is sent again, because after a refused drag the client may show the item in the wrong slot.
             shown = null;
             show(ref, store, done.isFailure() ? Messages.error(done.error()) : Message.raw(""));
@@ -259,7 +266,11 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
         }
     }
 
-    Result<Void> act(Event event, Visitor visitor, HytalePurse purse) {
+    Result<Void> dispatch(Event event, Visitor visitor, BagPurse<ItemStack> purse, BooleanSupplier mayUse) {
+        return "SetStock".equals(event.action) ? setStock(event, visitor, mayUse) : act(event, visitor, purse);
+    }
+
+    Result<Void> act(Event event, Visitor visitor, BagPurse<ItemStack> purse) {
         MachineActions<ItemStack> actions = subject.actions();
         if (event.action == null || shown == null) {
             return Result.success();
@@ -370,7 +381,7 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
                 .isSuccess();
     }
 
-    private Result<Void> move(Event event, HytalePurse purse) {
+    private Result<Void> move(Event event, BagPurse<ItemStack> purse) {
         SlotMove move = slotMove(event);
         return move == null || subject.container() == null
                 ? Result.success()
@@ -396,7 +407,7 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
     }
 
     /** @return the first upgrade the player carries, or any upgrade so that the refusal says an item is missing */
-    private String carriedUpgrade(HytalePurse purse) {
+    private String carriedUpgrade(BagPurse<ItemStack> purse) {
         List<String> known =
                 lists.upgrades().all().values().stream().map(UpgradeType::item).toList();
         return stacks(purse.bag()).stream()
@@ -431,11 +442,11 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
         return true;
     }
 
-    private Result<Void> setStock(Event event, Ref<EntityStore> ref, Store<EntityStore> store) {
-        if (!subject.actions().isStockSensor() || !UseQuestion.mayUse(subject.grid(), subject.pos(), ref, store)) {
+    private Result<Void> setStock(Event event, Visitor visitor, BooleanSupplier mayUse) {
+        if (!subject.actions().isStockSensor() || !mayUse.getAsBoolean()) {
             return Result.failure(Error.forbidden("Machine.StockNotAllowed", "You may not use this stock sensor here"));
         }
-        return subject.actions().setStockThresholds(visitor(ref, store), number(event.low), number(event.high));
+        return subject.actions().setStockThresholds(visitor, number(event.low), number(event.high));
     }
 
     private boolean drawStock(
@@ -551,7 +562,7 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
             drawReadout(commands, now);
         }
         if (before == null || !before.readout().upgrades().equals(now.upgrades())) {
-            drawUpgrades(commands, events, now);
+            drawUpgrades(commands, events, now, MachinePage::name);
         }
         if (before == null || !before.readout().tanks().equals(now.tanks())) {
             drawTanks(commands, now);
@@ -1162,7 +1173,8 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
         }
     }
 
-    private static void drawUpgrades(UICommandBuilder commands, UIEventBuilder events, Readout now) {
+    static void drawUpgrades(
+            UICommandBuilder commands, UIEventBuilder events, Readout now, Function<String, Message> name) {
         commands.clear("#Upgrades");
         for (int i = 0; i < now.upgradeSlots(); i++) {
             String button = "#Upgrades[" + i + "]";
@@ -1171,7 +1183,7 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
                 commands.set(
                         button + ".TextSpans",
                         Message.translation("technicalcore.ui.removeUpgrade")
-                                .param("item", name(now.upgrades().get(i))));
+                                .param("item", name.apply(now.upgrades().get(i))));
                 click(events, button, "RemoveUpgrade", Integer.toString(i));
             } else {
                 commands.set(button + ".TextSpans", Message.translation("technicalcore.ui.addUpgrade"));

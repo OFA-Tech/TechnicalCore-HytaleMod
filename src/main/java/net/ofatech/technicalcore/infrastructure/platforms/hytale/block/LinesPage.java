@@ -17,6 +17,7 @@ import com.hypixel.hytale.server.core.universe.PlayerRef;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Function;
 import java.util.function.Predicate;
 import net.ofatech.technicalcore.domain.machine.BlockAddress;
 import net.ofatech.technicalcore.domain.machine.Readout;
@@ -70,9 +71,7 @@ final class LinesPage extends InteractiveCustomUIPage<LinesPage.Event> {
     public void build(
             Ref<EntityStore> ref, UICommandBuilder commands, UIEventBuilder events, Store<EntityStore> store) {
         commands.append(LAYOUT);
-        click(events, "#Refresh", "");
-        turns(events, "#Previous", -1);
-        turns(events, "#Next", 1);
+        bindButtons(events);
         draw(commands, events, Message.raw(""));
     }
 
@@ -82,11 +81,8 @@ final class LinesPage extends InteractiveCustomUIPage<LinesPage.Event> {
             close();
             return;
         }
-        page = pageOf(page + event.turn(), entries.size());
-        CompletableFuture<Message> answer = BlockAddress.parse(event.resume)
-                .map(at -> overview.resume(at).thenApply(LinesCommand::resumed))
-                .orElseGet(() -> CompletableFuture.completedFuture(Message.raw("")));
-        answer.thenCompose(info -> overview.problems()
+        press(event, overview::resume)
+                .thenCompose(info -> overview.problems()
                         .thenAcceptAsync(
                                 now -> show(ref, store, now, info),
                                 store.getExternalData().getWorld()))
@@ -94,6 +90,20 @@ final class LinesPage extends InteractiveCustomUIPage<LinesPage.Event> {
                     log.error("The list of machine problems could not be updated", error);
                     return null;
                 });
+    }
+
+    static void bindButtons(UIEventBuilder events) {
+        click(events, "#Refresh", "");
+        turns(events, "#Previous", -1);
+        turns(events, "#Next", 1);
+    }
+
+    /** @return what to tell the admin, once what was asked is done */
+    CompletableFuture<Message> press(Event event, Function<BlockAddress, CompletableFuture<Boolean>> resume) {
+        page = pageOf(page + event.turn(), entries.size());
+        return BlockAddress.parse(event.resume)
+                .map(at -> resume.apply(at).thenApply(LinesCommand::resumed))
+                .orElseGet(() -> CompletableFuture.completedFuture(Message.raw("")));
     }
 
     private void show(Ref<EntityStore> ref, Store<EntityStore> store, List<Overview.Entry> now, Message info) {
@@ -109,7 +119,7 @@ final class LinesPage extends InteractiveCustomUIPage<LinesPage.Event> {
         sendUpdate(commands, events, false);
     }
 
-    private void draw(UICommandBuilder commands, UIEventBuilder events, Message info) {
+    void draw(UICommandBuilder commands, UIEventBuilder events, Message info) {
         commands.set("#Info.TextSpans", info);
         commands.set(
                 "#Count.TextSpans",

@@ -11,13 +11,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import net.ofatech.technicalcore.application.machine.ItemSlots;
-import net.ofatech.technicalcore.application.machine.MachineActions;
 
 /** The items a player carries. */
 record HytalePurse(Store<EntityStore> store, Ref<EntityStore> player, HytaleItems items)
-        implements MachineActions.Purse<ItemStack> {
+        implements BagPurse<ItemStack> {
 
-    ItemContainer bag() {
+    @Override
+    public ItemContainer bag() {
         return InventoryComponent.getCombined(store, player, InventoryComponent.HOTBAR_FIRST);
     }
 

@@ -43,12 +43,17 @@ final class LinesCommand extends AbstractCommand {
             PlayerRef player = context.isPlayer()
                     ? Universe.get().getPlayer(context.sender().getUuid())
                     : null;
-            if (player != null) {
-                LinesPage.open(player, overview, entries, admins, log);
-                return;
-            }
-            print(entries, context::sendMessage);
+            show(player, entries, to -> LinesPage.open(to, overview, entries, admins, log), context::sendMessage);
         });
+    }
+
+    /** A player gets the screen; the console, with no player, gets the list. */
+    static <P> void show(P player, List<Overview.Entry> entries, Consumer<P> open, Consumer<Message> to) {
+        if (player != null) {
+            open.accept(player);
+            return;
+        }
+        print(entries, to);
     }
 
     static void print(List<Overview.Entry> entries, Consumer<Message> to) {
