@@ -19,6 +19,7 @@ All are crafted at the Workbench. *Not yet tested in game.*
 | Electric Heater | 8 Copper Bar, 4 Iron Bar | 1 |
 | Engine | 4 Copper Bar, 8 Iron Bar | 1 |
 | Firebox | 4 Copper Bar, 6 Iron Bar | 1 |
+| Fuse | 2 Iron Bar, 1 Copper Bar | 1 |
 | Large Gear | 3 Copper Bar, 1 Iron Bar | 1 |
 | Small Gear | 1 Copper Bar, 1 Iron Bar | 1 |
 | Gearbox | 2 Copper Bar, 4 Iron Bar | 1 |

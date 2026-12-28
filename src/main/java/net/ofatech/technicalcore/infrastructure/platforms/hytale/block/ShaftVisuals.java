@@ -120,7 +120,8 @@ final class ShaftVisuals {
         BlockType type =
                 blocks == null ? null : BlockType.getAssetMap().getAsset(blocks.get(pos.x(), pos.y(), pos.z()));
         // A gearbox turns on all sides at once, so it has no animation.
-        if (type == null || type.getBlockForState(BACKWARDS) == null) {
+        // "On" is an open fuse: a turning state would hide its gap.
+        if (type == null || type.getBlockForState(BACKWARDS) == null || "On".equals(type.getStateForBlock(type))) {
             return;
         }
         if (speed != 0) {

@@ -46,6 +46,7 @@ import net.ofatech.technicalcore.domain.pipe.Spread;
 import net.ofatech.technicalcore.domain.ports.mods.MaterialValues;
 import net.ofatech.technicalcore.domain.rotation.ConverterData;
 import net.ofatech.technicalcore.domain.rotation.ConverterSave;
+import net.ofatech.technicalcore.domain.rotation.FuseSave;
 import net.ofatech.technicalcore.domain.save.SavedData;
 import net.ofatech.technicalcore.domain.signal.Run;
 import net.ofatech.technicalcore.domain.signal.Wiring;
@@ -153,7 +154,8 @@ class ExampleSavesTest {
             case MACHINE ->
                 MachineFormats.<String>machine(item -> item, item -> (String) item)
                         .write(new MachineBlock<>(type, OWNED, machine()));
-            case SHAFT, SMALL_GEAR, LARGE_GEAR, GEARBOX, FUSE -> null;
+            case SHAFT, SMALL_GEAR, LARGE_GEAR, GEARBOX -> null;
+            case FUSE -> FuseSave.FORMAT.write(new MachineBlock<>(type, OWNED, new FuseSave(Face.WEST, 1_000, 500)));
             case COLLECTOR -> MachineFormats.BATTERY.write(new MachineBlock<>(type, OWNED, 0L));
             case SORTER -> MachineFormats.BATTERY.write(new MachineBlock<>(type, OWNED, 0L));
         };

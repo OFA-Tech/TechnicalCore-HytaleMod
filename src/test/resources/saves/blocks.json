@@ -493,6 +493,17 @@
     },
     "version": 11
   },
+  "technicalcore:fuse": {
+    "values": {
+      "Force": 500,
+      "Kept": "WEST",
+      "Load": 1000,
+      "Owner": "00000000-0000-0001-0000-000000000002",
+      "Private": true,
+      "Type": "technicalcore:fuse"
+    },
+    "version": 1
+  },
   "technicalcore:shaft": {},
   "technicalcore:solar_panel": {
     "values": {

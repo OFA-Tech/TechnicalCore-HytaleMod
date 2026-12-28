@@ -69,6 +69,7 @@ class HoldingBlocksTest {
             "reinforced_cable",
             "reinforced_heat_pipe",
             "shaft",
+            "fuse",
             "solar_panel",
             "sorter",
             "smelter",

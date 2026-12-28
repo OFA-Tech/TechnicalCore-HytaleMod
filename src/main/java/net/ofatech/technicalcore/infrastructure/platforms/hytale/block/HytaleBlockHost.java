@@ -396,7 +396,7 @@ final class HytaleBlockHost implements BlockHost<ItemStack> {
     }
 
     @Override
-    public void stockLook(boolean on) {
+    public void look(boolean on) {
         var section = grid.getChunkSectionReferenceAtBlock(pos.x(), pos.y(), pos.z());
         if (section == null || !section.isValid()) {
             return;

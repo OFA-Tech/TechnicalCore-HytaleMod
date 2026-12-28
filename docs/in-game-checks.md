@@ -147,6 +147,9 @@ Read in the 0.8.3 source, not run in game. Holds nothing in transit: a set moves
 | 131 | A picked-up pipe keeps no set amounts (not tried in game) | Set amounts, break the pipe and place it again | Note amounts still there, or pipes that no longer stack |
 | 132 | A side with set amounts sends the whole set or nothing (not tried in game) | Name two entries with set amounts and add the items one piece at a time | Note any item moving before the set is complete |
 | 133 | The pipe page says why a set waits (not tried in game) | With the page open, try a short source, a full target, a private chest of another player and a set of 16. Check the Set amount line and the reason lines fit the window | Note a missing, stale or cut line, or a field on a pushing side |
+| 134 | A fuse opens after 10 seconds of overload and its model shows a gap (not tried in game) | Engine, shaft, fuse, then more crushers than the engine can turn. Watch the fuse and the machine before it | Note no gap, a spinning gap, a closed look on an open fuse, or the wrong side stopping |
+| 135 | Reset closes a fuse and it turns again (not tried in game) | Remove a crusher, press Reset; then add it back, reset, and leave the line overloaded. Try as another player on a private fuse | Note a fuse that stays still, keeps the gap, never opens again or lets a stranger reset it |
+| 136 | An open fuse stays open after a restart and next to an unloaded area nothing opens (not tried in game) | Restart with an open fuse. Then overload a line that runs into an unloaded area | Note a lost gap, a closed fuse after restart, or a fuse opening while an end is unloaded |
 
 ### 5. Needs another mod or an addon
 

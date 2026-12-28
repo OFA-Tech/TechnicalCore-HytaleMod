@@ -208,6 +208,11 @@ record BlockCalls(Supplier<Overview> worlds, HytaleItems items, Predicate<Player
     }
 
     @Override
+    public CompletableFuture<Result<Void>> resetFuse(PlayerId player, BlockAddress at) {
+        return change(player, at, (actions, visitor, purse) -> actions.resetFuse(visitor));
+    }
+
+    @Override
     public CompletableFuture<Result<Void>> setPipeFace(PlayerId player, BlockAddress at, Face face, PipeFace setting) {
         return change(player, at, (actions, visitor, purse) -> {
             // The same grid as in ask().

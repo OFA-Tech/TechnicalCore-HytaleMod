@@ -588,6 +588,7 @@ public final class PlacedBlocks<S> {
 
         @Override
         public void drive(ShaftGrid shafts, BlockPos pos) {
+            host.look(save.kept() != null);
             if (save.kept() == null) {
                 shafts.addFuse(pos, this);
             }
@@ -602,11 +603,17 @@ public final class PlacedBlocks<S> {
         @Override
         public void open(Face kept, long load, long force) {
             save = new FuseSave(kept, load, force);
+            host.look(true);
         }
 
         @Override
         public Readout readout(Access access, Set<Face> closed) {
-            return Readout.simple(BlockKind.FUSE, type, access, closed, Readout.State.READY, 0, 0, 0);
+            Readout readout = Readout.simple(BlockKind.FUSE, type, access, closed, Readout.State.READY, 0, 0, 0);
+            // The load and force of the moment it opened, not those of the line it is on now.
+            return save.kept() == null
+                    ? readout
+                    : readout.withTurning(
+                            Readout.State.FUSE_OPEN, new Turning(0, save.force(), save.load(), List.of()));
         }
 
         @Override
@@ -3687,6 +3694,19 @@ public final class PlacedBlocks<S> {
         return true;
     }
 
+    /** @return whether there was an open fuse here to close */
+    boolean resetFuse(BlockPos pos) {
+        Block<S> block = blocks.get(pos);
+        if (block == null || !(block.body instanceof FuseBody<S> fuse) || fuse.save.kept() == null) {
+            return false;
+        }
+        detach(pos, block);
+        fuse.save = FuseSave.CLOSED;
+        attach(pos, block);
+        save(pos, block);
+        return true;
+    }
+
     /** Makes a player the owner of a block that was just placed. */
     public void own(BlockPos pos, PlayerId player) {
         Block<S> block = blocks.get(pos);
@@ -3830,7 +3850,7 @@ public final class PlacedBlocks<S> {
         Line line = block.body.part() == null ? null : shafts.lines().lineAt(pos);
         // A line has no speed between a change and the next step.
         LineSpeed speed = line == null ? null : shafts.lines().speed(line);
-        if (speed == null) {
+        if (speed == null || readout.state() == Readout.State.FUSE_OPEN) {
             return Optional.of(readout);
         }
         Turning turning = new Turning(shafts.lines().speedOf(pos), speed.force(), speed.load(), speed.at());
@@ -5187,7 +5207,7 @@ public final class PlacedBlocks<S> {
             StockReading now = reading();
             boolean on = data.next(now);
             said = now.amount() == null ? Signal.UNKNOWN : on ? Signal.ON : Signal.OFF;
-            host.stockLook(said == Signal.ON);
+            host.look(said == Signal.ON);
             if (on == data.on()) {
                 return false;
             }

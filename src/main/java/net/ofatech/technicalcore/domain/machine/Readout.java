@@ -132,6 +132,8 @@ public record Readout(
         TIED,
         /** Every speed would turn a part of the line faster than allowed. */
         TOO_FAST,
+        /** This fuse cut its line off and waits to be reset by hand. */
+        FUSE_OPEN,
         /** Gears in a loop would have to turn at two speeds at once. */
         GEARS_CONTRADICT,
         /** The gears of the line are too many doublings apart. */

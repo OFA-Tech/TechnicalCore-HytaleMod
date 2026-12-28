@@ -710,7 +710,10 @@ api.blocks().setFace(player.id(), at, Face.UP, false).thenAccept(done -> done.on
 - A player can set each face of a machine apart for each thing that crosses it: items, liquids, gases, its power and
   heat. `readout.sides()` says what each face lets through. `setFace` still opens or closes a whole face and forgets
   what was set on it.
-- `press` turns a hand crank. It is the one change that everyone who may use the block can make.
+- `press` turns a hand crank and `resetFuse` closes an open fuse. Everyone who may use the block can make these two
+  changes.
+- An open fuse reads `Readout.State.FUSE_OPEN`. Its `turning()` holds the load and engine force of the moment it
+  opened, with speed 0. The state is new after 0.1.0, so a `switch` over every state needs a branch for it.
 - `setMode` names the direction you want, so calling it twice is safe.
 - `setPipeFace` replaces the whole setting of one face: its mode and its filter. To pull or push, the player must
   also be allowed to use the block beside that face, or the answer is `Machine.NotAllowedThere`.

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Fuse**, a new shaft part: when its line stays overloaded for 10 seconds it cuts off the part the engines cannot
+  carry, shows a gap and waits to be reset by hand. 2 Iron Bar and 1 Copper Bar make one. Not tried in the game.
+- For other mods: `BlocksApi.resetFuse` and the readout state `FUSE_OPEN`. A `switch` over every readout state needs a
+  branch for it.
+
 ## 0.1.0 - 2026-12-27
 
 The first release of TechnicalCore, a **beta**: power, pipes and machines for Hytale, made so that machines from

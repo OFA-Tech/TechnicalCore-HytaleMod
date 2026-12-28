@@ -138,6 +138,9 @@ public interface BlocksApi {
     /** Turns a hand crank for a while. Everyone who may use the block can do it. */
     CompletableFuture<Result<Void>> press(PlayerId player, BlockAddress at);
 
+    /** Closes an open fuse. Everyone who may use the block can do it. */
+    CompletableFuture<Result<Void>> resetFuse(PlayerId player, BlockAddress at);
+
     /**
      * Sets what one face of a pipe does. To pull or push, the player must also be allowed to use the block beside it.
      */

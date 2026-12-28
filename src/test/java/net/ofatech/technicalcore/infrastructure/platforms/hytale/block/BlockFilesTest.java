@@ -33,7 +33,7 @@ class BlockFilesTest {
     private static final Path SERVER = Path.of("src/main/resources/Server");
     /** Shafts and gears have no numbers, so they are in no list. */
     private static final Set<BlockKind> PARTS =
-            Set.of(BlockKind.SHAFT, BlockKind.SMALL_GEAR, BlockKind.LARGE_GEAR, BlockKind.GEARBOX);
+            Set.of(BlockKind.SHAFT, BlockKind.SMALL_GEAR, BlockKind.LARGE_GEAR, BlockKind.GEARBOX, BlockKind.FUSE);
 
     private static final Path COMMON = Path.of("src/main/resources/Common");
     private static final List<String> LANGUAGES = List.of("en-US", "pt-BR", "es-ES");
@@ -74,6 +74,7 @@ class BlockFilesTest {
                         "TechnicalCore_Electric_Heater",
                         "TechnicalCore_Engine",
                         "TechnicalCore_Firebox",
+                        "TechnicalCore_Fuse",
                         "TechnicalCore_Gear_Large",
                         "TechnicalCore_Gear_Small",
                         "TechnicalCore_Gearbox",
@@ -180,6 +181,25 @@ class BlockFilesTest {
     }
 
     @Test
+    void aFuseCostsTwoIronBarsAndOneCopperBarAndLooksDifferentWhenOpen() {
+        String item = "TechnicalCore_Fuse";
+        BsonDocument recipe = items.get(item).getDocument("Recipe");
+        assertThat(recipe.getArray("Input")).isEqualTo(BsonDocument.parse("""
+                        {"Input": [
+                          {"ItemId": "Ingredient_Bar_Iron", "Quantity": 2},
+                          {"ItemId": "Ingredient_Bar_Copper", "Quantity": 1}
+                        ]}
+                        """).getArray("Input"));
+        assertThat(recipe.getInt32("OutputQuantity").getValue()).isEqualTo(1);
+        BsonDocument type = blockType(item);
+        assertThat(type.getDocument("State")
+                        .getDocument("Definitions")
+                        .getDocument("On")
+                        .getString("CustomModel"))
+                .isNotEqualTo(type.getString("CustomModel"));
+    }
+
+    @Test
     void everyBlockOfOursNamesATypeWeRegister() {
         Map<BlockKind, AddonList<?>> byKind = Map.of(
                 BlockKind.MACHINE, lists.machines(),
@@ -197,8 +217,7 @@ class BlockFilesTest {
         assertThat(own.values())
                 .extracting(OwnBlock::kind)
                 .containsOnly(java.util.Arrays.stream(BlockKind.values())
-                        // The fuse has no item yet: it gets one with its screen and recipe (TC-060).
-                        .filter(kind -> kind != BlockKind.USER && kind != BlockKind.FUSE)
+                        .filter(kind -> kind != BlockKind.USER)
                         .toArray(BlockKind[]::new));
         own.forEach((id, block) -> {
             if (block.kind() == BlockKind.COLLECTOR) {
@@ -341,7 +360,7 @@ class BlockFilesTest {
                                 || block.kind() == BlockKind.GEARBOX
                                 || block.type().equals("technicalcore:electric_heater")
                                 || block.type().equals("technicalcore:boiler"));
-        assertThat(turning).hasSize(10);
+        assertThat(turning).hasSize(11);
 
         for (String id : turning.keySet()) {
             BsonDocument type = blockType(id);

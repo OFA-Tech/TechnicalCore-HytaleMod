@@ -1353,7 +1353,7 @@ class SignalMachineTest {
         }
 
         @Override
-        public void stockLook(boolean on) {
+        public void look(boolean on) {
             stockLooks.add(on);
         }
     }

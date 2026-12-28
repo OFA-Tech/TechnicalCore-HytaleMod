@@ -77,6 +77,7 @@ class BlockModelsTest {
             "Icons/ItemsGenerated/Metal_Iron_Gutter_WaterFilter.png",
             "Icons/ItemsGenerated/Metal_Iron_Gutter.png",
             "Icons/ItemsGenerated/Metal_Iron_Gutter_Horizontal.png",
+            "Icons/ItemsGenerated/Metal_Iron_Gutter_Vertical.png",
             "Icons/ItemsGenerated/Metal_Iron_Half.png",
             "Icons/ItemsGenerated/Metal_Iron_Ornate.png",
             "Icons/ItemsGenerated/Metal_Iron_Pipe_Large.png",

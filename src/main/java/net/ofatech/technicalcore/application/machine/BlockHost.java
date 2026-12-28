@@ -42,8 +42,8 @@ public interface BlockHost<S> {
         return null;
     }
 
-    /** Shows the signal of a stock sensor, without changing its saved settings or block entity. */
-    default void stockLook(boolean on) {}
+    /** Shows the signal of a stock sensor or an open fuse, without changing its saved settings or block entity. */
+    default void look(boolean on) {}
 
     /** A dropped item near the block. */
     interface Lying {

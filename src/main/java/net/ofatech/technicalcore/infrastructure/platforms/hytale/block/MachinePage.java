@@ -174,6 +174,7 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
         click(events, "#Tier", "Tier", "");
         click(events, "#Mode", "Mode", "");
         click(events, "#Press", "Press", "");
+        click(events, "#Reset", "Reset", "");
         click(events, "#Run", "Run", "");
         click(events, "#Source", "Source", "");
         click(events, "#SendFrequency", "Source", "");
@@ -293,6 +294,7 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
             case "Tier" -> actions.raiseTier(visitor, seen.tier(), purse);
             case "Mode" -> actions.setMode(visitor, other(seen.mode()));
             case "Press" -> actions.press(visitor);
+            case "Reset" -> actions.resetFuse(visitor);
             case "Run" ->
                 shown.wiring() == null
                         ? Result.success()
@@ -590,6 +592,10 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
     Message stateLine(Readout now) {
         Message state =
                 Message.translation(now.reason().isEmpty() ? "technicalcore.state." + now.state() : now.reason());
+        if (now.state() == Readout.State.FUSE_OPEN) {
+            state = state.param("load", now.turning().load())
+                    .param("force", now.turning().force());
+        }
         if (now.celsius() != null && now.topCelsius() != null) {
             state = state.param("celsius", now.celsius().intValue())
                     .param("needed", now.topCelsius().intValue());
@@ -668,6 +674,7 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
                                 .find(now.type())
                                 .filter(source -> source.pressMillis() > 0)
                                 .isPresent());
+        commands.set("#Reset.Visible", now.state() == Readout.State.FUSE_OPEN);
         // A heat pipe's screen only shows.
         boolean faces = now.facesChange() && !heatPipe(now);
         commands.set("#FacesA.Visible", faces);
@@ -812,8 +819,10 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
 
     private static void drawTurning(UICommandBuilder commands, Readout now) {
         Turning turning = now.turning();
-        commands.set("#Turning.Visible", turning != null);
-        if (turning != null) {
+        // An open fuse says its numbers in the state line.
+        boolean shown = turning != null && now.state() != Readout.State.FUSE_OPEN;
+        commands.set("#Turning.Visible", shown);
+        if (shown) {
             commands.set(
                     "#Turning.TextSpans",
                     Message.translation("technicalcore.ui.turning")

@@ -80,6 +80,11 @@ public final class FakeBlocks implements BlocksApi {
     }
 
     @Override
+    public CompletableFuture<Result<Void>> resetFuse(PlayerId player, BlockAddress at) {
+        return gone();
+    }
+
+    @Override
     public CompletableFuture<Result<Void>> setPipeFace(PlayerId player, BlockAddress at, Face face, PipeFace setting) {
         return gone();
     }

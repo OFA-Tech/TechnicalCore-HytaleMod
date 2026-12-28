@@ -286,6 +286,7 @@ $C.@PageOverlay {
         $C.@SmallSecondaryTextButton #Tier { @Text = ""; }
         $C.@SmallSecondaryTextButton #Mode { @Text = ""; }
         $C.@SmallSecondaryTextButton #Press { @Text = %technicalcore.ui.press; }
+        $C.@SmallSecondaryTextButton #Reset { @Text = %technicalcore.ui.reset; }
       }
     }
   }
