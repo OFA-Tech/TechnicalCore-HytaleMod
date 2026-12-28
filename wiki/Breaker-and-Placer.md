@@ -23,6 +23,6 @@ Both run on electric power and reach **one block**: the one their marked top sid
 
 Containers, other machines, growing crops, unbreakable blocks, and blocks that something may be resting on. The
 breaker needs 3 empty output slots. The placer only fills empty space, and does not place blocks or items that carry
-their own data.
+their own data. Filled buckets, mugs, tankards and watering cans stay in its slot.
 
 A server makes at most 100 block changes a second with these machines, and 8 in one tick of a world.
