@@ -23,6 +23,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
+import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
 import net.ofatech.technicalcore.api.TechnicalCoreApi;
 import net.ofatech.technicalcore.application.machine.MachineActions;
@@ -99,6 +101,16 @@ final class PipePage extends InteractiveCustomUIPage<PipePage.Event> implements 
     public void build(
             Ref<EntityStore> ref, UICommandBuilder commands, UIEventBuilder events, Store<EntityStore> store) {
         commands.append(LAYOUT);
+        bindButtons(events);
+        view(ref, store).onSuccess(readout -> {
+            draw(commands, events, readout);
+            drawWaits(
+                    commands, Stream.of(Face.values()).map(actions::pipeWaiting).toList());
+            drawPeople(commands, events, visitor(ref, store));
+        });
+    }
+
+    static void bindButtons(UIEventBuilder events) {
         events.addEventBinding(
                 CustomUIEventBindingType.Activating, "#Private", EventData.of("Action", "Private"), false);
         events.addEventBinding(
@@ -117,12 +129,11 @@ final class PipePage extends InteractiveCustomUIPage<PipePage.Event> implements 
                 "#SetAmountApply",
                 EventData.of("Action", "SetSetAmount").append("@Amount", "#SetAmountField.Value"),
                 false);
-        view(ref, store).onSuccess(readout -> {
-            draw(commands, events, readout);
-            drawWaits(
-                    commands, Stream.of(Face.values()).map(actions::pipeWaiting).toList());
-            drawPeople(commands, events, visitor(ref, store));
-        });
+    }
+
+    /** For tests: what the player sees, without a screen to draw it on. */
+    void shows(Readout readout) {
+        shown = readout;
     }
 
     @Override
@@ -149,7 +160,15 @@ final class PipePage extends InteractiveCustomUIPage<PipePage.Event> implements 
     @Override
     public void handleDataEvent(Ref<EntityStore> ref, Store<EntityStore> store, Event event) {
         try {
-            Result<Void> done = act(event, ref, store);
+            Result<Void> done = act(
+                    event,
+                    visitor(ref, store),
+                    asked -> UseQuestion.mayUse(grid, pos.next(asked), ref, store),
+                    () -> {
+                        ItemStack held = InventoryComponent.getItemInHand(store, ref);
+                        return ItemStack.isEmpty(held) ? null : held.getItemId();
+                    },
+                    Buckets::liquidIn);
             show(ref, store, done.isFailure() ? Messages.error(done.error()) : Message.raw(""));
         } catch (RuntimeException e) {
             log.error("The screen of the pipe at " + pos + " failed", e);
@@ -157,11 +176,15 @@ final class PipePage extends InteractiveCustomUIPage<PipePage.Event> implements 
         }
     }
 
-    private Result<Void> act(Event event, Ref<EntityStore> ref, Store<EntityStore> store) {
+    Result<Void> act(
+            Event event,
+            Visitor visitor,
+            Predicate<Face> mayUse,
+            Supplier<String> held,
+            UnaryOperator<String> liquidIn) {
         if (event.action == null || shown == null) {
             return Result.success();
         }
-        Visitor visitor = visitor(ref, store);
         if (event.action.equals("Private")) {
             return actions.setPrivate(visitor, !shown.access().closed());
         }
@@ -185,9 +208,8 @@ final class PipePage extends InteractiveCustomUIPage<PipePage.Event> implements 
         if (FilterEdit.gone(event.action, seen.filter(), chosen)) {
             return Result.success();
         }
-        return changed(seen, event, ref, store).flatMap(setting -> {
-            Result<Void> done = actions.setPipeFace(
-                    visitor, face, setting, asked -> UseQuestion.mayUse(grid, pos.next(asked), ref, store));
+        return changed(seen, event, held, liquidIn).flatMap(setting -> {
+            Result<Void> done = actions.setPipeFace(visitor, face, setting, mayUse);
             if (done.isSuccess() && event.action.equals("EntryKind")) {
                 // The same place in the filter holds the new choice.
                 chosen = FilterEdit.following(seen.filter(), setting.filter(), chosen);
@@ -248,18 +270,16 @@ final class PipePage extends InteractiveCustomUIPage<PipePage.Event> implements 
         return TechnicalCoreApi.get().contentKinds().find(id);
     }
 
-    private Result<PipeFace> changed(PipeFace seen, Event event, Ref<EntityStore> ref, Store<EntityStore> store) {
+    private Result<PipeFace> changed(
+            PipeFace seen, Event event, Supplier<String> held, UnaryOperator<String> liquidIn) {
         return FilterEdit.changed(
                 seen,
                 event.action,
                 chosen,
                 event.slot,
                 event.amount,
-                () -> {
-                    ItemStack held = InventoryComponent.getItemInHand(store, ref);
-                    return ItemStack.isEmpty(held) ? null : held.getItemId();
-                },
-                Buckets::liquidIn,
+                held,
+                liquidIn,
                 () -> choices(seen.filter(), chosen),
                 PipePage::kind);
     }
@@ -405,8 +425,7 @@ final class PipePage extends InteractiveCustomUIPage<PipePage.Event> implements 
         };
     }
 
-    private static void drawFace(
-            UICommandBuilder commands, UIEventBuilder events, String row, Face face, PipeFace setting) {
+    static void drawFace(UICommandBuilder commands, UIEventBuilder events, String row, Face face, PipeFace setting) {
         Filter filter = setting.filter();
         boolean filters = FilterEdit.filters(setting);
         commands.set(
