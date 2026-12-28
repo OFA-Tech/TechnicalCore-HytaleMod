@@ -27,8 +27,8 @@ $C.@PageOverlay {
       Padding: (Full: 16);
 
       Label #State {
-        Style: @HeadStyle;
-        Anchor: (Height: 24);
+        Style: (...@HeadStyle, Wrap: true);
+        Padding: (Top: 2, Bottom: 3);
       }
 
       Label #Energy {

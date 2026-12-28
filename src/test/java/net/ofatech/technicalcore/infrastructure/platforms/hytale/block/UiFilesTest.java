@@ -35,4 +35,14 @@ class UiFilesTest {
         assertThat(keys).isPositive();
         assertThat(bad).isEmpty();
     }
+
+    /** Some states are longer than one line, and a label of fixed height cuts them off. */
+    @Test
+    void theMachineStateLineWraps() throws IOException {
+        String page = Files.readString(Path.of("src/main/resources/Common/UI/Custom/Pages/TechnicalCore/Machine.ui"));
+        var label = Pattern.compile("Label #State \\{(.*?)\\}", Pattern.DOTALL).matcher(page);
+
+        assertThat(label.find()).isTrue();
+        assertThat(label.group(1)).contains("Wrap: true").doesNotContain("Height");
+    }
 }
