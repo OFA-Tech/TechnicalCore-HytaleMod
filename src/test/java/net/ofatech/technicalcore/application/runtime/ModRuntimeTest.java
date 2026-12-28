@@ -81,7 +81,8 @@ class ModRuntimeTest {
 
         runtime.setup();
         TechnicalCoreApi api = TechnicalCoreApi.get();
-        assertThat(api.apiVersion()).isEqualTo(TechnicalCoreApi.VERSION);
+        assertThat(api.apiVersion()).isEqualTo("1.0.0");
+        assertThat(TechnicalCoreApi.find()).containsSame(api);
 
         runtime.shutdown();
         assertThat(TechnicalCoreApi.find()).isEmpty();
@@ -115,6 +116,7 @@ class ModRuntimeTest {
         assertThat(api.lines().find("mymod:gold")).isPresent();
         assertThat(api.fuels().find("mymod:oil")).isPresent();
         assertThat(api.upgrades().find("mymod:speed")).isPresent();
+        assertThat(api.machines().all()).containsKey("mymod:saw");
     }
 
     @Test
@@ -136,6 +138,30 @@ class ModRuntimeTest {
         assertThat(furnace.tiers()).hasSize(2);
         assertThat(furnace.upgradeSlots()).isEqualTo(2);
         assertThat(api.upgrades().find("technicalcore:speed")).isPresent();
+    }
+
+    @Test
+    void everyListOfTheApiIsTheListOurBlocksUse() {
+        runtime.setup();
+        TechnicalCoreApi api = TechnicalCoreApi.get();
+
+        assertThat(api.machines()).isSameAs(platform.lists.machines());
+        assertThat(api.sources()).isSameAs(platform.lists.sources());
+        assertThat(api.users()).isSameAs(platform.lists.users());
+        assertThat(api.diggers()).isSameAs(platform.lists.diggers());
+        assertThat(api.signals()).isSameAs(platform.lists.signals());
+        assertThat(api.stores()).isSameAs(platform.lists.stores());
+        assertThat(api.lines()).isSameAs(platform.lists.lines());
+        assertThat(api.fuels()).isSameAs(platform.lists.fuels());
+        assertThat(api.upgrades()).isSameAs(platform.lists.upgrades());
+        assertThat(api.recipes()).isSameAs(platform.lists.recipes());
+        assertThat(api.converters()).isSameAs(platform.lists.converters());
+        assertThat(api.pipes()).isSameAs(platform.lists.pipes());
+        assertThat(api.tanks()).isSameAs(platform.lists.tanks());
+        assertThat(api.contentEnergies()).isSameAs(platform.lists.contentEnergies());
+        assertThat(api.contentKinds()).isSameAs(platform.lists.contentKinds());
+        assertThat(api.powerKinds()).isSameAs(platform.lists.powerKinds());
+        assertThat(api.sunStrengths()).isSameAs(platform.lists.sunStrengths());
     }
 
     @Test

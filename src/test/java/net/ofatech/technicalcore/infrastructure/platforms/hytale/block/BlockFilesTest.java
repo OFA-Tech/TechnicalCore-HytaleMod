@@ -531,6 +531,51 @@ class BlockFilesTest {
         }
     }
 
+    @Test
+    void everyItemButTheCrushedOresAndTheChanceUpgradeCanBeCraftedAtABench() {
+        items.forEach((id, item) -> {
+            if (id.startsWith("TechnicalCore_Crushed_") || id.equals("TechnicalCore_Upgrade_Chance")) {
+                return;
+            }
+            assertThat(item.containsKey("Recipe")).as(id).isTrue();
+            BsonDocument recipe = item.getDocument("Recipe");
+            assertThat(recipe.getArray("Input", new BsonArray())).as(id).isNotEmpty();
+            assertThat(recipe.getArray("BenchRequirement", new BsonArray()))
+                    .as(id)
+                    .isNotEmpty();
+        });
+    }
+
+    @Test
+    void everyCrushedOreSmeltsIntoItsBarInAFurnace() throws IOException {
+        for (String id : items.keySet()) {
+            if (!id.startsWith("TechnicalCore_Crushed_")) {
+                continue;
+            }
+            String metal = id.replace("TechnicalCore_Crushed_", "").replace("_Ore", "");
+            BsonDocument smelt = BsonDocument.parse(Files.readString(
+                    SERVER.resolve("Item/Recipes/TechnicalCore/TechnicalCore_Smelt_Crushed_" + metal + ".json")));
+
+            assertThat(smelt.getArray("Input")
+                            .get(0)
+                            .asDocument()
+                            .getString("ItemId")
+                            .getValue())
+                    .isEqualTo(id);
+            assertThat(smelt.getDocument("PrimaryOutput").getString("ItemId").getValue())
+                    .isEqualTo("Ingredient_Bar_" + metal);
+            assertThat(smelt.getArray("BenchRequirement")
+                            .get(0)
+                            .asDocument()
+                            .getString("Id")
+                            .getValue())
+                    .isEqualTo("Furnace");
+            assertThat(lists.recipes().find("technicalcore:crush_" + metal.toLowerCase(java.util.Locale.ROOT) + "_ore"))
+                    .as(id)
+                    .isPresent();
+        }
+    }
+
     private static Map<String, BsonDocument> items() throws IOException {
         Map<String, BsonDocument> found = new TreeMap<>();
         try (Stream<Path> files = Files.list(SERVER.resolve("Item/Items/TechnicalCore"))) {
