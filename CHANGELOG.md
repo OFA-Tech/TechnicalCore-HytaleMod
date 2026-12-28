@@ -4,6 +4,8 @@
 
 A fix release of the TechnicalCore **beta**. Use it instead of 0.1.0.
 
+- The block placer put a filled bucket, mug, tankard or watering can down as a block instead of keeping it in its
+  slot. 0.1.0 has this fault.
 - Fixes cables and pipes that could not be placed by hand: Cable, Reinforced Cable, Pipe, Heat Pipe and Reinforced Heat
   Pipe showed the preview but placed nothing. 0.1.0 has this fault.
 - Fixes a crash of the whole world when land unloaded.

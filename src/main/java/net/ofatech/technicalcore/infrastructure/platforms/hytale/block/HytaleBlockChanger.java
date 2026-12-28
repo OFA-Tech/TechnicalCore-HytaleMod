@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import net.ofatech.controlcore.api.BlockBreak;
 import net.ofatech.controlcore.api.BlockChangesApi;
 import net.ofatech.controlcore.api.ClaimsApi;
@@ -271,11 +272,14 @@ final class HytaleBlockChanger implements BlockChanger<ItemStack> {
         if (stack.getMetadata() != null || stack.getDurability() != stack.getMaxDurability()) {
             return Optional.empty();
         }
-        String id = stack.getItem().getBlockId();
-        BlockType type = stack.getItem().hasBlockType() && id != null
-                ? BlockType.getAssetMap().getAsset(id)
-                : null;
-        return type == null || type.getBlockEntity() != null || type.getFarming() != null
+        return blockOf(stack.getItem(), id -> BlockType.getAssetMap().getAsset(id));
+    }
+
+    static Optional<String> blockOf(Item item, Function<String, BlockType> types) {
+        String id = item.getBlockId();
+        BlockType type = item.hasBlockType() && id != null ? types.apply(id) : null;
+        // A filled bucket or mug is a state of the empty item: it stays in the slot.
+        return type == null || item.isState() || type.getBlockEntity() != null || type.getFarming() != null
                 ? Optional.empty()
                 : Optional.of(id);
     }
