@@ -29,6 +29,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
 import java.util.function.Function;
@@ -267,8 +268,17 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
     }
 
     Result<Void> dispatch(Event event, Visitor visitor, BagPurse<ItemStack> purse, BooleanSupplier mayUse) {
-        return "SetStock".equals(event.action) ? setStock(event, visitor, mayUse) : act(event, visitor, purse);
+        if ("SetStock".equals(event.action)) {
+            return setStock(event, visitor, mayUse);
+        }
+        // Land may have been claimed since the screen opened. Looking stays allowed.
+        if (event.action != null && !LOOKING.contains(event.action) && !mayUse.getAsBoolean()) {
+            return Result.failure(BlockCalls.BLOCK_USE);
+        }
+        return act(event, visitor, purse);
     }
+
+    private static final Set<String> LOOKING = Set.of("Channel", "Trusted", "Source", "CancelBigTankDiscard");
 
     Result<Void> act(Event event, Visitor visitor, BagPurse<ItemStack> purse) {
         MachineActions<ItemStack> actions = subject.actions();

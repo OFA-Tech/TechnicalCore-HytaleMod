@@ -22,6 +22,8 @@ import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
@@ -160,9 +162,10 @@ final class PipePage extends InteractiveCustomUIPage<PipePage.Event> implements 
     @Override
     public void handleDataEvent(Ref<EntityStore> ref, Store<EntityStore> store, Event event) {
         try {
-            Result<Void> done = act(
+            Result<Void> done = dispatch(
                     event,
                     visitor(ref, store),
+                    () -> UseQuestion.mayUse(grid, pos, ref, store),
                     asked -> UseQuestion.mayUse(grid, pos.next(asked), ref, store),
                     () -> {
                         ItemStack held = InventoryComponent.getItemInHand(store, ref);
@@ -174,6 +177,22 @@ final class PipePage extends InteractiveCustomUIPage<PipePage.Event> implements 
             log.error("The screen of the pipe at " + pos + " failed", e);
             close();
         }
+    }
+
+    private static final Set<String> LOOKING = Set.of("Trusted", "Select");
+
+    Result<Void> dispatch(
+            Event event,
+            Visitor visitor,
+            BooleanSupplier mayUsePipe,
+            Predicate<Face> mayUse,
+            Supplier<String> held,
+            UnaryOperator<String> liquidIn) {
+        // Land may have been claimed since the screen opened. Looking stays allowed.
+        if (event.action != null && !LOOKING.contains(event.action) && !mayUsePipe.getAsBoolean()) {
+            return Result.failure(BlockCalls.BLOCK_USE);
+        }
+        return act(event, visitor, mayUse, held, liquidIn);
     }
 
     Result<Void> act(

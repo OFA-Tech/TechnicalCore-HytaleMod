@@ -86,6 +86,43 @@ class MachinePageButtonsTest {
     }
 
     @Test
+    void landClaimedWhileTheScreenIsOpenRefusesEveryClickThatChangesSomething() {
+        for (String action : List.of(
+                "Face",
+                "Private",
+                "Trust",
+                "Untrust",
+                "Tier",
+                "Mode",
+                "Press",
+                "Reset",
+                "Run",
+                "Pick",
+                "EmptyBucket",
+                "FillBucket",
+                "DiscardBigTank",
+                "ConfirmBigTankDiscard",
+                "AddUpgrade",
+                "RemoveUpgrade",
+                "Drop",
+                "Quick")) {
+            assertThat(forbidden(action)).as(action).isEqualTo("Machine.NotAllowedThere");
+        }
+        assertThat(blocks.readout(POS).orElseThrow().access().closed()).isFalse();
+        // Looking is not changing. "Source" is left out: its list needs the running mod.
+        for (String action : List.of("Channel", "Trusted")) {
+            assertThat(forbidden(action)).as(action).isNotEqualTo("Machine.NotAllowedThere");
+        }
+    }
+
+    private String forbidden(String action) {
+        page.shows(blocks.readout(POS).orElseThrow(), null);
+        BsonDocument sent = new BsonDocument("Action", new BsonString(action)).append("Value", new BsonString("UP"));
+        var done = page.dispatch(MachinePage.Event.CODEC.decode(sent, new ExtraInfo()), NEAR_OWNER, null, () -> false);
+        return done.isFailure() ? done.error().code() : "done";
+    }
+
+    @Test
     void everyButtonIsBound() {
         UIEventBuilder events = new UIEventBuilder();
         MachinePage.bindButtons(events);

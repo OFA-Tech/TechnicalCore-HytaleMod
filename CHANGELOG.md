@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- A screen left open no longer works after the land is claimed: every click that changes or moves something asks claims
+  and protection mods again. Looking still works. 0.1.0 and 0.1.1 have this fault.
 - Machine pages leave more room under "Your items", so the first row of slots does not cover it.
 - For other mods: every `BlocksApi` call that takes a player now asks claims and protection mods first, as opening the
   screen does. Without it a mod's call could get a player past a land claim. 0.1.0 has this fault.

@@ -34,7 +34,7 @@ record BlockCalls(Worlds worlds, Supplier<List<Bucket>> buckets, PlayerNames nam
 
     private static final Error STOCK_USE =
             Error.forbidden("Machine.StockNotAllowed", "You may not use this stock sensor here");
-    private static final Error BLOCK_USE = Error.forbidden("Machine.NotAllowedThere", "You may not use this block");
+    static final Error BLOCK_USE = Error.forbidden("Machine.NotAllowedThere", "You may not use this block");
 
     /** Where a call finds its block: the running server, or a test. */
     interface Worlds {

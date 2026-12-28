@@ -97,6 +97,29 @@ class PipePageButtonsTest {
     }
 
     @Test
+    void landClaimedWhileTheScreenIsOpenRefusesEveryClickThatChangesSomething() {
+        pulling();
+        for (String action : List.of("Private", "Trust", "Untrust", "Mode")) {
+            assertThat(forbidden(action)).as(action).isEqualTo("Machine.NotAllowedThere");
+        }
+        for (String action : List.of("Trusted", "Select")) {
+            assertThat(forbidden(action)).as(action).isNotEqualTo("Machine.NotAllowedThere");
+        }
+    }
+
+    private String forbidden(String action) {
+        BsonDocument sent = new BsonDocument("Action", new BsonString(action)).append("Face", new BsonString("UP"));
+        var done = page.dispatch(
+                PipePage.Event.CODEC.decode(sent, new ExtraInfo()),
+                NEAR_OWNER,
+                () -> false,
+                face -> true,
+                () -> null,
+                id -> null);
+        return done.isFailure() ? done.error().code() : "done";
+    }
+
+    @Test
     void everyButtonIsBound() {
         UIEventBuilder events = new UIEventBuilder();
         PipePage.bindButtons(events);
