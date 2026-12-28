@@ -48,7 +48,7 @@ record BlockCalls(Supplier<Overview> worlds, HytaleItems items, Predicate<Player
             Error.forbidden("Machine.StockNotAllowed", "You may not use this stock sensor here");
     private static final Error BLOCK_USE = Error.forbidden("Machine.NotAllowedThere", "You may not use this block");
 
-    /** One change by a player who is there. */
+    /** One change by a player who is there and may open the block's screen. */
     private interface Change<T> {
         Result<T> make(MachineActions<ItemStack> actions, Visitor visitor, HytalePurse purse);
     }
@@ -209,7 +209,7 @@ record BlockCalls(Supplier<Overview> worlds, HytaleItems items, Predicate<Player
 
     @Override
     public CompletableFuture<Result<Void>> press(PlayerId player, BlockAddress at) {
-        return change(player, at, BLOCK_USE, (actions, visitor, purse) -> actions.press(visitor));
+        return change(player, at, (actions, visitor, purse) -> actions.press(visitor));
     }
 
     @Override
@@ -253,7 +253,7 @@ record BlockCalls(Supplier<Overview> worlds, HytaleItems items, Predicate<Player
     }
 
     private <T> CompletableFuture<Result<T>> change(PlayerId id, BlockAddress at, Change<T> change) {
-        return change(id, at, null, change);
+        return change(id, at, BLOCK_USE, change);
     }
 
     private <T> CompletableFuture<Result<T>> change(PlayerId id, BlockAddress at, Error ifNoUse, Change<T> change) {
@@ -265,7 +265,7 @@ record BlockCalls(Supplier<Overview> worlds, HytaleItems items, Predicate<Player
             if (ref == null || ref.getStore() != store) {
                 return Result.failure(Error.forbidden("Machine.TooFar", "You are too far away"));
             }
-            if (ifNoUse != null && !UseQuestion.mayUse(world.getChunkStore(), at.pos(), ref, store)) {
+            if (!UseQuestion.mayUse(world.getChunkStore(), at.pos(), ref, store)) {
                 return Result.failure(ifNoUse);
             }
             return change.make(
