@@ -4,8 +4,8 @@
 
 ### Fixed
 
-- The block placer placed a filled bucket, mug, tankard or watering can as a block and used up what was in it. It now leaves it in
-  its slot. 0.1.0 and 0.1.1 have this fault.
+- The block placer put a filled bucket, mug, tankard or watering can down as a block instead of keeping it in its
+  slot. 0.1.0 has this fault.
 - Fixes cables and pipes that could not be placed by hand: Cable, Reinforced Cable, Pipe, Heat Pipe and Reinforced Heat
   Pipe showed the preview but placed nothing. 0.1.0 has this fault.
 - A screen left open no longer works after the land is claimed: every click that changes or moves something asks claims

@@ -278,7 +278,7 @@ final class HytaleBlockChanger implements BlockChanger<ItemStack> {
     static Optional<String> blockOf(Item item, Function<String, BlockType> types) {
         String id = item.getBlockId();
         BlockType type = item.hasBlockType() && id != null ? types.apply(id) : null;
-        // A filled bucket or mug is a state of the empty item: placing it would use up what it holds.
+        // A filled bucket or mug is a state of the empty item: it stays in the slot.
         return type == null || item.isState() || type.getBlockEntity() != null || type.getFarming() != null
                 ? Optional.empty()
                 : Optional.of(id);
