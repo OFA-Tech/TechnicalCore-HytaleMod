@@ -7,8 +7,10 @@ import com.hypixel.hytale.server.core.command.system.arguments.system.RequiredAr
 import com.hypixel.hytale.server.core.command.system.arguments.types.ArgTypes;
 import com.hypixel.hytale.server.core.universe.PlayerRef;
 import com.hypixel.hytale.server.core.universe.Universe;
-import java.util.Optional;
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.Predicate;
 import net.ofatech.technicalcore.domain.machine.BlockAddress;
 import net.ofatech.technicalcore.domain.model.PlayerId;
@@ -45,11 +47,23 @@ final class LinesCommand extends AbstractCommand {
                 LinesPage.open(player, overview, entries, admins, log);
                 return;
             }
-            if (entries.isEmpty()) {
-                context.sendMessage(Message.translation("technicalcore.ui.noProblems"));
-            }
-            entries.forEach(entry -> context.sendMessage(line(entry)));
+            print(entries, context::sendMessage);
         });
+    }
+
+    static void print(List<Overview.Entry> entries, Consumer<Message> to) {
+        if (entries.isEmpty()) {
+            to.accept(Message.translation("technicalcore.ui.noProblems"));
+        }
+        entries.forEach(entry -> to.accept(line(entry)));
+    }
+
+    static CompletableFuture<Void> resume(
+            String id, Function<BlockAddress, CompletableFuture<Boolean>> resume, Consumer<Message> to) {
+        return BlockAddress.parse(id)
+                .map(resume)
+                .orElseGet(() -> CompletableFuture.completedFuture(false))
+                .thenAccept(done -> to.accept(resumed(done)));
     }
 
     static Message line(Overview.Entry entry) {
@@ -83,10 +97,7 @@ final class LinesCommand extends AbstractCommand {
 
         @Override
         protected CompletableFuture<Void> execute(CommandContext context) {
-            Optional<BlockAddress> at = BlockAddress.parse(context.get(id));
-            return at.map(overview::resume)
-                    .orElseGet(() -> CompletableFuture.completedFuture(false))
-                    .thenAccept(done -> context.sendMessage(resumed(done)));
+            return LinesCommand.resume(context.get(id), overview::resume, context::sendMessage);
         }
     }
 }

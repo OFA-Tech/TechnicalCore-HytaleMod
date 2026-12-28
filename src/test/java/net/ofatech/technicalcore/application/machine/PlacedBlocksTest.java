@@ -82,7 +82,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import othermod.Foreign;
 
-class PlacedBlocksTest {
+public class PlacedBlocksTest {
 
     private static final String CABLE = "test:cable";
     private static final String BATTERY = "test:battery";
@@ -4461,7 +4461,7 @@ class PlacedBlocksTest {
                         joules));
     }
 
-    static class TextItems implements ItemStacks<String> {
+    public static class TextItems implements ItemStacks<String> {
         boolean unwritable;
 
         @Override
@@ -4504,7 +4504,7 @@ class PlacedBlocksTest {
     }
 
     /** Smelts one ore into one bar in a second at 500 W. One fuel burns for four seconds. */
-    static class Host implements BlockHost<String>, Slots<String> {
+    public static class Host implements BlockHost<String>, Slots<String> {
         final List<String> inputs = new ArrayList<>();
         final List<String> outputs = new ArrayList<>();
         int fuel;

@@ -155,16 +155,7 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
         this.log = log;
     }
 
-    /** @return whether the player may see the block now */
-    Result<Readout> view(Ref<EntityStore> ref, Store<EntityStore> store) {
-        return subject.actions().view(visitor(ref, store));
-    }
-
-    @Override
-    public void build(
-            Ref<EntityStore> ref, UICommandBuilder commands, UIEventBuilder events, Store<EntityStore> store) {
-        commands.append(LAYOUT);
-        commands.set("#Name.TextSpans", subject.item().getTranslationMessage());
+    static void bindButtons(UIEventBuilder events) {
         for (Face face : Face.values()) {
             click(events, "#Face" + face, "Face", face.name());
         }
@@ -183,6 +174,24 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
         click(events, "#DiscardBigTank", "DiscardBigTank", "");
         click(events, "#ConfirmBigTankDiscard", "ConfirmBigTankDiscard", "");
         click(events, "#CancelBigTankDiscard", "CancelBigTankDiscard", "");
+    }
+
+    /** For tests: what the player sees, without a screen to draw it on. */
+    void shows(Readout readout, Wiring wiring) {
+        shown = new Shown(readout, List.of(), List.of(), wiring, null, null, null, false, false);
+    }
+
+    /** @return whether the player may see the block now */
+    Result<Readout> view(Ref<EntityStore> ref, Store<EntityStore> store) {
+        return subject.actions().view(visitor(ref, store));
+    }
+
+    @Override
+    public void build(
+            Ref<EntityStore> ref, UICommandBuilder commands, UIEventBuilder events, Store<EntityStore> store) {
+        commands.append(LAYOUT);
+        commands.set("#Name.TextSpans", subject.item().getTranslationMessage());
+        bindButtons(events);
         if (subject.actions().isStockSensor()) {
             events.addEventBinding(
                     CustomUIEventBindingType.Activating,
@@ -250,7 +259,7 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
         }
     }
 
-    private Result<Void> act(Event event, Visitor visitor, HytalePurse purse) {
+    Result<Void> act(Event event, Visitor visitor, HytalePurse purse) {
         MachineActions<ItemStack> actions = subject.actions();
         if (event.action == null || shown == null) {
             return Result.success();
