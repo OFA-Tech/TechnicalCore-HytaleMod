@@ -21,7 +21,7 @@
 | Jobs upgrade | 1 more job at once |
 | Storage crate | 40 slots for items |
 
-Place blocks next to each other, or join them with cables. A line with more power than its weakest cable can carry
+Join blocks with cables: power only moves through a cable, so a generator beside a machine with no cable gives it nothing. A line with more power than its weakest cable can carry
 is limited to it.
 
 If another mod marks a world as always-day, such as open space or a space station, its clock does not stop solar

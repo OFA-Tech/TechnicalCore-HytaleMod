@@ -18,6 +18,7 @@ import net.ofatech.technicalcore.domain.machine.BlockKind;
 import net.ofatech.technicalcore.domain.machine.LineType;
 import net.ofatech.technicalcore.domain.machine.MachineBlock;
 import net.ofatech.technicalcore.domain.machine.MachineFormats;
+import net.ofatech.technicalcore.domain.machine.Readout;
 import net.ofatech.technicalcore.domain.machine.StoreType;
 import net.ofatech.technicalcore.domain.model.PlayerId;
 import net.ofatech.technicalcore.domain.save.SavedData;
@@ -62,6 +63,19 @@ class WirelessPowerTest {
         assertThat(energy(0)).isZero();
         assertThat(energy(12)).isBetween(85_000L, 90_000L);
         assertThat(total(0, 1, 2, 10, 11, 12)).isBetween(88_000L, 91_000L);
+    }
+
+    @Test
+    void aSenderWithNoPowerSaysSo() {
+        sender(2, OWNER, "there");
+        receiver(10, OWNER, "there");
+        run(3);
+        assertThat(blocks.readout(at(2)).orElseThrow().state()).isEqualTo(Readout.State.NO_POWER);
+
+        battery(0, 100_000);
+        cable(1);
+        run(3);
+        assertThat(blocks.readout(at(2)).orElseThrow().state()).isEqualTo(Readout.State.READY);
     }
 
     @Test

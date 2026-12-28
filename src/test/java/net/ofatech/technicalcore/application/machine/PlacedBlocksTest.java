@@ -595,6 +595,20 @@ class PlacedBlocksTest {
     }
 
     @Test
+    void anElectricHeaterWithNoPowerSaysSo() {
+        heaterParts();
+        load(2, BlockKind.CONVERTER, "test:heater", null);
+        load(3, BlockKind.LINE, "test:heatpipe", null);
+        run(200);
+        assertThat(blocks.readout(at(2)).orElseThrow().state()).isEqualTo(Readout.State.NO_POWER);
+
+        load(0, BlockKind.STORE, BATTERY, chargedBattery(50_000));
+        load(1, BlockKind.LINE, CABLE, null);
+        run(200);
+        assertThat(blocks.readout(at(2)).orElseThrow().state()).isEqualTo(Readout.State.READY);
+    }
+
+    @Test
     void anElectricHeaterTakesNoMoreOnceItsPipeIsHotEnough() {
         heaterParts();
         load(0, BlockKind.STORE, BATTERY, chargedBattery(50_000));

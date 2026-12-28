@@ -77,6 +77,24 @@ class DiggerTest {
     }
 
     @Test
+    void aBreakerOrPlacerWithNoPowerSaysSo() {
+        for (Action action : Action.values()) {
+            build(action);
+            blocks.remove(at(1));
+            run(200);
+            assertThat(state()).as(action.name()).isEqualTo(Readout.State.NO_POWER);
+
+            blocks.load(at(1), BlockKind.LINE, "test:cable", null, Face.UP, new Host());
+            run(3_000);
+            assertThat(state()).as(action.name()).isEqualTo(Readout.State.READY);
+        }
+    }
+
+    private Readout.State state() {
+        return blocks.readout(at(2)).orElseThrow().state();
+    }
+
+    @Test
     void anotherClaimIsNeverTouched() {
         build(Action.BREAK);
         world.world.put(AHEAD, "rock");

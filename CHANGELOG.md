@@ -17,6 +17,7 @@
   4 Iron Bar make one of either. Not tried in the game.
 - For other mods: `BlocksApi.resetFuse` and the readout state `FUSE_OPEN`. A `switch` over every readout state needs a
   branch for it.
+- A block breaker, block placer, electric heater or Power Sender with no power now says it is waiting for power instead of "Ready".
 
 ## 0.1.0 - 2026-12-27
 

@@ -1272,6 +1272,21 @@ public final class PlacedBlocks<S> {
         private final Device given;
         /** What its rule says, or null if it has none. */
         private final AskedShare share;
+        /** Steps in a row in which it wanted power and got none; two mean it has no power. */
+        private int dry;
+
+        private final Device taking = new Device() {
+            @Override
+            public long demand() {
+                return converter.input().demand();
+            }
+
+            @Override
+            public void receive(long joules) {
+                dry = 0;
+                converter.input().receive(joules);
+            }
+        };
 
         private HeaterBody(String type, ConverterType entry, ConverterData saved, AskedShare share) {
             this.type = type;
@@ -1291,6 +1306,7 @@ public final class PlacedBlocks<S> {
                 watts = share.last().part(watts);
             }
             converter.limit(watts, step.millis());
+            dry = converter.input().demand() > 0 ? Math.min(2, dry + 1) : 0;
             return false;
         }
 
@@ -1305,6 +1321,9 @@ public final class PlacedBlocks<S> {
                     converter.data().energy(),
                     entry.capacity(),
                     entry.watts());
+            if (dry >= 2) {
+                return now.withState(Readout.State.NO_POWER);
+            }
             return share == null || share.last().thousandths() > 0
                     ? now
                     : now.withState(Readout.State.NOT_NOW)
@@ -1313,7 +1332,7 @@ public final class PlacedBlocks<S> {
 
         @Override
         public Device device() {
-            return converter.input();
+            return taking;
         }
 
         @Override
@@ -5363,6 +5382,8 @@ public final class PlacedBlocks<S> {
         private long energy;
         /** What its cable may still move in this step. */
         private long allowance;
+        /** Steps in a row in which a sender had room and got nothing. */
+        private int dry = 2;
         /** Why nothing crosses, as the end of a text key, or empty. */
         private String stopped = "noFrequency";
 
@@ -5395,6 +5416,7 @@ public final class PlacedBlocks<S> {
 
         @Override
         public void receive(long joules) {
+            dry = 0;
             energy += joules;
             allowance -= joules;
         }
@@ -5417,7 +5439,11 @@ public final class PlacedBlocks<S> {
 
         @Override
         public Readout readout(Access access, Set<Face> closed) {
-            Readout.State state = stopped.isEmpty() ? Readout.State.READY : Readout.State.IDLE;
+            Readout.State state = !stopped.isEmpty()
+                    ? Readout.State.IDLE
+                    : kind == BlockKind.SENDER && energy == 0 && dry >= 2
+                            ? Readout.State.NO_POWER
+                            : Readout.State.READY;
             Readout shown = Readout.simple(kind, type, access, closed, state, energy, entry.capacity(), entry.watts());
             return stopped.isEmpty() ? shown : shown.withReason("technicalcore.wireless." + stopped);
         }
@@ -5460,6 +5486,7 @@ public final class PlacedBlocks<S> {
         Map<Link, List<End<S>>> links = new LinkedHashMap<>();
         wireless.forEach((pos, block) -> {
             WirelessBody body = (WirelessBody) block.body;
+            body.dry = body.room() > 0 ? Math.min(2, body.dry + 1) : 0;
             body.allowance = 0;
             body.stopped = body.frequency.isEmpty() ? "noFrequency" : "";
             if (body.stopped.isEmpty()) {
@@ -5832,6 +5859,9 @@ public final class PlacedBlocks<S> {
         private DiggerRule.Dig dig;
         private String reason = "";
 
+        /** Steps in a row in which it was short of power and got none; two mean it has no power. */
+        private int dry = 2;
+
         private final Device taking = new Device() {
             @Override
             public long demand() {
@@ -5840,6 +5870,7 @@ public final class PlacedBlocks<S> {
 
             @Override
             public void receive(long joules) {
+                dry = 0;
                 energy += joules;
                 allowed -= joules;
             }
@@ -5859,6 +5890,7 @@ public final class PlacedBlocks<S> {
             allowed = thousandths / 1_000;
             allowedRest = thousandths % 1_000;
             untilNext = Math.max(0, untilNext - step.millis());
+            dry = energy < entry.joules() ? Math.min(2, dry + 1) : 0;
             if (!ready && untilNext == 0 && energy >= entry.joules()) {
                 entry.rule().ifPresent(this::ask);
                 ready = true;
@@ -6124,7 +6156,7 @@ public final class PlacedBlocks<S> {
                             type,
                             access,
                             closed,
-                            Readout.State.READY,
+                            dry >= 2 && energy < entry.joules() ? Readout.State.NO_POWER : Readout.State.READY,
                             energy,
                             entry.joules(),
                             entry.watts())
