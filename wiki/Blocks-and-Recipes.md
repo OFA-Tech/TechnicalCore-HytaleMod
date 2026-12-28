@@ -30,6 +30,8 @@ All are crafted at the Workbench. *Not yet tested in game.*
 | High-Heat Firebox | 1 Firebox, 6 Iron Bar | 1 |
 | Lava Collector | 4 Copper Bar, 6 Iron Bar | 1 |
 | Pipe | 1 Iron Bar | 4 |
+| Power Receiver | 6 Copper Bar, 4 Iron Bar | 1 |
+| Power Sender | 6 Copper Bar, 4 Iron Bar | 1 |
 | Radiation Medicine | 1 Empty Potion Bottle, 6 Essence of Life, 2 Iron Bar | 1 |
 | Reinforced Battery | 4 Bronze Bar, 6 Copper Bar, 4 Iron Bar | 1 |
 | Reinforced Cable | 1 Bronze Bar, 1 Copper Bar | 4 |

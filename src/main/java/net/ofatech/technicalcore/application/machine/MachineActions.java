@@ -370,9 +370,7 @@ public final class MachineActions<S> {
 
     public Result<List<SwitchChoice>> ownFrequencySwitches() {
         if (!blocks.wiring(pos).isPresent()
-                && blocks.readout(pos)
-                        .filter(read -> read.kind() == BlockKind.SIGNAL)
-                        .isPresent()) {
+                && blocks.readout(pos).filter(read -> read.kind().tuned()).isPresent()) {
             return Result.success(blocks.frequencyChoices(blocks.access(pos).owner(), null));
         }
         return ownedMachine().map(owner -> blocks.frequencyChoices(owner, null));

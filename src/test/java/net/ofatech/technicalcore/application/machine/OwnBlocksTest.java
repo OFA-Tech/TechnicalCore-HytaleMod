@@ -291,7 +291,7 @@ class OwnBlocksTest {
     @Test
     void everyValueASettingAllowsMakesAWorkingBlock() {
         new OwnBlocks(lists, settings.api, net.ofatech.technicalcore.fakes.FakeMaterials.WATER).setup(null);
-        assertThat(settings.registered).hasSize(48);
+        assertThat(settings.registered).hasSize(50);
 
         for (boolean highest : new boolean[] {false, true}) {
             settings.registered.forEach((id, definition) -> settings.values.put(id, limit(definition, highest)));
@@ -303,7 +303,7 @@ class OwnBlocksTest {
             assertThat(log.lines).as("highest: " + highest).isEmpty();
             assertThat(fresh.sources().all()).hasSize(10);
             assertThat(fresh.lines().all()).hasSize(4);
-            assertThat(fresh.stores().all()).hasSize(2);
+            assertThat(fresh.stores().all()).hasSize(4);
             assertThat(fresh.machines().all()).hasSize(5);
             assertThat(fresh.diggers().all()).hasSize(2);
             assertThat(fresh.converters().all()).hasSize(5);

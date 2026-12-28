@@ -1,0 +1,87 @@
+{
+  "TranslationProperties": {
+    "Name": "technicalcore.items.TechnicalCore_Power_Sender.name",
+    "Description": "technicalcore.items.TechnicalCore_Power_Sender.description"
+  },
+  "MaxStack": 50,
+  "Icon": "Icons/ItemsGenerated/Metal_Copper_Decorative.png",
+  "Categories": [
+    "Blocks.Metal"
+  ],
+  "PlayerAnimationsId": "Block",
+  "BlockType": {
+    "Material": "Solid",
+    "DrawType": "Model",
+    "Opacity": "Transparent",
+    "CustomModel": "Blocks/TechnicalCore/Battery.blockymodel",
+    "CustomModelTexture": [
+      {
+        "Texture": "BlockTextures/Metal_Copper_Decorative.png",
+        "Weight": 1
+      }
+    ],
+    "HitboxType": "Full",
+    "InteractionHint": "server.interactionHints.openDoor",
+    "Interactions": {
+      "Use": {
+        "Interactions": [
+          {
+            "Type": "OpenCustomUI",
+            "Page": {
+              "Id": "TechnicalCore_Machine"
+            }
+          }
+        ]
+      }
+    },
+    "Gathering": {
+      "Breaking": {
+        "GatherType": "Rocks",
+        "DropList": "Empty"
+      }
+    },
+    "BlockParticleSetId": "Metal",
+    "BlockSoundSetId": "Metal",
+    "PhysicalMaterialId": "Metal",
+    "BlockEntity": {
+      "Components": {
+        "TechnicalCoreBlock": {
+          "Kind": "Sender",
+          "Type": "technicalcore:power_sender"
+        }
+      }
+    },
+    "ConnectedBlockRuleSet": {
+      "Type": "Patterned",
+      "RuleSetId": "TechnicalCore_Machine",
+      "TemplatedShapes": {
+        "Machine": {
+          "State": "default"
+        }
+      }
+    }
+  },
+  "Recipe": {
+    "Input": [
+      {
+        "ItemId": "Ingredient_Bar_Copper",
+        "Quantity": 6
+      },
+      {
+        "ItemId": "Ingredient_Bar_Iron",
+        "Quantity": 4
+      }
+    ],
+    "OutputQuantity": 1,
+    "BenchRequirement": [
+      {
+        "Type": "Crafting",
+        "Id": "Workbench",
+        "Categories": [
+          "Workbench_Crafting"
+        ]
+      }
+    ],
+    "TimeSeconds": 3
+  }
+}

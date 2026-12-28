@@ -53,3 +53,5 @@ column says otherwise, a change works **after the next restart**.
 | Capacity upgrade: extra room (%) | `capacity-percent` | 100 | After a restart |
 | Chance upgrade: better chances (%) | `chance-percent` | 20 | After a restart |
 | Jobs upgrade: extra jobs at once | `jobs-added` | 1 | After a restart |
+| Power sender and receiver: power (W) | `wireless-watts` | 2,000 | After a restart |
+| Wireless power: lost on the way (%) | `wireless-loss-percent` | 10 | After a restart |

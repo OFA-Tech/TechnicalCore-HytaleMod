@@ -222,6 +222,19 @@ public final class OwnBlocks implements FeatureModule {
                         0,
                         () -> LineType.of(PowerKind.HEAT, heatPipeJoules, (long) heatPipeWatts * SECOND_TIER)
                                 .loses(heatPipeLoss)));
+        int wirelessWatts = number("wireless-watts", 2_000, MOST, "Power sender and receiver: power (W)");
+        lists.wirelessLoss(settings.register(SettingDefinition.server(
+                                MOD, "wireless-loss-percent", SettingType.integer(0, 90), 10)
+                        .named(Text.key(
+                                "technicalcore.settings.wireless_loss_percent", "Wireless power: lost on the way (%)"))
+                        .describedAs(RESTART_TEXT)
+                        .inCategory(CATEGORY_TEXT))
+                .value()
+                .get());
+        for (String end : List.of(":power_sender", ":power_receiver")) {
+            added.add(lists.stores()
+                    .add(MOD, MOD + end, 0, () -> StoreType.of(PowerKind.ELECTRICITY, wirelessWatts, wirelessWatts)));
+        }
         added.add(lists.machines().add(MOD, MOD + ":electric_furnace", 0, () -> machine("Furnace", furnaceWatts)));
         added.add(lists.machines().add(MOD, MOD + ":electric_tannery", 0, () -> machine("Tannery", tanneryWatts)));
         added.add(lists.machines()

@@ -71,6 +71,8 @@ class HoldingBlocksTest {
             "fuse",
             "solar_panel",
             "sorter",
+            "power_sender",
+            "power_receiver",
             "smelter",
             "stock_sensor",
             "storage_crate",

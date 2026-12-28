@@ -464,6 +464,12 @@ that gathers what players drop nearby. It uses no power.
 The collector is built into TechnicalCore. There is no list for it, so an addon cannot add its own. Pipes can take items
 out of it but cannot put any in.
 
+## Wireless power
+
+`technicalcore:power_sender` and `technicalcore:power_receiver` are built into TechnicalCore as entries of the store list;
+their behaviour is built in, so an addon cannot add its own sender or receiver. `BlocksApi.setSignalFrequency` chooses their
+frequency and `sendingFrequency` reads it. A readout with the reason `technicalcore.wireless.*` says why nothing crosses.
+
 ## Sorter
 
 A sorter (`technicalcore:sorter`) moves items from plain chests touching it to plain chests within 8 blocks that already

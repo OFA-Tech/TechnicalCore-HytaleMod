@@ -22,6 +22,7 @@ Press **use** on a block to open its screen.
 | Block breaker, block placer | Item slots, energy, and why it waits |
 | Collector | Its 24 item slots |
 | Sorter | No slots; only its access settings |
+| Power Sender, Power Receiver | No slots; the frequency button and list |
 | Fuse | Whether it is open, why, and the Reset button |
 
 ## Admins: stopped lines and machines

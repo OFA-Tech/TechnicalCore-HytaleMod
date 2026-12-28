@@ -8,6 +8,9 @@
   1 Tannery, 4 Copper Bar and 4 Iron Bar make one. Not tried in the game.
 - **Fuse**, a new shaft part: when its line stays overloaded for 10 seconds it cuts off the part the engines cannot
   carry, shows a gap and waits to be reset by hand. 2 Iron Bar and 1 Copper Bar make one. Not tried in the game.
+- **Power Sender and Power Receiver**: power without cables over a ControlCore frequency, between your own loaded blocks in
+  one world, with 10 % lost on the way (`wireless-loss-percent`) and 2,000 W per block (`wireless-watts`). 6 Copper Bar and
+  4 Iron Bar make one of either. Not tried in the game.
 - For other mods: `BlocksApi.resetFuse` and the readout state `FUSE_OPEN`. A `switch` over every readout state needs a
   branch for it.
 

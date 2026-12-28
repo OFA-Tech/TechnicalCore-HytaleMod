@@ -128,6 +128,7 @@ class ExampleSavesTest {
         return switch (kind) {
             case BIG_TANK, BIG_TANK_CASING -> null;
             case STORE, USER, DIGGER -> MachineFormats.BATTERY.write(new MachineBlock<>(type, OWNED, 1_234L));
+            case SENDER, RECEIVER -> MachineFormats.SIGNAL.write(new MachineBlock<>(type, OWNED, "furnace-line"));
             case SIGNAL ->
                 type.equals("technicalcore:stock_sensor")
                         ? StockSensor.FORMAT.write(

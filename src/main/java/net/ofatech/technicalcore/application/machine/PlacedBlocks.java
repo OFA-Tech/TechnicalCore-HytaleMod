@@ -16,6 +16,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
@@ -41,7 +42,9 @@ import net.ofatech.technicalcore.domain.energy.HeatLoad;
 import net.ofatech.technicalcore.domain.energy.LineStatus;
 import net.ofatech.technicalcore.domain.energy.PowerGrid;
 import net.ofatech.technicalcore.domain.energy.PowerKind;
+import net.ofatech.technicalcore.domain.energy.Shares;
 import net.ofatech.technicalcore.domain.energy.Step;
+import net.ofatech.technicalcore.domain.energy.WirelessTransfer;
 import net.ofatech.technicalcore.domain.event.BlockEvent;
 import net.ofatech.technicalcore.domain.event.JobFinished;
 import net.ofatech.technicalcore.domain.event.JobStarted;
@@ -3031,6 +3034,8 @@ public final class PlacedBlocks<S> {
     private final Map<BlockPos, Block<S>> sensors = new LinkedHashMap<>();
     /** The breakers and placers among them. */
     private final Map<BlockPos, Block<S>> diggers = new LinkedHashMap<>();
+    /** Loaded senders and receivers, in position order so that shares never depend on load order. */
+    private final Map<BlockPos, Block<S>> wireless = new TreeMap<>();
 
     /** Which of them is served first, so that all get a turn at the limit. */
     private int turn;
@@ -3166,6 +3171,7 @@ public final class PlacedBlocks<S> {
                     case SIGNAL -> signalBlock(pos, type, saved, host);
                     case COLLECTOR -> collector(pos, type, saved, host);
                     case SORTER -> sorter(pos, type, saved, host);
+                    case SENDER, RECEIVER -> wireless(kind, pos, type, saved, host);
                 };
         if (listed != null) {
             block.access = listed;
@@ -3188,6 +3194,9 @@ public final class PlacedBlocks<S> {
         blocks.put(pos, block);
         tankLayoutChanged(kind);
         attach(pos, block);
+        if (block.body instanceof WirelessBody) {
+            wireless.put(pos, block);
+        }
         if (kind == BlockKind.SIGNAL) {
             registerSender(pos, block);
         }
@@ -3286,7 +3295,7 @@ public final class PlacedBlocks<S> {
         }
         AddonList<?> list = switch (kind) {
             case LINE -> lists.lines();
-            case STORE -> lists.stores();
+            case STORE, SENDER, RECEIVER -> lists.stores();
             case USER -> lists.users();
             case DIGGER -> lists.diggers();
             case SIGNAL -> lists.signals();
@@ -3716,7 +3725,7 @@ public final class PlacedBlocks<S> {
                 owned = owned.withTrusted(block.access.trusted());
             }
             setAccess(pos, block, owned);
-            if (block.kind == BlockKind.SIGNAL) {
+            if (block.kind.tuned()) {
                 rebindSignalFrequency(pos, block, player);
             }
         }
@@ -4349,8 +4358,8 @@ public final class PlacedBlocks<S> {
     /** @return the ControlCore frequency this signal block sends on, kept in its own save field so it survives a restart */
     private String sending(Block<S> block) {
         Body<S> body = block.body;
-        if (body instanceof SignalBody signal) {
-            return signal.frequency;
+        if (body instanceof Tuned tuned) {
+            return tuned.frequency();
         }
         if (body instanceof StockBody stock) {
             return stock.data.frequency();
@@ -4366,7 +4375,7 @@ public final class PlacedBlocks<S> {
     /** Sets what frequency this signal block sends on, or clears it for null or empty. */
     boolean setSignalFrequency(BlockPos pos, String frequency, PlayerId viewer) {
         Block<S> block = blocks.get(pos);
-        if (block == null || block.kind != BlockKind.SIGNAL || block.body instanceof Off<S>) {
+        if (block == null || !block.kind.tuned() || block.body instanceof Off<S>) {
             return false;
         }
         frequency = Objects.requireNonNullElse(frequency, "");
@@ -4378,14 +4387,16 @@ public final class PlacedBlocks<S> {
         }
         unregisterSender(pos, block);
         Body<S> body = block.body;
-        if (body instanceof SignalBody signal) {
-            signal.frequency = frequency;
+        if (body instanceof Tuned heard) {
+            heard.tune(frequency);
         } else if (body instanceof StockBody stock) {
             stock.data = stock.data.withFrequency(frequency);
         } else {
             return false;
         }
-        registerSender(pos, block);
+        if (block.kind == BlockKind.SIGNAL) {
+            registerSender(pos, block);
+        }
         save(pos, block);
         return true;
     }
@@ -4550,6 +4561,7 @@ public final class PlacedBlocks<S> {
         tankLayoutChanged(block.kind);
         unregisterSender(pos, block);
         holdings.release(pos);
+        wireless.remove(pos);
         working.remove(pos);
         sensors.remove(pos);
         diggers.remove(pos);
@@ -4568,6 +4580,7 @@ public final class PlacedBlocks<S> {
         }
         tankLayoutChanged(block.kind);
         unregisterSender(pos, block);
+        wireless.remove(pos);
         working.remove(pos);
         sensors.remove(pos);
         diggers.remove(pos);
@@ -4645,7 +4658,7 @@ public final class PlacedBlocks<S> {
         unload(pos);
         PlayerId owner = old.access.owner();
         return switch (kind) {
-            case STORE, USER, DIGGER, SIGNAL, COLLECTOR, SORTER ->
+            case STORE, USER, DIGGER, SIGNAL, COLLECTOR, SORTER, SENDER, RECEIVER ->
                 MachineItems.placed(MachineFormats.BATTERY, next, owner).saved();
             case SOURCE ->
                 MachineItems.placed(MachineFormats.GENERATOR, next, owner).saved();
@@ -4757,8 +4770,8 @@ public final class PlacedBlocks<S> {
         }
         unregisterSender(pos, block);
         Body<S> body = block.body;
-        if (body instanceof SignalBody signal) {
-            signal.frequency = "";
+        if (body instanceof Tuned heard) {
+            heard.tune("");
         } else if (body instanceof StockBody stock) {
             stock.data = stock.data.withFrequency("");
         }
@@ -4853,6 +4866,7 @@ public final class PlacedBlocks<S> {
         last = last == null ? Step.first(millis) : last.next(millis);
         stepBlocks(sensors);
         stepBlocks(working);
+        stepWireless(last);
         for (PowerGrid power : powerGrids()) {
             EnergyLines lines = power.lines();
             for (Line line : power.step(millis)) {
@@ -5243,7 +5257,7 @@ public final class PlacedBlocks<S> {
         }
     }
 
-    private final class SignalBody implements Body<S> {
+    private final class SignalBody implements Body<S>, Tuned {
         private final BlockPos pos;
         private final String type;
         private final SignalType entry;
@@ -5260,6 +5274,16 @@ public final class PlacedBlocks<S> {
             this.entry = entry;
             this.host = host;
             this.frequency = frequency;
+        }
+
+        @Override
+        public String frequency() {
+            return frequency;
+        }
+
+        @Override
+        public void tune(String other) {
+            frequency = other;
         }
 
         private Signal say(Ground ground) {
@@ -5307,6 +5331,198 @@ public final class PlacedBlocks<S> {
         @Override
         public boolean empty() {
             return true;
+        }
+    }
+
+    /** A block that keeps the ControlCore frequency it was set to. */
+    private interface Tuned {
+
+        String frequency();
+
+        void tune(String frequency);
+    }
+
+    private Block<S> wireless(BlockKind kind, BlockPos pos, String type, SavedData saved, BlockHost<S> host) {
+        Optional<MachineBlock<String>> data = read(pos, kind, type, MachineFormats.SIGNAL, saved, "");
+        Optional<StoreType> entry = lists.stores().find(type).filter(store -> electric(store.kind()));
+        Body<S> body = missing(pos, type, entry) || data.isEmpty()
+                ? new Off<>(kind, type, saved, why(entry), blank(MachineFormats.SIGNAL, type, ""))
+                : new WirelessBody(kind, type, entry.get(), data.get().data());
+        return new Block<>(kind, type, host, body, accessOf(data), closedOf(data), saved);
+    }
+
+    /**
+     * One end of a wireless link. Its buffer holds at most what its entry says and is never saved, so no crash or
+     * reload can copy it.
+     */
+    private final class WirelessBody implements Body<S>, Tuned, Device {
+        private final BlockKind kind;
+        private final String type;
+        private final StoreType entry;
+        private String frequency;
+        private long energy;
+        /** What its cable may still move in this step. */
+        private long allowance;
+        /** Why nothing crosses, as the end of a text key, or empty. */
+        private String stopped = "noFrequency";
+
+        private WirelessBody(BlockKind kind, String type, StoreType entry, String frequency) {
+            this.kind = kind;
+            this.type = type;
+            this.entry = entry;
+            this.frequency = frequency;
+        }
+
+        @Override
+        public String frequency() {
+            return frequency;
+        }
+
+        @Override
+        public void tune(String other) {
+            frequency = other;
+            stopped = other.isEmpty() ? "noFrequency" : "";
+        }
+
+        private long room() {
+            return Math.max(0, entry.capacity() - energy);
+        }
+
+        @Override
+        public long demand() {
+            return kind == BlockKind.SENDER ? allowance : 0;
+        }
+
+        @Override
+        public void receive(long joules) {
+            energy += joules;
+            allowance -= joules;
+        }
+
+        @Override
+        public long offer() {
+            return kind == BlockKind.RECEIVER ? allowance : 0;
+        }
+
+        @Override
+        public void take(long joules) {
+            energy -= joules;
+            allowance -= joules;
+        }
+
+        @Override
+        public Device device() {
+            return this;
+        }
+
+        @Override
+        public Readout readout(Access access, Set<Face> closed) {
+            Readout.State state = stopped.isEmpty() ? Readout.State.READY : Readout.State.IDLE;
+            Readout shown = Readout.simple(kind, type, access, closed, state, energy, entry.capacity(), entry.watts());
+            return stopped.isEmpty() ? shown : shown.withReason("technicalcore.wireless." + stopped);
+        }
+
+        @Override
+        public SavedData data(Access access, Set<Face> closed) {
+            return MachineFormats.SIGNAL.write(new MachineBlock<>(type, access, closed, frequency));
+        }
+
+        @Override
+        public Removed<S> breakUp(BlockPos pos) {
+            if (frequency.isEmpty()) {
+                return new Removed<>(List.of(), Optional.empty(), 0);
+            }
+            return new Removed<>(
+                    List.of(),
+                    Optional.of(
+                            MachineFormats.SIGNAL.write(new MachineBlock<>(type, Access.NOBODY, Set.of(), frequency))),
+                    0);
+        }
+
+        @Override
+        public boolean empty() {
+            return true;
+        }
+    }
+
+    private record Link(String frequency, PlayerId owner) {}
+
+    private record End<S>(BlockPos pos, Block<S> block, PlacedBlocks<S>.WirelessBody body) {}
+
+    /**
+     * Moves what the senders hold to the receivers of the same frequency and owner, then says how much each cable may
+     * move in this step. One pass over the loaded ends, so the cost grows with their number only.
+     */
+    private void stepWireless(Step step) {
+        if (wireless.isEmpty()) {
+            return;
+        }
+        Map<Link, List<End<S>>> links = new LinkedHashMap<>();
+        wireless.forEach((pos, block) -> {
+            WirelessBody body = (WirelessBody) block.body;
+            body.allowance = 0;
+            body.stopped = body.frequency.isEmpty() ? "noFrequency" : "";
+            if (body.stopped.isEmpty()) {
+                links.computeIfAbsent(new Link(body.frequency, block.access.owner()), key -> new ArrayList<>())
+                        .add(new End<>(pos, block, body));
+            }
+        });
+        links.forEach((link, ends) -> cross(step, link, ends));
+    }
+
+    private void cross(Step step, Link link, List<End<S>> ends) {
+        Frequency tuned = frequencies().find(link.frequency()).orElse(null);
+        if (link.owner() == null || !allowsFrequency(tuned, link.owner())) {
+            ends.forEach(end -> end.body().stopped = "notYours");
+            return;
+        }
+        List<End<S>> senders = new ArrayList<>();
+        List<End<S>> receivers = new ArrayList<>();
+        Set<Line> fed = new HashSet<>();
+        for (End<S> end : ends) {
+            if (end.body().kind == BlockKind.SENDER) {
+                senders.add(end);
+                fed.addAll(end.block().grid.linesAt(end.pos()));
+            }
+        }
+        for (End<S> end : ends) {
+            if (end.body().kind != BlockKind.RECEIVER) {
+                continue;
+            }
+            if (end.block().grid.linesAt(end.pos()).stream().anyMatch(fed::contains)) {
+                end.body().stopped = "sameCable";
+            } else {
+                receivers.add(end);
+            }
+        }
+        if (senders.isEmpty() || receivers.isEmpty()) {
+            ends.stream().filter(end -> end.body().stopped.isEmpty()).forEach(end -> end.body().stopped = "noPartner");
+            return;
+        }
+        int loss = lists.wirelessLoss();
+        WirelessTransfer.Moved moved = WirelessTransfer.plan(
+                senders.stream().mapToLong(end -> end.body().energy).toArray(),
+                receivers.stream().mapToLong(end -> end.body().room()).toArray(),
+                loss);
+        for (int i = 0; i < senders.size(); i++) {
+            senders.get(i).body().energy -= moved.taken()[i];
+        }
+        for (int i = 0; i < receivers.size(); i++) {
+            WirelessBody body = receivers.get(i).body();
+            body.energy += moved.given()[i];
+            body.allowance = Math.min(step.joules(body.entry.watts()), body.energy);
+        }
+        // A sender asks only for what a receiver has room for, so a full one leaves the sender's line alone.
+        long room = receivers.stream().mapToLong(end -> end.body().room()).sum();
+        long held = senders.stream().mapToLong(end -> end.body().energy).sum();
+        long[] most = senders.stream()
+                .mapToLong(end -> Math.min(
+                        step.joules(end.body().entry.watts()), end.body().room()))
+                .toArray();
+        long wanted = Math.max(0, room * 100 / (100 - loss) - held);
+        long[] parts = Shares.split(Math.min(wanted, Arrays.stream(most).sum()), most);
+        for (int i = 0; i < senders.size(); i++) {
+            senders.get(i).body().allowance = parts[i];
         }
     }
 

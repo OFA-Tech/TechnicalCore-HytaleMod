@@ -450,6 +450,24 @@
     },
     "version": 2
   },
+  "technicalcore:power_receiver": {
+    "values": {
+      "Frequency": "furnace-line",
+      "Owner": "00000000-0000-0001-0000-000000000002",
+      "Private": true,
+      "Type": "technicalcore:power_receiver"
+    },
+    "version": 5
+  },
+  "technicalcore:power_sender": {
+    "values": {
+      "Frequency": "furnace-line",
+      "Owner": "00000000-0000-0001-0000-000000000002",
+      "Private": true,
+      "Type": "technicalcore:power_sender"
+    },
+    "version": 5
+  },
   "technicalcore:reinforced_battery": {
     "values": {
       "Energy": 1234,

@@ -84,6 +84,8 @@ class BlockFilesTest {
                         "TechnicalCore_High_Heat_Firebox",
                         "TechnicalCore_Lava_Collector",
                         "TechnicalCore_Pipe",
+                        "TechnicalCore_Power_Receiver",
+                        "TechnicalCore_Power_Sender",
                         "TechnicalCore_Radiation_Medicine",
                         "TechnicalCore_Reinforced_Battery",
                         "TechnicalCore_Reinforced_Cable",
@@ -202,15 +204,24 @@ class BlockFilesTest {
     @Test
     void everyBlockOfOursNamesATypeWeRegister() {
         Map<BlockKind, AddonList<?>> byKind = Map.of(
-                BlockKind.MACHINE, lists.machines(),
-                BlockKind.SOURCE, lists.sources(),
-                BlockKind.STORE, lists.stores(),
-                BlockKind.LINE, lists.lines(),
-                BlockKind.CONVERTER, lists.converters(),
-                BlockKind.PIPE, lists.pipes(),
-                BlockKind.TANK, lists.tanks(),
-                BlockKind.DIGGER, lists.diggers(),
-                BlockKind.SIGNAL, lists.signals());
+                BlockKind.MACHINE,
+                lists.machines(),
+                BlockKind.SOURCE,
+                lists.sources(),
+                BlockKind.STORE,
+                lists.stores(),
+                BlockKind.LINE,
+                lists.lines(),
+                BlockKind.CONVERTER,
+                lists.converters(),
+                BlockKind.PIPE,
+                lists.pipes(),
+                BlockKind.TANK,
+                lists.tanks(),
+                BlockKind.DIGGER,
+                lists.diggers(),
+                BlockKind.SIGNAL,
+                lists.signals());
         Map<String, OwnBlock> own = own();
 
         // We ship no user of power: what a lamp or a gate does is for addons.
@@ -230,6 +241,8 @@ class BlockFilesTest {
                         .isEqualTo("technicalcore:" + block.kind().name().toLowerCase(java.util.Locale.ROOT));
             } else if (PARTS.contains(block.kind())) {
                 assertThat(block.type()).as(id).startsWith("technicalcore:");
+            } else if (block.kind() == BlockKind.SENDER || block.kind() == BlockKind.RECEIVER) {
+                assertThat(lists.stores().find(block.type())).as(id).isPresent();
             } else {
                 assertThat(byKind.get(block.kind()).find(block.type())).as(id).isPresent();
             }

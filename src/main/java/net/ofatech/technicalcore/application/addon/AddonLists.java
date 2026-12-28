@@ -64,6 +64,7 @@ public final class AddonLists {
     private final AddonList<DiggerType> diggers;
     private final AddonList<SignalType> signals;
     private volatile int signalReach = 16;
+    private volatile int wirelessLoss = 10;
     private final Map<String, Smelting> smelting = new ConcurrentHashMap<>();
     private final AddonList<LineType> lines;
     private final AddonList<FuelType> fuels;
@@ -163,6 +164,15 @@ public final class AddonLists {
 
     public void signalReach(int blocks) {
         signalReach = blocks;
+    }
+
+    /** @return how many percent of the power sent without cables are lost on the way */
+    public int wirelessLoss() {
+        return wirelessLoss;
+    }
+
+    public void wirelessLoss(int percent) {
+        wirelessLoss = percent;
     }
 
     /**

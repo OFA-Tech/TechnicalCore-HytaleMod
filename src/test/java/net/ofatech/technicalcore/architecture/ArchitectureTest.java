@@ -221,7 +221,7 @@ class ArchitectureTest {
                 Set.of("OwnBlocks", "OwnRules", "AddonLists", "PipeRules", "FeatureModule", "ModuleContext");
         Set<String> calls = Stream.concat(
                         Arrays.stream(TechnicalCoreApi.class.getMethods()).map(Method::getName),
-                        Stream.of("pipeRules", "signalReach", "smelting"))
+                        Stream.of("pipeRules", "signalReach", "smelting", "wirelessLoss"))
                 .collect(Collectors.toSet());
         return new ArchCondition<>("use only what an addon has") {
             @Override

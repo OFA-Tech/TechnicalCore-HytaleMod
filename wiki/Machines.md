@@ -116,6 +116,17 @@ Craft it from 3 iron bars and 1 stick at the Workbench, under tools.
 Only who may change a machine can use the wrench on it. Trusted players cannot. Upgrades, the owner and the trusted
 list are never copied. The server forgets what you copied when it restarts.
 
+## Power without cables
+
+A Power Sender takes power from its cable and sends it to your Power Receivers on the same ControlCore frequency. Each gives it to its own cable. Choose the frequency on the block's page.
+
+- 10 % is lost on the way (admin setting `wireless-loss-percent`). Each block moves at most 2,000 W (`wireless-watts`).
+- It works anywhere in one world, between loaded blocks only. It does not cross worlds.
+- A public frequency links only blocks of the same owner.
+- A receiver on the same cable as a sender of its frequency stays off. A longer loop over two frequencies only loses energy.
+- Batteries on the sender's cable feed it, and batteries on the receiver's cable are filled.
+- The blocks' own buffers are not saved, so a restart or unload loses at most 2,000 J per block. Batteries in different chunks may be saved at different moments, so a hard crash can repeat the last seconds of a transfer.
+
 ## Sorter
 
 A sorter moves items from chests touching it to chests within 8 blocks that already hold the same item. It uses no power.

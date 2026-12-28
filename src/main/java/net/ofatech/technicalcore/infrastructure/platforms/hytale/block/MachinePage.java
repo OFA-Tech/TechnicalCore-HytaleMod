@@ -311,7 +311,7 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
             case "Pick" -> {
                 choices = null;
                 String value = event.value;
-                if (shown.readout().kind() == BlockKind.SIGNAL) {
+                if (shown.readout().kind().tuned()) {
                     yield actions.setFrequency(visitor, value);
                 }
                 BlockPos chosen = position(value);
@@ -482,7 +482,7 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
     private Result<List<SwitchChoice>> choices(Readout readout, Visitor visitor) {
         var actions = subject.actions();
         var wireless = actions.frequencySwitches(visitor);
-        if (readout.kind() == BlockKind.SIGNAL || wireless.isFailure()) {
+        if (readout.kind().tuned() || wireless.isFailure()) {
             return wireless;
         }
         return actions.switches(visitor).map(wired -> {
@@ -512,8 +512,8 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
             HytalePurse purse) {
         var settings = subject.actions().wiring(visitor);
         Wiring wiring = settings.isSuccess() ? settings.value().orElse(null) : null;
-        boolean sender = now.kind() == BlockKind.SIGNAL;
-        Message source = sourceLabel(sender, wiring, visitor);
+        boolean sender = now.kind().tuned();
+        Message source = sourceLabel(now.kind(), wiring, visitor);
         if (choices != null) {
             var current = choices(now, visitor);
             choices = current.isSuccess() ? current.value() : null;
@@ -931,12 +931,13 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
                         }));
     }
 
-    private Message sourceLabel(boolean sender, Wiring wiring, Visitor visitor) {
-        if (sender) {
+    private Message sourceLabel(BlockKind kind, Wiring wiring, Visitor visitor) {
+        if (kind.tuned()) {
+            boolean receives = kind == BlockKind.RECEIVER;
             var sending = subject.actions().sendingFrequency(visitor);
             return sending.isFailure() || sending.value().isEmpty()
-                    ? Message.translation("technicalcore.ui.sendsNone")
-                    : Message.translation("technicalcore.ui.sendsOn")
+                    ? Message.translation(receives ? "technicalcore.ui.receivesNone" : "technicalcore.ui.sendsNone")
+                    : Message.translation(receives ? "technicalcore.ui.receivesFrom" : "technicalcore.ui.sendsOn")
                             .param(
                                     "frequency",
                                     frequencyName(
@@ -977,7 +978,7 @@ final class MachinePage extends InteractiveCustomUIPage<MachinePage.Event> imple
         if (choices == null) {
             return;
         }
-        boolean sender = shown.readout().kind() == BlockKind.SIGNAL;
+        boolean sender = shown.readout().kind().tuned();
         choice(
                 commands,
                 events,
