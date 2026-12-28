@@ -1,18 +1,9 @@
 package net.ofatech.technicalcore.infrastructure.platforms.hytale.block;
 
-import com.hypixel.hytale.component.Ref;
-import com.hypixel.hytale.component.Store;
 import com.hypixel.hytale.server.core.inventory.ItemStack;
-import com.hypixel.hytale.server.core.universe.PlayerRef;
-import com.hypixel.hytale.server.core.universe.Universe;
-import com.hypixel.hytale.server.core.universe.world.World;
-import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
 import java.util.List;
-import java.util.Set;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Function;
-import java.util.function.Predicate;
 import java.util.function.Supplier;
 import net.ofatech.technicalcore.api.BlocksApi;
 import net.ofatech.technicalcore.application.machine.MachineActions;
@@ -21,13 +12,13 @@ import net.ofatech.technicalcore.application.machine.PlacedBlocks;
 import net.ofatech.technicalcore.application.machine.PlayerNames;
 import net.ofatech.technicalcore.domain.line.BlockPos;
 import net.ofatech.technicalcore.domain.line.Face;
+import net.ofatech.technicalcore.domain.liquid.Bucket;
 import net.ofatech.technicalcore.domain.machine.BlockAddress;
 import net.ofatech.technicalcore.domain.machine.MachineSettings;
 import net.ofatech.technicalcore.domain.machine.Pasted;
 import net.ofatech.technicalcore.domain.machine.Readout;
 import net.ofatech.technicalcore.domain.model.PlayerId;
 import net.ofatech.technicalcore.domain.pipe.PipeFace;
-import net.ofatech.technicalcore.domain.ports.system.Log;
 import net.ofatech.technicalcore.domain.result.Error;
 import net.ofatech.technicalcore.domain.result.Result;
 import net.ofatech.technicalcore.domain.signal.Run;
@@ -39,65 +30,76 @@ import net.ofatech.technicalcore.domain.structure.Check;
 import net.ofatech.technicalcore.domain.structure.Shape;
 
 /** Other mods' calls. They take the same path as a click on the screen: {@link MachineActions}. */
-record BlockCalls(Supplier<Overview> worlds, HytaleItems items, Predicate<PlayerId> admins, PlayerNames names, Log log)
-        implements BlocksApi {
+record BlockCalls(Worlds worlds, Supplier<List<Bucket>> buckets, PlayerNames names) implements BlocksApi {
 
-    private static final AtomicBoolean CLAIMS_FAILED = new AtomicBoolean();
+    private static final Error STOCK_USE =
+            Error.forbidden("Machine.StockNotAllowed", "You may not use this stock sensor here");
+    private static final Error BLOCK_USE = Error.forbidden("Machine.NotAllowedThere", "You may not use this block");
+
+    /** Where a call finds its block: the running server, or a test. */
+    interface Worlds {
+        <T> CompletableFuture<Result<T>> ask(BlockAddress at, Function<Spot, Result<T>> question);
+    }
+
+    /** A loaded world, as a call sees it on that world's thread. */
+    interface Spot {
+        PlacedBlocks<ItemStack> blocks();
+
+        /** @return the player, or null if they are not in this world */
+        Caller caller(PlayerId id, BlockPos at);
+
+        Check check(BlockPos main, PlayerId owner, Shape shape);
+    }
+
+    /** A player who calls, and what protection mods say to them. */
+    interface Caller {
+        Visitor visitor();
+
+        BagPurse<ItemStack> purse();
+
+        boolean mayUse(BlockPos pos);
+    }
 
     /** One change by a player who is there. */
     private interface Change<T> {
-        Result<T> make(MachineActions<ItemStack> actions, Visitor visitor, HytalePurse purse);
+        Result<T> make(MachineActions<ItemStack> actions, Caller caller);
     }
 
     @Override
     public CompletableFuture<Result<Readout>> read(BlockAddress at) {
-        return ask(
+        return worlds.ask(
                 at,
-                world -> blocks ->
-                        blocks.readout(at.pos()).map(Result::success).orElseGet(() -> Result.failure(gone())));
+                spot -> spot.blocks().readout(at.pos()).map(Result::success).orElseGet(() -> Result.failure(gone())));
     }
 
     @Override
     public CompletableFuture<Result<Signal>> signal(BlockAddress at) {
-        return ask(at, world -> blocks -> Result.success(blocks.signal(at.pos())));
+        return worlds.ask(at, spot -> Result.success(spot.blocks().signal(at.pos())));
     }
 
     @Override
     public CompletableFuture<Result<Check>> checkShape(BlockAddress main, PlayerId owner, Shape shape) {
-        BlockPos at = main.pos();
-        return ask(main, world -> blocks -> {
-            var grid = world.getChunkStore();
-            var section = BlockContainer.section(grid, at);
-            if (section == null) {
-                return Result.success(new Check(Check.State.CANNOT_TELL, Set.of(), List.of(), List.of(at)));
-            }
-            return Result.success(blocks.check(
-                    shape,
-                    at,
-                    BlockSystems.facing(section.getRotation(at.x(), at.y(), at.z())),
-                    owner,
-                    new HytaleGround(grid, () -> 0, log, CLAIMS_FAILED)));
-        });
+        return worlds.ask(main, spot -> Result.success(spot.check(main.pos(), owner, shape)));
     }
 
     @Override
     public CompletableFuture<Result<Void>> setFace(PlayerId player, BlockAddress at, Face face, boolean open) {
-        return change(player, at, (actions, visitor, purse) -> actions.setFace(visitor, face, open));
+        return change(player, at, (actions, caller) -> actions.setFace(caller.visitor(), face, open));
     }
 
     @Override
     public CompletableFuture<Result<Void>> setPrivate(PlayerId player, BlockAddress at, boolean closed) {
-        return change(player, at, (actions, visitor, purse) -> actions.setPrivate(visitor, closed));
+        return change(player, at, (actions, caller) -> actions.setPrivate(caller.visitor(), closed));
     }
 
     @Override
     public CompletableFuture<Result<Void>> trust(PlayerId player, BlockAddress at, PlayerId other) {
-        return change(player, at, (actions, visitor, purse) -> actions.trust(visitor, other, names));
+        return change(player, at, (actions, caller) -> actions.trust(caller.visitor(), other, names));
     }
 
     @Override
     public CompletableFuture<Result<Void>> untrust(PlayerId player, BlockAddress at, PlayerId other) {
-        return change(player, at, (actions, visitor, purse) -> actions.untrust(visitor, other));
+        return change(player, at, (actions, caller) -> actions.untrust(caller.visitor(), other));
     }
 
     @Override
@@ -107,17 +109,18 @@ record BlockCalls(Supplier<Overview> worlds, HytaleItems items, Predicate<Player
 
     @Override
     public CompletableFuture<Result<StockReading>> stockSensor(PlayerId player, BlockAddress at) {
-        return change(player, at, true, (actions, visitor, purse) -> actions.stockSensor(visitor));
+        return change(player, at, STOCK_USE, (actions, caller) -> actions.stockSensor(caller.visitor()));
     }
 
     @Override
     public CompletableFuture<Result<Void>> setStockThresholds(PlayerId player, BlockAddress at, long low, long high) {
-        return change(player, at, true, (actions, visitor, purse) -> actions.setStockThresholds(visitor, low, high));
+        return change(
+                player, at, STOCK_USE, (actions, caller) -> actions.setStockThresholds(caller.visitor(), low, high));
     }
 
     @Override
     public CompletableFuture<Result<List<SwitchChoice>>> switches(PlayerId player, BlockAddress at) {
-        return change(player, at, (actions, visitor, purse) -> actions.switches(visitor));
+        return change(player, at, (actions, caller) -> actions.switches(caller.visitor()));
     }
 
     @Override
@@ -127,7 +130,7 @@ record BlockCalls(Supplier<Overview> worlds, HytaleItems items, Predicate<Player
 
     @Override
     public CompletableFuture<Result<Void>> setRun(PlayerId player, BlockAddress at, Run run) {
-        return change(player, at, (actions, visitor, purse) -> actions.setRun(visitor, run));
+        return change(player, at, (actions, caller) -> actions.setRun(caller.visitor(), run));
     }
 
     @Override
@@ -140,8 +143,8 @@ record BlockCalls(Supplier<Overview> worlds, HytaleItems items, Predicate<Player
         return change(
                 player,
                 at,
-                (actions, visitor, purse) ->
-                        switchAt == null ? actions.unlink(visitor) : actions.link(visitor, switchAt));
+                (actions, caller) ->
+                        switchAt == null ? actions.unlink(caller.visitor()) : actions.link(caller.visitor(), switchAt));
     }
 
     @Override
@@ -154,8 +157,9 @@ record BlockCalls(Supplier<Overview> worlds, HytaleItems items, Predicate<Player
         return change(
                 player,
                 at,
-                (actions, visitor, purse) ->
-                        frequency == null ? actions.unlink(visitor) : actions.linkFrequency(visitor, frequency));
+                (actions, caller) -> frequency == null
+                        ? actions.unlink(caller.visitor())
+                        : actions.linkFrequency(caller.visitor(), frequency));
     }
 
     @Override
@@ -165,7 +169,7 @@ record BlockCalls(Supplier<Overview> worlds, HytaleItems items, Predicate<Player
 
     @Override
     public CompletableFuture<Result<List<SwitchChoice>>> frequencySwitches(PlayerId player, BlockAddress at) {
-        return change(player, at, (actions, visitor, purse) -> actions.frequencySwitches(visitor));
+        return change(player, at, (actions, caller) -> actions.frequencySwitches(caller.visitor()));
     }
 
     @Override
@@ -175,7 +179,7 @@ record BlockCalls(Supplier<Overview> worlds, HytaleItems items, Predicate<Player
 
     @Override
     public CompletableFuture<Result<Void>> setSwitchFrequency(PlayerId player, BlockAddress at, String frequency) {
-        return change(player, at, (actions, visitor, purse) -> actions.setFrequency(visitor, frequency));
+        return change(player, at, (actions, caller) -> actions.setFrequency(caller.visitor(), frequency));
     }
 
     @Override
@@ -184,114 +188,97 @@ record BlockCalls(Supplier<Overview> worlds, HytaleItems items, Predicate<Player
     }
 
     private <T> CompletableFuture<Result<T>> own(BlockAddress at, Function<MachineActions<ItemStack>, Result<T>> call) {
-        return ask(at, world -> blocks -> call.apply(new MachineActions<>(blocks, at.pos())));
+        return worlds.ask(at, spot -> call.apply(new MachineActions<>(spot.blocks(), at.pos())));
     }
 
     @Override
     public CompletableFuture<Result<MachineSettings>> copySettings(PlayerId player, BlockAddress at) {
-        return change(player, at, (actions, visitor, purse) -> actions.copy(visitor));
+        return change(player, at, (actions, caller) -> actions.copy(caller.visitor()));
     }
 
     @Override
     public CompletableFuture<Result<Pasted>> pasteSettings(PlayerId player, BlockAddress at, MachineSettings settings) {
-        return change(player, at, (actions, visitor, purse) -> actions.paste(visitor, settings));
+        return change(player, at, (actions, caller) -> actions.paste(caller.visitor(), settings));
     }
 
     @Override
     public CompletableFuture<Result<Void>> setMode(PlayerId player, BlockAddress at, Readout.Mode mode) {
-        return change(player, at, (actions, visitor, purse) -> actions.setMode(visitor, mode));
+        return change(player, at, (actions, caller) -> actions.setMode(caller.visitor(), mode));
     }
 
     @Override
     public CompletableFuture<Result<Void>> press(PlayerId player, BlockAddress at) {
-        return change(player, at, (actions, visitor, purse) -> actions.press(visitor));
+        return change(player, at, BLOCK_USE, (actions, caller) -> actions.press(caller.visitor()));
     }
 
     @Override
     public CompletableFuture<Result<Void>> resetFuse(PlayerId player, BlockAddress at) {
-        return change(player, at, (actions, visitor, purse) -> actions.resetFuse(visitor));
+        return change(player, at, BLOCK_USE, (actions, caller) -> actions.resetFuse(caller.visitor()));
     }
 
     @Override
     public CompletableFuture<Result<Void>> setPipeFace(PlayerId player, BlockAddress at, Face face, PipeFace setting) {
-        return change(player, at, (actions, visitor, purse) -> {
-            // The same grid as in ask().
-            var grid = purse.store().getExternalData().getWorld().getChunkStore();
-            return actions.setPipeFace(
-                    visitor,
-                    face,
-                    setting,
-                    asked -> UseQuestion.mayUse(grid, at.pos().next(asked), purse.player(), purse.store()));
-        });
+        return change(
+                player,
+                at,
+                (actions, caller) -> actions.setPipeFace(
+                        caller.visitor(),
+                        face,
+                        setting,
+                        asked -> caller.mayUse(at.pos().next(asked))));
     }
 
     @Override
     public CompletableFuture<Result<Void>> emptyBucket(PlayerId player, BlockAddress at) {
-        return change(player, at, (actions, visitor, purse) -> actions.emptyBucket(visitor, Buckets.all(), purse));
+        return change(
+                player,
+                at,
+                BLOCK_USE,
+                (actions, caller) -> actions.emptyBucket(caller.visitor(), buckets.get(), caller.purse()));
     }
 
     @Override
     public CompletableFuture<Result<Void>> fillBucket(PlayerId player, BlockAddress at) {
-        return change(player, at, (actions, visitor, purse) -> actions.fillBucket(visitor, Buckets.all(), purse));
+        return change(
+                player,
+                at,
+                BLOCK_USE,
+                (actions, caller) -> actions.fillBucket(caller.visitor(), buckets.get(), caller.purse()));
     }
 
     @Override
     public CompletableFuture<Result<Void>> addUpgrade(PlayerId player, BlockAddress at, String item) {
-        return change(player, at, (actions, visitor, purse) -> actions.addUpgrade(visitor, item, purse));
+        return change(player, at, (actions, caller) -> actions.addUpgrade(caller.visitor(), item, caller.purse()));
     }
 
     @Override
     public CompletableFuture<Result<Void>> removeUpgrade(PlayerId player, BlockAddress at, int index) {
-        return change(player, at, (actions, visitor, purse) -> actions.removeUpgrade(visitor, index, purse));
+        return change(player, at, (actions, caller) -> actions.removeUpgrade(caller.visitor(), index, caller.purse()));
     }
 
     @Override
     public CompletableFuture<Result<Void>> raiseTier(PlayerId player, BlockAddress at, int from) {
-        return change(player, at, (actions, visitor, purse) -> actions.raiseTier(visitor, from, purse));
+        return change(player, at, (actions, caller) -> actions.raiseTier(caller.visitor(), from, caller.purse()));
     }
 
     private <T> CompletableFuture<Result<T>> change(PlayerId id, BlockAddress at, Change<T> change) {
-        return change(id, at, false, change);
+        return change(id, at, null, change);
     }
 
-    private <T> CompletableFuture<Result<T>> change(PlayerId id, BlockAddress at, boolean askUse, Change<T> change) {
-        return ask(at, world -> blocks -> {
-            PlayerRef player = Universe.get().getPlayer(id.value());
-            Ref<EntityStore> ref = player == null ? null : player.getReference();
-            Store<EntityStore> store = world.getEntityStore().getStore();
-            // A player in another world belongs to another thread, so nothing of theirs is read here.
-            if (ref == null || ref.getStore() != store) {
+    private <T> CompletableFuture<Result<T>> change(PlayerId id, BlockAddress at, Error ifNoUse, Change<T> change) {
+        return worlds.ask(at, spot -> {
+            Caller caller = spot.caller(id, at.pos());
+            if (caller == null) {
                 return Result.failure(Error.forbidden("Machine.TooFar", "You are too far away"));
             }
-            if (askUse && !UseQuestion.mayUse(world.getChunkStore(), at.pos(), ref, store)) {
-                return Result.failure(
-                        Error.forbidden("Machine.StockNotAllowed", "You may not use this stock sensor here"));
+            if (ifNoUse != null && !caller.mayUse(at.pos())) {
+                return Result.failure(ifNoUse);
             }
-            return change.make(
-                    new MachineActions<>(blocks, at.pos()),
-                    MachinePage.visitor(player, ref, store, at.pos(), admins),
-                    new HytalePurse(store, ref, items));
+            return change.make(new MachineActions<>(spot.blocks(), at.pos()), caller);
         });
     }
 
-    private <T> CompletableFuture<Result<T>> ask(
-            BlockAddress at, Function<World, Function<PlacedBlocks<ItemStack>, Result<T>>> question) {
-        World world = Universe.get().getWorld(at.world());
-        // Reach is measured in the world, so a block on something that moves cannot be checked yet.
-        if (world == null || !at.grid().isEmpty()) {
-            return CompletableFuture.completedFuture(Result.failure(gone()));
-        }
-        Result<T> noAnswer = Result.failure(Error.unavailable("Machine.NoAnswer", "The world did not answer in time"));
-        // The world's own chunk store is its main grid.
-        return worlds.get()
-                .ask(
-                        world,
-                        noAnswer,
-                        blocks -> question.apply(world)
-                                .apply(blocks.grid(world.getChunkStore()).blocks()));
-    }
-
-    private static Error gone() {
+    static Error gone() {
         return Error.notFound("Machine.Gone", "This machine is no longer there");
     }
 }

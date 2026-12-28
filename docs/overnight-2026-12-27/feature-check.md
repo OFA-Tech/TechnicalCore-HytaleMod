@@ -186,39 +186,39 @@ the lead.
 
 | Name | How to try it | Expected result | Automatic test | Test server | In game |
 |---|---|---|---|---|---|
-| `blocks().read(…)` | Call from another mod | Gives the block's state without changing it | none (not checked) | not tested | |
-| `blocks().checkShape(player, …)` | Call from another mod for a player | Does 'check shape', refused without the right to use the block | none (not checked) | not tested | |
-| `blocks().setFace(player, …)` | Call from another mod for a player | Does 'set face', refused without the right to use the block | none (not checked) | not tested | |
-| `blocks().setPrivate(player, …)` | Call from another mod for a player | Does 'set private', refused without the right to use the block | none (not checked) | not tested | |
-| `blocks().trust(player, …)` | Call from another mod for a player | Does 'trust', refused without the right to use the block | none (not checked) | not tested | |
-| `blocks().untrust(player, …)` | Call from another mod for a player | Does 'untrust', refused without the right to use the block | none (not checked) | not tested | |
-| `blocks().signal(…)` | Call from another mod | Does 'signal' | none (not checked) | not tested | |
-| `blocks().signalSetting(…)` | Call from another mod | Does 'signal setting' | none (not checked) | not tested | |
-| `blocks().stockSensor(player, …)` | Call from another mod for a player | Does 'stock sensor', refused without the right to use the block | none (not checked) | not tested | |
-| `blocks().setStockThresholds(player, …)` | Call from another mod for a player | Does 'set stock thresholds', refused without the right to use the block | none (not checked) | not tested | |
-| `blocks().switches(player, …)` | Call from another mod for a player | Does 'switches', refused without the right to use the block | none (not checked) | not tested | |
-| `blocks().switches(…)` | Call from another mod | Does 'switches' | none (not checked) | not tested | |
-| `blocks().setRun(player, …)` | Call from another mod for a player | Does 'set run', refused without the right to use the block | none (not checked) | not tested | |
-| `blocks().setRun(…)` | Call from another mod | Does 'set run' | none (not checked) | not tested | |
-| `blocks().setSwitch(player, …)` | Call from another mod for a player | Does 'set switch', refused without the right to use the block | none (not checked) | not tested | |
-| `blocks().setSwitch(…)` | Call from another mod | Does 'set switch' | none (not checked) | not tested | |
-| `blocks().linkFrequency(…)` | Call from another mod | Does 'link frequency' | none (not checked) | not tested | |
-| `blocks().linkFrequency(player, …)` | Call from another mod for a player | Does 'link frequency', refused without the right to use the block | none (not checked) | not tested | |
-| `blocks().frequencySwitches(player, …)` | Call from another mod for a player | Does 'frequency switches', refused without the right to use the block | none (not checked) | not tested | |
-| `blocks().frequencySwitches(…)` | Call from another mod | Does 'frequency switches' | none (not checked) | not tested | |
-| `blocks().setSwitchFrequency(player, …)` | Call from another mod for a player | Does 'set switch frequency', refused without the right to use the block | none (not checked) | not tested | |
-| `blocks().setSwitchFrequency(…)` | Call from another mod | Does 'set switch frequency' | none (not checked) | not tested | |
-| `blocks().copySettings(player, …)` | Call from another mod for a player | Does 'copy settings', refused without the right to use the block | none (not checked) | not tested | |
-| `blocks().pasteSettings(player, …)` | Call from another mod for a player | Does 'paste settings', refused without the right to use the block | none (not checked) | not tested | |
-| `blocks().setMode(player, …)` | Call from another mod for a player | Does 'set mode', refused without the right to use the block | none (not checked) | not tested | |
-| `blocks().press(player, …)` | Call from another mod for a player | Does 'press', refused without the right to use the block | none (not checked) | not tested | |
-| `blocks().resetFuse(player, …)` | Call from another mod for a player | Does 'reset fuse', refused without the right to use the block | none (not checked) | not tested | |
-| `blocks().setPipeFace(player, …)` | Call from another mod for a player | Does 'set pipe face', refused without the right to use the block | none (not checked) | not tested | |
-| `blocks().emptyBucket(player, …)` | Call from another mod for a player | Does 'empty bucket', refused without the right to use the block | TankBlocksTest.bucketsFillATankAndATankFillsBuckets (the rule underneath only; the API call and its right-to-use check have no test) | not tested | |
-| `blocks().fillBucket(player, …)` | Call from another mod for a player | Does 'fill bucket', refused without the right to use the block | TankBlocksTest.bucketsFillATankAndATankFillsBuckets (the rule underneath only; the API call and its right-to-use check have no test) | not tested | |
-| `blocks().addUpgrade(player, …)` | Call from another mod for a player | Does 'add upgrade', refused without the right to use the block | MachineActionsTest.anUpgradeMovesFromThePlayerIntoTheMachineAndBack (the rule underneath only; the API call and its right-to-use check have no test) | not tested | |
-| `blocks().removeUpgrade(player, …)` | Call from another mod for a player | Does 'remove upgrade', refused without the right to use the block | MachineActionsTest.anUpgradeMovesFromThePlayerIntoTheMachineAndBack (the rule underneath only; the API call and its right-to-use check have no test) | not tested | |
-| `blocks().raiseTier(player, …)` | Call from another mod for a player | Does 'raise tier', refused without the right to use the block | MachineActionsTest.aTierTakesItsFullPriceOrNothing (the rule underneath only; the API call and its right-to-use check have no test) | not tested | |
+| `blocks().read(…)` | Call from another mod | Gives the block's state without changing it | BlockCallsTest: readingCallsAnswerForTheBlockAsked | not tested | |
+| `blocks().checkShape(player, …)` | Call from another mod for a player | Does 'check shape' for the named owner (no right-to-use check) | BlockCallsTest: readingCallsAnswerForTheBlockAsked | not tested | |
+| `blocks().setFace(player, …)` | Call from another mod for a player | Does 'set face', refused without the right to use the block | BlockCallsTest: facePrivacyAndTrustReachTheBlock, everyPlayerChangeRefusesAStrangerAndAnAbsentPlayer | not tested | |
+| `blocks().setPrivate(player, …)` | Call from another mod for a player | Does 'set private', refused without the right to use the block | BlockCallsTest: facePrivacyAndTrustReachTheBlock, everyPlayerChangeRefusesAStrangerAndAnAbsentPlayer | not tested | |
+| `blocks().trust(player, …)` | Call from another mod for a player | Does 'trust', refused without the right to use the block | BlockCallsTest: facePrivacyAndTrustReachTheBlock, everyPlayerChangeRefusesAStrangerAndAnAbsentPlayer | not tested | |
+| `blocks().untrust(player, …)` | Call from another mod for a player | Does 'untrust', refused without the right to use the block | BlockCallsTest: facePrivacyAndTrustReachTheBlock, everyPlayerChangeRefusesAStrangerAndAnAbsentPlayer | not tested | |
+| `blocks().signal(…)` | Call from another mod | Does 'signal' | BlockCallsTest: readingCallsAnswerForTheBlockAsked | not tested | |
+| `blocks().signalSetting(…)` | Call from another mod | Does 'signal setting' | BlockCallsTest: readingCallsAnswerForTheBlockAsked | not tested | |
+| `blocks().stockSensor(player, …)` | Call from another mod for a player | Does 'stock sensor', refused without the right to use the block | BlockCallsTest: whoMayNotUseAPrivateBlockCannotTurnACrankResetAFuseOrReadASensor, protectionModsAreAskedAboutTheStockSensorTheCrankTheFuseAndBuckets, stockThresholdsKeepTheirOrder | not tested | |
+| `blocks().setStockThresholds(player, …)` | Call from another mod for a player | Does 'set stock thresholds', refused without the right to use the block | BlockCallsTest: stockThresholdsKeepTheirOrder, protectionModsAreAskedAboutTheStockSensorTheCrankTheFuseAndBuckets, everyPlayerChangeRefusesAStrangerAndAnAbsentPlayer | not tested | |
+| `blocks().switches(player, …)` | Call from another mod for a player | Does 'switches', refused without the right to use the block | BlockCallsTest: runAndSwitchCallsWithAndWithoutAPlayer, everyPlayerChangeRefusesAStrangerAndAnAbsentPlayer | not tested | |
+| `blocks().switches(…)` | Call from another mod | Does 'switches' | BlockCallsTest: runAndSwitchCallsWithAndWithoutAPlayer | not tested | |
+| `blocks().setRun(player, …)` | Call from another mod for a player | Does 'set run', refused without the right to use the block | BlockCallsTest: runAndSwitchCallsWithAndWithoutAPlayer, everyPlayerChangeRefusesAStrangerAndAnAbsentPlayer | not tested | |
+| `blocks().setRun(…)` | Call from another mod | Does 'set run' | BlockCallsTest: runAndSwitchCallsWithAndWithoutAPlayer | not tested | |
+| `blocks().setSwitch(player, …)` | Call from another mod for a player | Does 'set switch', refused without the right to use the block | BlockCallsTest: runAndSwitchCallsWithAndWithoutAPlayer, everyPlayerChangeRefusesAStrangerAndAnAbsentPlayer | not tested | |
+| `blocks().setSwitch(…)` | Call from another mod | Does 'set switch' | BlockCallsTest: runAndSwitchCallsWithAndWithoutAPlayer | not tested | |
+| `blocks().linkFrequency(…)` | Call from another mod | Does 'link frequency' | BlockCallsTest: frequencyCallsWithAndWithoutAPlayer | not tested | |
+| `blocks().linkFrequency(player, …)` | Call from another mod for a player | Does 'link frequency', refused without the right to use the block | BlockCallsTest: frequencyCallsWithAndWithoutAPlayer, everyPlayerChangeRefusesAStrangerAndAnAbsentPlayer | not tested | |
+| `blocks().frequencySwitches(player, …)` | Call from another mod for a player | Does 'frequency switches', refused without the right to use the block | BlockCallsTest: frequencyCallsWithAndWithoutAPlayer, everyPlayerChangeRefusesAStrangerAndAnAbsentPlayer | not tested | |
+| `blocks().frequencySwitches(…)` | Call from another mod | Does 'frequency switches' | BlockCallsTest: frequencyCallsWithAndWithoutAPlayer | not tested | |
+| `blocks().setSwitchFrequency(player, …)` | Call from another mod for a player | Does 'set switch frequency', refused without the right to use the block | BlockCallsTest: frequencyCallsWithAndWithoutAPlayer, everyPlayerChangeRefusesAStrangerAndAnAbsentPlayer | not tested | |
+| `blocks().setSwitchFrequency(…)` | Call from another mod | Does 'set switch frequency' | BlockCallsTest: frequencyCallsWithAndWithoutAPlayer | not tested | |
+| `blocks().copySettings(player, …)` | Call from another mod for a player | Does 'copy settings', refused without the right to use the block | BlockCallsTest: settingsModeCrankAndFuse, everyPlayerChangeRefusesAStrangerAndAnAbsentPlayer | not tested | |
+| `blocks().pasteSettings(player, …)` | Call from another mod for a player | Does 'paste settings', refused without the right to use the block | BlockCallsTest: settingsModeCrankAndFuse, everyPlayerChangeRefusesAStrangerAndAnAbsentPlayer | not tested | |
+| `blocks().setMode(player, …)` | Call from another mod for a player | Does 'set mode', refused without the right to use the block | BlockCallsTest: settingsModeCrankAndFuse, everyPlayerChangeRefusesAStrangerAndAnAbsentPlayer | not tested | |
+| `blocks().press(player, …)` | Call from another mod for a player | Does 'press', refused without the right to use the block | BlockCallsTest: settingsModeCrankAndFuse, protectionModsAreAskedAboutTheStockSensorTheCrankTheFuseAndBuckets, whoMayNotUseAPrivateBlockCannotTurnACrankResetAFuseOrReadASensor | not tested | |
+| `blocks().resetFuse(player, …)` | Call from another mod for a player | Does 'reset fuse', refused without the right to use the block | BlockCallsTest: settingsModeCrankAndFuse, protectionModsAreAskedAboutTheStockSensorTheCrankTheFuseAndBuckets, whoMayNotUseAPrivateBlockCannotTurnACrankResetAFuseOrReadASensor | not tested | |
+| `blocks().setPipeFace(player, …)` | Call from another mod for a player | Does 'set pipe face', refused without the right to use the block | BlockCallsTest: aPipeSideAsksAboutTheBlockBesideIt, everyPlayerChangeRefusesAStrangerAndAnAbsentPlayer | not tested | |
+| `blocks().emptyBucket(player, …)` | Call from another mod for a player | Does 'empty bucket', refused without the right to use the block | BlockCallsTest: bucketsUpgradesAndTiersUseTheCallersItems, protectionModsAreAskedAboutTheStockSensorTheCrankTheFuseAndBuckets, everyPlayerChangeRefusesAStrangerAndAnAbsentPlayer | not tested | |
+| `blocks().fillBucket(player, …)` | Call from another mod for a player | Does 'fill bucket', refused without the right to use the block | BlockCallsTest: bucketsUpgradesAndTiersUseTheCallersItems, protectionModsAreAskedAboutTheStockSensorTheCrankTheFuseAndBuckets, everyPlayerChangeRefusesAStrangerAndAnAbsentPlayer | not tested | |
+| `blocks().addUpgrade(player, …)` | Call from another mod for a player | Does 'add upgrade', refused without the right to use the block | BlockCallsTest: bucketsUpgradesAndTiersUseTheCallersItems, everyPlayerChangeRefusesAStrangerAndAnAbsentPlayer | not tested | |
+| `blocks().removeUpgrade(player, …)` | Call from another mod for a player | Does 'remove upgrade', refused without the right to use the block | BlockCallsTest: bucketsUpgradesAndTiersUseTheCallersItems, everyPlayerChangeRefusesAStrangerAndAnAbsentPlayer | not tested | |
+| `blocks().raiseTier(player, …)` | Call from another mod for a player | Does 'raise tier', refused without the right to use the block | BlockCallsTest: bucketsUpgradesAndTiersUseTheCallersItems, everyPlayerChangeRefusesAStrangerAndAnAbsentPlayer | not tested | |
 | `TechnicalCoreApi.get()` | Call from another mod | Returns the API or its version (1.0.0) | none (not checked) | not tested | |
 | `TechnicalCoreApi.find()` | Call from another mod | Returns the API or its version (1.0.0) | none (not checked) | not tested | |
 | `TechnicalCoreApi.apiVersion()` | Call from another mod | Returns the API or its version (1.0.0) | none (not checked) | not tested | |
