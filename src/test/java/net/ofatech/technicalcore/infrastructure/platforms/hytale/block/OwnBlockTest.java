@@ -107,6 +107,20 @@ class OwnBlockTest {
         assertThat(copy.type()).isEqualTo("test:furnace");
     }
 
+    @Test
+    void everyKindOfValueWeWriteReadsBackAndASaveThatThrowsKeepsTheOldOne() {
+        SavedData data =
+                new SavedData(3, Map.of("text", "a", "flag", true, "int", 7, "long", 3_000_000_000L, "double", 0.5));
+        OwnBlock block = decode(BsonDocument.parse(ASSET));
+        block.save(data);
+
+        assertThatThrownBy(() -> block.save(new SavedData(3, Map.of("bad", 1.5f))))
+                .isInstanceOf(IllegalArgumentException.class);
+
+        assertThat(decode(OwnBlock.CODEC.encode(block, new ExtraInfo())).saved())
+                .isEqualTo(data);
+    }
+
     private static OwnBlock decode(BsonDocument document) {
         return OwnBlock.CODEC.decode(document, new ExtraInfo());
     }

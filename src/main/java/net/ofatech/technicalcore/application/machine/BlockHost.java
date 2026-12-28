@@ -1,5 +1,6 @@
 package net.ofatech.technicalcore.application.machine;
 
+import java.io.IOException;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -72,8 +73,8 @@ public interface BlockHost<S> {
     void save(SavedData data);
 
     /** Keeps the raw data independently of the world block before an admin replaces an unreadable tank save. */
-    default boolean keepUnreadableBigTankSave() {
-        return false;
+    default void keepUnreadableBigTankSave() throws IOException {
+        throw new IOException("This host cannot keep a copy");
     }
 
     /** Only asked of a machine. */

@@ -1,5 +1,6 @@
 package net.ofatech.technicalcore.application.machine;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -3779,7 +3780,10 @@ public final class PlacedBlocks<S> {
         BigTankBody tank = block.body instanceof BigTankBody big ? big : null;
         String loss;
         if (tank == null) {
-            if (!block.host.keepUnreadableBigTankSave()) {
+            try {
+                block.host.keepUnreadableBigTankSave();
+            } catch (IOException e) {
+                log.error("Could not keep a copy of the big tank save at " + pos + "; nothing was discarded", e);
                 return Result.failure(Error.unavailable(
                         "Machine.BigTankDiscardBackup", "Could not keep a copy of the save; nothing was discarded"));
             }

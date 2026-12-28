@@ -2,6 +2,7 @@ package net.ofatech.technicalcore.application.machine;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -559,6 +560,37 @@ class BigTankBlocksTest {
         lists.tanks().add("test", "technicalcore:tank", 0, () -> TankType.of(ContentKind.LIQUIDS, amount));
     }
 
+    @Test
+    void aFailedCopyOfAnUnreadableTankIsLogged() {
+        capacity(16_000_000);
+        main(new SavedData(22, Map.of("Amount", 123L)));
+        world.backupWorks = false;
+        var actions = new MachineActions<>(blocks, START);
+        var admin = new MachineActions.Visitor(OTHER, true, 1, 5);
+        actions.prepareBigTankDiscard(admin, id -> false);
+
+        assertThat(actions.confirmBigTankDiscard(admin, id -> false, entry -> true)
+                        .isFailure())
+                .isTrue();
+
+        assertThat(log.contains("Could not keep a copy")).isTrue();
+    }
+
+    @Test
+    void aBlockSaveThatThrowsIsLoggedAndTriedAgain() {
+        capacity(16_000_000);
+        world.saveFails = true;
+        casing(PART, OWNER);
+
+        blocks.saveAll();
+
+        assertThat(log.contains("Could not save " + CASING)).isTrue();
+        assertThat(world.saves).isEmpty();
+        world.saveFails = false;
+        blocks.saveAll();
+        assertThat(world.saves).hasSize(1);
+    }
+
     private void main(SavedData saved) {
         load(START, true, saved, OWNER);
     }
@@ -594,12 +626,19 @@ class BigTankBlocksTest {
                 facing,
                 new PlacedBlocksTest.Host() {
                     @Override
-                    public boolean keepUnreadableBigTankSave() {
+                    public void save(SavedData data) {
+                        if (world.saveFails) {
+                            throw new IllegalStateException("disk full");
+                        }
+                        world.saves.add(data);
+                    }
+
+                    @Override
+                    public void keepUnreadableBigTankSave() throws IOException {
                         if (!world.backupWorks) {
-                            return false;
+                            throw new IOException("disk full");
                         }
                         world.backups.add(loadedSave);
-                        return true;
                     }
 
                     @Override
@@ -622,6 +661,8 @@ class BigTankBlocksTest {
         private final Set<BlockPos> unloaded = new HashSet<>();
         private final List<SavedData> backups = new ArrayList<>();
         private boolean backupWorks = true;
+        private boolean saveFails;
+        private final List<SavedData> saves = new ArrayList<>();
         private int shapeChecks;
 
         @Override

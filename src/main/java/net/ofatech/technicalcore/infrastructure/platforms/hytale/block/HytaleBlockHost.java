@@ -112,13 +112,8 @@ final class HytaleBlockHost implements BlockHost<ItemStack> {
     }
 
     @Override
-    public boolean keepUnreadableBigTankSave() {
-        try {
-            block.keepBigTankSave(grid.getWorld().getSavePath(), pos);
-            return true;
-        } catch (IOException e) {
-            return false;
-        }
+    public void keepUnreadableBigTankSave() throws IOException {
+        block.keepBigTankSave(grid.getWorld().getSavePath(), pos);
     }
 
     @Override

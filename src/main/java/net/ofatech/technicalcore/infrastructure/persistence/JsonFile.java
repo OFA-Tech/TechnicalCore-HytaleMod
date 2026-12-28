@@ -91,7 +91,8 @@ final class JsonFile {
             }
             Files.move(temporary, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
             return true;
-        } catch (IOException e) {
+        } catch (IOException | RuntimeException e) {
+            // Gson throws its own unchecked exceptions, also for a disk that fails mid-write.
             log.error("Could not save " + contents + " to " + file, e);
             return false;
         }

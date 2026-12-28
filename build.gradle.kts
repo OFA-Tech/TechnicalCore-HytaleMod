@@ -73,8 +73,8 @@ dependencies {
     annotationProcessor("com.google.auto.service:auto-service:1.1.1")
 
     // Shipped by the Hytale server, so it is not bundled.
-    compileOnly("com.google.code.gson:gson:2.14.0")
-    testImplementation("com.google.code.gson:gson:2.14.0")
+    compileOnly("com.google.code.gson:gson:2.13.2")
+    testImplementation("com.google.code.gson:gson:2.13.2")
 
     // ControlCore is its own mod on the server, so it is not bundled.
     compileOnly("net.ofatech:controlcore:${prop("controlcore_version")}")
