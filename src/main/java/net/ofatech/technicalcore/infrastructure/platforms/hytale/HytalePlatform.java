@@ -100,6 +100,21 @@ public final class HytalePlatform implements Platform {
             }
 
             @Override
+            public Optional<Double> evaporationPerKg(String materialId) {
+                return materialValue(materialId, "sciencecore:heat-of-evaporation");
+            }
+
+            @Override
+            public Optional<Double> specificHeat(String materialId) {
+                return materialValue(materialId, "sciencecore:specific-heat");
+            }
+
+            @Override
+            public Optional<Double> boilingPointKelvin(String materialId) {
+                return materialValue(materialId, "sciencecore:boiling-point");
+            }
+
+            @Override
             public Subscription watch(Consumer<String> changed) {
                 var watched = ScienceCoreApi.get()
                         .events()

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Needs ScienceCore 0.3.0 or newer: the heat in steam now comes from its values for water. Machine output does not
+  change.
 - **Fuse**, a new shaft part: when its line stays overloaded for 10 seconds it cuts off the part the engines cannot
   carry, shows a gap and waits to be reset by hand. 2 Iron Bar and 1 Copper Bar make one. Not tried in the game.
 - For other mods: `BlocksApi.resetFuse` and the readout state `FUSE_OPEN`. A `switch` over every readout state needs a

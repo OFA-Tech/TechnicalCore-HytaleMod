@@ -38,7 +38,7 @@ work together.
 
 ## What it needs
 
-A server with [ControlCore](https://www.curseforge.com/hytale/mods/control-core) 0.29.0 or newer and ScienceCore 0.2.0
+A server with [ControlCore](https://www.curseforge.com/hytale/mods/control-core) 0.29.0 or newer and ScienceCore 0.3.0
 or newer. TechnicalCore does not load without them.
 
 ## Links

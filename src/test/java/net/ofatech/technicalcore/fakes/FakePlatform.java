@@ -55,7 +55,7 @@ public final class FakePlatform implements Platform {
         binder.bind(SettingsApi.class, settings.api);
         binder.bind(BlocksApi.class, blocks);
         binder.bind(AddonLists.class, lists);
-        binder.bind(MaterialValues.class, MaterialValues.NONE);
+        binder.bind(MaterialValues.class, net.ofatech.technicalcore.fakes.FakeMaterials.WATER);
     }
 
     @Override

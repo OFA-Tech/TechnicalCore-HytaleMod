@@ -22,7 +22,6 @@ import net.ofatech.technicalcore.domain.machine.UpgradeType;
 import net.ofatech.technicalcore.domain.pipe.ContentKind;
 import net.ofatech.technicalcore.domain.pipe.PipeType;
 import net.ofatech.technicalcore.domain.pipe.PipeUse;
-import net.ofatech.technicalcore.domain.ports.mods.MaterialValues;
 import net.ofatech.technicalcore.domain.rotation.ConverterType;
 import net.ofatech.technicalcore.domain.rule.BlockView;
 import net.ofatech.technicalcore.domain.rule.Share;
@@ -42,7 +41,7 @@ class OwnBlocksTest {
 
     @Test
     void theEngineGeneratorAndFireboxHaveATenLitreFuelTankAndNothingElseDoes() {
-        new OwnBlocks(lists, settings.api, MaterialValues.NONE).setup(null);
+        new OwnBlocks(lists, settings.api, net.ofatech.technicalcore.fakes.FakeMaterials.WATER).setup(null);
 
         for (String own : java.util.List.of("engine", "generator", "firebox")) {
             assertThat(lists.sources()
@@ -59,7 +58,7 @@ class OwnBlocksTest {
 
     @Test
     void theUpgradesStartAtTheirAgreedStrengthsAndTheFurnaceTakesTwo() {
-        new OwnBlocks(lists, settings.api, MaterialValues.NONE).setup(null);
+        new OwnBlocks(lists, settings.api, net.ofatech.technicalcore.fakes.FakeMaterials.WATER).setup(null);
 
         assertThat(lists.upgrades().find("technicalcore:energy")).contains(upgrade("Energy", UpgradeType.ENERGY, -20));
         assertThat(lists.upgrades().find("technicalcore:capacity"))
@@ -78,7 +77,7 @@ class OwnBlocksTest {
         settings.values.put("technicalcore:crusher-watts", 700);
         settings.values.put("technicalcore:alloy-smelter-watts", 800);
         settings.values.put("technicalcore:crusher-force", 2_500);
-        new OwnBlocks(lists, settings.api, MaterialValues.NONE).setup(null);
+        new OwnBlocks(lists, settings.api, net.ofatech.technicalcore.fakes.FakeMaterials.WATER).setup(null);
 
         for (var own : java.util.Map.of("crusher", 700L, "alloy_smelter", 800L).entrySet()) {
             var machine = lists.machines().find("technicalcore:" + own.getKey()).orElseThrow();
@@ -112,7 +111,7 @@ class OwnBlocksTest {
 
     @Test
     void noRecipeOfOursGivesMoreMetalBarsThanItTakes() {
-        new OwnBlocks(lists, settings.api, MaterialValues.NONE).setup(null);
+        new OwnBlocks(lists, settings.api, net.ofatech.technicalcore.fakes.FakeMaterials.WATER).setup(null);
 
         for (var recipe : lists.recipes().all().values()) {
             int taken = recipe.ingredients().stream()
@@ -174,7 +173,7 @@ class OwnBlocksTest {
         settings.values.put("technicalcore:turbine-force", 1_200);
         settings.values.put("technicalcore:turbine-speed", 24);
 
-        new OwnBlocks(lists, settings.api, MaterialValues.NONE).setup(null);
+        new OwnBlocks(lists, settings.api, net.ofatech.technicalcore.fakes.FakeMaterials.WATER).setup(null);
 
         assertThat(lists.sources().find("technicalcore:generator"))
                 .contains(SourceType.of(PowerKind.ELECTRICITY, 2_500)
@@ -225,8 +224,28 @@ class OwnBlocksTest {
     }
 
     @Test
+    void theSteamsEnergyAndWhatTheBoilerKeepsFollowScienceCoresWater() {
+        new OwnBlocks(lists, settings.api, new net.ofatech.technicalcore.fakes.FakeMaterials(2000.0, 4000.0, 373.15))
+                .setup(null);
+
+        assertThat(lists.energyValue("sciencecore:steam")).isEqualTo(2_000);
+        // 340 J to warm a gram from 15 degrees and 2,000 J to boil it.
+        assertThat(lists.converters().find("technicalcore:boiler").orElseThrow().kept())
+                .isEqualTo(855);
+    }
+
+    @Test
+    void withoutWatersHeatValuesThereIsNoBoiler() {
+        new OwnBlocks(lists, settings.api, new net.ofatech.technicalcore.fakes.FakeMaterials(null, 4184.0, 373.15))
+                .setup(null);
+
+        assertThat(lists.converters().find("technicalcore:boiler")).isEmpty();
+        assertThat(lists.converters().find("technicalcore:turbine")).isPresent();
+    }
+
+    @Test
     void highHeatWattsOutOfRangeIsRefused() {
-        new OwnBlocks(lists, settings.api, MaterialValues.NONE).setup(null);
+        new OwnBlocks(lists, settings.api, net.ofatech.technicalcore.fakes.FakeMaterials.WATER).setup(null);
         @SuppressWarnings("unchecked")
         SettingDefinition<Integer> watts =
                 (SettingDefinition<Integer>) settings.registered.get("technicalcore:high-heat-firebox-watts");
@@ -240,7 +259,7 @@ class OwnBlocksTest {
     /** What is in the buffer is lost when the block breaks. */
     @Test
     void aConverterLosesAtMostAThousandJoulesUnlessAnAdminMakesItStronger() {
-        new OwnBlocks(lists, settings.api, MaterialValues.NONE).setup(null);
+        new OwnBlocks(lists, settings.api, net.ofatech.technicalcore.fakes.FakeMaterials.WATER).setup(null);
 
         assertThat(lists.converters().find("technicalcore:converter")).contains(ConverterType.of(1_000, 1_000, 120));
         assertThat(lists.sources().find("technicalcore:engine"))
@@ -251,14 +270,14 @@ class OwnBlocksTest {
     void theReachOfASwitchIsTheServersSetting() {
         settings.values.put("technicalcore:signal-reach", 3);
 
-        new OwnBlocks(lists, settings.api, MaterialValues.NONE).setup(null);
+        new OwnBlocks(lists, settings.api, net.ofatech.technicalcore.fakes.FakeMaterials.WATER).setup(null);
 
         assertThat(lists.signalReach()).isEqualTo(3);
     }
 
     @Test
     void everyValueASettingAllowsMakesAWorkingBlock() {
-        new OwnBlocks(lists, settings.api, MaterialValues.NONE).setup(null);
+        new OwnBlocks(lists, settings.api, net.ofatech.technicalcore.fakes.FakeMaterials.WATER).setup(null);
         assertThat(settings.registered).hasSize(47);
 
         for (boolean highest : new boolean[] {false, true}) {
@@ -266,7 +285,7 @@ class OwnBlocksTest {
             RecordingLog log = new RecordingLog();
             AddonLists fresh = new AddonLists(new FakeClashes(), log);
 
-            new OwnBlocks(fresh, settings.api, MaterialValues.NONE).setup(null);
+            new OwnBlocks(fresh, settings.api, net.ofatech.technicalcore.fakes.FakeMaterials.WATER).setup(null);
 
             assertThat(log.lines).as("highest: " + highest).isEmpty();
             assertThat(fresh.sources().all()).hasSize(10);
@@ -282,7 +301,7 @@ class OwnBlocksTest {
 
     @Test
     void theSourcesWithoutFuelFollowTheirOwnCause() {
-        new OwnBlocks(lists, settings.api, MaterialValues.NONE).setup(null);
+        new OwnBlocks(lists, settings.api, net.ofatech.technicalcore.fakes.FakeMaterials.WATER).setup(null);
 
         assertThat(reason("solar_panel")).isEqualTo("technicalcore.reason.night");
         assertThat(reason("windmill")).isEqualTo("technicalcore.reason.too_low");
@@ -293,7 +312,7 @@ class OwnBlocksTest {
 
     @Test
     void theLavaCollectorWorksOnlyWithLavaBesideIt() {
-        new OwnBlocks(lists, settings.api, MaterialValues.NONE).setup(null);
+        new OwnBlocks(lists, settings.api, net.ofatech.technicalcore.fakes.FakeMaterials.WATER).setup(null);
 
         assertThat(reason("lava_collector")).isEqualTo("technicalcore.reason.no_lava");
         for (boolean flowing : new boolean[] {false, true}) {
@@ -347,7 +366,7 @@ class OwnBlocksTest {
     @Test
     void theSwitchForChestsIsOnAndWorksWithoutARestart() {
         PipeUse chest = new PipeUse(null, new BlockAddress("world", new BlockPos(0, 0, 0)));
-        new OwnBlocks(lists, settings.api, MaterialValues.NONE).setup(null);
+        new OwnBlocks(lists, settings.api, net.ofatech.technicalcore.fakes.FakeMaterials.WATER).setup(null);
         assertThat(lists.pipeRules().allows(chest, false, true)).isTrue();
 
         settings.values.put("technicalcore:pipe-pulls-from-chests", false);

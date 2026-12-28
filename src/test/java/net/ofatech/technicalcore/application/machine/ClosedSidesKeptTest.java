@@ -12,7 +12,6 @@ import net.ofatech.technicalcore.domain.machine.BlockKind;
 import net.ofatech.technicalcore.domain.machine.Generator;
 import net.ofatech.technicalcore.domain.machine.MachineItems;
 import net.ofatech.technicalcore.domain.model.PlayerId;
-import net.ofatech.technicalcore.domain.ports.mods.MaterialValues;
 import net.ofatech.technicalcore.domain.save.SavedData;
 import net.ofatech.technicalcore.fakes.FakeClashes;
 import net.ofatech.technicalcore.fakes.FakeSettings;
@@ -32,7 +31,7 @@ class ClosedSidesKeptTest {
 
     @BeforeEach
     void setUp() {
-        new OwnBlocks(lists, new FakeSettings().api, MaterialValues.NONE).setup(null);
+        new OwnBlocks(lists, new FakeSettings().api, net.ofatech.technicalcore.fakes.FakeMaterials.WATER).setup(null);
         blocks = new PlacedBlocks<>("world", "", lists, new PlacedBlocksTest.TextItems(), new DomainEventBus(log), log);
     }
 

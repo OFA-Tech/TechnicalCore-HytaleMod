@@ -12,7 +12,6 @@ import net.ofatech.technicalcore.domain.line.Face;
 import net.ofatech.technicalcore.domain.machine.BlockKind;
 import net.ofatech.technicalcore.domain.machine.LineType;
 import net.ofatech.technicalcore.domain.machine.StoreType;
-import net.ofatech.technicalcore.domain.ports.mods.MaterialValues;
 import net.ofatech.technicalcore.fakes.FakeClashes;
 import net.ofatech.technicalcore.fakes.FakeSettings;
 import net.ofatech.technicalcore.fakes.RecordingLog;
@@ -28,7 +27,7 @@ class SecondTierTest {
     private PlacedBlocks<String> blocks;
 
     private void start() {
-        new OwnBlocks(lists, settings.api, MaterialValues.NONE).setup(null);
+        new OwnBlocks(lists, settings.api, net.ofatech.technicalcore.fakes.FakeMaterials.WATER).setup(null);
         blocks = new PlacedBlocks<>("world", "", lists, new PlacedBlocksTest.TextItems(), new DomainEventBus(log), log);
     }
 

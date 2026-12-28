@@ -19,7 +19,6 @@ import net.ofatech.technicalcore.application.addon.AddonLists;
 import net.ofatech.technicalcore.application.machine.OwnBlocks;
 import net.ofatech.technicalcore.domain.energy.PowerKind;
 import net.ofatech.technicalcore.domain.machine.BlockKind;
-import net.ofatech.technicalcore.domain.ports.mods.MaterialValues;
 import net.ofatech.technicalcore.fakes.FakeClashes;
 import net.ofatech.technicalcore.fakes.FakeSettings;
 import net.ofatech.technicalcore.fakes.RecordingLog;
@@ -42,7 +41,7 @@ class BlockFilesTest {
     private final Map<String, BsonDocument> items = items();
 
     BlockFilesTest() throws IOException {
-        new OwnBlocks(lists, new FakeSettings().api, MaterialValues.NONE).setup(null);
+        new OwnBlocks(lists, new FakeSettings().api, net.ofatech.technicalcore.fakes.FakeMaterials.WATER).setup(null);
     }
 
     @Test

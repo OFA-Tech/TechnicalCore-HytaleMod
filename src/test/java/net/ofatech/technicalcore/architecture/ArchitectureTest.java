@@ -85,15 +85,7 @@ class ArchitectureTest {
             .should()
             .onlyDependOnClassesThat()
             .resideInAnyPackage(
-                    "java..",
-                    "java..",
-                    API,
-                    DOMAIN,
-                    APPLICATION,
-                    CC_DOMAIN,
-                    CC_API,
-                    SC_SCIENCE,
-                    "com.google.auto.service..");
+                    "java..", API, DOMAIN, APPLICATION, CC_DOMAIN, CC_API, SC_SCIENCE, "com.google.auto.service..");
 
     @ArchTest
     static final ArchRule systemAndPersistenceDependOnlyOnDomain = classes()

@@ -30,7 +30,6 @@ import net.ofatech.technicalcore.domain.pipe.Filter;
 import net.ofatech.technicalcore.domain.pipe.PipeFace;
 import net.ofatech.technicalcore.domain.pipe.PipeType;
 import net.ofatech.technicalcore.domain.pipe.PipeUse;
-import net.ofatech.technicalcore.domain.ports.mods.MaterialValues;
 import net.ofatech.technicalcore.domain.save.SavedData;
 import net.ofatech.technicalcore.fakes.FakeClashes;
 import net.ofatech.technicalcore.fakes.RecordingLog;
@@ -553,7 +552,11 @@ class PipeBlocksTest {
     void aPipeCannotPushALiquidIntoAHighHeatSource() {
         var barrel = new net.ofatech.technicalcore.domain.liquid.Tank(
                 ContentKind.LIQUIDS, 1_000, new net.ofatech.technicalcore.domain.liquid.TankData("test:oil", 100));
-        new OwnBlocks(lists, new net.ofatech.technicalcore.fakes.FakeSettings().api, MaterialValues.NONE).setup(null);
+        new OwnBlocks(
+                        lists,
+                        new net.ofatech.technicalcore.fakes.FakeSettings().api,
+                        net.ofatech.technicalcore.fakes.FakeMaterials.WATER)
+                .setup(null);
         Host firebox = new Host();
         blocks.load(at(3), BlockKind.SOURCE, "technicalcore:high_heat_firebox", null, Face.UP, firebox);
         Host first = load(1, null);

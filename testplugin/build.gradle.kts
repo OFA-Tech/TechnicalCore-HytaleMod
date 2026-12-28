@@ -19,7 +19,7 @@ hytaleTools {
     modDescription = "Throwaway checks for the TechnicalCore design. Never ship it."
     mainClass = "net.ofatech.technicalcore.probe.ProbePlugin"
     modCredits = "CaioMBA"
-    manifestDependencies = "Hytale:AssetModule=*,OFATech:ControlCore=>=0.29.0,OFATech:ScienceCore=>=0.2.0"
+    manifestDependencies = "Hytale:AssetModule=*,OFATech:ControlCore=>=0.29.0,OFATech:ScienceCore=>=0.3.0"
     includesPack = true
     patchline = "release"
 }

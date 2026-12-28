@@ -12,7 +12,7 @@ builds, storage networks and automatic crafting are not built. The [wiki](https:
 
 - Hytale server **0.8.3** (`>=0.8.0 <0.9.0`), Java 25, Gradle 9.8.1 and
   [`com.azuredoom.hytale-tools`](https://github.com/AzureDoom/Hytale-Gradle-Plugin)
-- Needs ControlCore 0.29.0 or newer and ScienceCore 0.2.0 or newer on the server
+- Needs ControlCore 0.29.0 or newer and ScienceCore 0.3.0 or newer on the server
 
 ## Building
 

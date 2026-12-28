@@ -11,6 +11,7 @@ import net.ofatech.controlcore.api.SettingsApi;
 import net.ofatech.controlcore.domain.model.settings.SettingDefinition;
 import net.ofatech.controlcore.domain.model.settings.SettingType;
 import net.ofatech.controlcore.domain.model.text.Text;
+import net.ofatech.sciencecore.domain.science.Calculations;
 import net.ofatech.sciencecore.domain.science.Unit;
 import net.ofatech.technicalcore.application.addon.AddonLists;
 import net.ofatech.technicalcore.application.component.FeatureModule;
@@ -57,10 +58,9 @@ public final class OwnBlocks implements FeatureModule {
     private static final int HIGH_HEAT_CELSIUS = 1_600;
     private static final int LAVA_CELSIUS = 700;
     private static final int BOILER_CELSIUS = 120;
-    /** 2,257 of the 2,613 J it takes to make a gram of steam from cold water come back. */
-    private static final int BOILER_KEPT = 864;
+    /** A game rule: how warm the cold water is that a boiler takes in. */
+    private static final int BOILER_WATER_CELSIUS = 15;
 
-    private static final int STEAM_JOULES_PER_GRAM = 2_257;
     private static final int ENGINE_GRAMS = 1_000;
     public static final String STEAM = "sciencecore:steam";
     private static final int HEATER_CELSIUS = 600;
@@ -324,15 +324,7 @@ public final class OwnBlocks implements FeatureModule {
         added.add(lists.converters().add(MOD, MOD + ":converter", 0, () -> converter(converterForce, converterSpeed)));
         added.add(lists.converters()
                 .add(MOD, MOD + ":electric_heater", 0, () -> ConverterType.heating(heaterWatts, HEATER_CELSIUS)));
-        added.add(lists.contentEnergies().add(MOD, STEAM, 0, () -> ContentEnergy.of(STEAM_JOULES_PER_GRAM)));
-        added.add(lists.converters()
-                .add(
-                        MOD,
-                        MOD + ":boiler",
-                        0,
-                        () -> ConverterType.boiling(
-                                        OwnRules.WATER, STEAM, boilerWatts, BOILER_CELSIUS, 1_000_000, 2_000)
-                                .kept(BOILER_KEPT)));
+        registerBoiling(boilerWatts);
         added.add(lists.converters()
                 .add(
                         MOD,
@@ -444,6 +436,34 @@ public final class OwnBlocks implements FeatureModule {
                                                 .toList(),
                                         List.of(new RecipeType.Result(result, count, 1_000)))
                                 .needsHeat(needsHeat));
+    }
+
+    /**
+     * A gram of steam gives back the heat that evaporating it took. The boiler also paid for warming the water, so it
+     * keeps only that share. Read once, like the settings.
+     */
+    private void registerBoiling(int boilerWatts) {
+        double evaporation = materials.evaporationPerKg(OwnRules.WATER).orElse(Double.NaN);
+        double specific = materials.specificHeat(OwnRules.WATER).orElse(Double.NaN);
+        double boils = materials.boilingPointKelvin(OwnRules.WATER).orElse(Double.NaN);
+        double cold = Unit.CELSIUS.toSi(BOILER_WATER_CELSIUS);
+        if (!usable(evaporation) || !usable(specific) || !usable(boils) || boils <= cold) {
+            log.warn("Boiler: water has no usable heat values in ScienceCore, so there is no boiler or steam energy");
+            return;
+        }
+        // kJ per kg is J per g; the warming is asked for one gram, in kg.
+        int perGram = (int) Math.max(1, Math.round(evaporation));
+        double warming = Calculations.get().heat().energyToWarm(0.001, specific, cold, boils);
+        int kept = (int) Math.max(1, Math.round(1000 * perGram / (perGram + warming)));
+        added.add(lists.contentEnergies().add(MOD, STEAM, 0, () -> ContentEnergy.of(perGram)));
+        added.add(lists.converters()
+                .add(
+                        MOD,
+                        MOD + ":boiler",
+                        0,
+                        () -> ConverterType.boiling(
+                                        OwnRules.WATER, STEAM, boilerWatts, BOILER_CELSIUS, 1_000_000, 2_000)
+                                .kept(kept)));
     }
 
     /** Registers the smelter recipes whose heat numbers come from ScienceCore at setup time, never copied here.
