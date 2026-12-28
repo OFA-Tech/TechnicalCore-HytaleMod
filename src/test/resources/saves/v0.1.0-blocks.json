@@ -1,0 +1,1509 @@
+{
+  "block technicalcore:big_tank": {
+    "Kind": "BigTank",
+    "Type": "technicalcore:big_tank",
+    "Inputs": {
+      "$numberInt": "0"
+    },
+    "Saved": {
+      "Version": {
+        "$numberInt": "1"
+      },
+      "Values": {
+        "Amount": {
+          "$numberLong": "4000"
+        },
+        "Private": false,
+        "Completed": {
+          "$numberLong": "1234"
+        },
+        "Type": "technicalcore:big_tank",
+        "Owner": "00000000-0000-0001-0000-000000000002",
+        "Content": "sciencecore:water"
+      }
+    }
+  },
+  "block technicalcore:big_tank_casing": {
+    "Kind": "BigTankCasing",
+    "Type": "technicalcore:big_tank_casing",
+    "Inputs": {
+      "$numberInt": "0"
+    },
+    "Saved": {
+      "Version": {
+        "$numberInt": "1"
+      },
+      "Values": {
+        "Owner": "00000000-0000-0001-0000-000000000002",
+        "Type": "technicalcore:big_tank_casing",
+        "Private": false
+      }
+    }
+  },
+  "block technicalcore:alloy_smelter": {
+    "Kind": "Machine",
+    "Type": "technicalcore:alloy_smelter",
+    "Inputs": {
+      "$numberInt": "0"
+    },
+    "Saved": {
+      "Version": {
+        "$numberInt": "11"
+      },
+      "Values": {
+        "Type": "technicalcore:alloy_smelter",
+        "Energy": {
+          "$numberLong": "900"
+        },
+        "Jobs": [
+          {
+            "Chances": [
+              {
+                "$numberInt": "100"
+              },
+              {
+                "$numberInt": "25"
+              }
+            ],
+            "Paid": {
+              "$numberLong": "400"
+            },
+            "Joules": {
+              "$numberLong": "1000"
+            },
+            "Ingredients": [
+              "ore"
+            ],
+            "Results": [
+              "bar",
+              "slag"
+            ]
+          }
+        ],
+        "Signal": {
+          "Z": {
+            "$numberInt": "-3"
+          },
+          "Y": {
+            "$numberInt": "1"
+          },
+          "X": {
+            "$numberInt": "0"
+          }
+        },
+        "Upgrades": [
+          "TechnicalCore_Upgrade_Speed",
+          "TechnicalCore_Upgrade_Energy"
+        ],
+        "Private": true,
+        "Sides": {
+          "items": {
+            "UP": "IN",
+            "DOWN": "OUT"
+          }
+        },
+        "Run": "WITH_SIGNAL",
+        "Owner": "00000000-0000-0001-0000-000000000002",
+        "PaidForTier": [
+          "plate"
+        ],
+        "Tier": {
+          "$numberInt": "1"
+        }
+      }
+    }
+  },
+  "block technicalcore:battery": {
+    "Kind": "Store",
+    "Type": "technicalcore:battery",
+    "Inputs": {
+      "$numberInt": "0"
+    },
+    "Saved": {
+      "Version": {
+        "$numberInt": "3"
+      },
+      "Values": {
+        "Type": "technicalcore:battery",
+        "Energy": {
+          "$numberLong": "1234"
+        },
+        "Private": true,
+        "Owner": "00000000-0000-0001-0000-000000000002"
+      }
+    }
+  },
+  "block with memory": {
+    "Kind": "Store",
+    "Type": "technicalcore:battery",
+    "Inputs": {
+      "$numberInt": "0"
+    },
+    "Saved": {
+      "Version": {
+        "$numberInt": "3"
+      },
+      "Values": {
+        "Owner": "00000000-0000-0001-0000-000000000002",
+        "Private": true,
+        "Energy": {
+          "$numberLong": "1234"
+        },
+        "Type": "technicalcore:battery",
+        "Memory": {
+          "Version": {
+            "$numberInt": "3"
+          },
+          "Values": {
+            "Count": {
+              "$numberLong": "5"
+            }
+          }
+        }
+      }
+    }
+  },
+  "block technicalcore:block_breaker": {
+    "Kind": "Digger",
+    "Type": "technicalcore:block_breaker",
+    "Inputs": {
+      "$numberInt": "0"
+    },
+    "Saved": {
+      "Version": {
+        "$numberInt": "3"
+      },
+      "Values": {
+        "Type": "technicalcore:block_breaker",
+        "Energy": {
+          "$numberLong": "1234"
+        },
+        "Private": true,
+        "Owner": "00000000-0000-0001-0000-000000000002"
+      }
+    }
+  },
+  "block technicalcore:block_placer": {
+    "Kind": "Digger",
+    "Type": "technicalcore:block_placer",
+    "Inputs": {
+      "$numberInt": "0"
+    },
+    "Saved": {
+      "Version": {
+        "$numberInt": "3"
+      },
+      "Values": {
+        "Type": "technicalcore:block_placer",
+        "Energy": {
+          "$numberLong": "1234"
+        },
+        "Private": true,
+        "Owner": "00000000-0000-0001-0000-000000000002"
+      }
+    }
+  },
+  "block technicalcore:boiler": {
+    "Kind": "Converter",
+    "Type": "technicalcore:boiler",
+    "Inputs": {
+      "$numberInt": "0"
+    },
+    "Saved": {
+      "Version": {
+        "$numberInt": "4"
+      },
+      "Values": {
+        "Heat": {
+          "$numberLong": "200"
+        },
+        "Gas": "sciencecore:steam",
+        "Private": true,
+        "LiquidWorth": {
+          "$numberLong": "0"
+        },
+        "Energy": {
+          "$numberLong": "0"
+        },
+        "Thousandths": {
+          "$numberInt": "0"
+        },
+        "GasWorth": {
+          "$numberLong": "2257"
+        },
+        "Owner": "00000000-0000-0001-0000-000000000002",
+        "Type": "technicalcore:boiler",
+        "LiquidAmount": {
+          "$numberLong": "800"
+        },
+        "Liquid": "sciencecore:water",
+        "GasAmount": {
+          "$numberLong": "100"
+        },
+        "ToShaft": false
+      }
+    }
+  },
+  "block technicalcore:cable": {
+    "Kind": "Line",
+    "Type": "technicalcore:cable",
+    "Inputs": {
+      "$numberInt": "0"
+    },
+    "Saved": {
+      "Version": {
+        "$numberInt": "2"
+      },
+      "Values": {
+        "Energy": {
+          "$numberLong": "12"
+        },
+        "Closed": [
+          "UP"
+        ]
+      }
+    }
+  },
+  "block technicalcore:collector": {
+    "Kind": "Collector",
+    "Type": "technicalcore:collector",
+    "Inputs": {
+      "$numberInt": "0"
+    },
+    "Saved": {
+      "Version": {
+        "$numberInt": "3"
+      },
+      "Values": {
+        "Type": "technicalcore:collector",
+        "Energy": {
+          "$numberLong": "0"
+        },
+        "Private": true,
+        "Owner": "00000000-0000-0001-0000-000000000002"
+      }
+    }
+  },
+  "block technicalcore:converter": {
+    "Kind": "Converter",
+    "Type": "technicalcore:converter",
+    "Inputs": {
+      "$numberInt": "0"
+    },
+    "Saved": {
+      "Version": {
+        "$numberInt": "4"
+      },
+      "Values": {
+        "Private": true,
+        "Energy": {
+          "$numberLong": "50"
+        },
+        "Type": "technicalcore:converter",
+        "Thousandths": {
+          "$numberInt": "7"
+        },
+        "ToShaft": true,
+        "Owner": "00000000-0000-0001-0000-000000000002"
+      }
+    }
+  },
+  "block technicalcore:crusher": {
+    "Kind": "Machine",
+    "Type": "technicalcore:crusher",
+    "Inputs": {
+      "$numberInt": "0"
+    },
+    "Saved": {
+      "Version": {
+        "$numberInt": "11"
+      },
+      "Values": {
+        "Type": "technicalcore:crusher",
+        "Energy": {
+          "$numberLong": "900"
+        },
+        "Jobs": [
+          {
+            "Chances": [
+              {
+                "$numberInt": "100"
+              },
+              {
+                "$numberInt": "25"
+              }
+            ],
+            "Paid": {
+              "$numberLong": "400"
+            },
+            "Joules": {
+              "$numberLong": "1000"
+            },
+            "Ingredients": [
+              "ore"
+            ],
+            "Results": [
+              "bar",
+              "slag"
+            ]
+          }
+        ],
+        "Signal": {
+          "Z": {
+            "$numberInt": "-3"
+          },
+          "Y": {
+            "$numberInt": "1"
+          },
+          "X": {
+            "$numberInt": "0"
+          }
+        },
+        "Upgrades": [
+          "TechnicalCore_Upgrade_Speed",
+          "TechnicalCore_Upgrade_Energy"
+        ],
+        "Private": true,
+        "Sides": {
+          "items": {
+            "UP": "IN",
+            "DOWN": "OUT"
+          }
+        },
+        "Run": "WITH_SIGNAL",
+        "Owner": "00000000-0000-0001-0000-000000000002",
+        "PaidForTier": [
+          "plate"
+        ],
+        "Tier": {
+          "$numberInt": "1"
+        }
+      }
+    }
+  },
+  "block technicalcore:electric_furnace": {
+    "Kind": "Machine",
+    "Type": "technicalcore:electric_furnace",
+    "Inputs": {
+      "$numberInt": "0"
+    },
+    "Saved": {
+      "Version": {
+        "$numberInt": "11"
+      },
+      "Values": {
+        "Type": "technicalcore:electric_furnace",
+        "Energy": {
+          "$numberLong": "900"
+        },
+        "Jobs": [
+          {
+            "Chances": [
+              {
+                "$numberInt": "100"
+              },
+              {
+                "$numberInt": "25"
+              }
+            ],
+            "Paid": {
+              "$numberLong": "400"
+            },
+            "Joules": {
+              "$numberLong": "1000"
+            },
+            "Ingredients": [
+              "ore"
+            ],
+            "Results": [
+              "bar",
+              "slag"
+            ]
+          }
+        ],
+        "Signal": {
+          "Z": {
+            "$numberInt": "-3"
+          },
+          "Y": {
+            "$numberInt": "1"
+          },
+          "X": {
+            "$numberInt": "0"
+          }
+        },
+        "Upgrades": [
+          "TechnicalCore_Upgrade_Speed",
+          "TechnicalCore_Upgrade_Energy"
+        ],
+        "Private": true,
+        "Sides": {
+          "items": {
+            "UP": "IN",
+            "DOWN": "OUT"
+          }
+        },
+        "Run": "WITH_SIGNAL",
+        "Owner": "00000000-0000-0001-0000-000000000002",
+        "PaidForTier": [
+          "plate"
+        ],
+        "Tier": {
+          "$numberInt": "1"
+        }
+      }
+    }
+  },
+  "block technicalcore:electric_heater": {
+    "Kind": "Converter",
+    "Type": "technicalcore:electric_heater",
+    "Inputs": {
+      "$numberInt": "0"
+    },
+    "Saved": {
+      "Version": {
+        "$numberInt": "4"
+      },
+      "Values": {
+        "Private": true,
+        "Energy": {
+          "$numberLong": "50"
+        },
+        "Type": "technicalcore:electric_heater",
+        "Thousandths": {
+          "$numberInt": "7"
+        },
+        "ToShaft": false,
+        "Owner": "00000000-0000-0001-0000-000000000002"
+      }
+    }
+  },
+  "block technicalcore:engine": {
+    "Kind": "Source",
+    "Type": "technicalcore:engine",
+    "Inputs": {
+      "$numberInt": "0"
+    },
+    "Saved": {
+      "Version": {
+        "$numberInt": "5"
+      },
+      "Values": {
+        "Fuel": "test:fuel",
+        "Energy": {
+          "$numberLong": "320"
+        },
+        "Type": "technicalcore:engine",
+        "Millijoules": {
+          "$numberLong": "5"
+        },
+        "BurnMillis": {
+          "$numberLong": "700"
+        },
+        "FuelAmount": {
+          "$numberLong": "250"
+        },
+        "Owner": "00000000-0000-0001-0000-000000000002",
+        "Power": "technicalcore:rotation",
+        "Private": true
+      }
+    }
+  },
+  "block technicalcore:firebox": {
+    "Kind": "Source",
+    "Type": "technicalcore:firebox",
+    "Inputs": {
+      "$numberInt": "0"
+    },
+    "Saved": {
+      "Version": {
+        "$numberInt": "5"
+      },
+      "Values": {
+        "Fuel": "test:fuel",
+        "Energy": {
+          "$numberLong": "320"
+        },
+        "Type": "technicalcore:firebox",
+        "Millijoules": {
+          "$numberLong": "5"
+        },
+        "BurnMillis": {
+          "$numberLong": "700"
+        },
+        "FuelAmount": {
+          "$numberLong": "250"
+        },
+        "Owner": "00000000-0000-0001-0000-000000000002",
+        "Power": "technicalcore:heat",
+        "Private": true
+      }
+    }
+  },
+  "block technicalcore:generator": {
+    "Kind": "Source",
+    "Type": "technicalcore:generator",
+    "Inputs": {
+      "$numberInt": "0"
+    },
+    "Saved": {
+      "Version": {
+        "$numberInt": "5"
+      },
+      "Values": {
+        "Fuel": "test:fuel",
+        "BurnMillis": {
+          "$numberLong": "700"
+        },
+        "Private": true,
+        "Owner": "00000000-0000-0001-0000-000000000002",
+        "FuelAmount": {
+          "$numberLong": "250"
+        },
+        "Type": "technicalcore:generator",
+        "Energy": {
+          "$numberLong": "320"
+        },
+        "Millijoules": {
+          "$numberLong": "5"
+        }
+      }
+    }
+  },
+  "block technicalcore:hand_crank": {
+    "Kind": "Source",
+    "Type": "technicalcore:hand_crank",
+    "Inputs": {
+      "$numberInt": "0"
+    },
+    "Saved": {
+      "Version": {
+        "$numberInt": "5"
+      },
+      "Values": {
+        "Power": "technicalcore:rotation",
+        "BurnMillis": {
+          "$numberLong": "700"
+        },
+        "Private": true,
+        "Owner": "00000000-0000-0001-0000-000000000002",
+        "Type": "technicalcore:hand_crank",
+        "Millijoules": {
+          "$numberLong": "5"
+        },
+        "Energy": {
+          "$numberLong": "320"
+        }
+      }
+    }
+  },
+  "block technicalcore:heat_pipe": {
+    "Kind": "Line",
+    "Type": "technicalcore:heat_pipe",
+    "Inputs": {
+      "$numberInt": "0"
+    },
+    "Saved": {
+      "Version": {
+        "$numberInt": "2"
+      },
+      "Values": {
+        "PerDegree": {
+          "$numberLong": "200"
+        },
+        "Energy": {
+          "$numberLong": "12"
+        },
+        "Power": "technicalcore:heat",
+        "Closed": [
+          "UP"
+        ]
+      }
+    }
+  },
+  "block technicalcore:high_heat_firebox": {
+    "Kind": "Source",
+    "Type": "technicalcore:high_heat_firebox",
+    "Inputs": {
+      "$numberInt": "0"
+    },
+    "Saved": {
+      "Version": {
+        "$numberInt": "5"
+      },
+      "Values": {
+        "Power": "technicalcore:heat",
+        "BurnMillis": {
+          "$numberLong": "700"
+        },
+        "Private": true,
+        "Owner": "00000000-0000-0001-0000-000000000002",
+        "Type": "technicalcore:high_heat_firebox",
+        "Millijoules": {
+          "$numberLong": "5"
+        },
+        "Energy": {
+          "$numberLong": "320"
+        }
+      }
+    }
+  },
+  "block technicalcore:lava_collector": {
+    "Kind": "Source",
+    "Type": "technicalcore:lava_collector",
+    "Inputs": {
+      "$numberInt": "0"
+    },
+    "Saved": {
+      "Version": {
+        "$numberInt": "5"
+      },
+      "Values": {
+        "Power": "technicalcore:heat",
+        "BurnMillis": {
+          "$numberLong": "700"
+        },
+        "Private": true,
+        "Owner": "00000000-0000-0001-0000-000000000002",
+        "Type": "technicalcore:lava_collector",
+        "Millijoules": {
+          "$numberLong": "5"
+        },
+        "Energy": {
+          "$numberLong": "320"
+        }
+      }
+    }
+  },
+  "block technicalcore:pipe": {
+    "Kind": "Pipe",
+    "Type": "technicalcore:pipe",
+    "Inputs": {
+      "$numberInt": "0"
+    },
+    "Saved": {
+      "Version": {
+        "$numberInt": "3"
+      },
+      "Values": {
+        "Type": "technicalcore:pipe",
+        "Faces": {
+          "EAST": {
+            "Kinds": [],
+            "Mode": "CLOSED",
+            "Spread": "ROUND_ROBIN",
+            "Ids": [],
+            "AllBut": false,
+            "SetAmounts": [],
+            "Sources": [],
+            "Amounts": [],
+            "Priority": {
+              "$numberInt": "0"
+            }
+          },
+          "DOWN": {
+            "Kinds": [
+              "",
+              "",
+              "technicalcore:liquids"
+            ],
+            "Mode": "PUSH",
+            "Spread": "ROUND_ROBIN",
+            "Ids": [
+              "ore",
+              "#Type=Ore",
+              "sciencecore:water"
+            ],
+            "AllBut": true,
+            "SetAmounts": [
+              {
+                "$numberInt": "0"
+              },
+              {
+                "$numberInt": "0"
+              },
+              {
+                "$numberInt": "0"
+              }
+            ],
+            "Sources": [
+              "",
+              "ore",
+              ""
+            ],
+            "Amounts": [
+              {
+                "$numberInt": "13"
+              },
+              {
+                "$numberInt": "0"
+              },
+              {
+                "$numberInt": "0"
+              }
+            ],
+            "Priority": {
+              "$numberInt": "-4"
+            }
+          },
+          "UP": {
+            "Kinds": [
+              "",
+              "",
+              "technicalcore:liquids"
+            ],
+            "Mode": "PULL",
+            "Spread": "FURTHEST",
+            "Ids": [
+              "ore",
+              "#Type=Ore",
+              "sciencecore:water"
+            ],
+            "AllBut": false,
+            "SetAmounts": [
+              {
+                "$numberInt": "0"
+              },
+              {
+                "$numberInt": "0"
+              },
+              {
+                "$numberInt": "0"
+              }
+            ],
+            "Sources": [
+              "",
+              "ore",
+              ""
+            ],
+            "Amounts": [
+              {
+                "$numberInt": "13"
+              },
+              {
+                "$numberInt": "0"
+              },
+              {
+                "$numberInt": "0"
+              }
+            ],
+            "Priority": {
+              "$numberInt": "0"
+            }
+          }
+        },
+        "Private": true,
+        "Owner": "00000000-0000-0001-0000-000000000002"
+      }
+    }
+  },
+  "block technicalcore:reinforced_battery": {
+    "Kind": "Store",
+    "Type": "technicalcore:reinforced_battery",
+    "Inputs": {
+      "$numberInt": "0"
+    },
+    "Saved": {
+      "Version": {
+        "$numberInt": "3"
+      },
+      "Values": {
+        "Type": "technicalcore:reinforced_battery",
+        "Energy": {
+          "$numberLong": "1234"
+        },
+        "Private": true,
+        "Owner": "00000000-0000-0001-0000-000000000002"
+      }
+    }
+  },
+  "block technicalcore:reinforced_cable": {
+    "Kind": "Line",
+    "Type": "technicalcore:reinforced_cable",
+    "Inputs": {
+      "$numberInt": "0"
+    },
+    "Saved": {
+      "Version": {
+        "$numberInt": "2"
+      },
+      "Values": {
+        "Energy": {
+          "$numberLong": "12"
+        },
+        "Closed": [
+          "UP"
+        ]
+      }
+    }
+  },
+  "block technicalcore:reinforced_generator": {
+    "Kind": "Source",
+    "Type": "technicalcore:reinforced_generator",
+    "Inputs": {
+      "$numberInt": "0"
+    },
+    "Saved": {
+      "Version": {
+        "$numberInt": "5"
+      },
+      "Values": {
+        "Fuel": "test:fuel",
+        "BurnMillis": {
+          "$numberLong": "700"
+        },
+        "Private": true,
+        "Owner": "00000000-0000-0001-0000-000000000002",
+        "FuelAmount": {
+          "$numberLong": "250"
+        },
+        "Type": "technicalcore:reinforced_generator",
+        "Energy": {
+          "$numberLong": "320"
+        },
+        "Millijoules": {
+          "$numberLong": "5"
+        }
+      }
+    }
+  },
+  "block technicalcore:reinforced_heat_pipe": {
+    "Kind": "Line",
+    "Type": "technicalcore:reinforced_heat_pipe",
+    "Inputs": {
+      "$numberInt": "0"
+    },
+    "Saved": {
+      "Version": {
+        "$numberInt": "2"
+      },
+      "Values": {
+        "PerDegree": {
+          "$numberLong": "200"
+        },
+        "Energy": {
+          "$numberLong": "12"
+        },
+        "Power": "technicalcore:heat",
+        "Closed": [
+          "UP"
+        ]
+      }
+    }
+  },
+  "block technicalcore:smelter": {
+    "Kind": "Machine",
+    "Type": "technicalcore:smelter",
+    "Inputs": {
+      "$numberInt": "0"
+    },
+    "Saved": {
+      "Version": {
+        "$numberInt": "11"
+      },
+      "Values": {
+        "Signal": {
+          "Z": {
+            "$numberInt": "-3"
+          },
+          "Y": {
+            "$numberInt": "1"
+          },
+          "X": {
+            "$numberInt": "0"
+          }
+        },
+        "Upgrades": [
+          "TechnicalCore_Upgrade_Speed",
+          "TechnicalCore_Upgrade_Energy"
+        ],
+        "Run": "WITH_SIGNAL",
+        "Private": true,
+        "Tier": {
+          "$numberInt": "1"
+        },
+        "Energy": {
+          "$numberLong": "900"
+        },
+        "PaidForTier": [
+          "plate"
+        ],
+        "Power": "technicalcore:heat",
+        "Owner": "00000000-0000-0001-0000-000000000002",
+        "Jobs": [
+          {
+            "Chances": [
+              {
+                "$numberInt": "100"
+              },
+              {
+                "$numberInt": "25"
+              }
+            ],
+            "Paid": {
+              "$numberLong": "400"
+            },
+            "Joules": {
+              "$numberLong": "1000"
+            },
+            "Ingredients": [
+              "ore"
+            ],
+            "Results": [
+              "bar",
+              "slag"
+            ]
+          }
+        ],
+        "Sides": {
+          "items": {
+            "UP": "IN",
+            "DOWN": "OUT"
+          }
+        },
+        "Type": "technicalcore:smelter"
+      }
+    }
+  },
+  "block technicalcore:solar_panel": {
+    "Kind": "Source",
+    "Type": "technicalcore:solar_panel",
+    "Inputs": {
+      "$numberInt": "0"
+    },
+    "Saved": {
+      "Version": {
+        "$numberInt": "5"
+      },
+      "Values": {
+        "Millijoules": {
+          "$numberLong": "5"
+        },
+        "Private": true,
+        "Energy": {
+          "$numberLong": "320"
+        },
+        "Type": "technicalcore:solar_panel",
+        "BurnMillis": {
+          "$numberLong": "700"
+        },
+        "Owner": "00000000-0000-0001-0000-000000000002"
+      }
+    }
+  },
+  "block technicalcore:sorter": {
+    "Kind": "Sorter",
+    "Type": "technicalcore:sorter",
+    "Inputs": {
+      "$numberInt": "0"
+    },
+    "Saved": {
+      "Version": {
+        "$numberInt": "3"
+      },
+      "Values": {
+        "Type": "technicalcore:sorter",
+        "Energy": {
+          "$numberLong": "0"
+        },
+        "Private": true,
+        "Owner": "00000000-0000-0001-0000-000000000002"
+      }
+    }
+  },
+  "block technicalcore:steam_engine": {
+    "Kind": "Converter",
+    "Type": "technicalcore:steam_engine",
+    "Inputs": {
+      "$numberInt": "0"
+    },
+    "Saved": {
+      "Version": {
+        "$numberInt": "4"
+      },
+      "Values": {
+        "Owner": "00000000-0000-0001-0000-000000000002",
+        "GasAmount": {
+          "$numberLong": "100"
+        },
+        "Private": true,
+        "ToShaft": false,
+        "Type": "technicalcore:steam_engine",
+        "Opened": {
+          "$numberLong": "30"
+        },
+        "Gas": "sciencecore:steam",
+        "Thousandths": {
+          "$numberInt": "7"
+        },
+        "GasWorth": {
+          "$numberLong": "2257"
+        },
+        "Energy": {
+          "$numberLong": "50"
+        }
+      }
+    }
+  },
+  "block technicalcore:stock_sensor": {
+    "Kind": "Signal",
+    "Type": "technicalcore:stock_sensor",
+    "Inputs": {
+      "$numberInt": "0"
+    },
+    "Saved": {
+      "Version": {
+        "$numberInt": "3"
+      },
+      "Values": {
+        "Private": true,
+        "Frequency": "furnace-line",
+        "Low": {
+          "$numberLong": "3"
+        },
+        "Owner": "00000000-0000-0001-0000-000000000002",
+        "Type": "technicalcore:stock_sensor",
+        "High": {
+          "$numberLong": "5"
+        },
+        "On": true
+      }
+    }
+  },
+  "block technicalcore:switch": {
+    "Kind": "Signal",
+    "Type": "technicalcore:switch",
+    "Inputs": {
+      "$numberInt": "0"
+    },
+    "Saved": {
+      "Version": {
+        "$numberInt": "5"
+      },
+      "Values": {
+        "Type": "technicalcore:switch",
+        "Private": true,
+        "Frequency": "furnace-line",
+        "Owner": "00000000-0000-0001-0000-000000000002"
+      }
+    }
+  },
+  "block technicalcore:tank": {
+    "Kind": "Tank",
+    "Type": "technicalcore:tank",
+    "Inputs": {
+      "$numberInt": "0"
+    },
+    "Saved": {
+      "Version": {
+        "$numberInt": "2"
+      },
+      "Values": {
+        "Owner": "00000000-0000-0001-0000-000000000002",
+        "Content": "sciencecore:water",
+        "Private": true,
+        "Amount": {
+          "$numberLong": "5000"
+        },
+        "Type": "technicalcore:tank"
+      }
+    }
+  },
+  "block technicalcore:turbine": {
+    "Kind": "Converter",
+    "Type": "technicalcore:turbine",
+    "Inputs": {
+      "$numberInt": "0"
+    },
+    "Saved": {
+      "Version": {
+        "$numberInt": "4"
+      },
+      "Values": {
+        "Owner": "00000000-0000-0001-0000-000000000002",
+        "GasAmount": {
+          "$numberLong": "100"
+        },
+        "Private": true,
+        "ToShaft": false,
+        "Type": "technicalcore:turbine",
+        "Opened": {
+          "$numberLong": "30"
+        },
+        "Gas": "sciencecore:steam",
+        "Thousandths": {
+          "$numberInt": "7"
+        },
+        "GasWorth": {
+          "$numberLong": "2257"
+        },
+        "Energy": {
+          "$numberLong": "50"
+        }
+      }
+    }
+  },
+  "block technicalcore:water_wheel": {
+    "Kind": "Source",
+    "Type": "technicalcore:water_wheel",
+    "Inputs": {
+      "$numberInt": "0"
+    },
+    "Saved": {
+      "Version": {
+        "$numberInt": "5"
+      },
+      "Values": {
+        "Power": "technicalcore:rotation",
+        "BurnMillis": {
+          "$numberLong": "700"
+        },
+        "Private": true,
+        "Owner": "00000000-0000-0001-0000-000000000002",
+        "Type": "technicalcore:water_wheel",
+        "Millijoules": {
+          "$numberLong": "5"
+        },
+        "Energy": {
+          "$numberLong": "320"
+        }
+      }
+    }
+  },
+  "block technicalcore:windmill": {
+    "Kind": "Source",
+    "Type": "technicalcore:windmill",
+    "Inputs": {
+      "$numberInt": "0"
+    },
+    "Saved": {
+      "Version": {
+        "$numberInt": "5"
+      },
+      "Values": {
+        "Power": "technicalcore:rotation",
+        "BurnMillis": {
+          "$numberLong": "700"
+        },
+        "Private": true,
+        "Owner": "00000000-0000-0001-0000-000000000002",
+        "Type": "technicalcore:windmill",
+        "Millijoules": {
+          "$numberLong": "5"
+        },
+        "Energy": {
+          "$numberLong": "320"
+        }
+      }
+    }
+  },
+  "full machine": {
+    "Kind": "Machine",
+    "Type": "test:full",
+    "Inputs": {
+      "$numberInt": "0"
+    },
+    "Saved": {
+      "Version": {
+        "$numberInt": "11"
+      },
+      "Values": {
+        "Type": "test:full",
+        "Energy": {
+          "$numberLong": "3000000000"
+        },
+        "Signal": {
+          "Z": {
+            "$numberInt": "3"
+          },
+          "Y": {
+            "$numberInt": "70"
+          },
+          "X": {
+            "$numberInt": "-5"
+          }
+        },
+        "Sides": {
+          "items": {
+            "UP": "IN",
+            "DOWN": "OUT"
+          },
+          "power": {
+            "EAST": "OFF"
+          }
+        },
+        "Owner": "00000000-0000-0001-0000-000000000002",
+        "Tanks": [
+          {
+            "Content": "sciencecore:water",
+            "Kind": "liquid",
+            "Amount": {
+              "$numberLong": "777"
+            },
+            "Input": true,
+            "Index": {
+              "$numberInt": "1"
+            }
+          }
+        ],
+        "Trusted": [
+          "00000000-0000-0003-0000-000000000004"
+        ],
+        "HeatAt": {
+          "$numberInt": "400"
+        },
+        "Closed": [
+          "NORTH",
+          "UP"
+        ],
+        "Private": true,
+        "Run": "WITHOUT_SIGNAL",
+        "Frequency": "furnace-line",
+        "Upgrades": [
+          "upgrade-a",
+          "upgrade-b"
+        ],
+        "Tier": {
+          "$numberInt": "2"
+        },
+        "Jobs": [
+          {
+            "Heat": {
+              "$numberLong": "40"
+            },
+            "Used": [
+              {
+                "Kind": "liquid",
+                "Content": "sciencecore:water",
+                "Amount": {
+                  "$numberLong": "250"
+                }
+              }
+            ],
+            "Paid": {
+              "$numberLong": "1200"
+            },
+            "Needs": {
+              "$numberInt": "900"
+            },
+            "Results": [
+              "bar"
+            ],
+            "Made": [
+              {
+                "Content": "sciencecore:steam",
+                "Amount": {
+                  "$numberLong": "70"
+                },
+                "Worth": {
+                  "$numberLong": "2257"
+                },
+                "Kind": "gas"
+              }
+            ],
+            "Finished": true,
+            "Chances": [
+              {
+                "$numberInt": "100"
+              }
+            ],
+            "Spare": {
+              "$numberLong": "9"
+            },
+            "HeatAt": {
+              "$numberInt": "300"
+            },
+            "Ingredients": [
+              "ore",
+              "coal"
+            ],
+            "Joules": {
+              "$numberLong": "5000"
+            }
+          }
+        ],
+        "Heat": {
+          "$numberLong": "55"
+        },
+        "PaidForTier": [
+          "plate",
+          "plate2"
+        ]
+      }
+    }
+  },
+  "item battery": {
+    "Kind": "Store",
+    "Type": "technicalcore:battery",
+    "Inputs": {
+      "$numberInt": "0"
+    },
+    "Saved": {
+      "Version": {
+        "$numberInt": "3"
+      },
+      "Values": {
+        "Energy": {
+          "$numberLong": "3000000000"
+        },
+        "Type": "technicalcore:battery",
+        "Private": false
+      }
+    }
+  },
+  "item generator": {
+    "Kind": "Source",
+    "Type": "technicalcore:generator",
+    "Inputs": {
+      "$numberInt": "0"
+    },
+    "Saved": {
+      "Version": {
+        "$numberInt": "5"
+      },
+      "Values": {
+        "BurnMillis": {
+          "$numberLong": "700"
+        },
+        "FuelAmount": {
+          "$numberLong": "250"
+        },
+        "Private": false,
+        "Type": "technicalcore:generator",
+        "Millijoules": {
+          "$numberLong": "0"
+        },
+        "Energy": {
+          "$numberLong": "0"
+        },
+        "Fuel": "test:fuel"
+      }
+    }
+  },
+  "item tank": {
+    "Kind": "Tank",
+    "Type": "technicalcore:tank",
+    "Inputs": {
+      "$numberInt": "0"
+    },
+    "Saved": {
+      "Version": {
+        "$numberInt": "2"
+      },
+      "Values": {
+        "Type": "technicalcore:tank",
+        "Content": "sciencecore:water",
+        "Amount": {
+          "$numberLong": "4321"
+        },
+        "Private": false
+      }
+    }
+  },
+  "item big tank": {
+    "Kind": "BigTank",
+    "Type": "technicalcore:big_tank",
+    "Inputs": {
+      "$numberInt": "0"
+    },
+    "Saved": {
+      "Version": {
+        "$numberInt": "1"
+      },
+      "Values": {
+        "Completed": {
+          "$numberLong": "0"
+        },
+        "Content": "sciencecore:water",
+        "Private": false,
+        "Amount": {
+          "$numberLong": "4321"
+        },
+        "Type": "technicalcore:big_tank"
+      }
+    }
+  },
+  "item converter": {
+    "Kind": "Converter",
+    "Type": "technicalcore:boiler",
+    "Inputs": {
+      "$numberInt": "0"
+    },
+    "Saved": {
+      "Version": {
+        "$numberInt": "4"
+      },
+      "Values": {
+        "Thousandths": {
+          "$numberInt": "0"
+        },
+        "Heat": {
+          "$numberLong": "200"
+        },
+        "ToShaft": false,
+        "Private": false,
+        "Gas": "sciencecore:steam",
+        "Energy": {
+          "$numberLong": "0"
+        },
+        "GasWorth": {
+          "$numberLong": "2257"
+        },
+        "LiquidWorth": {
+          "$numberLong": "0"
+        },
+        "GasAmount": {
+          "$numberLong": "100"
+        },
+        "LiquidAmount": {
+          "$numberLong": "4321"
+        },
+        "Liquid": "sciencecore:water",
+        "Type": "technicalcore:boiler"
+      }
+    }
+  },
+  "item setup and trusted": {
+    "Kind": "Machine",
+    "Type": "technicalcore:electric_furnace",
+    "Inputs": {
+      "$numberInt": "0"
+    },
+    "Saved": {
+      "Version": {
+        "$numberInt": "1"
+      },
+      "Values": {
+        "Owner": "00000000-0000-0001-0000-000000000002",
+        "Trusted": [
+          "00000000-0000-0003-0000-000000000004"
+        ],
+        "Setup": {
+          "Closed": [
+            "NORTH"
+          ],
+          "Switch": {
+            "World": "default",
+            "Z": {
+              "$numberInt": "3"
+            },
+            "Grid": "",
+            "Y": {
+              "$numberInt": "2"
+            },
+            "X": {
+              "$numberInt": "1"
+            }
+          },
+          "Run": "WITH_SIGNAL",
+          "Sides": {
+            "items": {
+              "UP": "IN"
+            }
+          },
+          "Frequency": "furnace-line"
+        }
+      }
+    }
+  }
+}
