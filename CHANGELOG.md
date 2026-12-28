@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Fixes a screen text key the game could not read, which stopped players from joining any world. 0.1.0 has this fault.
 - Needs ScienceCore 0.3.0 or newer: the heat in steam now comes from its values for water. Machine output does not
   change.
 - **Electric tannery**: makes what Hytale's tannery makes, on electric power (`tannery-watts`, 500 W) and without fuel.

@@ -1,0 +1,38 @@
+package net.ofatech.technicalcore.infrastructure.platforms.hytale.block;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.Test;
+
+/** Only the game client reads .ui files, so no server start finds a mistake in one. */
+class UiFilesTest {
+
+    private static final Pattern TEXT_KEY = Pattern.compile("%([^;,\\s)}]+)");
+
+    /** The client refuses a text key with an underscore, and with it every join. */
+    @Test
+    void textKeysHoldOnlyLettersDigitsAndDots() throws IOException {
+        List<String> bad = new ArrayList<>();
+        int keys = 0;
+        try (Stream<Path> files = Files.walk(Path.of("src/main/resources/Common/UI"))) {
+            for (Path file :
+                    files.filter(path -> path.toString().endsWith(".ui")).toList()) {
+                for (var found = TEXT_KEY.matcher(Files.readString(file)); found.find(); keys++) {
+                    if (!found.group(1).matches("[A-Za-z0-9.]+")) {
+                        bad.add(file.getFileName() + ": " + found.group(1));
+                    }
+                }
+            }
+        }
+
+        assertThat(keys).isPositive();
+        assertThat(bad).isEmpty();
+    }
+}

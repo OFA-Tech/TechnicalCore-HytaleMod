@@ -213,6 +213,7 @@ ui.refresh = Actualizar
 ui.linesCommand = Muestra líneas y máquinas con problemas
 ui.resumeCommand = Reanuda una línea o máquina parada por un error
 ui.resumeId = El lugar de la lista, como default:10,64,-3
+ui.pipeTitle = Tubería
 ui.pipeConnects = {face}: une tuberías
 ui.pipePulls = {face}: saca objetos
 ui.pipePushes = {face}: mete objetos

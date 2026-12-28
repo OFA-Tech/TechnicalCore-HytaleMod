@@ -8,7 +8,7 @@ $C.@PageOverlay {
 
     #Title {
       Label {
-        Text: %technicalcore.items.TechnicalCore_Pipe.name;
+        Text: %technicalcore.ui.pipeTitle;
         Style: $C.@TitleStyle;
       }
     }
