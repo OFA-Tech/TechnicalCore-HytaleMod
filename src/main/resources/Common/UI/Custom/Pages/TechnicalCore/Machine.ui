@@ -218,7 +218,7 @@ $C.@PageOverlay {
         Label {
           Text: %technicalcore.ui.items;
           Style: @HeadStyle;
-          Anchor: (Height: 24);
+          Anchor: (Height: 24, Bottom: 8);
         }
 
         ItemGrid #BlockGrid {

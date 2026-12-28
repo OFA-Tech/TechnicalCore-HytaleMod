@@ -52,6 +52,20 @@ class UiFilesTest {
         }
     }
 
+    /** A label over an item grid with no gap below it is drawn under the slots. */
+    @Test
+    void theLabelsOverTheItemGridsKeepAGap() throws IOException {
+        String page = Files.readString(Path.of("src/main/resources/Common/UI/Custom/Pages/TechnicalCore/Machine.ui"));
+
+        for (String key : List.of("items", "yourItems")) {
+            var label = Pattern.compile("Text: %technicalcore\\.ui\\." + key + ";(.*?)\\}", Pattern.DOTALL)
+                    .matcher(page);
+
+            assertThat(label.find()).as(key).isTrue();
+            assertThat(label.group(1)).as(key).contains("Anchor: (Height: 24, Bottom: 8);");
+        }
+    }
+
     /** Some states are longer than one line, and a label of fixed height cuts them off. */
     @Test
     void theMachineStateLineWraps() throws IOException {

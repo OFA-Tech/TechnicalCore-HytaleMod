@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- On a machine page the slots covered the bottom of the "Items inside" label.
 - The titles of the machine, pipe and problem-list windows sat against the left edge. They are now centred, as on
   Hytale's own windows.
 - A long state text on a machine page, such as an open fuse's, was cut off. It now goes on to a second line.
