@@ -36,6 +36,22 @@ class UiFilesTest {
         assertThat(bad).isEmpty();
     }
 
+    /** As on Hytale's own pages: a title with no alignment sits against the window's left edge. */
+    @Test
+    void windowTitlesAreCentredWithPadding() throws IOException {
+        for (String name : List.of("Lines", "Pipe", "Machine")) {
+            String page = Files.readString(
+                    Path.of("src/main/resources/Common/UI/Custom/Pages/TechnicalCore/" + name + ".ui"));
+            var title = Pattern.compile("#Title \\{\\s*Label[^{]*\\{(.*?)\\n      \\}", Pattern.DOTALL)
+                    .matcher(page);
+
+            assertThat(title.find()).as(name).isTrue();
+            assertThat(title.group(1))
+                    .as(name)
+                    .contains("...$C.@TitleStyle, HorizontalAlignment: Center", "Padding: (Horizontal: 19);");
+        }
+    }
+
     /** Some states are longer than one line, and a label of fixed height cuts them off. */
     @Test
     void theMachineStateLineWraps() throws IOException {

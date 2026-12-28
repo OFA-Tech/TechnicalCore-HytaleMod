@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- The titles of the machine, pipe and problem-list windows sat against the left edge. They are now centred, as on
+  Hytale's own windows.
 - A long state text on a machine page, such as an open fuse's, was cut off. It now goes on to a second line.
 - The block placer put a filled bucket, mug, tankard or watering can down as a block instead of keeping it in its
   slot. 0.1.0 has this fault.

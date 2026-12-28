@@ -18,7 +18,8 @@ $C.@PageOverlay {
 
     #Title {
       Label #Name {
-        Style: $C.@TitleStyle;
+        Style: (...$C.@TitleStyle, HorizontalAlignment: Center);
+        Padding: (Horizontal: 19);
       }
     }
 

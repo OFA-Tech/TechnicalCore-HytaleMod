@@ -9,7 +9,8 @@ $C.@PageOverlay {
     #Title {
       Label {
         Text: %technicalcore.ui.pipeTitle;
-        Style: $C.@TitleStyle;
+        Style: (...$C.@TitleStyle, HorizontalAlignment: Center);
+        Padding: (Horizontal: 19);
       }
     }
 
