@@ -206,6 +206,7 @@ ui.refresh = Refresh
 ui.linesCommand = Show lines and machines with a problem
 ui.resumeCommand = Resume a line or machine that an error stopped
 ui.resumeId = The place from the list, such as default:10,64,-3
+ui.pipeTitle = Pipe
 ui.pipeConnects = {face}: joins pipes
 ui.pipePulls = {face}: pulls items out
 ui.pipePushes = {face}: pushes items in

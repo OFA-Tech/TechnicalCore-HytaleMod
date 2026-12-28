@@ -24,9 +24,8 @@ import com.hypixel.hytale.server.core.modules.block.BlockModule;
 import com.hypixel.hytale.server.core.modules.block.BlockReplaceEvent;
 import com.hypixel.hytale.server.core.modules.entity.item.ItemComponent;
 import com.hypixel.hytale.server.core.universe.world.World;
-import com.hypixel.hytale.server.core.universe.world.chunk.section.BlockComponentSection;
 import com.hypixel.hytale.server.core.universe.world.chunk.section.BlockSection;
-import com.hypixel.hytale.server.core.universe.world.events.ecs.SectionUnloadEvent;
+import com.hypixel.hytale.server.core.universe.world.chunk.section.ChunkSection;
 import com.hypixel.hytale.server.core.universe.world.storage.ChunkGrid;
 import com.hypixel.hytale.server.core.universe.world.storage.ChunkStore;
 import java.lang.invoke.MethodHandles;
@@ -71,7 +70,11 @@ final class BlockSystems {
         throw new IllegalStateException("Not a quarter turn: " + rotation);
     }
 
-    /** Notices our blocks when they appear and go, whatever caused it. */
+    /**
+     * Notices our blocks when they appear and go, whatever caused it. While a section holds one of them running, it is
+     * kept loaded, so Hytale does not drop it with data that was not saved yet. Hytale still puts an unseen section to
+     * sleep, on the world thread; that saves our blocks and gives up the hold, and the section unloads once saved.
+     */
     static final class Presence extends RefSystem<ChunkStore> {
 
         private final ComponentType<ChunkStore, OwnBlock> type;
@@ -156,6 +159,7 @@ final class BlockSystems {
                                     materials,
                                     world.pipeRecipes()));
             world.add(ref, new Live(grid, pos, section, blockType));
+            buffer.getComponent(section, ChunkSection.getComponentType()).addKeepLoaded();
             PlayerId player = reason == AddReason.SPAWN ? grid.placedBy(pos) : null;
             if (player != null) {
                 grid.blocks().own(pos, player);
@@ -169,6 +173,13 @@ final class BlockSystems {
             if (place == null) {
                 return;
             }
+            // Released after this method's saving: the command buffer runs it on this thread, later.
+            buffer.run(world -> {
+                if (place.section().isValid()) {
+                    world.getComponent(place.section(), ChunkSection.getComponentType())
+                            .removeKeepLoaded();
+                }
+            });
             PlacedBlocks<ItemStack> blocks = place.grid().blocks();
             OwnBlock block = buffer.getComponent(ref, type);
             if (reason != RemoveReason.UNLOAD) {
@@ -382,50 +393,6 @@ final class BlockSystems {
                     store.getExternalData().getWorld(),
                     at,
                     List.of(saved == null ? stack : withData(stack, block, type, saved, old)));
-        }
-    }
-
-    /**
-     * Puts an area with our blocks to sleep before it leaves memory. That writes their data, and Hytale then keeps the
-     * area until it is saved. Hytale may call this on several threads at once, so nothing is changed here directly.
-     */
-    static final class Unloading extends EntityEventSystem<ChunkStore, SectionUnloadEvent> {
-
-        private final ResourceType<ChunkStore, WorldBlocks> worldBlocks;
-
-        Unloading(ResourceType<ChunkStore, WorldBlocks> worldBlocks) {
-            super(SectionUnloadEvent.class);
-            this.worldBlocks = worldBlocks;
-        }
-
-        @Override
-        public Query<ChunkStore> getQuery() {
-            return BlockComponentSection.getComponentType();
-        }
-
-        @Override
-        public HierarchyScope getHierarchyScope() {
-            return HierarchyScope.ALL;
-        }
-
-        @Override
-        public void handle(
-                int index,
-                ArchetypeChunk<ChunkStore> chunk,
-                Store<ChunkStore> store,
-                CommandBuffer<ChunkStore> buffer,
-                SectionUnloadEvent event) {
-            Ref<ChunkStore> section = chunk.getReferenceTo(index);
-            if (event.isCancelled() || !buffer.getResource(worldBlocks).hasBlocksIn(section)) {
-                return;
-            }
-            event.setResetKeepAlive(false);
-            event.setCancelled(true);
-            buffer.run(world -> {
-                if (section.isValid()) {
-                    world.ensureComponent(section, ChunkStore.REGISTRY.getNonTickingComponentType());
-                }
-            });
         }
     }
 

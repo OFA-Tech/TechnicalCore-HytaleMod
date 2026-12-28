@@ -1,7 +1,7 @@
 {
     "Group": "OFATech",
     "Name": "TechnicalCore",
-    "Version": "0.1.0",
+    "Version": "0.1.1",
     "Description": "TechnicalCore, a Hytale framework for energy, machines, transport and moving builds.",
     "Authors": [
         {

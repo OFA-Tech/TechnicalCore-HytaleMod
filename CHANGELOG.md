@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.1.1 - 2026-12-27
+
+A fix release of the TechnicalCore **beta**. Use it instead of 0.1.0.
+
+- Fixes a crash of the whole world when land unloaded.
+- Fixes a screen text key the game could not read, which stopped players from joining any world.
+- **Needs:** a Hytale 0.8.3 server (`>=0.8.0 <0.9.0`), Java 25,
+  [ControlCore](https://github.com/OFA-Tech/ControlCore-HytaleMod/releases) 0.29.0 or newer and
+  [ScienceCore](https://github.com/OFA-Tech/ScienceCore-HytaleMod/releases) 0.2.0 or newer.
+- **Not tried in the game** by a player. Expect faults, and back up your world first.
+- More: [README](https://github.com/OFA-Tech/TechnicalCore-HytaleMod/blob/v0.1.1/README.md),
+  [what still has to be checked in the game](https://github.com/OFA-Tech/TechnicalCore-HytaleMod/blob/v0.1.1/docs/in-game-checks.md),
+  [the API for mod authors](https://github.com/OFA-Tech/TechnicalCore-HytaleMod/blob/v0.1.1/docs/api.md).
+
 ## 0.1.0 - 2026-12-27
 
 The first release of TechnicalCore, a **beta**: power, pipes and machines for Hytale, made so that machines from
@@ -19,7 +33,7 @@ different mods can work together.
 - Admins can confirm emptying Big Tanks whose save is unreadable or whose liquid is no longer registered. Unreadable
   saves are copied to the world folder first, and the action goes in ControlCore History. Forced removal the mod sees
   drops a main with its contents, including unreadable data; chunk unload leaves it in place. Not tested in game.
-- A 2×2×2 Big Tank holds one liquid with eight times the ordinary tank capacity, up to the save limit. It fills only when complete and drains through the main block even when incomplete. Normal break, damage and placement guards refuse changes to filled tanks and their casings. The new blocks and recipes have not been tried in game.
+- A 2├ù2├ù2 Big Tank holds one liquid with eight times the ordinary tank capacity, up to the save limit. It fills only when complete and drains through the main block even when incomplete. Normal break, damage and placement guards refuse changes to filled tanks and their casings. The new blocks and recipes have not been tried in game.
 
 - World mods can mark open space and space stations as always-day through `SunStrength.alwaysDay`. Solar panels
   there ignore night on the clock, but still need clear sky and give nothing at zero sun strength. Not tested in game.
@@ -34,7 +48,7 @@ different mods can work together.
   the game yet.
 - A collector pulls dropped items lying within 4 blocks into its 24 item slots, like a chest that gathers what players drop nearby. It uses no power: a collector without an owner takes nothing, and it takes only items lying where its owner may build (claims are asked about where the item lies, not where the collector stands). Two collectors never take the same item, it looks at most twice a second, and it takes only what fits. Not tested in game.
 - A stock sensor watches one touching chest or tank. It turns on below the low threshold, off above the high one, and appears in the machine's switch list. Its page and API show the stock and let the owner set both numbers. Not tested in game.
-- A crusher can be driven directly by a shaft (water wheel, engine, …) as well as by electricity. Too little force stops it and the screen says so; the electric crusher keeps working, and one crusher never runs on both at once for double output. Not tested in the game yet.
+- A crusher can be driven directly by a shaft (water wheel, engine, ΓÇª) as well as by electricity. Too little force stops it and the screen says so; the electric crusher keeps working, and one crusher never runs on both at once for double output. Not tested in the game yet.
 - The crusher turns each of Hytale's ten ores into 2 crushed ore, and a furnace turns each into a bar.
 - Salvaging a copper sickle no longer gives copper ore, so crushing cannot turn one bar into two. Another recipe that makes metal from nothing is named in the server log.
 - Batteries, generators and tanks keep their closed sides when picked up. Cables and pipes do not, so they always stack.
@@ -117,7 +131,7 @@ different mods can work together.
 - Heat, not tested in the game yet: a heat pipe, a firebox that burns fuel, a lava collector and
   an electric heater. The boiler takes heat out of a pipe. Use a heat pipe to see its
   temperature; the heat blocks show it too, and the highest they reach.
-- A high-heat firebox that burns solid fuel with Hytale's burn times. It makes 3,000 W of heat, up to 1,600 °C, as an
+- A high-heat firebox that burns solid fuel with Hytale's burn times. It makes 3,000 W of heat, up to 1,600 ┬░C, as an
   admin setting (`high-heat-firebox-watts`), and takes no liquid fuel. Not tested in the game yet.
 - Steam, not tested in the game yet: a boiler that turns water into steam with heat, and a steam engine and a steam
   turbine that turn a shaft with it. Steam carries its energy through pipes and tanks. Their models are placeholders.
