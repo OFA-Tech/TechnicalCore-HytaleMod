@@ -17,6 +17,7 @@ All are crafted at the Workbench. *Not yet tested in game.*
 | Crusher | 6 Iron Bar, 4 Copper Bar, 4 Cobblestone | 1 |
 | Electric Furnace | 1 Furnace, 4 Copper Bar, 4 Iron Bar | 1 |
 | Electric Heater | 8 Copper Bar, 4 Iron Bar | 1 |
+| Electric Tannery | 1 Tannery, 4 Copper Bar, 4 Iron Bar | 1 |
 | Engine | 4 Copper Bar, 8 Iron Bar | 1 |
 | Firebox | 4 Copper Bar, 6 Iron Bar | 1 |
 | Fuse | 2 Iron Bar, 1 Copper Bar | 1 |

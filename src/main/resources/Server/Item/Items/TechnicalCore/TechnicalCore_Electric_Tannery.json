@@ -1,0 +1,95 @@
+{
+  "TranslationProperties": {
+    "Name": "technicalcore.items.TechnicalCore_Electric_Tannery.name",
+    "Description": "technicalcore.items.TechnicalCore_Electric_Tannery.description"
+  },
+  "MaxStack": 50,
+  "Icon": "Icons/ItemsGenerated/Bench_Tannery.png",
+  "Categories": [
+    "Blocks.Metal"
+  ],
+  "PlayerAnimationsId": "Block",
+  "BlockType": {
+    "Material": "Solid",
+    "DrawType": "Model",
+    "Opacity": "Transparent",
+    "CustomModel": "Blocks/TechnicalCore/Electric_Furnace.blockymodel",
+    "CustomModelTexture": [
+      {
+        "Texture": "BlockTextures/Wood_Hardwood_Planks.png",
+        "Weight": 1
+      }
+    ],
+    "HitboxType": "Full",
+    "InteractionHint": "server.interactionHints.openDoor",
+    "Interactions": {
+      "Use": {
+        "Interactions": [
+          {
+            "Type": "OpenCustomUI",
+            "Page": {
+              "Id": "TechnicalCore_Machine"
+            }
+          }
+        ]
+      }
+    },
+    "Gathering": {
+      "Breaking": {
+        "GatherType": "Rocks",
+        "DropList": "Empty"
+      }
+    },
+    "BlockParticleSetId": "Metal",
+    "BlockSoundSetId": "Metal",
+    "PhysicalMaterialId": "Metal",
+    "BlockEntity": {
+      "Components": {
+        "TechnicalCoreBlock": {
+          "Kind": "Machine",
+          "Type": "technicalcore:electric_tannery",
+          "Inputs": 2
+        },
+        "ItemContainerBlock": {
+          "Capacity": 6
+        }
+      }
+    },
+    "ConnectedBlockRuleSet": {
+      "Type": "Patterned",
+      "RuleSetId": "TechnicalCore_Machine",
+      "TemplatedShapes": {
+        "Machine": {
+          "State": "default"
+        }
+      }
+    }
+  },
+  "Recipe": {
+    "Input": [
+      {
+        "ItemId": "Bench_Tannery",
+        "Quantity": 1
+      },
+      {
+        "ItemId": "Ingredient_Bar_Copper",
+        "Quantity": 4
+      },
+      {
+        "ItemId": "Ingredient_Bar_Iron",
+        "Quantity": 4
+      }
+    ],
+    "OutputQuantity": 1,
+    "BenchRequirement": [
+      {
+        "Type": "Crafting",
+        "Id": "Workbench",
+        "Categories": [
+          "Workbench_Crafting"
+        ]
+      }
+    ],
+    "TimeSeconds": 3
+  }
+}

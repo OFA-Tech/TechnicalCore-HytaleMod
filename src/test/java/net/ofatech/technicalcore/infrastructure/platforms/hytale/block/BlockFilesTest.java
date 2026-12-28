@@ -71,6 +71,7 @@ class BlockFilesTest {
                         "TechnicalCore_Crusher",
                         "TechnicalCore_Electric_Furnace",
                         "TechnicalCore_Electric_Heater",
+                        "TechnicalCore_Electric_Tannery",
                         "TechnicalCore_Engine",
                         "TechnicalCore_Firebox",
                         "TechnicalCore_Fuse",

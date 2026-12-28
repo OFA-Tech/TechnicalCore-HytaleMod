@@ -115,6 +115,7 @@ public final class OwnBlocks implements FeatureModule {
         int batteryJoules = number("battery-joules", 1_000_000, MOST, "Battery: energy it holds (J)");
         int batteryWatts = number("battery-watts", 2_000, MOST, "Battery: power in or out (W)");
         int furnaceWatts = number("furnace-watts", 500, MOST, "Electric furnace: power (W)");
+        int tanneryWatts = number("tannery-watts", 500, MOST, "Electric tannery: power (W)");
         int engineForce = number("engine-force", 1_000, (int) Engine.MAX_FORCE, "Engine: force (J per turn)");
         int engineSpeed = number("engine-speed", 60, LineSpeed.MAX_RPM, "Engine: top speed (turns per minute)");
         int converterForce = number(
@@ -222,6 +223,7 @@ public final class OwnBlocks implements FeatureModule {
                         () -> LineType.of(PowerKind.HEAT, heatPipeJoules, (long) heatPipeWatts * SECOND_TIER)
                                 .loses(heatPipeLoss)));
         added.add(lists.machines().add(MOD, MOD + ":electric_furnace", 0, () -> machine("Furnace", furnaceWatts)));
+        added.add(lists.machines().add(MOD, MOD + ":electric_tannery", 0, () -> machine("Tannery", tanneryWatts)));
         added.add(lists.machines()
                 .add(
                         MOD,

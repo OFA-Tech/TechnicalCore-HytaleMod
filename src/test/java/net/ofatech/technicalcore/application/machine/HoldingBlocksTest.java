@@ -80,6 +80,7 @@ class HoldingBlocksTest {
 
     enum Holder {
         electric_furnace(BlockKind.MACHINE, 700),
+        electric_tannery(BlockKind.MACHINE, 700),
         crusher(BlockKind.MACHINE, 700),
         alloy_smelter(BlockKind.MACHINE, 700),
         block_breaker(BlockKind.DIGGER, 1_200),
@@ -110,7 +111,7 @@ class HoldingBlocksTest {
         /** What one job of the machine takes. */
         List<String> job() {
             return switch (this) {
-                case electric_furnace -> List.of("ore");
+                case electric_furnace, electric_tannery -> List.of("ore");
                 case crusher -> List.of("Rock_Stone_Cobble");
                 case alloy_smelter -> List.of("Ingredient_Bar_Copper", "Ingredient_Bar_Iron");
                 default -> List.of();
@@ -188,11 +189,11 @@ class HoldingBlocksTest {
             RecordingLog log = new RecordingLog();
             blocks = new PlacedBlocks<>("world", "", lists, new TextItems(), new DomainEventBus(log), log);
             subject = switch (holder) {
-                case electric_furnace, crusher, alloy_smelter, block_breaker, block_placer -> at(2);
+                case electric_furnace, electric_tannery, crusher, alloy_smelter, block_breaker, block_placer -> at(2);
                 default -> at(0);
             };
             switch (holder) {
-                case electric_furnace, crusher, alloy_smelter -> {
+                case electric_furnace, electric_tannery, crusher, alloy_smelter -> {
                     powered();
                     var inputs = place(2, holder.kind, holder.type(), null).inputs;
                     for (int i = 0; i < 3; i++) {
@@ -321,7 +322,7 @@ class HoldingBlocksTest {
         void assertNothingLostOrDoubled(SavedData before, PlacedBlocks.Removed<String> removed) {
             PlacedBlocksTest.Host host = host();
             switch (holder) {
-                case electric_furnace, crusher, alloy_smelter -> {
+                case electric_furnace, electric_tannery, crusher, alloy_smelter -> {
                     var held = new ArrayList<>(holder.job());
                     held.addAll(List.of(SPEED, ENERGY));
                     assertThat(removed.drops()).as("a job was running").containsExactlyInAnyOrderElementsOf(held);

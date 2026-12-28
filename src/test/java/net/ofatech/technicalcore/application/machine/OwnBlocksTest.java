@@ -244,6 +244,19 @@ class OwnBlocksTest {
     }
 
     @Test
+    void theElectricTanneryMakesHytalesTanneryRecipesAtItsOwnPower() {
+        new OwnBlocks(lists, settings.api, net.ofatech.technicalcore.fakes.FakeMaterials.WATER).setup(null);
+
+        MachineType tannery =
+                lists.machines().find("technicalcore:electric_tannery").orElseThrow();
+
+        assertThat(tannery.bench()).isEqualTo("Tannery");
+        assertThat(tannery.tier(1).watts()).isEqualTo(500);
+        assertThat(tannery.tier(2).watts()).isEqualTo(1_000);
+        assertThat(tannery.upgradeSlots()).isEqualTo(2);
+    }
+
+    @Test
     void highHeatWattsOutOfRangeIsRefused() {
         new OwnBlocks(lists, settings.api, net.ofatech.technicalcore.fakes.FakeMaterials.WATER).setup(null);
         @SuppressWarnings("unchecked")
@@ -278,7 +291,7 @@ class OwnBlocksTest {
     @Test
     void everyValueASettingAllowsMakesAWorkingBlock() {
         new OwnBlocks(lists, settings.api, net.ofatech.technicalcore.fakes.FakeMaterials.WATER).setup(null);
-        assertThat(settings.registered).hasSize(47);
+        assertThat(settings.registered).hasSize(48);
 
         for (boolean highest : new boolean[] {false, true}) {
             settings.registered.forEach((id, definition) -> settings.values.put(id, limit(definition, highest)));
@@ -291,7 +304,7 @@ class OwnBlocksTest {
             assertThat(fresh.sources().all()).hasSize(10);
             assertThat(fresh.lines().all()).hasSize(4);
             assertThat(fresh.stores().all()).hasSize(2);
-            assertThat(fresh.machines().all()).hasSize(4);
+            assertThat(fresh.machines().all()).hasSize(5);
             assertThat(fresh.diggers().all()).hasSize(2);
             assertThat(fresh.converters().all()).hasSize(5);
             assertThat(fresh.pipes().all()).hasSize(1);

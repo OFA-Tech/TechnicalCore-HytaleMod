@@ -13,6 +13,7 @@
 | Battery | Stores 1,000,000 J. Takes or gives 2,000 W. Keeps its charge as an item |
 | Reinforced Battery | Stores 4,000,000 J. Takes or gives 8,000 W. Keeps its charge as an item |
 | Electric furnace | Makes what Hytale's furnace makes. Uses 500 W, or 1,000 W at tier 2 |
+| Electric tannery | Makes what Hytale's tannery makes, without fuel. Uses 500 W for the electric tannery, or 1,000 W at tier 2 |
 | Speed upgrade | 50 % faster, and uses more power |
 | Energy upgrade | 20 % less energy for each job |
 | Capacity upgrade | 100 % more room for energy and in tanks |

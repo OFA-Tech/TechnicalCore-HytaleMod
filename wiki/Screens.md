@@ -12,7 +12,7 @@ Press **use** on a block to open its screen.
 | High-Heat Firebox | Fuel slot, stored energy, what it is doing |
 | Battery, solar panel, windmill, water wheel | Energy or power, and why it gives nothing |
 | Hand crank | **Turn the crank** |
-| Electric furnace | Item slots, energy, upgrades, tier, sides |
+| Electric furnace, electric tannery | Item slots, energy, upgrades, tier, sides |
 | Converter | Switch between making electricity and turning the shaft |
 | Boiler, steam engine, steam turbine | Water, steam and temperature, and what is missing |
 | Heat pipe | Its temperature |

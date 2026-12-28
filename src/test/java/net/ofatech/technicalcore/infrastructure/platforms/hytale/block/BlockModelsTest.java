@@ -80,6 +80,7 @@ class BlockModelsTest {
             "Icons/ItemsGenerated/Metal_Iron_Gutter_Vertical.png",
             "Icons/ItemsGenerated/Metal_Iron_Half.png",
             "Icons/ItemsGenerated/Metal_Iron_Ornate.png",
+            "Icons/ItemsGenerated/Bench_Tannery.png",
             "Icons/ItemsGenerated/Metal_Iron_Pipe_Large.png",
             "Icons/ItemsGenerated/Metal_Iron_Pipe_Long.png",
             "Icons/ItemsGenerated/Metal_Iron_Pipe_Short.png",

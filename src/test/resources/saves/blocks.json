@@ -230,6 +230,52 @@
     },
     "version": 11
   },
+  "technicalcore:electric_tannery": {
+    "values": {
+      "Energy": 900,
+      "Jobs": [
+        {
+          "Ingredients": [
+            "ore"
+          ],
+          "Joules": 1000,
+          "Paid": 400,
+          "Chances": [
+            100,
+            25
+          ],
+          "Results": [
+            "bar",
+            "slag"
+          ]
+        }
+      ],
+      "Owner": "00000000-0000-0001-0000-000000000002",
+      "PaidForTier": [
+        "plate"
+      ],
+      "Private": true,
+      "Run": "WITH_SIGNAL",
+      "Sides": {
+        "items": {
+          "DOWN": "OUT",
+          "UP": "IN"
+        }
+      },
+      "Signal": {
+        "X": 0,
+        "Y": 1,
+        "Z": -3
+      },
+      "Tier": 1,
+      "Type": "technicalcore:electric_tannery",
+      "Upgrades": [
+        "TechnicalCore_Upgrade_Speed",
+        "TechnicalCore_Upgrade_Energy"
+      ]
+    },
+    "version": 11
+  },
   "technicalcore:electric_heater": {
     "values": {
       "Energy": 50,

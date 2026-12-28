@@ -150,6 +150,8 @@ Read in the 0.8.3 source, not run in game. Holds nothing in transit: a set moves
 | 134 | A fuse opens after 10 seconds of overload and its model shows a gap (not tried in game) | Engine, shaft, fuse, then more crushers than the engine can turn. Watch the fuse and the machine before it | Note no gap, a spinning gap, a closed look on an open fuse, or the wrong side stopping |
 | 135 | Reset closes a fuse and it turns again (not tried in game) | Remove a crusher, press Reset; then add it back, reset, and leave the line overloaded. Try as another player on a private fuse | Note a fuse that stays still, keeps the gap, never opens again or lets a stranger reset it |
 | 136 | An open fuse stays open after a restart and next to an unloaded area nothing opens (not tried in game) | Restart with an open fuse. Then overload a line that runs into an unloaded area | Note a lost gap, a closed fuse after restart, or a fuse opening while an end is unloaded |
+| 137 | An open fuse on a line that is still turning keeps showing its gap (no test covers this; not tried in game) | Open a fuse, so the part before it turns again, and watch the fuse for a minute | Note a gap that closes or spins while the fuse is still open |
+| 138 | The electric tannery tans Hytale's hides on power, without fuel, and pipes feed and empty it (not tried in game) | Craft one, power it, pipe hides in and leather out; try the tier upgrade; compare it with the electric furnace beside it | Note a hide that is refused, no leather, a missing picture or name, or a block hard to tell from the furnace |
 
 ### 5. Needs another mod or an addon
 

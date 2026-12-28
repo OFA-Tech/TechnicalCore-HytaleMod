@@ -12,6 +12,7 @@ column says otherwise, a change works **after the next restart**.
 | Battery: energy it holds (J) | `battery-joules` | 1,000,000 | After a restart |
 | Battery: power in or out (W) | `battery-watts` | 2,000 | After a restart |
 | Electric furnace: power (W) | `furnace-watts` | 500 | After a restart |
+| Electric tannery: power (W) | `tannery-watts` | 500 | After a restart |
 | Engine: force (J per turn) | `engine-force` | 1,000 | After a restart |
 | Engine: top speed (turns per minute) | `engine-speed` | 60 | After a restart |
 | Converter: force (J per turn) | `converter-force` | 1,000 | After a restart |
