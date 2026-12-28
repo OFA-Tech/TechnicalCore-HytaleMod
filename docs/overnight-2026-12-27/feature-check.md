@@ -15,7 +15,7 @@ the lead.
 | `/tc-lines resume <id>` | Run with an id from the list | That place runs again; a wrong id says nothing is stopped there | LinesCommandTest.resumeRunsThePlaceNamedAndRefusesAnIdThatNamesNone | not tested | |
 | Mod Hub card: Lines and machines with a problem | Ctrl+F, Mod Hub, the card, Open the list | Only admins see it; it opens the list | AdminPagesTest.theModHubCardOpensTheListForAnAdminOnly (the card's logic, not how ControlCore draws it) | not tested | |
 
-## Screen buttons (28)
+## Screen buttons (29)
 
 | Name | How to try it | Expected result | Automatic test | Test server | In game |
 |---|---|---|---|---|---|
@@ -47,6 +47,7 @@ the lead.
 | Pipe: Spread | Press | In turn, nearest, furthest | PipePageButtonsTest.thePriorityAndSpreadButtonsChangeThem | not tested (needs a player) | |
 | Pipe: Set amount (leave / fill up to) | Type a number, press | The pipe keeps that amount | PipePageButtonsTest.theFilterButtonsAddSelectSetAndRemove | not tested (needs a player) | |
 | Pipe: Set the set amount | Type a number, press | The pipe moves whole sets; over 256 is refused | PipePageButtonsTest.theFilterButtonsAddSelectSetAndRemove (kept, and over 256 refused) | not tested (needs a player) | |
+| Screen open, then the land is claimed by someone else | Needs a second player: A keeps a machine page open, B claims the land, A presses a button or moves an item | Refused, nothing changes; the page can still be read | MachinePageButtonsTest and PipePageButtonsTest: landClaimedWhileTheScreenIsOpenRefusesEveryClickThatChangesSomething (the refusal of the click, not the question to the claim mod) | not tested (needs a player) | |
 
 ## Screen files (8)
 
@@ -182,12 +183,13 @@ the lead.
 | `TechnicalCore_Windmill` | Craft it at the bench named in its recipe | Crafts, places and does what the wiki says | BlockFilesTest.everyItemButTheCrushedOresAndTheChanceUpgradeCanBeCraftedAtABench, BlockFilesTest.everyBlockOfOursNamesATypeWeRegister (file only: has a bench recipe and block type is registered; crafting and use not tested) | server boots with it; use not tested | |
 | `TechnicalCore_Wrench` | Craft it at the bench named in its recipe | Crafts, places and does what the wiki says | BlockFilesTest.everyItemButTheCrushedOresAndTheChanceUpgradeCanBeCraftedAtABench (file only: has a bench recipe; crafting and use not tested) | server boots with it; use not tested | |
 
-## Public API (59)
+## Public API (60)
 
 | Name | How to try it | Expected result | Automatic test | Test server | In game |
 |---|---|---|---|---|---|
 | `blocks().read(…)` | Call from another mod | Gives the block's state without changing it | BlockCallsTest: readingCallsAnswerForTheBlockAsked | not tested | |
 | `blocks().checkShape(player, …)` | Call from another mod for a player | Does 'check shape' for the named owner (no right-to-use check) | BlockCallsTest: readingCallsAnswerForTheBlockAsked | not tested | |
+| A refused API call for a player | Needs a second player and a mod that calls `blocks()` for player A on land B claimed; we have no such probe | `Machine.NotAllowedThere`, nothing changes | BlockCallsTest: protectionModsAreAskedBeforeEveryCallThatTakesAPlayer | not tested | |
 | `blocks().setFace(player, …)` | Call from another mod for a player | Does 'set face', refused without the right to use the block | BlockCallsTest: facePrivacyAndTrustReachTheBlock, everyPlayerChangeRefusesAStrangerAndAnAbsentPlayer | not tested | |
 | `blocks().setPrivate(player, …)` | Call from another mod for a player | Does 'set private', refused without the right to use the block | BlockCallsTest: facePrivacyAndTrustReachTheBlock, everyPlayerChangeRefusesAStrangerAndAnAbsentPlayer | not tested | |
 | `blocks().trust(player, …)` | Call from another mod for a player | Does 'trust', refused without the right to use the block | BlockCallsTest: facePrivacyAndTrustReachTheBlock, everyPlayerChangeRefusesAStrangerAndAnAbsentPlayer | not tested | |
