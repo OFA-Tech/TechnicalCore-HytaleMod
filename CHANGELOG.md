@@ -6,6 +6,8 @@ A fix release of the TechnicalCore **beta**. Use it instead of 0.1.0.
 
 - Fixes a crash of the whole world when land unloaded.
 - Fixes a screen text key the game could not read, which stopped players from joining any world.
+- Fixes a way past land claims: another mod's call could turn a crank or move liquid to or from a tank for a player
+  who may not use that block.
 - **Needs:** a Hytale 0.8.3 server (`>=0.8.0 <0.9.0`), Java 25,
   [ControlCore](https://github.com/OFA-Tech/ControlCore-HytaleMod/releases) 0.29.0 or newer and
   [ScienceCore](https://github.com/OFA-Tech/ScienceCore-HytaleMod/releases) 0.2.0 or newer.
