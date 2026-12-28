@@ -25,7 +25,7 @@ the lead.
 | Machine: Channel | Press | Changes the channel | MachinePageButtonsTest.theChannelButtonMovesTheFaceButtonsToTheNextChannel | not tested (needs a player) | |
 | Machine: Private | Press as the owner | Toggles who may use the block | MachinePageButtonsTest.thePrivateButtonTogglesWhoMayUseTheBlock | not tested (needs a player) | |
 | Machine: Trusted, then Trust / Untrust | Press, then a player row | That player may or may no longer use the block | MachinePageButtonsTest.theTrustButtonsReachTheList (the press reaches the list, not the change) | not tested (needs a player) | |
-| Machine: Upgrade tier | Press with the items carried | Takes the items and raises the tier | MachinePageButtonsTest.theTierAndDiscardButtonsReachTheirActions (the press only) | not tested (needs a player) | |
+| Machine: Upgrade tier | Press with the items carried | Takes the items and raises the tier | MachinePageButtonsTest.theTierAndDiscardButtonsReachTheirActions (the press only); MachineActionsTest.aTierTakesItsFullPriceOrNothing (the price) | not tested (needs a player) | |
 | Machine: Mode (converter) | Press | Switches between electricity and shaft | MachinePageButtonsTest.theModeCrankAndResetButtonsReachTheirActions (the press only) | not tested (needs a player) | |
 | Machine: Turn the crank | Press on a hand crank | The crank turns for a moment | MachinePageButtonsTest.theModeCrankAndResetButtonsReachTheirActions (the press only) | not tested (needs a player) | |
 | Machine: Reset (fuse) | Press on an open fuse | The fuse closes | MachinePageButtonsTest.theModeCrankAndResetButtonsReachTheirActions (the press only) | not tested (needs a player) | |
@@ -33,8 +33,8 @@ the lead.
 | Machine: Signal source / frequency, then Pick | Press, then a row | Links the switch or frequency picked | MachinePageButtonsTest.everyButtonIsBound (the binding only, not Pick) | not tested (needs a player) | |
 | Machine: Send frequency (sender, receiver) | Press, then a row | Sets the frequency power goes over | MachinePageButtonsTest.everyButtonIsBound (the binding only) | not tested (needs a player) | |
 | Machine: Set stock thresholds | Type low and high, press | The sensor uses them | MachinePageButtonsTest.theStockButtonSetsBothLimitsAndOnlyWhereThePlayerMayUseTheSensor (not that the open screen binds the button) | not tested (needs a player) | |
-| Machine: Fill my bucket | Press on a tank holding water or lava | The bucket fills, the tank goes down | MachinePageButtonsTest.everyButtonIsBound (the binding only) | not tested (needs a player) | |
-| Machine: Empty my bucket | Press with a full bucket | The tank goes up, the bucket empties | MachinePageButtonsTest.everyButtonIsBound (the binding only) | not tested (needs a player) | |
+| Machine: Fill my bucket | Press on a tank holding water or lava | The bucket fills, the tank goes down | TankBlocksTest.bucketsFillATankAndATankFillsBuckets (the rule); MachinePageButtonsTest.everyButtonIsBound (the binding; the press itself has no test) | not tested (needs a player) | |
+| Machine: Empty my bucket | Press with a full bucket | The tank goes up, the bucket empties | TankBlocksTest.bucketsFillATankAndATankFillsBuckets (the rule); MachinePageButtonsTest.everyButtonIsBound (the binding; the press itself has no test) | not tested (needs a player) | |
 | Machine: Discard big tank contents, Confirm, Cancel | Admin, on an unreadable big tank | Confirm empties it after keeping a copy; Cancel changes nothing | MachinePageButtonsTest.theTierAndDiscardButtonsReachTheirActions (Discard press; Confirm and Cancel binding only) | not tested (needs a player) | |
 | Machine: Add upgrade / Remove upgrade | Carry an upgrade, press; then remove | The upgrade moves into the machine and back | MachinePageButtonsTest.theUpgradeButtonsPutOneInAndTakeItOutAgain | not tested (needs a player) | |
 | Machine: Drag or double click item slots | Move items in and out | Items move; nothing is lost or copied | none | not tested (needs a player) | |
@@ -214,11 +214,11 @@ the lead.
 | `blocks().press(player, …)` | Call from another mod for a player | Does 'press', refused without the right to use the block | none (not checked) | not tested | |
 | `blocks().resetFuse(player, …)` | Call from another mod for a player | Does 'reset fuse', refused without the right to use the block | none (not checked) | not tested | |
 | `blocks().setPipeFace(player, …)` | Call from another mod for a player | Does 'set pipe face', refused without the right to use the block | none (not checked) | not tested | |
-| `blocks().emptyBucket(player, …)` | Call from another mod for a player | Does 'empty bucket', refused without the right to use the block | none (not checked) | not tested | |
-| `blocks().fillBucket(player, …)` | Call from another mod for a player | Does 'fill bucket', refused without the right to use the block | none (not checked) | not tested | |
-| `blocks().addUpgrade(player, …)` | Call from another mod for a player | Does 'add upgrade', refused without the right to use the block | none (not checked) | not tested | |
-| `blocks().removeUpgrade(player, …)` | Call from another mod for a player | Does 'remove upgrade', refused without the right to use the block | none (not checked) | not tested | |
-| `blocks().raiseTier(player, …)` | Call from another mod for a player | Does 'raise tier', refused without the right to use the block | none (not checked) | not tested | |
+| `blocks().emptyBucket(player, …)` | Call from another mod for a player | Does 'empty bucket', refused without the right to use the block | TankBlocksTest.bucketsFillATankAndATankFillsBuckets (the rule underneath only; the API call and its right-to-use check have no test) | not tested | |
+| `blocks().fillBucket(player, …)` | Call from another mod for a player | Does 'fill bucket', refused without the right to use the block | TankBlocksTest.bucketsFillATankAndATankFillsBuckets (the rule underneath only; the API call and its right-to-use check have no test) | not tested | |
+| `blocks().addUpgrade(player, …)` | Call from another mod for a player | Does 'add upgrade', refused without the right to use the block | MachineActionsTest.anUpgradeMovesFromThePlayerIntoTheMachineAndBack (the rule underneath only; the API call and its right-to-use check have no test) | not tested | |
+| `blocks().removeUpgrade(player, …)` | Call from another mod for a player | Does 'remove upgrade', refused without the right to use the block | MachineActionsTest.anUpgradeMovesFromThePlayerIntoTheMachineAndBack (the rule underneath only; the API call and its right-to-use check have no test) | not tested | |
+| `blocks().raiseTier(player, …)` | Call from another mod for a player | Does 'raise tier', refused without the right to use the block | MachineActionsTest.aTierTakesItsFullPriceOrNothing (the rule underneath only; the API call and its right-to-use check have no test) | not tested | |
 | `TechnicalCoreApi.get()` | Call from another mod | Returns the API or its version (1.0.0) | none (not checked) | not tested | |
 | `TechnicalCoreApi.find()` | Call from another mod | Returns the API or its version (1.0.0) | none (not checked) | not tested | |
 | `TechnicalCoreApi.apiVersion()` | Call from another mod | Returns the API or its version (1.0.0) | none (not checked) | not tested | |
@@ -240,7 +240,7 @@ the lead.
 | `TechnicalCoreApi.contentKinds()` | Call from another mod | An added entry works like one of ours; the subscription removes it | none (not checked) | not tested | |
 | `TechnicalCoreApi.powerKinds()` | Call from another mod | An added entry works like one of ours; the subscription removes it | none (not checked) | not tested | |
 | `TechnicalCoreApi.sunStrengths()` | Call from another mod | An added entry works like one of ours; the subscription removes it | none (not checked) | not tested | |
-| `TechnicalCoreApi.guardPipes()` | Call from another mod | The guard can refuse a pipe move | none (not checked) | not tested | |
+| `TechnicalCoreApi.guardPipes()` | Call from another mod | The guard can refuse a pipe move | PipeBlocksTest.aProtectionModIsAskedOnEveryMoveForBothEnds (that pipe moves obey the guards; registering through this call was not broken) | not tested | |
 | `AddonList.add()` | Call on any list | Adds, finds or lists entries | none (not checked) | not tested | |
 | `AddonList.find()` | Call on any list | Adds, finds or lists entries | none (not checked) | not tested | |
 | `AddonList.all()` | Call on any list | Adds, finds or lists entries | none (not checked) | not tested | |
