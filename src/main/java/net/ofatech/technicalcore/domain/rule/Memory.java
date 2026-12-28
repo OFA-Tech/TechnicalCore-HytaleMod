@@ -28,7 +28,10 @@ public final class Memory {
         return Optional.ofNullable(held);
     }
 
-    /** @param data maps, lists, texts, numbers (int, long, double) and booleans */
+    /**
+     * @param data maps, lists, texts, numbers (int, long, double) and booleans. Read a whole number as a {@link
+     *     Number}: Hytale can give a small long back as an int.
+     */
     public void write(SavedData data) {
         if (data != null && (data.version() < 1 || size(data.values()) > MOST)) {
             throw new DomainException("A block remembers at most " + MOST + ", from version 1 on");

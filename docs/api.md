@@ -352,7 +352,7 @@ once for double output.
 
 **Memory** is what one block remembers, also for rules of sources and converters:
 `view.block().memory().read()` and `.write(new SavedData(version, values))`, with maps, lists, texts, numbers and
-booleans. Its size is at most 4096: each key and text counts its length, and each value 8 more; writing more stops the
+booleans. Read a whole number as a `Number`: Hytale can give a small long back as an int. Its size is at most 4096: each key and text counts its length, and each value 8 more; writing more stops the
 block. It is saved with the block, kept while your mod is missing, and gone when the block is broken. A write is dropped
 if the call throws or `finish` adds more than it may. A job you make up that is then refused still keeps it. A rule
 that writes a changing value on every call makes the block be saved every time, so write only when something counts.

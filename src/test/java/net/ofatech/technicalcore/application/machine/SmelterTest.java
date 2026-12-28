@@ -1027,6 +1027,7 @@ class SmelterTest {
 
         @Override
         public void save(SavedData data) {
+            net.ofatech.technicalcore.infrastructure.platforms.hytale.block.HytaleSave.check(data);
             saved = data;
         }
 

@@ -549,6 +549,7 @@ class CrusherRotationTest {
 
         @Override
         public void save(net.ofatech.technicalcore.domain.save.SavedData data) {
+            net.ofatech.technicalcore.infrastructure.platforms.hytale.block.HytaleSave.check(data);
             saves++;
             saved = data;
         }

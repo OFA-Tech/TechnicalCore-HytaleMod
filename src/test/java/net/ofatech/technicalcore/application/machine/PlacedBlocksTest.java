@@ -4553,6 +4553,7 @@ public class PlacedBlocksTest {
 
         @Override
         public void save(SavedData data) {
+            net.ofatech.technicalcore.infrastructure.platforms.hytale.block.HytaleSave.check(data);
             if (unsavable) {
                 throw new IllegalStateException("cannot save");
             }

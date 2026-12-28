@@ -630,6 +630,7 @@ class BigTankBlocksTest {
                         if (world.saveFails) {
                             throw new IllegalStateException("disk full");
                         }
+                        net.ofatech.technicalcore.infrastructure.platforms.hytale.block.HytaleSave.check(data);
                         world.saves.add(data);
                     }
 
