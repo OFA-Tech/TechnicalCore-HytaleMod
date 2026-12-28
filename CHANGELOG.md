@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- Fixes cables and pipes that could not be placed by hand: Cable, Reinforced Cable, Pipe, Heat Pipe and Reinforced Heat
+  Pipe showed the preview but placed nothing. 0.1.0 has this fault.
 - A screen left open no longer works after the land is claimed: every click that changes or moves something asks claims
   and protection mods again. Looking still works. 0.1.0 and 0.1.1 have this fault.
 - Machine pages leave more room under "Your items", so the first row of slots does not cover it.

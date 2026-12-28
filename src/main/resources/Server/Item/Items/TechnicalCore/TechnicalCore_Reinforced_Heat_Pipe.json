@@ -9,6 +9,10 @@
     "Blocks.Metal"
   ],
   "PlayerAnimationsId": "Item",
+  "Interactions": {
+    "Primary": "Block_Primary",
+    "Secondary": "Block_Secondary"
+  },
   "BlockType": {
     "Material": "Solid",
     "DrawType": "Model",

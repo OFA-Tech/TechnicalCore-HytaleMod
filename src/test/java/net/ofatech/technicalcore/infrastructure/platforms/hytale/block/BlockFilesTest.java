@@ -576,6 +576,29 @@ class BlockFilesTest {
         }
     }
 
+    /**
+     * Placing is the right click. Hytale gives it to an item only when its animation set is {@code Block} (the
+     * {@code Item} set has the left click alone), or when the item names it.
+     */
+    @Test
+    void everyBlockCanBePlacedByHand() {
+        // Drunk on right click and not placed, as Hytale's own potions are.
+        Set<String> drunk = Set.of("TechnicalCore_Radiation_Medicine");
+        List<String> stuck = items.entrySet().stream()
+                .filter(item -> item.getValue().containsKey("BlockType") && !drunk.contains(item.getKey()))
+                .filter(item -> {
+                    BsonDocument named = item.getValue().getDocument("Interactions", new BsonDocument());
+                    if (named.containsKey("Secondary")) {
+                        return !named.getString("Secondary").getValue().equals("Block_Secondary");
+                    }
+                    var animations = item.getValue().get("PlayerAnimationsId");
+                    return animations == null || !animations.equals(new org.bson.BsonString("Block"));
+                })
+                .map(Map.Entry::getKey)
+                .toList();
+        assertThat(stuck).isEmpty();
+    }
+
     private static Map<String, BsonDocument> items() throws IOException {
         Map<String, BsonDocument> found = new TreeMap<>();
         try (Stream<Path> files = Files.list(SERVER.resolve("Item/Items/TechnicalCore"))) {
