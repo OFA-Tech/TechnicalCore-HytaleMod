@@ -21,6 +21,7 @@ import net.ofatech.technicalcore.domain.event.Subscription;
 import net.ofatech.technicalcore.domain.liquid.ContentEnergy;
 import net.ofatech.technicalcore.domain.liquid.TankType;
 import net.ofatech.technicalcore.domain.machine.DiggerType;
+import net.ofatech.technicalcore.domain.machine.ItemMatch;
 import net.ofatech.technicalcore.domain.machine.LineType;
 import net.ofatech.technicalcore.domain.machine.MachineType;
 import net.ofatech.technicalcore.domain.machine.RecipeType;
@@ -45,6 +46,20 @@ public final class OwnBlocks implements FeatureModule {
 
     private static final List<String> ORE_METALS = List.of(
             "Adamantite", "Cobalt", "Copper", "Gold", "Iron", "Mithril", "Onyxium", "Prisma", "Silver", "Thorium");
+
+    /** The woods Hytale's Builders bench saws into planks; it picks the trunks of each by their resource type. */
+    private static final List<String> PLANK_WOODS = List.of(
+            "Blackwood",
+            "Darkwood",
+            "Deadwood",
+            "Drywood",
+            "Goldenwood",
+            "Greenwood",
+            "Hardwood",
+            "Lightwood",
+            "Redwood",
+            "Softwood",
+            "Tropicalwood");
 
     /** Far above any sensible value, and low enough that a line of such blocks cannot overflow. */
     private static final int MOST = 1_000_000_000;
@@ -257,6 +272,21 @@ public final class OwnBlocks implements FeatureModule {
                                 .power(PowerKind.HEAT)));
         added.add(recipe("cobble_to_gravel", "TechnicalCore_Crusher", 2_000, "Soil_Gravel", 1, "Rock_Stone_Cobble"));
         added.add(recipe("gravel_to_sand", "TechnicalCore_Crusher", 2_000, "Soil_Sand", 1, "Soil_Gravel"));
+        // Hytale's own rates: the Cooking bench takes 10 wheat for a flour, the Builders bench 1 trunk for a plank.
+        added.add(recipe(
+                "wheat_to_flour",
+                "TechnicalCore_Crusher",
+                2_000,
+                new RecipeType.Ingredient("Plant_Crop_Wheat_Item", 10),
+                "Ingredient_Flour"));
+        for (String wood : PLANK_WOODS) {
+            added.add(recipe(
+                    wood.toLowerCase(Locale.ROOT) + "_planks",
+                    "TechnicalCore_Crusher",
+                    2_000,
+                    new RecipeType.Ingredient(ItemMatch.resourceType("Wood_" + wood + "_Trunk"), 1),
+                    "Wood_" + wood + "_Planks"));
+        }
         for (String metal : ORE_METALS) {
             added.add(recipe(
                     "crush_" + metal.toLowerCase(Locale.ROOT) + "_ore",
@@ -434,6 +464,16 @@ public final class OwnBlocks implements FeatureModule {
                                         .map(item -> new RecipeType.Ingredient(item, 1))
                                         .toList(),
                                 List.of(new RecipeType.Result(result, count, 1_000))));
+    }
+
+    private Subscription recipe(String id, String bench, long joules, RecipeType.Ingredient ingredient, String result) {
+        return lists.recipes()
+                .add(
+                        MOD,
+                        MOD + ":" + id,
+                        0,
+                        () -> RecipeType.of(
+                                bench, joules, List.of(ingredient), List.of(new RecipeType.Result(result, 1, 1_000))));
     }
 
     private Subscription recipe(

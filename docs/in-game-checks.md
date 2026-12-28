@@ -260,3 +260,4 @@ game. Create a frequency and change its privacy through ControlCore's controls.
 
 | 139 | Power crosses from a Power Sender to a Power Receiver without cables (not tried in game) | Charge a battery on a cable with a sender, put a receiver with a cable and empty battery far away, choose the same own frequency on both pages | The far battery does not fill, gains more than the near one loses, or the frequency button or list is missing |
 | 140 | Wireless power stops and says why (not tried in game) | Unload the receiver's chunk, set another player's receiver on your public frequency, put a receiver on the sender's cable | Energy is lost beyond the 10 %, another player receives it, or the page names no reason |
+| 141 | The crusher makes flour and planks (not tried in game) | Power a crusher, pipe 25 wheat into it, then oak, birch and palm trunks, and pipe the results out | Note flour from fewer than 10 wheat, lost wheat, the wrong planks, or a trunk that is refused |

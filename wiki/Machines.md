@@ -8,7 +8,9 @@
 - **Electric tannery:** what Hytale's tannery makes.
 - **Crusher:** cobblestone into gravel, gravel into sand, and each of Hytale's ten ores into 2 crushed ore. A furnace
   turns each crushed ore into a bar. Salvaging a copper sickle gives no copper ore, so this cannot make metal from
-  nothing. It runs on a shaft or on electricity; both together never give more than one crusher's output. See Turning power.
+  nothing. It also mills 10 wheat into 1 flour and saws a tree trunk into 1 plank block of its wood, at the same rates as
+  Hytale's benches. The wheat must be harvested by hand. Planks come from the 11 woods Hytale has planks for; azure,
+  crystal, ice, poisoned, spiral, stormbark, windwillow and mushroom trunks have none. It runs on a shaft or on electricity; both together never give more than one crusher's output. See Turning power.
 - **Alloy smelter:** a copper bar and an iron bar into 2 bronze bars.
 - **Smelter:** copper, iron, gold, silver or cobalt ore, crushed or not, into a bar. It takes heat from a heat pipe
   beside it, no electricity, and only above the metal's melting point, so it needs the High-Heat Firebox.

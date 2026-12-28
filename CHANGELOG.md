@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The crusher also mills 10 wheat into 1 flour, and saws a tree trunk into 1 plank block for each of the 11 woods
+  Hytale has planks for, at the rates of Hytale's own benches. Not tried in the game.
 - Fixes a screen text key the game could not read, which stopped players from joining any world. 0.1.0 has this fault.
 - Needs ScienceCore 0.3.0 or newer: the heat in steam now comes from its values for water. Machine output does not
   change.

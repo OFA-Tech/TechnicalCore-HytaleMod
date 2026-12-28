@@ -101,8 +101,26 @@ class OwnBlocksTest {
                 .toList();
         assertThat(recipes().stream().filter(recipe -> recipe.contains("_Ore")))
                 .containsExactlyInAnyOrderElementsOf(crushing);
-        assertThat(recipes().stream().filter(recipe -> !recipe.contains("_Ore")))
+        // Hytale's Builders bench picks a trunk by these types, so every trunk it takes is taken here too.
+        List<String> sawing = Stream.of(
+                        "Blackwood",
+                        "Darkwood",
+                        "Deadwood",
+                        "Drywood",
+                        "Goldenwood",
+                        "Greenwood",
+                        "Hardwood",
+                        "Lightwood",
+                        "Redwood",
+                        "Softwood",
+                        "Tropicalwood")
+                .map(wood -> "TechnicalCore_Crusher 1 #Wood_" + wood + "_Trunk -> 1 Wood_" + wood + "_Planks")
+                .toList();
+        assertThat(recipes().stream().filter(recipe -> recipe.contains("_Planks")))
+                .containsExactlyInAnyOrderElementsOf(sawing);
+        assertThat(recipes().stream().filter(recipe -> !recipe.contains("_Ore") && !recipe.contains("_Planks")))
                 .containsExactlyInAnyOrder(
+                        "TechnicalCore_Crusher 10 Plant_Crop_Wheat_Item -> 1 Ingredient_Flour",
                         "TechnicalCore_Crusher 1 Rock_Stone_Cobble -> 1 Soil_Gravel",
                         "TechnicalCore_Crusher 1 Soil_Gravel -> 1 Soil_Sand",
                         "TechnicalCore_Alloy_Smelter 1 Ingredient_Bar_Copper + 1 Ingredient_Bar_Iron"
@@ -130,7 +148,13 @@ class OwnBlocksTest {
         return lists.recipes().all().values().stream()
                 .map(recipe -> recipe.bench() + " "
                         + recipe.ingredients().stream()
-                                .map(part -> part.count() + " " + part.what().name())
+                                .map(part -> part.count()
+                                        + (part.what().by()
+                                                        == net.ofatech.technicalcore.domain.machine.ItemMatch.By
+                                                                .RESOURCE_TYPE
+                                                ? " #"
+                                                : " ")
+                                        + part.what().name())
                                 .collect(java.util.stream.Collectors.joining(" + "))
                         + " -> "
                         + recipe.results().stream()
