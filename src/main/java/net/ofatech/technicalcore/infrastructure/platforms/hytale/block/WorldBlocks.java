@@ -137,11 +137,6 @@ final class WorldBlocks implements Resource<ChunkStore> {
         return live.remove(block);
     }
 
-    /** Only reads, so Hytale's worker threads may ask it while the world thread waits for them. */
-    boolean hasBlocksIn(Ref<ChunkStore> section) {
-        return live.values().stream().anyMatch(place -> place.section().equals(section));
-    }
-
     void watch(Viewer viewer) {
         viewers.add(viewer);
     }
