@@ -60,7 +60,7 @@ import org.junit.jupiter.api.Test;
  * <p>From the first release on that file is never changed: every later version must load it. Until then, delete it and
  * run this test to write it again from {@link #seed}.
  */
-class ExampleSavesTest {
+public class ExampleSavesTest {
 
     private static final Path EXAMPLES = Path.of("src/test/resources/saves/blocks.json");
     private static final Access OWNED = new Access(PlayerId.of(new UUID(1, 2)), true);
@@ -203,7 +203,7 @@ class ExampleSavesTest {
     }
 
     /** Loads one block into a world of its own and saves it again. */
-    private static SavedData reloaded(BlockKind kind, String type, SavedData saved) {
+    public static SavedData reloaded(BlockKind kind, String type, SavedData saved) {
         AddonLists lists = new AddonLists(new FakeClashes(), new RecordingLog());
         new OwnBlocks(lists, new FakeSettings().api, net.ofatech.technicalcore.fakes.FakeMaterials.WATER).setup(null);
         RecordingLog log = new RecordingLog();
