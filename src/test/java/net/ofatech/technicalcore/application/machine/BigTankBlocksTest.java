@@ -559,6 +559,21 @@ class BigTankBlocksTest {
         lists.tanks().add("test", "technicalcore:tank", 0, () -> TankType.of(ContentKind.LIQUIDS, amount));
     }
 
+    @Test
+    void aBlockSaveThatThrowsIsLoggedAndTriedAgain() {
+        capacity(16_000_000);
+        world.saveFails = true;
+        casing(PART, OWNER);
+
+        blocks.saveAll();
+
+        assertThat(log.contains("Could not save " + CASING)).isTrue();
+        assertThat(world.saves).isEmpty();
+        world.saveFails = false;
+        blocks.saveAll();
+        assertThat(world.saves).hasSize(1);
+    }
+
     private void main(SavedData saved) {
         load(START, true, saved, OWNER);
     }
@@ -594,6 +609,15 @@ class BigTankBlocksTest {
                 facing,
                 new PlacedBlocksTest.Host() {
                     @Override
+                    public void save(SavedData data) {
+                        if (world.saveFails) {
+                            throw new IllegalStateException("disk full");
+                        }
+                        net.ofatech.technicalcore.infrastructure.platforms.hytale.block.HytaleSave.check(data);
+                        world.saves.add(data);
+                    }
+
+                    @Override
                     public boolean keepUnreadableBigTankSave() {
                         if (!world.backupWorks) {
                             return false;
@@ -622,6 +646,8 @@ class BigTankBlocksTest {
         private final Set<BlockPos> unloaded = new HashSet<>();
         private final List<SavedData> backups = new ArrayList<>();
         private boolean backupWorks = true;
+        private boolean saveFails;
+        private final List<SavedData> saves = new ArrayList<>();
         private int shapeChecks;
 
         @Override
