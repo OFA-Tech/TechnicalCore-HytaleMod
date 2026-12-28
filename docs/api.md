@@ -717,8 +717,10 @@ api.blocks().setFace(player.id(), at, Face.UP, false).thenAccept(done -> done.on
   heat. `readout.sides()` says what each face lets through. `setFace` still opens or closes a whole face and forgets
   what was set on it.
 - `press` turns a hand crank and `resetFuse` closes an open fuse. Everyone who may use the block can make these two
-  changes, and `emptyBucket` and `fillBucket`. Claims and protection mods are asked about all four, or the answer is
-  `Machine.NotAllowedThere`.
+  changes, and `emptyBucket` and `fillBucket`.
+- Every call that takes a player first asks claims and protection mods whether that player may use the block, as
+  opening its screen does. A refusal is `Machine.NotAllowedThere`, or `Machine.StockNotAllowed` for the two stock
+  sensor calls.
 - An open fuse reads `Readout.State.FUSE_OPEN`. Its `turning()` holds the load and engine force of the moment it
   opened, with speed 0. The state is new after 0.1.0, so a `switch` over every state needs a branch for it.
 - `setMode` names the direction you want, so calling it twice is safe.

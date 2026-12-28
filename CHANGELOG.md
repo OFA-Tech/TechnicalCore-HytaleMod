@@ -5,8 +5,8 @@
 ### Fixed
 
 - Machine pages leave more room under "Your items", so the first row of slots does not cover it.
-- For other mods: `BlocksApi.press`, `resetFuse`, `emptyBucket` and `fillBucket` now ask claims and protection mods
-  for the player, as opening the screen does. 0.1.0 has this fault (it has no `resetFuse`).
+- For other mods: every `BlocksApi` call that takes a player now asks claims and protection mods first, as opening the
+  screen does. Without it a mod's call could get a player past a land claim. 0.1.0 has this fault.
 
 - Fixes a crash of the whole world when land unloaded. 0.1.0 has this fault.
 - The crusher also mills 10 wheat into 1 flour, and saws a tree trunk into 1 plank block for each of the 11 woods

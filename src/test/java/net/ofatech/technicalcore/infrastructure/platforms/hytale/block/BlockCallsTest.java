@@ -125,7 +125,39 @@ class BlockCallsTest {
 
     @Test
     void everyPlayerChangeRefusesAStrangerAndAnAbsentPlayer() {
-        Map<String, Function<PlayerId, CompletableFuture<? extends Result<?>>>> ownersOnly = Map.ofEntries(
+        var ownersOnly = ownersOnly();
+        bag.items.addAll(List.of("speed", "copper", "bucket_water"));
+        Readout before = blocks.readout(FURNACE).orElseThrow();
+
+        ownersOnly.forEach((name, call) -> {
+            assertThat(code(call.apply(STRANGER))).as(name).isEqualTo("Machine.NotOwner");
+            assertThat(code(call.apply(ABSENT))).as(name).isEqualTo("Machine.TooFar");
+        });
+        assertThat(code(calls.stockSensor(ABSENT, at(SENSOR)))).isEqualTo("Machine.TooFar");
+        assertThat(code(calls.press(ABSENT, at(CRANK)))).isEqualTo("Machine.TooFar");
+        assertThat(code(calls.resetFuse(ABSENT, at(FURNACE)))).isEqualTo("Machine.TooFar");
+        assertThat(blocks.readout(FURNACE)).contains(before);
+        assertThat(bag.items).containsExactly("speed", "copper", "bucket_water");
+    }
+
+    @Test
+    void protectionModsAreAskedBeforeEveryCallThatTakesAPlayer() {
+        forbidden.addAll(List.of(FURNACE, SWITCH, SENSOR, PIPE, CONVERTER, CRANK, TANK));
+        bag.items.addAll(List.of("speed", "copper", "bucket_water"));
+        Readout before = blocks.readout(FURNACE).orElseThrow();
+
+        ownersOnly()
+                .forEach((name, call) -> assertThat(code(call.apply(OWNER)))
+                        .as(name)
+                        .isEqualTo(
+                                name.startsWith("setStock") ? "Machine.StockNotAllowed" : "Machine.NotAllowedThere"));
+
+        assertThat(blocks.readout(FURNACE)).contains(before);
+        assertThat(bag.items).containsExactly("speed", "copper", "bucket_water");
+    }
+
+    private Map<String, Function<PlayerId, CompletableFuture<? extends Result<?>>>> ownersOnly() {
+        return Map.ofEntries(
                 Map.entry("setFace", who -> calls.setFace(who, at(FURNACE), Face.UP, false)),
                 Map.entry("setPrivate", who -> calls.setPrivate(who, at(FURNACE), true)),
                 Map.entry("trust", who -> calls.trust(who, at(FURNACE), STRANGER)),
@@ -151,18 +183,6 @@ class BlockCallsTest {
                 Map.entry("addUpgrade", who -> calls.addUpgrade(who, at(FURNACE), "speed")),
                 Map.entry("removeUpgrade", who -> calls.removeUpgrade(who, at(FURNACE), 0)),
                 Map.entry("raiseTier", who -> calls.raiseTier(who, at(FURNACE), 0)));
-        bag.items.addAll(List.of("speed", "copper", "bucket_water"));
-        Readout before = blocks.readout(FURNACE).orElseThrow();
-
-        ownersOnly.forEach((name, call) -> {
-            assertThat(code(call.apply(STRANGER))).as(name).isEqualTo("Machine.NotOwner");
-            assertThat(code(call.apply(ABSENT))).as(name).isEqualTo("Machine.TooFar");
-        });
-        assertThat(code(calls.stockSensor(ABSENT, at(SENSOR)))).isEqualTo("Machine.TooFar");
-        assertThat(code(calls.press(ABSENT, at(CRANK)))).isEqualTo("Machine.TooFar");
-        assertThat(code(calls.resetFuse(ABSENT, at(FURNACE)))).isEqualTo("Machine.TooFar");
-        assertThat(blocks.readout(FURNACE)).contains(before);
-        assertThat(bag.items).containsExactly("speed", "copper", "bucket_water");
     }
 
     @Test
@@ -199,7 +219,7 @@ class BlockCallsTest {
         forbidden.add(above);
 
         assertThat(code(calls.setPipeFace(OWNER, at(PIPE), Face.UP, pull))).isEqualTo("Machine.NotAllowedThere");
-        assertThat(asked).containsExactly(above);
+        assertThat(asked).containsExactly(PIPE, above);
 
         forbidden.clear();
         assertThat(code(calls.setPipeFace(OWNER, at(PIPE), Face.UP, pull))).isEqualTo("done");

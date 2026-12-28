@@ -60,7 +60,7 @@ record BlockCalls(Worlds worlds, Supplier<List<Bucket>> buckets, PlayerNames nam
         boolean mayUse(BlockPos pos);
     }
 
-    /** One change by a player who is there. */
+    /** One change by a player who is there and may open the block's screen. */
     private interface Change<T> {
         Result<T> make(MachineActions<ItemStack> actions, Caller caller);
     }
@@ -208,12 +208,12 @@ record BlockCalls(Worlds worlds, Supplier<List<Bucket>> buckets, PlayerNames nam
 
     @Override
     public CompletableFuture<Result<Void>> press(PlayerId player, BlockAddress at) {
-        return change(player, at, BLOCK_USE, (actions, caller) -> actions.press(caller.visitor()));
+        return change(player, at, (actions, caller) -> actions.press(caller.visitor()));
     }
 
     @Override
     public CompletableFuture<Result<Void>> resetFuse(PlayerId player, BlockAddress at) {
-        return change(player, at, BLOCK_USE, (actions, caller) -> actions.resetFuse(caller.visitor()));
+        return change(player, at, (actions, caller) -> actions.resetFuse(caller.visitor()));
     }
 
     @Override
@@ -231,19 +231,13 @@ record BlockCalls(Worlds worlds, Supplier<List<Bucket>> buckets, PlayerNames nam
     @Override
     public CompletableFuture<Result<Void>> emptyBucket(PlayerId player, BlockAddress at) {
         return change(
-                player,
-                at,
-                BLOCK_USE,
-                (actions, caller) -> actions.emptyBucket(caller.visitor(), buckets.get(), caller.purse()));
+                player, at, (actions, caller) -> actions.emptyBucket(caller.visitor(), buckets.get(), caller.purse()));
     }
 
     @Override
     public CompletableFuture<Result<Void>> fillBucket(PlayerId player, BlockAddress at) {
         return change(
-                player,
-                at,
-                BLOCK_USE,
-                (actions, caller) -> actions.fillBucket(caller.visitor(), buckets.get(), caller.purse()));
+                player, at, (actions, caller) -> actions.fillBucket(caller.visitor(), buckets.get(), caller.purse()));
     }
 
     @Override
@@ -262,7 +256,7 @@ record BlockCalls(Worlds worlds, Supplier<List<Bucket>> buckets, PlayerNames nam
     }
 
     private <T> CompletableFuture<Result<T>> change(PlayerId id, BlockAddress at, Change<T> change) {
-        return change(id, at, null, change);
+        return change(id, at, BLOCK_USE, change);
     }
 
     private <T> CompletableFuture<Result<T>> change(PlayerId id, BlockAddress at, Error ifNoUse, Change<T> change) {
@@ -271,7 +265,7 @@ record BlockCalls(Worlds worlds, Supplier<List<Bucket>> buckets, PlayerNames nam
             if (caller == null) {
                 return Result.failure(Error.forbidden("Machine.TooFar", "You are too far away"));
             }
-            if (ifNoUse != null && !caller.mayUse(at.pos())) {
+            if (!caller.mayUse(at.pos())) {
                 return Result.failure(ifNoUse);
             }
             return change.make(new MachineActions<>(spot.blocks(), at.pos()), caller);
