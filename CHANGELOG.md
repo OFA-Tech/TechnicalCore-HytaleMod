@@ -4,6 +4,8 @@
 
 A fix release of the TechnicalCore **beta**. Use it instead of 0.1.0.
 
+- Fixes cables and pipes that could not be placed by hand: Cable, Reinforced Cable, Pipe, Heat Pipe and Reinforced Heat
+  Pipe showed the preview but placed nothing. 0.1.0 has this fault.
 - Fixes a crash of the whole world when land unloaded.
 - Fixes a screen text key the game could not read, which stopped players from joining any world.
 - Fixes a way past land claims: another mod's call could use or change a block for a player who may not use it there.
