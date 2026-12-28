@@ -3,6 +3,7 @@ package net.ofatech.technicalcore.application.machine;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Stream;
 import net.ofatech.controlcore.domain.model.settings.SettingDefinition;
@@ -384,6 +385,83 @@ class OwnBlocksTest {
         assertThat(watts.type().validate(0).isFailure()).isTrue();
         assertThat(watts.type().validate(-1).isFailure()).isTrue();
         assertThat(watts.type().validate(1_000_000_001).isFailure()).isTrue();
+    }
+
+    @Test
+    void everyNumberSettingRefusesWhatIsOutsideItsRange() {
+        new OwnBlocks(lists, settings.api, net.ofatech.technicalcore.fakes.FakeMaterials.WATER).setup(null);
+
+        Map<String, String> ranges = new java.util.TreeMap<>();
+        settings.registered.forEach((id, definition) -> {
+            if (definition.type() instanceof SettingType.IntegerType type) {
+                @SuppressWarnings("unchecked")
+                SettingType<Integer> number = (SettingType<Integer>) definition.type();
+                assertThat(number.validate(type.min() - 1).isFailure()).as(id).isTrue();
+                assertThat(number.validate(type.max() + 1).isFailure()).as(id).isTrue();
+                ranges.put(id.replace("technicalcore:", ""), type.min() + " to " + type.max());
+            }
+        });
+
+        Map<String, String> expected = new java.util.TreeMap<>();
+        for (String key : List.of(
+                "generator-watts",
+                "fuel-tank-litres",
+                "cable-joules",
+                "cable-watts",
+                "battery-joules",
+                "battery-watts",
+                "furnace-watts",
+                "tannery-watts",
+                "solar-watts",
+                "pipe-items",
+                "tank-litres",
+                "firebox-watts",
+                "high-heat-firebox-watts",
+                "lava-collector-watts",
+                "heat-pipe-joules",
+                "heat-pipe-watts",
+                "heat-pipe-loss",
+                "crusher-watts",
+                "alloy-smelter-watts",
+                "smelter-watts",
+                "smelter-pace",
+                "breaker-watts",
+                "placer-watts",
+                "wireless-watts")) {
+            expected.put(key, "1 to 1000000000");
+        }
+        for (String key : List.of(
+                "engine-force",
+                "converter-force",
+                "windmill-force",
+                "water-wheel-force",
+                "crank-force",
+                "heater-watts",
+                "boiler-watts",
+                "steam-engine-force",
+                "turbine-force",
+                "crusher-force")) {
+            expected.put(key, "1 to 1000000");
+        }
+        for (String key : List.of(
+                "engine-speed",
+                "converter-speed",
+                "windmill-speed",
+                "water-wheel-speed",
+                "crank-speed",
+                "steam-engine-speed",
+                "turbine-speed",
+                "speed-percent",
+                "capacity-percent",
+                "chance-percent")) {
+            expected.put(key, "1 to 1000");
+        }
+        expected.put("pipe-litres", "1 to 1000000");
+        expected.put("signal-reach", "1 to 64");
+        expected.put("energy-percent", "1 to 50");
+        expected.put("jobs-added", "1 to 63");
+        expected.put("wireless-loss-percent", "0 to 90");
+        assertThat(ranges).isEqualTo(expected);
     }
 
     /** What is in the buffer is lost when the block breaks. */
