@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- Machine pages leave more room under "Your items", so the first row of slots does not cover it.
+
 - Fixes a crash of the whole world when land unloaded. 0.1.0 has this fault.
 - The crusher also mills 10 wheat into 1 flour, and saws a tree trunk into 1 plank block for each of the 11 woods
   Hytale has planks for, at the rates of Hytale's own benches. Not tried in the game.
