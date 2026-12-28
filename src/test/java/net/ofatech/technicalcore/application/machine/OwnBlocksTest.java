@@ -192,17 +192,32 @@ class OwnBlocksTest {
         settings.values.put("technicalcore:heat-pipe-loss", 20);
         settings.values.put("technicalcore:heater-watts", 21);
         settings.values.put("technicalcore:boiler-watts", 22);
-        settings.values.put("technicalcore:steam-engine-force", 6_000);
+        settings.values.put("technicalcore:steam-engine-force", 5_000);
         settings.values.put("technicalcore:steam-engine-speed", 23);
         settings.values.put("technicalcore:turbine-force", 1_200);
         settings.values.put("technicalcore:turbine-speed", 24);
+
+        settings.values.put("technicalcore:fuel-tank-litres", 25);
+        settings.values.put("technicalcore:tannery-watts", 700);
+        settings.values.put("technicalcore:solar-watts", 25);
+        settings.values.put("technicalcore:windmill-force", 26);
+        settings.values.put("technicalcore:windmill-speed", 27);
+        settings.values.put("technicalcore:water-wheel-force", 28);
+        settings.values.put("technicalcore:water-wheel-speed", 29);
+        settings.values.put("technicalcore:crank-force", 31);
+        settings.values.put("technicalcore:crank-speed", 32);
+        settings.values.put("technicalcore:smelter-watts", 33_000);
+        settings.values.put("technicalcore:breaker-watts", 34);
+        settings.values.put("technicalcore:placer-watts", 35);
+        settings.values.put("technicalcore:wireless-watts", 36);
+        settings.values.put("technicalcore:wireless-loss-percent", 37);
 
         new OwnBlocks(lists, settings.api, net.ofatech.technicalcore.fakes.FakeMaterials.WATER).setup(null);
 
         assertThat(lists.sources().find("technicalcore:generator"))
                 .contains(SourceType.of(PowerKind.ELECTRICITY, 2_500)
                         .capacity(2_500)
-                        .fuelTank(10_000));
+                        .fuelTank(25_000));
         assertThat(lists.lines().find("technicalcore:cable")).contains(LineType.of(PowerKind.ELECTRICITY, 7, 8));
         assertThat(lists.stores().find("technicalcore:battery")).contains(StoreType.of(PowerKind.ELECTRICITY, 9, 10));
         MachineType furnace =
@@ -218,7 +233,7 @@ class OwnBlocksTest {
         assertThat(lists.upgrades().find("technicalcore:chance")).contains(upgrade("Chance", UpgradeType.CHANCE, 40));
         assertThat(lists.upgrades().find("technicalcore:jobs")).contains(upgrade("Jobs", UpgradeType.JOBS, 3));
         assertThat(lists.sources().find("technicalcore:engine"))
-                .contains(SourceType.turning(3_000, 120).capacity(6_000).fuelTank(10_000));
+                .contains(SourceType.turning(3_000, 120).capacity(6_000).fuelTank(25_000));
         assertThat(lists.converters().find("technicalcore:converter")).contains(ConverterType.of(1_000, 11, 12));
         assertThat(lists.pipes().find("technicalcore:pipe"))
                 .contains(PipeType.carrying(ContentKind.ITEMS, 13)
@@ -226,7 +241,7 @@ class OwnBlocksTest {
                         .and(ContentKind.GASES, 14_000));
         assertThat(lists.tanks().find("technicalcore:tank")).contains(TankType.of(ContentKind.LIQUIDS, 15_000));
         assertThat(lists.sources().find("technicalcore:firebox"))
-                .contains(SourceType.heating(16, 600).capacity(1_000).fuelTank(10_000));
+                .contains(SourceType.heating(16, 600).capacity(1_000).fuelTank(25_000));
         assertThat(lists.sources().find("technicalcore:high_heat_firebox"))
                 .contains(SourceType.heating(16, 1_600).capacity(1_000));
         SourceType lava = lists.sources().find("technicalcore:lava_collector").orElseThrow();
@@ -239,12 +254,90 @@ class OwnBlocksTest {
                 .contains(ConverterType.boiling("sciencecore:water", "sciencecore:steam", 22, 120, 1_000_000, 2_000)
                         .kept(864));
         assertThat(lists.converters().find("technicalcore:steam_engine"))
-                .contains(ConverterType.expanding("sciencecore:steam", 1_000, 6_000, 23)
+                .contains(ConverterType.expanding("sciencecore:steam", 1_000, 5_000, 23)
                         .kept(400));
         assertThat(lists.converters().find("technicalcore:turbine"))
                 .contains(ConverterType.expanding("sciencecore:steam", 1_000, 1_200, 24)
                         .kept(500));
+        assertThat(lists.machines()
+                        .find("technicalcore:electric_tannery")
+                        .orElseThrow()
+                        .tier(1)
+                        .watts())
+                .isEqualTo(700);
+        assertThat(lists.sources()
+                        .find("technicalcore:solar_panel")
+                        .orElseThrow()
+                        .watts())
+                .isEqualTo(25);
+        assertTurns("windmill", 26, 27);
+        assertTurns("water_wheel", 28, 29);
+        assertTurns("hand_crank", 31, 32);
+        assertThat(lists.machines()
+                        .find("technicalcore:smelter")
+                        .orElseThrow()
+                        .tier(1)
+                        .watts())
+                .isEqualTo(33_000);
+        assertThat(lists.diggers()
+                        .find("technicalcore:block_breaker")
+                        .orElseThrow()
+                        .watts())
+                .isEqualTo(34);
+        assertThat(lists.diggers()
+                        .find("technicalcore:block_placer")
+                        .orElseThrow()
+                        .watts())
+                .isEqualTo(35);
+        for (String end : java.util.List.of("power_sender", "power_receiver")) {
+            assertThat(lists.stores().find("technicalcore:" + end))
+                    .contains(StoreType.of(PowerKind.ELECTRICITY, 36, 36));
+        }
+        assertThat(lists.wirelessLoss()).isEqualTo(37);
         assertThat(lists.energyValue("sciencecore:steam")).isEqualTo(2_257);
+    }
+
+    private void assertTurns(String source, long force, int topSpeed) {
+        SourceType type = lists.sources().find("technicalcore:" + source).orElseThrow();
+        assertThat(type.force()).as(source).isEqualTo(force);
+        assertThat(type.topSpeed()).as(source).isEqualTo(topSpeed);
+    }
+
+    @Test
+    void theSmelterPaceDividesTheRealHeat() {
+        settings.values.put("technicalcore:smelter-pace", 3);
+        // Made-up round numbers for every metal.
+        net.ofatech.technicalcore.domain.ports.mods.MaterialValues metals =
+                new net.ofatech.technicalcore.domain.ports.mods.MaterialValues() {
+                    public Optional<Double> warmPerKg(String id) {
+                        return Optional.of(100.0);
+                    }
+
+                    public Optional<Double> meltPerKg(String id) {
+                        return Optional.of(50.0);
+                    }
+
+                    public Optional<Double> meltingPointKelvin(String id) {
+                        return Optional.of(1_000.0);
+                    }
+
+                    public Optional<Double> evaporationPerKg(String id) {
+                        return Optional.empty();
+                    }
+
+                    public Optional<Double> specificHeat(String id) {
+                        return Optional.empty();
+                    }
+
+                    public Optional<Double> boilingPointKelvin(String id) {
+                        return Optional.empty();
+                    }
+                };
+
+        new OwnBlocks(lists, settings.api, metals).setup(null);
+
+        assertThat(lists.recipes().find("technicalcore:iron_bar").orElseThrow().joules())
+                .isEqualTo(50_000);
     }
 
     @Test
